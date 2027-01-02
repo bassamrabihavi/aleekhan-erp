@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Aleekhan Factory Platform API - PHASE_10 operations
-  version: 10.12.0-draft
+  version: 10.13.0-draft
   description: |
     DRAFT of step 10.4, prepared ahead of the formal start of PHASE_10 and NOT approved. Routed, except getPerformanceSummary (x-aleekhan-status planned: it waits for PHASE_07). Roles and permissions are those of docs/security/PHASE_10_PERMISSION_MATRIX.md (P10-D1 (a), approved by the employer 2026-12-24 08:23 UTC). No person holds one of the new roles yet; without a role every operation answers 403. An assignment of a role that reads individual pay (hr.payroll.read; the HR officer too) answers PENDING_APPROVAL and gives no right until a second person has approved it (P10-D17, PROVISIONAL; the operation is createRoleAssignment of openapi-draft.yaml, whose text still names business approvals only).
     Kept apart from openapi-draft.yaml while several phases work in parallel; the merge is done with the PHASE_06 thread. No schema name collides with that file.
@@ -33,6 +33,8 @@ x-aleekhan-refusal-reasons:
   - STATE_NOT_ALLOWED
   - CARD_ALREADY_EXISTS
   - PERIOD_ALREADY_USED
+  - PAY_CANCEL_TOO_LATE
+  - PAY_CANCEL_PENDING
   - ESTIMATE_INCOMPLETE
   - ESTIMATE_NOT_REVIEWED
   - ESTIMATE_OUTDATED
@@ -1803,7 +1805,6 @@ paths:
       - hr-payroll
       operationId: submitPayChangeRequest
       summary: Submit an own draft to the performance review
-      description: 409 PAY_MEMBER_INACTIVE when the person has become inactive (P10-D12). Withdrawing stays possible.
       x-aleekhan-permission: hr.payroll_request.create
       x-aleekhan-blocked-by:
       - DEC-022
@@ -1841,7 +1842,8 @@ paths:
           $ref: openapi-draft.yaml#/components/responses/PreconditionRequired
         '429':
           $ref: openapi-draft.yaml#/components/responses/RateLimited
-      description: 'No request body: no column takes a reason, so none is accepted.'
+      description: 'No request body: no column takes a reason, so none is accepted. 409 PAY_MEMBER_INACTIVE when the person has become
+        inactive (P10-D12); withdrawing stays possible.'
       x-aleekhan-rate-limit: pay_write
   /hr/pay-change-requests/{pay_request_id}/decide:
     parameters:
@@ -1912,6 +1914,134 @@ paths:
         PAY_MEMBER_INACTIVE while the person is inactive (P10-D12); REJECT stays possible. A change approved before takes effect.
         A named deputy (x-aleekhan-deputy-permissions, P10-D18) decides like a holder of the stage, but only a request about somebody who holds
         that stage himself; every other request is unknown to him (404).
+      x-aleekhan-rate-limit: pay_write
+  /hr/pay-change-requests/{pay_request_id}/cancel:
+    parameters:
+    - name: pay_request_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - hr-payroll
+      operationId: requestPayChangeCancellation
+      summary: Ask to cancel an approved change before its start date
+      x-aleekhan-permission: hr.payroll_request.create
+      x-aleekhan-blocked-by:
+      - DEC-022
+      parameters:
+      - $ref: openapi-draft.yaml#/components/parameters/RequestId
+      - $ref: openapi-draft.yaml#/components/parameters/IdempotencyKey
+      - $ref: openapi-draft.yaml#/components/parameters/IfMatch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayChangeCancellationRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: openapi-draft.yaml#/components/headers/X-Request-ID
+            ETag:
+              $ref: openapi-draft.yaml#/components/headers/ETag
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayChangeRequestSummary'
+        '400':
+          $ref: openapi-draft.yaml#/components/responses/ValidationFailed
+        '401':
+          $ref: openapi-draft.yaml#/components/responses/AuthenticationRequired
+        '403':
+          $ref: openapi-draft.yaml#/components/responses/AccessDenied
+        '404':
+          $ref: openapi-draft.yaml#/components/responses/NotFound
+        '409':
+          $ref: openapi-draft.yaml#/components/responses/Conflict
+        '412':
+          $ref: openapi-draft.yaml#/components/responses/VersionConflict
+        '422':
+          $ref: openapi-draft.yaml#/components/responses/IdempotencyKeyReused
+        '428':
+          $ref: openapi-draft.yaml#/components/responses/PreconditionRequired
+        '429':
+          $ref: openapi-draft.yaml#/components/responses/RateLimited
+      description: For an APPROVED change whose start date is later than today in Tehran (P10-D11, decided by the employer 2026-12-30), of any
+        request the caller may read, except one about himself. The reason is shown only in getPayChangeRequest. The change stays APPROVED and its
+        row_version moves until decidePayChangeCancellation. 409 PAY_CANCEL_TOO_LATE on and after the start date, 409 PAY_CANCEL_PENDING while a
+        cancellation waits, 409 STATE_NOT_ALLOWED in any other stage. Also for a person who is inactive. If nobody decides before the
+        start date, the change takes effect.
+      x-aleekhan-rate-limit: pay_write
+  /hr/pay-change-requests/{pay_request_id}/cancellation/decide:
+    parameters:
+    - name: pay_request_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - hr-payroll
+      operationId: decidePayChangeCancellation
+      summary: Approve or refuse the cancellation of an approved change
+      x-aleekhan-permission: hr.payroll_request.decide
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-blocked-by:
+      - DEC-022
+      parameters:
+      - $ref: openapi-draft.yaml#/components/parameters/RequestId
+      - $ref: openapi-draft.yaml#/components/parameters/IdempotencyKey
+      - $ref: openapi-draft.yaml#/components/parameters/IfMatch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: openapi-draft.yaml#/components/headers/X-Request-ID
+            ETag:
+              $ref: openapi-draft.yaml#/components/headers/ETag
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayChangeRequestSummary'
+        '400':
+          $ref: openapi-draft.yaml#/components/responses/ValidationFailed
+        '401':
+          $ref: openapi-draft.yaml#/components/responses/AuthenticationRequired
+        '403':
+          $ref: openapi-draft.yaml#/components/responses/AccessDenied
+        '404':
+          $ref: openapi-draft.yaml#/components/responses/NotFound
+        '409':
+          $ref: openapi-draft.yaml#/components/responses/Conflict
+        '412':
+          $ref: openapi-draft.yaml#/components/responses/VersionConflict
+        '422':
+          $ref: openapi-draft.yaml#/components/responses/IdempotencyKeyReused
+        '428':
+          $ref: openapi-draft.yaml#/components/responses/PreconditionRequired
+        '429':
+          $ref: openapi-draft.yaml#/components/responses/RateLimited
+      x-aleekhan-stage-permissions:
+        MANAGEMENT_APPROVAL: hr.payroll_management.decide
+      x-aleekhan-deputy-permissions:
+        MANAGEMENT_APPROVAL: hr.payroll_management.deputise
+      description: The owner decides, for a change about himself another owner or his deputy (P10-D18); fresh MFA. Refused are the person concerned and
+        whoever asked for the cancellation or for the change. Who approved the change may decide. APPROVE makes the change CANCELLED for good;
+        REJECT leaves it APPROVED, and it can be asked again. 409 PAY_CANCEL_TOO_LATE on and after the start date in Tehran, for both decisions;
+        409 STATE_NOT_ALLOWED when nobody asked. If-Match is the version of the pay change request.
       x-aleekhan-rate-limit: pay_write
   /hr/pay-change-requests/{pay_request_id}/withdraw:
     parameters:
@@ -3686,6 +3816,61 @@ components:
       description: Non-negative decimal text in rial, at most 4 decimals as numeric(24,4) (P10-D2). Never a float.
       type: string
       pattern: ^(0|[1-9][0-9]{0,17})(\.[0-9]{1,4})?$
+    PayCancellation:
+      description: 'REQUESTED = waits; APPROVED = the change is cancelled; REJECTED = the change stays approved; LAPSED = nobody decided before the
+        change took effect. A REQUESTED one whose start date has come can no longer be decided and lapses with the next pass of the pay job.'
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      - reason
+      - requested_by
+      - requested_at
+      - decided_by
+      - decided_at
+      - note
+      properties:
+        status:
+          type: string
+          enum:
+          - REQUESTED
+          - APPROVED
+          - REJECTED
+          - LAPSED
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        requested_by:
+          type: string
+          format: uuid
+        requested_at:
+          type: string
+          format: date-time
+        decided_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        decided_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        note:
+          type: string
+          maxLength: 2000
+          description: Empty until it is decided.
+    PayChangeCancellationRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
     PayChangeRequest:
       type: object
       additionalProperties: false
@@ -3696,6 +3881,8 @@ components:
       - member_id
       - member_name
       - waiting_for
+      - cancellation_open
+      - cancellations
       - stage
       - proposed_salary_value
       - effective_from
@@ -3708,6 +3895,9 @@ components:
           anyOf:
           - $ref: '#/components/schemas/PayWaitingFor'
           - type: 'null'
+        cancellation_open:
+          type: boolean
+          description: A cancellation of this approved change waits for its decision, and the start date has not come (P10-D11).
         id:
           type: string
           format: uuid
@@ -3744,6 +3934,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PayDecision'
+        cancellations:
+          type: array
+          description: Oldest first; at most one is REQUESTED.
+          items:
+            $ref: '#/components/schemas/PayCancellation'
         access_log_id:
           type: string
           format: uuid
@@ -3779,6 +3974,7 @@ components:
       - member_id
       - member_name
       - waiting_for
+      - cancellation_open
       - stage
       - effective_from
       properties:
@@ -3786,6 +3982,9 @@ components:
           anyOf:
           - $ref: '#/components/schemas/PayWaitingFor'
           - type: 'null'
+        cancellation_open:
+          type: boolean
+          description: A cancellation of this approved change waits for its decision, and the start date has not come (P10-D11).
         id:
           type: string
           format: uuid
@@ -3889,9 +4088,11 @@ components:
       - EFFECTIVE
       - REJECTED
       - WITHDRAWN
+      - CANCELLED
     PayWaitingFor:
-      description: Who can decide the request at its stage now (P10-D18); null at any other stage. The requester, the person concerned and earlier
-        deciders do not count. DEPUTY = it is about somebody who holds this stage himself, and his deputy can decide (another holder of the role
+      description: Who can decide the request at its stage now (P10-D18), or its open cancellation (P10-D11; the management stage); null when there is
+        nothing to decide. The requester, the person concerned and earlier deciders do not count; for a cancellation who asked for it does not,
+        and who approved the change does. DEPUTY = it is about somebody who holds this stage himself, and his deputy can decide (another holder of the role
         can as well). DEPUTY_MISSING = the same, but no deputy is named who may decide; it waits. STAGE_HOLDER_MISSING = nobody with the
         role of this stage may decide it; it waits.
       type: string

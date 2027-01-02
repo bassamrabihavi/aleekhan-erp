@@ -184,6 +184,7 @@ class PayStage(models.TextChoices):
     EFFECTIVE = "EFFECTIVE", "Effective (pay record written)"
     REJECTED = "REJECTED", "Rejected"
     WITHDRAWN = "WITHDRAWN", "Withdrawn by the requester"
+    CANCELLED = "CANCELLED", "Approved, then cancelled before its start date"
 
 
 DECISION_STAGES = [PayStage.PERFORMANCE_REVIEW, PayStage.HR_REVIEW, PayStage.MANAGEMENT_APPROVAL]
@@ -250,6 +251,62 @@ class PayChangeDecision(models.Model):
 
     def __str__(self) -> str:
         return f"{self.request_id} {self.stage}"
+
+
+class CancellationStatus(models.TextChoices):
+    REQUESTED = "REQUESTED", "Requested, waits for the management approval"
+    APPROVED = "APPROVED", "Approved: the change is cancelled"
+    REJECTED = "REJECTED", "Rejected: the change stays approved"
+    LAPSED = "LAPSED", "Not decided before the change took effect"
+
+
+CANCELLATION_DECIDED = [CancellationStatus.APPROVED, CancellationStatus.REJECTED]
+
+
+class PayChangeCancellation(AuditColumns):
+    """P10-D11 (1012): the cancellation of an APPROVED change before its start date. Approving it moves the
+    change to CANCELLED in the database, and nothing else can. ``reason`` and ``decision_note`` are texts of
+    pay: they stay here."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    request = _fk("platform_core.PayChangeRequest")
+    reason = models.TextField()
+    status = models.CharField(
+        max_length=10, choices=CancellationStatus.choices, db_default=CancellationStatus.REQUESTED
+    )
+    requested_by = _user_fk(null=False)
+    decided_by = _user_fk()
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.TextField(blank=True, db_default="")
+
+    class Meta:
+        db_table = "hr_pay_change_cancellation"
+        constraints = [
+            UniqueConstraint(
+                fields=["request"],
+                condition=Q(status=CancellationStatus.REQUESTED),
+                name="uq_hr_pay_change_cancellation_one_open",
+            ),
+            CheckConstraint(
+                condition=Q(min_length("reason", 1)), name="ck_hr_pay_change_cancellation_reason"
+            ),
+            status_check("hr_pay_change_cancellation", "status", CancellationStatus.values),
+            set_exactly_in(
+                "hr_pay_change_cancellation", "decided_pair", CANCELLATION_DECIDED, "decided_by", "decided_at"
+            ),
+            not_by("hr_pay_change_cancellation", "decided_by", "requested_by"),
+            not_by("hr_pay_change_cancellation", "decided_by", "created_by"),
+            text_required_in(
+                "hr_pay_change_cancellation", "decision_note", CANCELLATION_DECIDED, "decision_note"
+            ),
+            _row_version("hr_pay_change_cancellation"),
+        ]
+        indexes = [
+            models.Index(fields=["request", "status"], name="ix_hrpcan_request"),
+            models.Index(fields=["requested_by"], name="ix_hrpcan_requested_by"),
+            models.Index(fields=["decided_by"], name="ix_hrpcan_decided_by"),
+            *_audit_indexes("hrpcan"),
+        ]
 
 
 class PayRecord(CreatedColumns):

@@ -141,11 +141,11 @@ REVOKE UPDATE, DELETE ON warehouse_stock_ledger, warehouse_receipt, integration_
 REVOKE UPDATE, DELETE ON warehouse_input_signal FROM :"app";
 REVOKE DELETE ON warehouse_input_need FROM :"app";
 
--- PHASE_10 / 10.7 (migrations 1001-1003). Defence in depth on top of the 1002 triggers.
+-- PHASE_10 / 10.7 (migrations 1001-1003; 1012: the cancellation of a pay change). Defence in depth on top of the 1002 triggers.
 -- no hard delete of any rate, price, estimate, offer, skill level, certificate, training, pay request or metric
 REVOKE DELETE ON costing_rate_card, costing_rate_revision, costing_material_price_revision, costing_estimate,
     costing_quote, costing_quote_revision, hr_skill_assessment, hr_certificate, hr_training_record,
-    hr_pay_change_request, analytics_metric_revision FROM :"app";
+    hr_pay_change_request, hr_pay_change_cancellation, analytics_metric_revision FROM :"app";
 -- append-only: estimate lines, pay decisions, pay records, who read whose pay, labour rate runs, metric names
 -- and values
 REVOKE UPDATE, DELETE ON costing_estimate_line, hr_pay_change_decision, hr_pay_record, hr_pay_access_log,
@@ -162,7 +162,7 @@ GRANT SELECT ON ALL TABLES IN SCHEMA public TO :"ro";
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public FROM :"ro";
 -- PHASE_10 / 10.7: pay (also encrypted), who read whose pay, and the figures from which a hidden labour rate, and
 -- with it one person's pay, can be computed. Who may read them does so in the application, which logs it.
-REVOKE SELECT ON hr_pay_record, hr_pay_change_request, hr_pay_change_decision, hr_pay_access_log,
+REVOKE SELECT ON hr_pay_record, hr_pay_change_request, hr_pay_change_decision, hr_pay_change_cancellation, hr_pay_access_log,
     hr_labour_rate_run, hr_labour_rate_run_input, hr_pay_record_period_v, costing_rate_revision, costing_estimate,
     costing_estimate_line, costing_quote_revision FROM :"ro";
 -- stored answers of requests repeat such figures for up to 24 hours (REV-1338); no report needs them

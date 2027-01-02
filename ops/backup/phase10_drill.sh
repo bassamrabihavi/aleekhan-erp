@@ -74,14 +74,15 @@ fingerprint() {  # rows and content of every table, state of every trigger
   done
   admin -d "$1" -c "SELECT 'triggers', count(*), md5(string_agg(tgrelid::regclass || tgname || tgenabled::text, ',' ORDER BY tgrelid::regclass::text, tgname)) FROM pg_trigger WHERE NOT tgisinternal"
 }
-kept() {  # what a refused way back must not change. The label of 1011 goes with its column: 1011 is undone before 1005 refuses
-  fingerprint "$1" | grep -E '^(costing|hr|analytics|platform_audit)_' | grep -vE '^costing_estimate(_line)?[|]'
+kept() {  # what a refused way back must not change. The label of 1011 goes with its column: 1011 is undone before 1005 refuses;
+  # so is 1012, with its table, which has to be empty
+  fingerprint "$1" | grep -E '^(costing|hr|analytics|platform_audit)_' | grep -vE '^(costing_estimate(_line)?[|]|hr_pay_change_cancellation[|]0[|])'
   for t in costing_estimate costing_estimate_line; do
     admin -d "$1" -c "SELECT '$t', count(*), md5(string_agg((to_jsonb(x) - 'estimated_time')::text, E'\n' ORDER BY x.id)) FROM $t x" || return 1
   done
 }
 CLOSED="costing_estimate costing_estimate_line costing_quote_revision costing_rate_revision hr_labour_rate_run
-  hr_labour_rate_run_input hr_pay_access_log hr_pay_change_decision hr_pay_change_request hr_pay_record
+  hr_labour_rate_run_input hr_pay_access_log hr_pay_change_cancellation hr_pay_change_decision hr_pay_change_request hr_pay_record
   hr_pay_record_period_v platform_idempotency_record"
 no_pay_for() {  # database role: refused by privilege on pay, labour rate runs, hidden figures and stored answers
   local t n=0

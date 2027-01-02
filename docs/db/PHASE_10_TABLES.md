@@ -22,6 +22,7 @@ answered: the owner and HR see pay; production manager, HR manager and owner dec
 | `1009_phase10_inactive_member_pay` | no pay change of an inactive person (P10-D12): function `phase10_pay_member_active` with three triggers (new request, DRAFT -> PERFORMANCE_REVIEW, decision APPROVE); the member row is locked. No existing row is changed or refused | triggers and function go; no data is lost |
 | `1010_phase10_pay_deputies` | matrix v10.3: two permissions `hr.payroll_*.deputise`, two roles `pay_deputy_*`, nobody assigned (P10-D18); functions `phase10_holders_of`, `phase10_role_is_pay_deputy`; trigger on `hr_pay_change_decision` (nobody about himself; a deputy only about a holder of the stage); trigger `trg_approval_request_pay_deputy` on `platform_approval_request` (no DEC-055 for these roles) | **refused** (`PHASE10_DEPUTY_ROLLBACK_REFUSED`) while an assignment to one of the two roles exists, also an ended one |
 | `1011_phase10_estimated_time` | nullable `estimated_time` on `costing_estimate` and `costing_estimate_line` (DEC-011 item 7), written by two triggers from the basis of the standard; rows of before keep NULL | columns, CHECK and triggers go **with the labels**: after going up again these estimates say "not recorded"; estimates stay |
+| `1012_phase10_pay_cancellation` | table `hr_pay_change_cancellation`; end state CANCELLED of `hr_pay_change_request`: its CHECK, its two state triggers of 1002 with the new edge, and triggers for the way into CANCELLED and for an undecided cancellation (P10-D11). No row is changed, no permission added | **refused** (`PHASE10_CANCELLATION_ROLLBACK_REFUSED`) while a cancellation exists: as APPROVED the change would take effect. Otherwise table, state and triggers go, those of 1002 are back |
 
 **Going back below 1007 belongs together with going back to the code before 10.3h.** With 1007 undone and the newer code running, the owner has no review right and Finance
 is refused, so nobody can review an estimate with a hidden rate; nothing is lost, it waits.
@@ -48,6 +49,7 @@ S2 operational, S3 confidential, S4 pay. "Append-only" = UPDATE and DELETE are r
 | `hr_certificate`, `hr_training_record` | dates, optional document, revocation | S3 |
 | `hr_pay_change_request` | proposed value (ciphertext), start date, stage | **S4** |
 | `hr_pay_change_decision` | append-only; one per stage and one per person | **S4** |
+| `hr_pay_change_cancellation` | who asked to cancel an approved change, why, who decided, note; REQUESTED, APPROVED, REJECTED or LAPSED, at most one open per change | **S4** |
 | `hr_pay_record` | append-only; the approved ciphertext and start date | **S4** |
 | `hr_pay_access_log` | append-only; reader, member, purpose, time, request | S4 |
 | `hr_labour_rate_run`, `hr_labour_rate_run_input` | append-only; SKILL class, pay date, member count, minutes, hash, rule version, small-group flag, `reveals_pay`; the pay record and minutes of each member. No value, no rate | **S4** |
@@ -107,6 +109,10 @@ than the author, one ISSUED per quote. Afterwards only the closing status change
   data of the encryption. The insert sets the request EFFECTIVE and is refused before the start date.
 - A record is append-only and has **no `effective_to`**: closing it would be an update. A new record must start after
   the member's newest one, so periods cannot overlap. `hr_pay_record_period_v` derives the end and shows no value.
+- **Cancelling** (1012): asking and deciding need the change APPROVED and its start date later than today in Tehran, by the clock of the database after the row
+  of the change is locked. A pay record locks the same row and is written on the start date or later, so a change is never both CANCELLED and in effect. An APPROVED
+  cancellation moves the change to CANCELLED, and nothing else does. Not decided by who asked for it, who asked for or wrote the change, or the person
+  concerned; a deputy only about a holder of the management stage. Undecided when the change takes effect: LAPSED. Reason and note are texts of pay (S4).
 
 **Labour rate runs (DEC-021 (c), INV-10-16).** A LABOUR revision must name a run of the class of its card; MACHINE and
 OVERHEAD revisions must not. A run is of a SKILL class and not of a future date. Each input is the pay record of that

@@ -73,7 +73,7 @@ def _routes() -> dict[str, Any]:
 def test_the_routes_are_those_of_the_contract_and_ask_for_its_permission() -> None:
     routes = _routes()
     assert set(routes) == {path for _m, path, _op in OPS.values()} == oc.phase10_paths()
-    assert WAITING == {"getPerformanceSummary"} and len(OPS) == 48
+    assert WAITING == {"getPerformanceSummary"} and len(OPS) == 50
     for path, view in routes.items():
         assert issubclass(view, Phase10View), path
         asked = {m: (op_id, op) for op_id, (m, p, op) in OPS.items() if p == path}
@@ -193,7 +193,8 @@ def test_every_costing_operation(http: None, monkeypatch: pytest.MonkeyPatch) ->
 
 
 @db
-def test_every_hr_operation(http: None, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_every_hr_operation(http: None, monkeypatch: pytest.MonkeyPatch, settings: Any) -> None:
+    settings.ALEEKHAN_THROTTLE_RATES = dict.fromkeys(settings.ALEEKHAN_THROTTLE_RATES, "9999/s")
     monkeypatch.setattr(policy, "SKILL_LEVELS", frozenset(range(1, 6)))  # TEST-ONLY, P10-D6 is open
     seen: set[str] = set()
     hr = ("hr.skill.read", "hr.skill.manage", "hr.skill.approve", "hr.labour_rate.run")
@@ -249,7 +250,16 @@ def test_every_hr_operation(http: None, monkeypatch: pytest.MonkeyPatch) -> None
     for person in stages:
         req = person.do("decidePayChangeRequest", YES, target=req["id"], version=req["row_version"])
     assert req["stage"] == "EFFECTIVE"
-    assert {r["id"] for r in one.ask("listPayChangeRequests")["items"]} == {req["id"], extra["id"]}
+    later = one.do("createPayChangeRequest", {**draft, "effective_from": "2090-01-01"})
+    later = one.do("submitPayChangeRequest", target=later["id"], version=later["row_version"])
+    for person in stages:
+        later = person.do("decidePayChangeRequest", YES, target=later["id"], version=later["row_version"])
+    why = {"reason": TEXT}
+    later = one.do("requestPayChangeCancellation", why, target=later["id"], version=later["row_version"])
+    gone = stages[2].do("decidePayChangeCancellation", YES, target=later["id"], version=later["row_version"])
+    assert gone["stage"] == "CANCELLED"
+    made = {req["id"], extra["id"], later["id"]}
+    assert {r["id"] for r in one.ask("listPayChangeRequests")["items"]} == made
     shown = reader.ask("getPayChangeRequest", {"purpose": TEXT}, target=req["id"])
     assert (shown["proposed_salary_value"], len(shown["decisions"])) == ("321.5", 3)
     records = reader.ask("getMemberPay", {"purpose": TEXT}, target=member.pk)["records"]

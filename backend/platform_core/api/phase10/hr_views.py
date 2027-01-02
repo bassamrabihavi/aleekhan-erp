@@ -173,6 +173,20 @@ class WithdrawPayChangeRequestView(PayView):
         return write(self, "withdrawPayChangeRequest", pay_request_id)
 
 
+class CancelPayChangeRequestView(PayView):
+    required_action = pay.CREATE
+
+    def post(self, request: Request, pay_request_id: uuid.UUID) -> Response:
+        return write(self, "requestPayChangeCancellation", pay_request_id)
+
+
+class DecidePayChangeCancellationView(PayView):
+    required_action = pay.DECIDE
+
+    def post(self, request: Request, pay_request_id: uuid.UUID) -> Response:
+        return write(self, "decidePayChangeCancellation", pay_request_id)
+
+
 class DecidePayChangeRequestView(PayView):
     required_action = pay.DECIDE
 

@@ -84,9 +84,10 @@ def _revoked(what: str, role: str) -> set[str]:
 
 
 def test_the_privileges_name_every_table_of_the_phase() -> None:
-    tables = set(GUARDS.PHASE10_TABLES)
+    later = {"hr_pay_change_cancellation"}  # 1012
+    tables = set(GUARDS.PHASE10_TABLES) | later
     assert _revoked("UPDATE, DELETE", "app") & tables == set(GUARDS.APPEND_ONLY)
-    assert _revoked("DELETE", "app") & tables == set(GUARDS.MUTABLE)
+    assert _revoked("DELETE", "app") & tables == set(GUARDS.MUTABLE) | later
     pay = {t for t in tables if t.startswith(("hr_pay", "hr_labour_rate"))}
     hidden_rate = {
         "costing_rate_revision",

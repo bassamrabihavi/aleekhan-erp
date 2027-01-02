@@ -727,6 +727,8 @@ def test_the_other_pay_writes_store_nothing_without_the_permission(committed: No
     bodies = {
         "submitPayChangeRequest": {}, "withdrawPayChangeRequest": {},
         "decidePayChangeRequest": {"decision": "APPROVE", "note": "x"},
+        "requestPayChangeCancellation": {"reason": "x"},
+        "decidePayChangeCancellation": {"decision": "APPROVE", "note": "x"},
     }  # fmt: skip
     for operation, body in bodies.items():
         with pytest.raises(AccessDenied):

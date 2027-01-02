@@ -250,11 +250,21 @@ made before the answer.
 
 ## P10-D11 (P1) — cancelling an approved pay change before it starts
 Asked 2026-12-30 14:42 UTC. **ANSWERED by the employer 2026-12-30 16:14 UTC: (a), until the start date, with a reason and the owner's approval.**
-State: not built. **Today: not possible.** An approved change with a later start date takes effect on that day; a mistake can only
+State: built in 10.3m (server). **Before: not possible.** An approved change with a later start date took effect on that day; a mistake could only
 be corrected by another change with a later start date.
 - (a) Allow it until the start date, with a reason and the approval of management. **Recommended (reviewer).**
 - (b) Keep it as it is.
 Consequence of (a): a new end state of the request and a place for the reason, so a migration of the pay tables.
+
+### Built in 10.3m — our own choices, the answer does not name them
+1. "Before the start date" = the last possible day is the day before, in Tehran time, for asking **and** for approving. If nobody decides in time, the change takes effect;
+   nobody is told that it is urgent.
+2. Any HR officer may ask, not only the one who made the request; nobody for himself.
+3. The owner may approve the cancellation of a change that he approved himself. Who asked for the change does not decide, neither for nor against it.
+4. About the owner himself: his deputy (P10-D18) or another owner. Without one it waits (`DEPUTY_MISSING`) and the change takes effect on its day.
+5. A refused cancellation leaves the change approved; HR may ask again. HR cannot take a cancellation back, the owner can only refuse it.
+6. It also works for an inactive person. This is the way to stop a change that was approved before he left (P10-D12).
+7. Only this one change ends. Another approved change of the same person, before or after it, stays.
 
 ## P10-D12 (P2) — pay change of an inactive person
 Asked 2026-12-28 15:03 UTC. **ANSWERED by the employer 2026-12-30 13:19 UTC: (b), refuse it.** State: built in 10.3k (server).
@@ -268,7 +278,7 @@ Asked 2026-12-28 15:03 UTC. **ANSWERED by the employer 2026-12-30 13:19 UTC: (b)
    waiting request and withdrawing a draft stay possible, so nothing hangs. A submitted request that nobody decides stays open.
 3. If the person is active again, the same request goes on where it was.
 4. **A change that was fully approved before stays approved and takes effect on its start date**, though the person is inactive then. The pay record is
-   written; it counts in a labour rate only if he is active again. There is no way to stop it (P10-D11 is not answered).
+   written; it counts in a labour rate only if he is active again. It can be stopped by cancelling it (P10-D11, 10.3m).
 
 ## P10-D16 (P1) — who reviews an estimate whose amounts are hidden from Finance
 Asked 2026-12-24 21:24 UTC. No answer in two hours, so option (a) was applied on 2026-12-24 23:25 UTC: **PROVISIONAL (DEC-068 default)**.

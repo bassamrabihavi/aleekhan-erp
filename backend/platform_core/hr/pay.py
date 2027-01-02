@@ -23,6 +23,8 @@ INV-10-07, -08). Pay is the full cost to the employer per Jalali year (P10-D9).
 * **Inactive persons** (P10-D12, the employer 2026-12-30): no request, no submission and no approval while the
   roster entry is not ACTIVE, also at a later stage. Rejecting and withdrawing stay possible. A change
   approved before keeps its approval and takes effect on its day. Database: 1009.
+* **Cancelling** an approved change before its start date (P10-D11): ``pay_cancel``. While its cancellation
+  waits, the change waits at the management stage again: same right, same deputy, same reads.
 * No outbox event and no service account: only the sweep runs as the system, and it decides nothing.
 """
 
@@ -32,10 +34,10 @@ import datetime as dt
 import re
 import uuid
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from enum import StrEnum
-from typing import Any, Final
+from typing import Any, Final, NoReturn
 
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Max, Q, QuerySet
@@ -81,7 +83,9 @@ from platform_core.workforce.models import MemberStatus, WorkforceMember
 from . import machines, vault, views
 from .models import (
     DECISION_STAGES,
+    CancellationStatus,
     PayAccessLog,
+    PayChangeCancellation,
     PayChangeDecision,
     PayChangeRequest,
     PayDecision,
@@ -159,19 +163,32 @@ def refusal_audited(
 
 
 @contextmanager
-def _db_guard() -> Iterator[None]:
+def _db_guard(too_late: str | None = None) -> Iterator[None]:
     """The checks above come first, so a refusal of the database is an error of this module. Only the name of
-    the rule is kept: PostgreSQL adds the whole row to a constraint error."""
+    the rule is kept: PostgreSQL adds the whole row to a constraint error. ``too_late`` = the rule that
+    midnight can break between the check and the write; it is an ordinary refusal."""
     try:
         with transaction.atomic():
             yield
     except IntegrityError as exc:
         rule = re.search(r"\b(?:ck|uq|fk)_\w+", str(exc))
+        if rule and rule[0] == too_late:
+            refuse_too_late()
         raise EngineContractError(f"pay write refused by {rule[0] if rule else 'the database'}") from None
 
 
+def refuse_too_late() -> NoReturn:
+    refuse(H10.PAY_CANCEL_TOO_LATE, field="effective_from", detail="the start date of this change has come")
+
+
 def _audit(
-    uow: UnitOfWork, verb: str, req: PayChangeRequest, before: str | None = None, *, deputy: bool = False
+    uow: UnitOfWork,
+    verb: str,
+    req: PayChangeRequest,
+    before: str | None = None,
+    *,
+    deputy: bool = False,
+    **more: Any,
 ) -> None:
     uow.audit(
         action=f"{REQUEST}.{verb}",
@@ -183,6 +200,7 @@ def _audit(
             "stage": req.stage,
             "member_id": str(req.member_id),
             **({"as_deputy": True} if deputy else {}),
+            **more,
         },
     )
 
@@ -309,10 +327,20 @@ def _stages(caller: Caller) -> list[PayStage]:
 
 def _waiting(caller: Caller) -> Q:
     """What waits at a stage of the caller. One about himself does not exist for him (REV-1243)."""
-    mine = Q(stage__in=_stages(caller))
+    mine = Q(pk__in=[])
+    for stage in _stages(caller):
+        mine |= _at(stage)
     for stage in _deputy_stages(caller):
-        mine |= Q(stage=stage, member__user_id__in=_holders(STAGE_PERMISSION[stage]))
+        mine |= _at(stage) & Q(member__user_id__in=_holders(STAGE_PERMISSION[stage]))
     return mine & ~Q(member__user_id=caller.user_id)
+
+
+def _at(stage: PayStage) -> Q:
+    """What waits at a stage. An approved change whose cancellation is open waits at the last one."""
+    if stage != PayStage.MANAGEMENT_APPROVAL:
+        return Q(stage=stage)
+    asked = PayChangeCancellation.objects.filter(status=CancellationStatus.REQUESTED).values("request")
+    return Q(stage=stage) | Q(stage=PayStage.APPROVED, effective_from__gt=today(), pk__in=asked)
 
 
 def _deputy_stages(caller: Caller) -> list[PayStage]:
@@ -325,9 +353,9 @@ def _holders(action: str) -> RawSQL:
 
 
 def _right(caller: Caller, req: PayChangeRequest) -> str:
-    """The permission with which the caller decides ``req`` at its stage: the one of the stage, or that of the
-    deputy of the person concerned. The refusal does not name it: it tells the stage."""
-    stage = PayStage(req.stage)
+    """The permission with which the caller decides ``req`` at its stage, or its cancellation: the one of the
+    stage, or that of the deputy of the person concerned. The refusal does not name it: it tells the stage."""
+    stage = PayStage(req.stage) if req.stage in DECISION_STAGES else PayStage.MANAGEMENT_APPROVAL
     if _may(caller, STAGE_PERMISSION[stage]):
         return STAGE_PERMISSION[stage]
     if stage in _deputy_stages(caller):
@@ -348,10 +376,22 @@ class WaitingFor(StrEnum):
     DEPUTY_MISSING = "DEPUTY_MISSING"  # about the holder himself, and no deputy is named who may decide
 
 
-def _waiting_for(rows: Sequence[PayChangeRequest]) -> dict[uuid.UUID, WaitingFor]:
-    """Of the rows at a decision stage (with ``member``), with the same number of queries for any page."""
-    open_ = [r for r in rows if r.stage in DECISION_STAGES]
-    stages = {PayStage(r.stage) for r in open_}
+def open_cancellations(rows: Sequence[PayChangeRequest]) -> dict[uuid.UUID, PayChangeCancellation]:
+    """Of the rows whose cancellation can still be decided."""
+    on = today()
+    ids = [r.pk for r in rows if r.stage == PayStage.APPROVED and r.effective_from > on]
+    found = PayChangeCancellation.objects.filter(request__in=ids, status=CancellationStatus.REQUESTED)
+    return {c.request_id: c for c in found}
+
+
+def _waiting_for(
+    rows: Sequence[PayChangeRequest], cancel: Mapping[uuid.UUID, PayChangeCancellation]
+) -> dict[uuid.UUID, WaitingFor]:
+    """Of the rows (with ``member``) at a decision stage or with an open cancellation, with the same number of
+    queries for any page."""
+    open_ = [r for r in rows if r.stage in DECISION_STAGES or r.pk in cancel]
+    at = {r.pk: PayStage.MANAGEMENT_APPROVAL if r.pk in cancel else PayStage(r.stage) for r in open_}
+    stages = set(at.values())
     actions = {p[s] for p in (STAGE_PERMISSION, DEPUTY_PERMISSION) for s in stages if s in p}
     held: dict[str, set[uuid.UUID]] = {}
     with connection.cursor() as cur:
@@ -368,8 +408,12 @@ def _waiting_for(rows: Sequence[PayChangeRequest]) -> dict[uuid.UUID, WaitingFor
         decided[pk].add(by)
     out = {}
     for r in open_:
-        stage, subject = PayStage(r.stage), r.member.user_id
-        able = working - {subject, r.requested_by_id, r.created_by_id} - decided[r.pk]
+        stage, subject = at[r.pk], r.member.user_id
+        able = working - {subject, r.requested_by_id, r.created_by_id}
+        if (c := cancel.get(r.pk)) is not None:  # who decided the change may decide its cancellation
+            able -= {c.requested_by_id, c.created_by_id}
+        else:
+            able -= decided[r.pk]
         holders = held[STAGE_PERMISSION[stage]]
         deputies = held.get(DEPUTY_PERMISSION.get(stage, ""), set())
         own = subject in holders
@@ -397,13 +441,24 @@ def _knows(caller: Caller, pay_request_id: uuid.UUID) -> bool:
     return PayChangeRequest.objects.filter(shown, pk=pay_request_id).exists()
 
 
-def check_decider(caller: Caller, pay_request_id: uuid.UUID) -> None:
+def check_decider(caller: Caller, pay_request_id: uuid.UUID, *, cancellation: bool = False) -> None:
     """Before a decision or its replay: a request the caller does not know is an unknown one (REV-1123). The
     own decision is known as long as the caller holds the permission of its stage; without it the stored
-    answer is not given again (REV-1122)."""
+    answer is not given again (REV-1122). ``cancellation`` = the decision on the cancellation."""
     authorize(caller, DECIDE)
-    own = PayChangeDecision.objects.filter(request_id=pay_request_id, decided_by_id=caller.user_id).first()
-    held = own is not None and own.stage in {*_stages(caller), *_deputy_stages(caller)}
+    own: PayStage | str | None
+    if cancellation:
+        decided = PayChangeCancellation.objects.filter(
+            request_id=pay_request_id, decided_by_id=caller.user_id
+        ).exists()
+        own = PayStage.MANAGEMENT_APPROVAL if decided else None
+    else:
+        own = (
+            PayChangeDecision.objects.filter(request_id=pay_request_id, decided_by_id=caller.user_id)
+            .values_list("stage", flat=True)
+            .first()
+        )
+    held = own is not None and own in {*_stages(caller), *_deputy_stages(caller)}
     if not held and not _knows(caller, pay_request_id):
         raise NotFound()
     if own is not None and not held:
@@ -473,6 +528,9 @@ def _apply_due(uow: UnitOfWork, member_id: uuid.UUID, on: dt.date) -> int:
     done = 0
     rows = PayChangeRequest.objects.select_for_update().filter(_due(on), member_id=member_id)
     for req in rows.order_by("effective_from"):
+        undecided = PayChangeCancellation.objects.filter(
+            request=req, status=CancellationStatus.REQUESTED
+        ).exists()  # the database ends it with the change
         last = PayChangeDecision.objects.get(request=req, stage=PayStage.MANAGEMENT_APPROVAL)
         with _db_guard():
             rec = PayRecord.objects.create(
@@ -490,7 +548,8 @@ def _apply_due(uow: UnitOfWork, member_id: uuid.UUID, on: dt.date) -> int:
             resource_id=str(rec.pk),
             after={"member_id": str(member_id), "source_request_id": str(req.pk)},
         )
-        _audit(uow, "take_effect", req, before=PayStage.APPROVED)
+        more: dict[str, Any] = {"cancellation": CancellationStatus.LAPSED.value} if undecided else {}
+        _audit(uow, "take_effect", req, before=PayStage.APPROVED, **more)
         done += 1
     return done
 
@@ -559,8 +618,9 @@ def list_pay_requests(
         authorize(caller, READ)
     rows = PayChangeRequest.objects.filter(_listed(caller)).select_related("member")
     page = _page(rows, after, limit)
-    waits = _waiting_for(page)
-    return page.map(lambda r: views.pay_request_item(r, waits.get(r.pk)))
+    cancel = open_cancellations(page)
+    waits = _waiting_for(page, cancel)
+    return page.map(lambda r: views.pay_request_item(r, waits.get(r.pk), r.pk in cancel))
 
 
 def _may(caller: Caller, action: str) -> bool:
@@ -650,5 +710,8 @@ def get_pay_request(
                 request_id=req.pk,
             )
             decisions = list(PayChangeDecision.objects.filter(request=req).order_by("decided_at"))
-            answer = views.pay_request(req, value, decisions, log_id, _waiting_for([req]).get(req.pk))
+            asked = list(PayChangeCancellation.objects.filter(request=req).order_by("created_at"))
+            cancel = open_cancellations([req])
+            waiting = _waiting_for([req], cancel).get(req.pk)
+            answer = views.pay_request(req, value, decisions, asked, log_id, waiting, req.pk in cancel)
     return answer

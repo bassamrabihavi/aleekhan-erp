@@ -1,5 +1,5 @@
-"""State machines of the HR engine = the ``LIFECYCLES`` edges of migration 1002 (asserted by the pure
-tests)."""
+"""State machines of the HR engine = the ``LIFECYCLES`` edges of migration 1002 and the one of 1012
+(asserted by the pure tests)."""
 
 from __future__ import annotations
 
@@ -34,6 +34,7 @@ EDGES: Final[dict[str, tuple[str, ...]]] = {
         "PERFORMANCE_REVIEW>REJECTED",
         "HR_REVIEW>REJECTED",
         "MANAGEMENT_APPROVAL>REJECTED",
+        "APPROVED>CANCELLED",  # 1012, P10-D11
     ),
 }
 ASSESSMENT: Final[StateMachine] = _machine("hr_skill_assessment", EDGES["hr_skill_assessment"])

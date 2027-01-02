@@ -1,0 +1,61 @@
+........................................................................ [ 31%]
+...............FE..F.................................................... [ 62%]
+........................................................................ [ 94%]
+............                                                             [100%]
+==================================== ERRORS ====================================
+__ ERROR at teardown of test_lineage_is_complete_closed_and_never_a_pay_table __
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   psycopg.errors.CheckViolation: ck_analytics_metric_snapshot_lineage_complete: the declared lineage rows are written with the snapshot (INV-10-14)
+E   CONTEXT:  PL/pgSQL function public.phase10_metric_lineage_complete() line 4 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/pytest_django/fixtures.py:305: in _django_db_helper
+    test_case._post_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1486: in _fixture_teardown
+    connections[db_name].check_constraints()
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/postgresql/base.py:482: in check_constraints
+    cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   django.db.utils.IntegrityError: ck_analytics_metric_snapshot_lineage_complete: the declared lineage rows are written with the snapshot (INV-10-14)
+E   CONTEXT:  PL/pgSQL function public.phase10_metric_lineage_complete() line 4 at RAISE
+=================================== FAILURES ===================================
+____________ test_lineage_is_complete_closed_and_never_a_pay_table _____________
+platform_core/tests/test_phase10_schema.py:1146: in test_lineage_is_complete_closed_and_never_a_pay_table
+    assert len(pay_tables) == 7
+E   AssertionError: assert 8 == 7
+E    +  where 8 = len(['hr_pay_change_request', 'hr_pay_change_decision', 'hr_pay_record', 'hr_pay_access_log', 'hr_pay_change_cancellation', 'hr_pay_record_period_v', ...])
+__________ test_rev1021_every_time_stamp_is_the_clock_of_the_database __________
+platform_core/tests/test_phase10_schema.py:1274: in test_rev1021_every_time_stamp_is_the_clock_of_the_database
+    assert {a for a in at if a not in stamped} == at_insert
+E   AssertionError: assert {('analytics_...ted_at'), ...} == {('analytics_...ted_at'), ...}
+E     
+E     Extra items in the left set:
+E     ('hr_pay_change_cancellation', 'decided_at')
+E     ('hr_pay_change_cancellation', 'updated_at')
+E     Use -v to get more diff
+=========================== short test summary info ============================
+ERROR platform_core/tests/test_phase10_schema.py::test_lineage_is_complete_closed_and_never_a_pay_table
+FAILED platform_core/tests/test_phase10_schema.py::test_lineage_is_complete_closed_and_never_a_pay_table
+FAILED platform_core/tests/test_phase10_schema.py::test_rev1021_every_time_stamp_is_the_clock_of_the_database
+2 failed, 225 passed, 1 error in 201.14s (0:03:21)
+exit 1

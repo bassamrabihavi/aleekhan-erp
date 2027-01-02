@@ -29,7 +29,8 @@ OPS: dict[str, tuple[str, str, dict[str, Any]]] = {
     if op["operationId"] not in WAITING
 }
 PAY = {"createPayChangeRequest", "submitPayChangeRequest", "withdrawPayChangeRequest",
-       "decidePayChangeRequest", "getMemberPay", "getPayChangeRequest", "listPayChangeRequests"}  # fmt: skip
+       "decidePayChangeRequest", "getMemberPay", "getPayChangeRequest", "listPayChangeRequests",
+       "requestPayChangeCancellation", "decidePayChangeCancellation"}  # fmt: skip
 
 
 def declared(op: dict[str, Any], status: int) -> dict[str, Any] | None:

@@ -25,6 +25,7 @@ from .models import (
     Certificate,
     CertificateStatus,
     LabourRateRun,
+    PayChangeCancellation,
     PayChangeDecision,
     PayChangeRequest,
     PayRecord,
@@ -108,10 +109,16 @@ def pay_request_summary(r: PayChangeRequest) -> dict[str, Any]:
     }
 
 
-def pay_request_item(r: PayChangeRequest, waiting_for: str | None) -> dict[str, Any]:
-    """For the two reads, whose answers are not stored: with the roster label of the person (REV-1262) and who
-    can decide it now (P10-D18); ``None`` = it is at no decision stage."""
-    return {**pay_request_summary(r), "member_name": r.member.display_label, "waiting_for": waiting_for}
+def pay_request_item(r: PayChangeRequest, waiting_for: str | None, cancelling: bool) -> dict[str, Any]:
+    """For the two reads, whose answers are not stored: with the roster label of the person (REV-1262),
+    whether its cancellation waits for a decision (P10-D11), and who can decide the request or that now
+    (P10-D18); ``None`` = there is nothing to decide."""
+    return {
+        **pay_request_summary(r),
+        "member_name": r.member.display_label,
+        "waiting_for": waiting_for,
+        "cancellation_open": cancelling,
+    }
 
 
 @sensitive_variables("value")
@@ -119,11 +126,13 @@ def pay_request(
     r: PayChangeRequest,
     value: Decimal,
     decisions: Sequence[PayChangeDecision],
+    cancellations: Sequence[PayChangeCancellation],
     access_log_id: uuid.UUID,
     waiting_for: str | None,
+    cancelling: bool,
 ) -> dict[str, Any]:
     return {
-        **pay_request_item(r, waiting_for),
+        **pay_request_item(r, waiting_for, cancelling),
         "proposed_salary_value": dec(value),
         "reason": r.reason,
         "requested_by": str(r.requested_by_id),
@@ -136,6 +145,18 @@ def pay_request(
                 "note": d.note,
             }
             for d in decisions
+        ],
+        "cancellations": [
+            {
+                "status": c.status,
+                "reason": c.reason,
+                "requested_by": str(c.requested_by_id),
+                "requested_at": _iso(c.created_at),
+                "decided_by": _id(c.decided_by_id),
+                "decided_at": _iso(c.decided_at),
+                "note": c.decision_note,
+            }
+            for c in cancellations
         ],
         "access_log_id": str(access_log_id),
     }

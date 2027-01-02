@@ -49,7 +49,7 @@ note or margin basis. A consumer that needs a figure reads it through the API wi
 | `analytics.metric_revision.retired` | it is retired, or the publication of a later one ends it, same transaction | same |
 | `analytics.metric_snapshot.stored` | a snapshot is stored with its lineage; the same inputs store nothing | `metric_revision_id` |
 
-**No event about pay.** A pay change request, its decisions, the pay record and every read of pay write audit rows
+**No event about pay.** A pay change request, its decisions, its cancellation (10.3m), the pay record and every read of pay write audit rows
 (`hr.pay_change_request.*`, `hr.pay_record.create`, `hr.pay.read`) and, for reads, `hr_pay_access_log`; nothing goes to
 the outbox (discovery 6.6). The event of a labour rate run says neither the member
 count nor whether its rate is hidden, and its audit row (`hr.labour_rate_run.create`) does not either.
@@ -78,7 +78,7 @@ to write. Events of PHASE_10 have no consumer either; the dispatcher acknowledge
 
 | Change elsewhere | Events | Why no consumer |
 |---|---|---|
-| A person leaves or comes back | `workforce.member.changed` | A labour rate run counts who is ACTIVE when it is made; earlier runs stay as they were. Certificates expire by date for everybody. A pay change of a person who left is not created, submitted or approved: read under the lock at each step (P10-D12, 10.3k). One approved before still takes effect; nothing is announced |
+| A person leaves or comes back | `workforce.member.changed` | A labour rate run counts who is ACTIVE when it is made; earlier runs stay as they were. Certificates expire by date for everybody. A pay change of a person who left is not created, submitted or approved: read under the lock at each step (P10-D12, 10.3k). One approved before still takes effect unless it is cancelled before its start date (P10-D11, 10.3m); nothing is announced |
 | Skill approved, rejected, revoked | `workforce.skill.*` | Read by the run and by every use case on a skill level |
 | Shift assignment, calendar | `workforce.shift_assignment.*`, `resource.calendar_revision.*` | The run reads assignment and approved calendar of the whole year; a missing or replaced calendar refuses it with the first missing day. An approved rate stays in force until a new one is approved |
 | Planned absence | `workforce.absence.*` | Not part of the attendance minutes (P10-D9, own choice 5) |

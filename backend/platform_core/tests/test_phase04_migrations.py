@@ -30,7 +30,7 @@ BEFORE = (APP, "0038_dec073_dxf_run_retry")
 # 06.4: 0056 DEC-095 (c) + 0057 REV-0641; 06.6: 0058 + 0059; 06.8: 0060 matrix v6.1 (DEC-015 (a)) + 0061
 # matrix v6.2 (DEC-017 (b)); DEC-011 signed sheet: 0062 matrix v6.3 + 0063 time method columns; PHASE_10
 # (temporary numbers) 1001-1011 on top of 0063
-HEAD = (APP, "1011_phase10_estimated_time")
+HEAD = (APP, "1012_phase10_pay_cancellation")
 P04_SEED = (APP, "0041_phase04_seed_catalogue")
 GUARDS = import_module("platform_core.migrations.0040_phase04_db_guards")
 SEED = import_module("platform_core.migrations.0041_phase04_seed_catalogue")

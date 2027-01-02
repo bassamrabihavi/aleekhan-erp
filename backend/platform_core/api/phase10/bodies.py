@@ -109,6 +109,7 @@ PHASE10_BODIES: Final[dict[str, dict[str, F]]] = {
         "effective_from": DATE_REQ,
         "reason": TEXT,
     },
+    "PayChangeCancellationRequest": {"reason": TEXT},
     "PurposeRequest": {"purpose": TEXT},
     "MetricRevisionProposeRequest": {
         "metric_code": KEY,

@@ -1,0 +1,28 @@
+..F.......F..........................................F.................. [ 98%]
+.                                                                        [100%]
+=================================== FAILURES ===================================
+___________________________ test_every_hr_operation ____________________________
+platform_core/tests/test_api_phase10_contract.py:253: in test_every_hr_operation
+    later = one.do("submitPayChangeRequest", target=later["id"], version=later["row_version"])
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+platform_core/tests/phase10_api.py:213: in do
+    assert send(HTTP_IF_MATCH="W/x").status_code == 400
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError
+_________ test_each_operation_needs_its_own_permission_and_a_fresh_mfa _________
+platform_core/tests/test_api_phase10_access.py:109: in test_each_operation_needs_its_own_permission_and_a_fresh_mfa
+    assert denied.filter(actor_id=full.pk, after__code="MFA_REQUIRED").count() == len(asks_mfa) == 4
+E   AssertionError: assert 5 == 4
+E    +  where 5 = len({'decidePayChangeCancellation', 'decidePayChangeRequest', 'getMemberPay', 'getPayChangeRequest', 'listPayChangeRequests'})
+_ test_paths_do_not_collide_with_the_served_contract_and_one_waits_for_phase_07 _
+platform_core/tests/test_api_contract_planned_phase10.py:129: in test_paths_do_not_collide_with_the_served_contract_and_one_waits_for_phase_07
+    assert len(ids) == len(set(ids)) == 49
+E   AssertionError: assert 51 == 49
+E    +  where 51 = len({'completeTrainingRecord', 'createCertificate', 'createCostRateCard', 'createEstimate', 'createLabourRateRun', 'createPayChangeRequest', ...})
+E    +    where {'completeTrainingRecord', 'createCertificate', 'createCostRateCard', 'createEstimate', 'createLabourRateRun', 'createPayChangeRequest', ...} = set(['listCostRateCards', 'createCostRateCard', 'listCostRateRevisions', 'proposeCostRateRevision', 'decideCostRateRevision', 'listCostSkillGroups', ...])
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase10_contract.py::test_every_hr_operation
+FAILED platform_core/tests/test_api_phase10_access.py::test_each_operation_needs_its_own_permission_and_a_fresh_mfa
+FAILED platform_core/tests/test_api_contract_planned_phase10.py::test_paths_do_not_collide_with_the_served_contract_and_one_waits_for_phase_07
+3 failed, 70 passed in 174.30s (0:02:54)
+exit 1

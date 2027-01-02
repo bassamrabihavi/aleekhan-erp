@@ -18,7 +18,7 @@ p10_check() {  # name command...
 
 echo "== app role: PHASE_10 tables (10.7 grants)"
 P10_NO_DELETE="costing_rate_card costing_rate_revision costing_material_price_revision costing_estimate costing_quote
-  costing_quote_revision hr_skill_assessment hr_certificate hr_training_record hr_pay_change_request analytics_metric_revision"
+  costing_quote_revision hr_skill_assessment hr_certificate hr_training_record hr_pay_change_request hr_pay_change_cancellation analytics_metric_revision"
 P10_APPEND_ONLY="costing_estimate_line hr_pay_change_decision hr_pay_record hr_pay_access_log hr_labour_rate_run
   hr_labour_rate_run_input analytics_metric analytics_metric_snapshot analytics_metric_lineage"
 for t in $P10_NO_DELETE $P10_APPEND_ONLY; do expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"; done
@@ -109,8 +109,34 @@ expect_denied "app: DISABLE the second approval of deputies" "$APP" "ALTER TABLE
 expect_ok "app: ask who holds a stage" "$APP" "SELECT count(*) FROM phase10_holders_of('hr.payroll_performance.decide')"
 expect_denied "app: DISABLE the label of estimated times" "$APP" "ALTER TABLE costing_estimate DISABLE TRIGGER trg_costing_estimate_time"
 
+echo "== app role: an approved pay change is cancelled before its start date only, past the engine (P10-D11)"
+p10_check "app: a cancellation moves the change, and no other way does" p10_manage "$APP" shell -c "
+import datetime as dt
+from django.db import IntegrityError, transaction
+from platform_core.devtools import phase10_factories as f
+from platform_core.devtools.engine_fixtures import person
+from platform_core.hr.models import PayChangeCancellation as C, PayChangeRequest as R
+def refused(rule, fn):
+    try:
+        with transaction.atomic(): fn()
+    except IntegrityError as exc:
+        return rule in str(exc)
+late = f.approved_pay_request(None, dt.date(2090, 1, 1))
+past = f.approved_pay_request(None, f.D0)
+ask = lambda r: C.objects.create(request=r, reason='x', requested_by=person(), created_by=person())
+assert refused('_before_start', lambda: ask(past))
+assert refused('_cancelled_by_row', lambda: R.objects.filter(pk=late.pk).update(stage='CANCELLED'))
+row = C.objects.filter(pk=ask(late).pk)
+row.update(status='APPROVED', decided_by=person(), decision_note='x')
+late.refresh_from_db()
+assert late.stage == 'CANCELLED'
+assert refused('_approved_request', lambda: f.pay_record(late))
+"
+expect_denied "app: DISABLE the guard of cancellations" "$APP" "ALTER TABLE hr_pay_change_cancellation DISABLE TRIGGER trg_hr_pay_change_cancellation_guard"
+expect_denied "app: DISABLE the way into CANCELLED" "$APP" "ALTER TABLE hr_pay_change_request DISABLE TRIGGER trg_hr_pay_change_request_cancelled"
+
 echo "== readonly role: no pay (10.7)"
-for t in hr_pay_record hr_pay_change_request hr_pay_change_decision hr_pay_access_log hr_labour_rate_run \
+for t in hr_pay_record hr_pay_change_request hr_pay_change_decision hr_pay_change_cancellation hr_pay_access_log hr_labour_rate_run \
   hr_labour_rate_run_input hr_pay_record_period_v costing_rate_revision costing_estimate costing_estimate_line \
   costing_quote_revision platform_idempotency_record; do
   expect_denied "ro: SELECT $t" "$RO" "SELECT count(*) FROM $t"

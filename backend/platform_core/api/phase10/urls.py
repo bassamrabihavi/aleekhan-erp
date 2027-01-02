@@ -47,6 +47,11 @@ urlpatterns: list[URLPattern] = [
         f"{HR}/pay-change-requests/{U('pay_request_id')}/withdraw", H.WithdrawPayChangeRequestView.as_view()
     ),
     path(f"{HR}/pay-change-requests/{U('pay_request_id')}/decide", H.DecidePayChangeRequestView.as_view()),
+    path(f"{HR}/pay-change-requests/{U('pay_request_id')}/cancel", H.CancelPayChangeRequestView.as_view()),
+    path(
+        f"{HR}/pay-change-requests/{U('pay_request_id')}/cancellation/decide",
+        H.DecidePayChangeCancellationView.as_view(),
+    ),
     path(f"{AN}/metrics", M.MetricsView.as_view()),
     path(f"{AN}/metric-revisions/{U('metric_revision_id')}/decide", M.DecideMetricView.as_view()),
     path(f"{AN}/metric-revisions/{U('metric_revision_id')}/publish", M.PublishMetricView.as_view()),

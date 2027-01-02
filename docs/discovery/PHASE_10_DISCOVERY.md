@@ -119,6 +119,7 @@ no float. Sensitivity: S2 operational, S3 confidential, **S4 pay**.
 | `hr_training_record` | member FK, title, start / end, result, document FK NULL | end ≥ start | S3 |
 | `hr_pay_record` | member FK, salary_value (encrypted at rest), effective_from, source_request FK, created_by | each record starts after the member's newest one, the end is derived in a view; insert only by an APPROVED request; append-only | **S4** |
 | `hr_pay_change_request` / `_decision` | member FK, proposed_salary_value (encrypted), reason, effective_from, status, requested_by; decision: stage, decided_by / at, note | stages in order; every decider ≠ requester and ≠ each other | **S4** |
+| `hr_pay_change_cancellation` (10.3m) | request FK, reason, status, requested_by, decided_by / at, note | one open per request; only before the start date; decider ≠ requester of either, ≠ the person | **S4** |
 | `hr_pay_access_log` | actor, member FK, purpose, at, request_id | append-only; written in the same transaction as the read | S4 |
 | `hr_performance_target` / `_revision` | member or line, period, original SWU, adjusted SWU, reason, approved_by | original immutable; **not before PHASE_07** | S3 |
 | `analytics_metric` / `_revision` | code, name_fa, formula_key, formula_text, unit, required_sources, allowed_dimensions, owner_unit, status, proposed_by, decided_by / at | one PUBLISHED revision per metric; published revision immutable | S2 |
@@ -139,7 +140,7 @@ dated and calculated after the last valid day. Withdrawing an offer after its la
 of a future day is not used for a quote.
 ### 6.4 Pay change request
 `DRAFT → PERFORMANCE_REVIEW → HR_REVIEW → MANAGEMENT_APPROVAL → APPROVED → EFFECTIVE`; any stage `→ REJECTED`;
-`DRAFT → WITHDRAWN`. `submitPayChangeRequest` leaves DRAFT; `EFFECTIVE` is reached when the pay record is inserted on
+`DRAFT → WITHDRAWN`; `APPROVED → CANCELLED` before the start date, asked by HR and approved by the owner (10.3m, P10-D11). `submitPayChangeRequest` leaves DRAFT; `EFFECTIVE` is reached when the pay record is inserted on
 its effective date. Writes answer without the pay value, because idempotency records store response bodies. No service account can create or decide one (AI never changes pay). Persons: DEC-022.
 ### 6.5 Metric revision
 `PROPOSED → APPROVED → PUBLISHED → RETIRED`; `PROPOSED → REJECTED`. Publishing a new revision retires the previous
@@ -178,7 +179,7 @@ show its number.
 | Reason | Top-level code |
 |---|---|
 | `REQUIRED`, `INVALID`, `RATE_PERIOD_OVERLAP`, `PRICE_PERIOD_OVERLAP`, `RATE_CLASS_MISMATCH`, `CERTIFICATE_DATES_INVALID`, `PAY_START_NOT_AFTER_LATEST`, `METRIC_DIMENSION_NOT_ALLOWED`, `METRIC_SOURCE_NOT_ALLOWED`, `LABOUR_GROUP_EMPTY`, `LABOUR_PAY_MISSING`, `LABOUR_DATA_PENDING`, `LABOUR_ASSIGNMENT_MISSING`, `LABOUR_CALENDAR_NOT_APPROVED`, `LABOUR_SHORT_DAY`, `LABOUR_NO_MINUTES` | `VALIDATION_FAILED` |
-| `STATE_NOT_ALLOWED`, `CARD_ALREADY_EXISTS`, `PERIOD_ALREADY_USED`, `ESTIMATE_INCOMPLETE`, `ESTIMATE_NOT_REVIEWED`, `ESTIMATE_OUTDATED` (10.3d), `MASTER_NOT_ACTIVE` (10.3d), `QUOTE_EXPIRED`, `QUOTE_ISSUED_IMMUTABLE`, `PAY_REQUEST_STAGE_ORDER`, `PAY_MEMBER_INACTIVE` (10.3k, P10-D12), `METRIC_NOT_PUBLISHED`, `LABOUR_RUN_BUSY` (10.3e), `LABOUR_DATA_CHANGED` (10.3e), `LABOUR_RUN_TIME_LIMIT` (10.3e) | `STATE_TRANSITION_NOT_ALLOWED` |
+| `STATE_NOT_ALLOWED`, `CARD_ALREADY_EXISTS`, `PERIOD_ALREADY_USED`, `ESTIMATE_INCOMPLETE`, `ESTIMATE_NOT_REVIEWED`, `ESTIMATE_OUTDATED` (10.3d), `MASTER_NOT_ACTIVE` (10.3d), `QUOTE_EXPIRED`, `QUOTE_ISSUED_IMMUTABLE`, `PAY_REQUEST_STAGE_ORDER`, `PAY_MEMBER_INACTIVE` (10.3k, P10-D12), `PAY_CANCEL_TOO_LATE` and `PAY_CANCEL_PENDING` (10.3m, P10-D11), `METRIC_NOT_PUBLISHED`, `LABOUR_RUN_BUSY` (10.3e), `LABOUR_DATA_CHANGED` (10.3e), `LABOUR_RUN_TIME_LIMIT` (10.3e) | `STATE_TRANSITION_NOT_ALLOWED` |
 | `ESTIMATE_REVIEW_BY_OWNER`, `ESTIMATE_REVIEW_BY_FINANCE` (10.3h, P10-D16): the caller may review, but not this estimate; no reason is given | `ACCESS_DENIED` |
 | `COSTING_METHOD_NOT_APPROVED`, `SKILL_LEVEL_NOT_APPROVED`, `METRIC_DIMENSION_NOT_LISTED`, `METRIC_SOURCE_NOT_LISTED`; later, with PHASE_07: `SWU_SCALE_NOT_APPROVED` | `RULE_NOT_APPROVED` |
 | `APPROVER_IS_MAKER`, `PAY_STAGE_ALREADY_DECIDED`, `OWN_RECORD` | `SELF_APPROVAL_FORBIDDEN` |

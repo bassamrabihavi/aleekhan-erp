@@ -21,7 +21,7 @@ from platform_core.costing.p10common import today
 from platform_core.costing.p10engine import Command, run_command
 from platform_core.engine.idempotency import IdempotentResult
 
-from . import labour_runs, pay, skills, vault, views
+from . import labour_runs, pay, pay_cancel, skills, vault, views
 from .models import Certificate, SkillAssessment
 
 
@@ -39,6 +39,16 @@ _PAY: Final[Mapping[str, Command]] = MappingProxyType(
         "submitPayChangeRequest": (pay.submit_pay_request, views.pay_request_summary, pay.CREATE),
         "withdrawPayChangeRequest": (pay.withdraw_pay_request, views.pay_request_summary, pay.CREATE),
         "decidePayChangeRequest": (pay.decide_pay_request, views.pay_request_summary, pay.DECIDE),
+        "requestPayChangeCancellation": (
+            pay_cancel.request_cancellation,
+            views.pay_request_summary,
+            pay.CREATE,
+        ),
+        "decidePayChangeCancellation": (
+            pay_cancel.decide_cancellation,
+            views.pay_request_summary,
+            pay.DECIDE,
+        ),
     }
 )
 _COMMANDS: Final[Mapping[str, Command]] = MappingProxyType(
@@ -53,6 +63,7 @@ _COMMANDS: Final[Mapping[str, Command]] = MappingProxyType(
         **_PAY,
     }
 )
+_DECISIONS: Final = frozenset({"decidePayChangeRequest", "decidePayChangeCancellation"})
 OPERATIONS: Final = frozenset(_COMMANDS)
 
 
@@ -91,8 +102,8 @@ def run(
         return vault.fingerprints(typed, actor_id=caller.user_id, key=key)
 
     def known() -> None:
-        if operation == "decidePayChangeRequest" and target is not None:
-            pay.check_decider(caller, target)
+        if operation in _DECISIONS and target is not None:
+            pay.check_decider(caller, target, cancellation=operation == "decidePayChangeCancellation")
 
     about = uuid_text(body.get("member_id"))
     with pay.refusal_audited(

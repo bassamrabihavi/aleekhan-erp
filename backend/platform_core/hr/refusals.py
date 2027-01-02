@@ -19,6 +19,8 @@ class H10(StrEnum):
     PAY_START_NOT_AFTER_LATEST = "PAY_START_NOT_AFTER_LATEST"  # such a request could never take effect
     PAY_STAGE_ALREADY_DECIDED = "PAY_STAGE_ALREADY_DECIDED"  # the same person decided an earlier stage
     PAY_MEMBER_INACTIVE = "PAY_MEMBER_INACTIVE"  # P10-D12: no new pay for an inactive person
+    PAY_CANCEL_TOO_LATE = "PAY_CANCEL_TOO_LATE"  # P10-D11: its start date has come, or it is in effect
+    PAY_CANCEL_PENDING = "PAY_CANCEL_PENDING"  # a cancellation already waits for its decision
     OWN_RECORD = "OWN_RECORD"  # nobody writes or decides the own pay, skill, certificate or training
     SKILL_LEVEL_NOT_APPROVED = "SKILL_LEVEL_NOT_APPROVED"  # P10-D6
     # labour rate run: nothing is guessed, so missing data of one member refuses the run
@@ -42,6 +44,8 @@ REASON_CODE: Final[Mapping[H10, ErrorCode]] = MappingProxyType(
         H10.PAY_REQUEST_STAGE_ORDER: ErrorCode.STATE_TRANSITION_NOT_ALLOWED,
         H10.PAY_STAGE_ALREADY_DECIDED: ErrorCode.SELF_APPROVAL_FORBIDDEN,
         H10.PAY_MEMBER_INACTIVE: ErrorCode.STATE_TRANSITION_NOT_ALLOWED,
+        H10.PAY_CANCEL_TOO_LATE: ErrorCode.STATE_TRANSITION_NOT_ALLOWED,
+        H10.PAY_CANCEL_PENDING: ErrorCode.STATE_TRANSITION_NOT_ALLOWED,
         H10.OWN_RECORD: ErrorCode.SELF_APPROVAL_FORBIDDEN,
         H10.SKILL_LEVEL_NOT_APPROVED: ErrorCode.RULE_NOT_APPROVED,
         H10.LABOUR_GROUP_EMPTY: ErrorCode.VALIDATION_FAILED,

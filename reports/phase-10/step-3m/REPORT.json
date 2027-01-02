@@ -1,0 +1,124 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.3",
+ "status": "COMPLETE",
+ "commit_sha": "working tree on 440d804",
+ "scope": [
+  "10.3m: P10-D11 (a)"
+ ],
+ "changes": [
+  "ADD hr/pay_cancel.py, migration 1012, tests/test_phase10_pay_cancellation.py",
+  "MOD hr/pay, views, models, machines, refusals, commands; api/phase10; engine/events",
+  "MOD tests, contract 10.13.0-draft, documents, ops/db/grants.sql, role checks, drill, verify"
+ ],
+ "migrations": [
+  "1012_phase10_pay_cancellation (reversible while no cancellation exists)"
+ ],
+ "security_evidence": [
+  "who asked for the cancellation or for the change does not decide",
+  "the deputy finds the change only while its cancellation waits",
+  "reason and note are in no audit row, event or stored answer",
+  "the database writes no pay for a cancelled change and cancels none on its start date",
+  "the read-only role cannot read the new table"
+ ],
+ "decisions": [
+  "P10-D11 (a), employer 2026-12-30"
+ ],
+ "risks": [
+  "an undecided cancellation does not stop the change, and nobody is warned",
+  "the pages have to show the new state and fields"
+ ],
+ "rollback": "migrate to 1011, revert the code; refused while a cancellation exists",
+ "test_evidence": [
+  {
+   "command": "ruff, ruff format, mypy (609 files), makemigrations --check (clean)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3m/logs/static.log"
+  },
+  {
+   "command": "pytest pay, first run (1 failed, 117 passed: list of pay operations in a test)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3m/logs/first_run_01_cancellation_pay.log"
+  },
+  {
+   "command": "pytest contract and API, first run (3 failed, 70 passed: two counts of operations; a test over the limit of 30 pay writes a minute)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3m/logs/first_run_02_api.log"
+  },
+  {
+   "command": "pytest schema, first run (2 failed, 1 error, 225 passed: two lists of tables and columns in tests)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3m/logs/first_run_04_labour_jobs_schema.log"
+  },
+  {
+   "command": "pytest cancellation, deputies, HR services, races, rules, inactive person (118 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3m/logs/01_cancellation_pay.log"
+  },
+  {
+   "command": "pytest contract, access, pay API, security, known and empty (73 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3m/logs/02_api.log"
+  },
+  {
+   "command": "pytest matrix, pay role, estimated time with 1004 to 1012 down and up (41 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3m/logs/03_matrix.log"
+  },
+  {
+   "command": "pytest labour rates, disclosure, costing rules, jobs, schema, metrics (227 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3m/logs/04_labour_jobs_schema.log"
+  },
+  {
+   "command": "pytest migration round trips of phases 03 and 05 (10 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3m/logs/05_migr_03_05.log"
+  },
+  {
+   "command": "pytest pins, schema, privacy, events of phases 01 to 06, matrix 06, DEC-011 (437 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3m/logs/06_pins.log"
+  },
+  {
+   "command": "pytest migration round trips of phases 04 and 06 (18 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3m/logs/07_migr_04_06.log"
+  },
+  {
+   "command": "pytest cancellation again, with one more test (21 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3m/logs/08_cancellation_again.log"
+  },
+  {
+   "command": "ops/db/roles_check.sh, DATABASE_URL unset (403 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3m/logs/roles_check.log"
+  },
+  {
+   "command": "ops/backup/phase10_drill.sh, DATABASE_URL unset (32 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3m/logs/phase10_drill.log"
+  },
+  {
+   "command": "full suite",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "e2e",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "performance",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "general drill and rollback rehearsal",
+   "outcome": "SKIPPED"
+  }
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-3m/logs/"
+ ],
+ "review_request": "PASS"
+}

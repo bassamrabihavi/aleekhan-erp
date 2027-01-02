@@ -187,6 +187,16 @@ each have a **named deputy**: a user with the role `pay_deputy_production` or `p
 Nobody creates, submits or approves it (409 `PAY_MEMBER_INACTIVE`; engine and database). Rejecting and withdrawing stay possible. Who may not know the
 request still gets 404. HR may read who is inactive anyway; the production manager learns it from this refusal, for a request that waits for him.
 
+## Cancelling an approved pay change (P10-D11, decided by the employer 2026-12-30)
+No new permission; the matrix stays v10.3. Possible until the day before the start date in Tehran, also for an inactive person.
+| Step | Who | Not |
+|---|---|---|
+| Ask, with a reason | `hr.payroll_request.create` (HR officer), for any change he may read | about himself |
+| Decide, with a note and a fresh MFA | the management stage: `hr.payroll_management.decide` (owner); for a change about the owner another owner or his deputy (`hr.payroll_management.deputise`) | who asked for the cancellation, who asked for the change, the person concerned |
+
+Who approved the change may decide its cancellation: undoing is not a second stage of the same approval. The deputy sees the change again while the cancellation waits, and only then. The
+production manager and the HR manager do not decide and are not told; the HR manager can read it, as all pay. Reason and note appear only in the logged view.
+
 ## Known limits
 - **Review of an offer.** The contract has one permission for drafting and reviewing (`costing.quote.manage`), so the
   commercial manager can draft too and a second commercial officer can review. The author never reviews or issues, and

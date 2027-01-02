@@ -46,6 +46,11 @@ RULES = {
           WHERE q.stage <> 'EFFECTIVE' OR q.proposed_salary_value_encrypted <> r.salary_value_encrypted
              OR (SELECT count(DISTINCT d.decided_by_id) FROM hr_pay_change_decision d
                   WHERE d.request_id = q.id AND d.decision = 'APPROVE') <> 3)""",
+    "a cancelled pay change has its approved cancellation and no pay record": """
+        SELECT NOT EXISTS (SELECT 1 FROM hr_pay_change_request q WHERE (q.stage = 'CANCELLED') <> EXISTS (
+             SELECT 1 FROM hr_pay_change_cancellation c WHERE c.request_id = q.id AND c.status = 'APPROVED')
+          OR (q.stage = 'CANCELLED' AND EXISTS (SELECT 1 FROM hr_pay_record r
+               WHERE r.source_request_id = q.id)))""",
     "pay is stored as ciphertext of one length": """
         SELECT NOT EXISTS (SELECT 1 FROM hr_pay_record WHERE octet_length(salary_value_encrypted) <> 64)""",
     "a labour rate run has the members and minutes it declares": """

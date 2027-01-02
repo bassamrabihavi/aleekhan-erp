@@ -1,0 +1,16 @@
+........................................................................ [ 61%]
+..F...........................................                           [100%]
+=================================== FAILURES ===================================
+________ test_the_other_pay_writes_store_nothing_without_the_permission ________
+platform_core/tests/test_phase10_hr_services.py:737: in test_the_other_pay_writes_store_nothing_without_the_permission
+    assert {*bodies, "createPayChangeRequest"} == set(commands._PAY)
+E   AssertionError: assert {'createPayCh...hangeRequest'} == {'createPayCh...hangeRequest'}
+E     
+E     Extra items in the right set:
+E     'requestPayChangeCancellation'
+E     'decidePayChangeCancellation'
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase10_hr_services.py::test_the_other_pay_writes_store_nothing_without_the_permission
+1 failed, 117 passed in 238.33s (0:03:58)
+exit 1

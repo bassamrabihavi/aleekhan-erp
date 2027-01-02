@@ -130,7 +130,10 @@ def test_pay_and_rate_are_not_in_a_repr() -> None:
 # ------------------------------------------------------------------------------------------------ contracts
 def test_machines_stages_and_reasons_match_the_database_and_the_error_codes() -> None:
     m1002: Any = import_module("platform_core.migrations.1002_phase10_db_guards")
-    assert machines.EDGES == {t: tuple(m1002.LIFECYCLES[t]) for t in machines.EDGES}
+    m1012: Any = import_module("platform_core.migrations.1012_phase10_pay_cancellation")
+    edges = {t: tuple(m1002.LIFECYCLES[t]) for t in machines.EDGES}
+    assert edges[m1012.REQUEST] == m1012.EDGES and m1002.TERMINAL[m1012.REQUEST] == m1012.TERMINAL
+    assert machines.EDGES == edges | {m1012.REQUEST: (*m1012.EDGES, m1012.NEW_EDGE)}
     assert set(pay.STAGE_PERMISSION) == set(pay._NEXT) == set(DECISION_STAGES)
     for stage, after in pay._NEXT.items():
         assert machines.PAY.can(stage, after) and machines.PAY.can(stage, "REJECTED")

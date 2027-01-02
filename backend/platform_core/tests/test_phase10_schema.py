@@ -66,7 +66,8 @@ OWNER_GUARDS = {
     "platform_role_kind_guard",
     "platform_permission_ba_guard",
 }
-TABLES = list(GUARDS.PHASE10_TABLES)
+CANCEL = import_module("platform_core.migrations.1012_phase10_pay_cancellation")
+TABLES = [*GUARDS.PHASE10_TABLES, CANCEL.TABLE]
 APP = "platform_core"
 BEFORE = (APP, "0063_dec011_time_method")  # head before PHASE_10
 D = Decimal
@@ -93,8 +94,8 @@ def _seeds(request: pytest.FixtureRequest) -> None:
 def test_tables_exist_are_listed_everywhere_and_hold_no_row() -> None:
     tables = {r[0] for r in _rows("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")}
     assert {t for t in tables if t.startswith(("costing_", "hr_", "analytics_"))} == set(TABLES)
-    assert len(TABLES) == len(set(TABLES)) == len(MODELS) == 20
-    assert set(ROLLBACK.DATA_TABLES) == set(TABLES)
+    assert len(TABLES) == len(set(TABLES)) == len(MODELS) == 21
+    assert set(ROLLBACK.DATA_TABLES) == set(TABLES) - {CANCEL.TABLE}  # 1012 refuses for its own rows
     for t in TABLES:
         assert _rows(f"SELECT count(*) FROM public.{t}") == [(0,)], t  # noqa: S608 - fixed table names
     # the roles of 1004 exist, and nobody holds one (DEC-003)
@@ -213,6 +214,10 @@ def test_every_column_of_a_mutable_table_is_immutable_stamped_or_bookkeeping() -
         t = m._meta.db_table
         if t in GUARDS.APPEND_ONLY:
             continue
+        if t == CANCEL.TABLE:
+            own = [*CANCEL.IMMUTABLE, *CANCEL.STAMPED, *GUARDS.BOOKKEEPING, "status"]
+            assert sorted(own) == sorted(str(fl.column) for fl in m._meta.concrete_fields)
+            continue
         covered = [*GUARDS.IMMUTABLE[t], *GUARDS.FREE.get(t, ())]
         covered += [c for _s, cols in GUARDS.STAMPED.get(t, ()) for c in cols]
         covered += LATER_COLUMNS.get(t, [])
@@ -230,7 +235,7 @@ def test_no_row_is_ever_deleted_and_append_only_rows_never_change() -> None:
             [TABLES],
         )
     }
-    for t in GUARDS.MUTABLE:
+    for t in (*GUARDS.MUTABLE, CANCEL.TABLE):
         assert {(t, f"trg_{t}_no_delete"), (t, f"trg_{t}_touch"), (t, f"trg_{t}_b_immutable")} <= trig
     for t in GUARDS.APPEND_ONLY:
         assert (t, f"trg_{t}_append_only") in trig
@@ -1138,7 +1143,7 @@ def test_lineage_is_complete_closed_and_never_a_pay_table() -> None:
     snap = f.snapshot(rev, sources=2)
     pay_tables = [t for t in TABLES if t.startswith("hr_pay")] + ["hr_pay_record_period_v"]
     pay_tables += ["hr_labour_rate_run", "hr_labour_rate_run_input"]
-    assert len(pay_tables) == 7
+    assert len(pay_tables) == 8
     for source in pay_tables:
         with refused("ck_analytics_metric_lineage_no_pay"):
             f.lineage(snap, source_type=source)
@@ -1254,11 +1259,12 @@ def test_rev1021_every_time_stamp_is_the_clock_of_the_database() -> None:
     future = datetime(2099, 1, 1, tzinfo=UTC)
     # every *_at column is written by a clock trigger (or the touch trigger): none is left to the caller
     stamped = {(t, c) for t, groups in GUARDS.STAMPED.items() for _s, cs in groups for c in cs}
+    stamped.add((CANCEL.TABLE, "decided_at"))  # test_phase10_pay_cancellation
     at_insert = {
         (t, c)
         for t in TABLES
         for c in GUARDS.INSERT_CLOCK.get(
-            t, ("created_at", "updated_at") if t in GUARDS.MUTABLE else ("created_at",)
+            t, ("created_at", "updated_at") if t in (*GUARDS.MUTABLE, CANCEL.TABLE) else ("created_at",)
         )
     }
     at = _rows(

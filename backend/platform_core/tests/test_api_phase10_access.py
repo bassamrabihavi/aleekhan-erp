@@ -106,7 +106,7 @@ def test_each_operation_needs_its_own_permission_and_a_fresh_mfa(http: None) -> 
     asks_mfa = {i for i in PAY if OPS[i][2].get("x-aleekhan-mfa-step-up")}
     denied = AuditEvent.objects.filter(outcome="DENIED", action__startswith="hr.pay")
     assert denied.filter(after__code="ACCESS_DENIED").count() == 2 * len(PAY)
-    assert denied.filter(actor_id=full.pk, after__code="MFA_REQUIRED").count() == len(asks_mfa) == 4
+    assert denied.filter(actor_id=full.pk, after__code="MFA_REQUIRED").count() == len(asks_mfa) == 5
 
 
 @db

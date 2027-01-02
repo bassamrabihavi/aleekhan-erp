@@ -718,9 +718,9 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   (expiry ascending, lots without expiry last) — server-side, so the filter and the order hold across pages.
 - `CONTRACT_VERSION` = `0.18.0-draft`. Tests: `test_api_phase06_contract.py`, `test_phase06_integration.py`.
 
-## PHASE_10 / 10.4, 10.3b to 10.3l (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.12.0-draft)
+## PHASE_10 / 10.4, 10.3b to 10.3m (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.13.0-draft)
 
-Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 48 of 49 operations are routed;
+Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 50 of 51 operations are routed;
 `GET /hr/performance-summary` waits for PHASE_07 and is not (404). The merge into `openapi-draft.yaml` is open.
 
 - **Roles**: matrix v10.3, seeded by migrations 1004, 1005, 1007 and 1010 ([PHASE_10_PERMISSION_MATRIX.md](../security/PHASE_10_PERMISSION_MATRIX.md);
@@ -740,10 +740,14 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 48 of 49 op
   kept for the `Idempotency-Key`: after the person is active again, send a new key. A change approved before takes effect on its day.
 - **Pay decisions**: a request that the caller's list hides is 404 like an unknown id, whatever its version or
   stage, and the attempt is audited.
-- **`waiting_for`** (10.3l) in list and view of a pay request: `STAGE_HOLDER`, `DEPUTY`, `DEPUTY_MISSING`, `STAGE_HOLDER_MISSING`, or null at no decision stage. It is worked out at each read
+- **`waiting_for`** (10.3l) in list and view of a pay request: `STAGE_HOLDER`, `DEPUTY`, `DEPUTY_MISSING`, `STAGE_HOLDER_MISSING`, or null when there is nothing to decide. It is worked out at each read
   from the roles of that moment; answers of writes do not have it.
 - **Deputies** (10.3l): roles `pay_deputy_production` and `pay_deputy_owner`, assigned with the role assignment of PHASE_01. It answers `PENDING_APPROVAL`;
   `bootstrap-approve` is 403 `SELF_APPROVAL_FORBIDDEN` for them.
+- **Cancelling an approved change** (10.3m, P10-D11): `POST /hr/pay-change-requests/{id}/cancel` with `{reason}` (`hr.payroll_request.create`), then
+  `.../cancellation/decide` with `{decision, note}` (`hr.payroll_request.decide` and the management stage or its deputy, fresh MFA). `If-Match` is the version of the
+  pay change request; each of the two steps moves it. 409 `PAY_CANCEL_TOO_LATE` from the start date on (Tehran), `PAY_CANCEL_PENDING` while one waits,
+  `STATE_NOT_ALLOWED` otherwise. List and view have `cancellation_open`, and `waiting_for` then says who can decide it; the view has `cancellations` with reason and note.
 - **Pay**: `POST /hr/pay-change-requests/{id}/view` also answers a decider without `hr.payroll.read`, only while the request waits at
   his stage and is not about himself; otherwise 404. One about himself is not in his list either.
   List and view carry `member_name` (roster label) for whoever may read the request (REV-1262); the answers of writes do not,

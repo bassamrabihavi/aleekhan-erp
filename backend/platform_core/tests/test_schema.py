@@ -123,6 +123,8 @@ def test_only_platform_tables_no_business_or_django_auth_tables() -> None:
     phase06_integration = import_module("platform_core.migrations.0058_phase06_integration").TABLES
     # PHASE_10 / 10.2 (temporary number 1001): costing_* / hr_* / analytics_*
     phase10 = import_module("platform_core.migrations.1002_phase10_db_guards").PHASE10_TABLES
+    # PHASE_10 / 10.3m (temporary number 1012): the cancellation of a pay change
+    phase10 = (*phase10, import_module("platform_core.migrations.1012_phase10_pay_cancellation").TABLE)
     with connection.cursor() as cur:
         cur.execute("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
         tables = {r[0] for r in cur.fetchall()}

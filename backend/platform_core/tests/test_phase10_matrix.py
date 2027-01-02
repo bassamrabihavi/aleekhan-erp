@@ -39,7 +39,7 @@ from platform_core.workforce.models import SkillValidity, WorkforceMember
 
 V100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")
 APP = "platform_core"
-HEAD = (APP, "1011_phase10_estimated_time")
+HEAD = (APP, "1012_phase10_pay_cancellation")
 V101 = "1005_phase10_labour_overhead"
 BEFORE = (APP, "1003_phase10_rollback_guard")
 BEFORE_1008 = (APP, "1007_phase10_owner_review")
@@ -281,7 +281,10 @@ def test_each_role_can_do_its_operations_and_no_other(http: None, settings: Any)
             else:
                 assert got.status_code == 403, (role, op_id, got.content)
     assert set(done) == set(COLUMNS.values())
-    asks = {"listPayChangeRequests", "getPayChangeRequest", "decidePayChangeRequest"}
+    asks = {
+        "listPayChangeRequests", "getPayChangeRequest", "decidePayChangeRequest",
+        "decidePayChangeCancellation",
+    }  # fmt: skip
     assert done["owner_admin"] == asks | {
         "getMemberPay", "listMetrics", "queryMetric", "getMetricLineage", "reviewEstimate",
         "getEstimate", "listEstimates",
