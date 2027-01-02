@@ -179,7 +179,7 @@ quality core, but not the QC release record. So 09.2 is built in two parts:
   `reverse_fg_receipt` for the whole receipt, and closing that return books the released part again with
   `apply_fg_receipt` under the new QC release, so pieces that were never there stay receivable;
   the second call passes the original qc_submission_id (PHASE_07, 2026-12-23). REWORK or SCRAP:
-  **agreed by PHASE_07 and PHASE_08 (2026-12-23), not built yet:** no disposition is taken back;
+  **agreed by PHASE_07 and PHASE_08 (2026-12-23), built and tested since 09.3b:** no disposition is taken back;
   PHASE_08 calls `open_returned_goods_rework` with source RECEIPT_REVERSED for the rework and the scrap part, and PHASE_07
   deducts them from `receivable_quantity`. Works with a second, correct receipt in the batch. Example: 40 sent back, 25
   good, 5 rework, 10 never there: 35 stay receivable, 25 are booked again, 10 stay open; the 5 come later from the rework
