@@ -332,7 +332,7 @@ if ${FLOOR.twoWorks ? "True" : "False"}:
         floor.pause_activity(me, act.pk, reason_code_id=ProductionReasonCode.objects.filter(kind="PAUSE", status="ACTIVE").first().pk, expected_version=act.row_version)
 if ${FLOOR.noWork || FLOOR.noShift ? "True" : "False"}:
     for a in ProductionActivity.objects.filter(state__in=("RUNNING", "PAUSED")):
-        floor.close_activity(caller(a.participants.first().member.user), a.pk, expected_version=a.row_version)
+        floor.close_activity(caller(ActivityParticipant.objects.filter(activity=a).first().member.user), a.pk, expected_version=a.row_version)
 for i in range(${String(FLOOR.handovers)}):
     now_open = ShiftInstance.objects.get(line=line, business_date=local_day(db_now()))
     with as_owner(): ShiftInstance.objects.filter(pk=now_open.pk).update(business_date=F("business_date") + timedelta(days=30))

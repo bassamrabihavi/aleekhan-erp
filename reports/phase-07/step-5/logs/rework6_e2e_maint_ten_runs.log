@@ -1,0 +1,62 @@
+$ ten
+== run 1
+  ✓  1 [chromium] › e2e/phase07-maint.spec.ts:430:1 › long names stay whole, targets are 44 px, keyboard, and the pictures at four widths (16.9s)
+  1 passed (26.7s)
+  ✓  1 [chromium] › e2e/system-status.spec.ts:247:3 › system status page - backend stopped › real failure: Django is not running, the page shows the network error state @backend-down (941ms)
+  1 passed (2.7s)
+== results: real-backend rc=0, backend-down rc=0
+== run 2
+  ✓  1 [chromium] › e2e/phase07-maint.spec.ts:430:1 › long names stay whole, targets are 44 px, keyboard, and the pictures at four widths (17.7s)
+  1 passed (28.9s)
+  ✓  1 [chromium] › e2e/system-status.spec.ts:247:3 › system status page - backend stopped › real failure: Django is not running, the page shows the network error state @backend-down (1.1s)
+  1 passed (3.1s)
+== results: real-backend rc=0, backend-down rc=0
+== run 3
+  ✓  1 [chromium] › e2e/phase07-maint.spec.ts:430:1 › long names stay whole, targets are 44 px, keyboard, and the pictures at four widths (17.5s)
+  1 passed (27.6s)
+  ✓  1 [chromium] › e2e/system-status.spec.ts:247:3 › system status page - backend stopped › real failure: Django is not running, the page shows the network error state @backend-down (1.1s)
+  1 passed (2.9s)
+== results: real-backend rc=0, backend-down rc=0
+== run 4
+  ✓  1 [chromium] › e2e/phase07-maint.spec.ts:430:1 › long names stay whole, targets are 44 px, keyboard, and the pictures at four widths (17.3s)
+  1 passed (28.9s)
+  ✓  1 [chromium] › e2e/system-status.spec.ts:247:3 › system status page - backend stopped › real failure: Django is not running, the page shows the network error state @backend-down (1.0s)
+  1 passed (2.9s)
+== results: real-backend rc=0, backend-down rc=0
+== run 5
+  ✓  1 [chromium] › e2e/phase07-maint.spec.ts:430:1 › long names stay whole, targets are 44 px, keyboard, and the pictures at four widths (16.7s)
+  1 passed (26.0s)
+  ✓  1 [chromium] › e2e/system-status.spec.ts:247:3 › system status page - backend stopped › real failure: Django is not running, the page shows the network error state @backend-down (1.0s)
+  1 passed (2.8s)
+== results: real-backend rc=0, backend-down rc=0
+== run 6
+  ✓  1 [chromium] › e2e/phase07-maint.spec.ts:430:1 › long names stay whole, targets are 44 px, keyboard, and the pictures at four widths (17.1s)
+  1 passed (26.4s)
+  ✓  1 [chromium] › e2e/system-status.spec.ts:247:3 › system status page - backend stopped › real failure: Django is not running, the page shows the network error state @backend-down (931ms)
+  1 passed (2.7s)
+== results: real-backend rc=0, backend-down rc=0
+== run 7
+  ✓  1 [chromium] › e2e/phase07-maint.spec.ts:430:1 › long names stay whole, targets are 44 px, keyboard, and the pictures at four widths (16.3s)
+  1 passed (25.4s)
+  ✓  1 [chromium] › e2e/system-status.spec.ts:247:3 › system status page - backend stopped › real failure: Django is not running, the page shows the network error state @backend-down (898ms)
+  1 passed (2.7s)
+== results: real-backend rc=0, backend-down rc=0
+== run 8
+  ✓  1 [chromium] › e2e/phase07-maint.spec.ts:430:1 › long names stay whole, targets are 44 px, keyboard, and the pictures at four widths (16.9s)
+  1 passed (26.2s)
+  ✓  1 [chromium] › e2e/system-status.spec.ts:247:3 › system status page - backend stopped › real failure: Django is not running, the page shows the network error state @backend-down (989ms)
+  1 passed (2.8s)
+== results: real-backend rc=0, backend-down rc=0
+== run 9
+  ✓  1 [chromium] › e2e/phase07-maint.spec.ts:430:1 › long names stay whole, targets are 44 px, keyboard, and the pictures at four widths (16.4s)
+  1 passed (25.0s)
+  ✓  1 [chromium] › e2e/system-status.spec.ts:247:3 › system status page - backend stopped › real failure: Django is not running, the page shows the network error state @backend-down (893ms)
+  1 passed (2.3s)
+== results: real-backend rc=0, backend-down rc=0
+== run 10
+  ✓  1 [chromium] › e2e/phase07-maint.spec.ts:430:1 › long names stay whole, targets are 44 px, keyboard, and the pictures at four widths (16.3s)
+  1 passed (25.3s)
+  ✓  1 [chromium] › e2e/system-status.spec.ts:247:3 › system status page - backend stopped › real failure: Django is not running, the page shows the network error state @backend-down (908ms)
+  1 passed (2.2s)
+== results: real-backend rc=0, backend-down rc=0
+exit code: 0

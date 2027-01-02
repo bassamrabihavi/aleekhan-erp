@@ -184,6 +184,9 @@ test("44 px to press for every control of the pages themselves, and no neighbour
     await go7(p, PAGES[k], "main-table");
     await atEveryWidth(p, async (w) => { expect(await missed44(p, ".p7t"), `${k} at ${String(w)}`).toEqual([]); });
   }
+  const board = await who("pm", browser);
+  await go7(board, "/production/hall-board", "hall-grid");
+  await atEveryWidth(board, async (w) => { expect(await missed44(board, '[data-testid="hall-page"]'), `hall at ${String(w)}`).toEqual([]); });
 });
 
 test("the last events: three lines, and all of them with their whole text by «مشاهده تاریخچه»", async ({ browser }) => {
@@ -241,14 +244,18 @@ floor.pause_activity(op, act.pk, reason_code_id=ProductionReasonCode.objects.fil
 `);
   const p = await who("op", browser);
   await go7(p, PAGES.op, "main-table");
-  await atEveryWidth(p, async (w) => { await samePlaces(p, "op", w, "paused"); });
+  await atEveryWidth(p, async (w) => {
+    await samePlaces(p, "op", w, "paused");
+    // the two figures give way first; they never leave their tile
+    expect(await p.locator(".p7tiles__tile").evaluateAll((all) => all.filter((t) => { const r = t.getBoundingClientRect(); return [...t.children].some((c) => { const q = c.getBoundingClientRect(); return q.top < r.top - 0.5 || q.bottom > r.bottom + 0.5; }); }).length), `tiles at ${String(w)}`).toBe(0);
+  });
   await shots7(p, "23-paused");
   python7(`
 from platform_core.devtools.engine_fixtures import caller
 from platform_core.production import floor
-from platform_core.production.models import ProductionActivity
+from platform_core.production.models import ActivityParticipant, ProductionActivity
 for a in ProductionActivity.objects.filter(state__in=("RUNNING", "PAUSED"), batch_operation__line_id="${seed.w7.line_id}"):
-    floor.close_activity(caller(a.participants.first().member.user), a.pk, expected_version=a.row_version)
+    floor.close_activity(caller(ActivityParticipant.objects.filter(activity=a).first().member.user), a.pk, expected_version=a.row_version)
 `);
   for (const k of ["sup", "op", "pm"] as const) {
     const q = await who(k, browser);

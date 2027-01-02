@@ -125,7 +125,7 @@ function Lines() {
                     <Bar7 label="ماشین آماده" value={machines.data && machines.data.length > 0 ? machines.data.filter((m) => m.status === "IN_SERVICE").length / machines.data.length : null} none={machines.data ? "ثبت نشده" : "—"} tone="gold" />
                     {/* a hall with fewer lines: the free places of the four bars say more about the same lines */}
                     {lines.length < 3 ? <Bar7 label="شیفت باز" value={lines.length > 0 ? active.length / lines.length : null} none="بی‌خط" tone="info" /> : null}
-                    {lines.length < 2 ? <Bar7 label="عملیات در کار" value={operations.length > 0 && acts.data ? operations.filter((r) => acts.data?.some((a) => a.batch_operation_id === r.batch_operation_id && a.state === "RUNNING")).length / operations.length : null} none={acts.data ? "بدون عملیات" : "—"} /> : null}
+                    {lines.length < 2 ? <Bar7 label="عملیات در کار" value={operations.length > 0 && acts.data ? operations.filter((r) => acts.data.some((a) => a.batch_operation_id === r.batch_operation_id && a.state === "RUNNING")).length / operations.length : null} none={acts.data ? "بدون عملیات" : "—"} /> : null}
                     {lines.length < 1 ? <Bar7 label="ایستگاه مشغول" value={null} none="بی‌خط" /> : null}
                   </ul>
                   <FactLines
