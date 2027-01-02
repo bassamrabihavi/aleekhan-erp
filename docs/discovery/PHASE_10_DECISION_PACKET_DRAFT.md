@@ -229,8 +229,7 @@ Issued offers never change. **Answered by employer card 2026-12-24 04:37 UTC: no
 4. **The refusal names only the kinds.** Every rate is just "a rate", so nobody learns that it was a labour rate or that it is hidden.
    Whoever opens an estimate sees the same kinds as an early warning, also the commercial roles that see no amounts.
 5. **Together with P10-D10:** after the last valid day a new estimate is needed even if nothing has changed. Before it, a valid offer can be
-   renewed on the same estimate only while nothing has changed. If prices never change, it can still be renewed without end (REV-1084,
-   still open).
+   renewed on the same estimate only while nothing has changed, and only once (10.3r, second part of DEC-176).
 6. **Inactive customer:** no offer is drafted, reviewed or issued for a customer who is not active, as for orders since PHASE_02
    (`MASTER_NOT_ACTIVE`). An offer already issued to him stays valid; whoever may issue can withdraw it.
 7. Not checked: whether a price ends **during** the validity of the new offer. Issue looks at today only.
@@ -249,14 +248,14 @@ The question: after the last valid day of an offer, must a new offer to the same
 Consequence of (a): the estimate is calculated and reviewed again, also when no price has changed. Another customer or
 another style is not affected. Changing it later is one condition in `costing/quotes.py`; no stored offer changes.
 Second question, about the time **before** the end (REV-1084): may an offer that is still valid be replaced by a new one at the
-old prices, with a later last day? Today it may: on its last valid day an offer can be renewed on the same old estimate, and
-this can be repeated without end. Options: allow it (as built), or ask for fresh prices also for a renewal. No change is
-made before the answer.
+old prices, with a later last day? Before 10.3r it could be repeated without end. Options: once (the default in force), without
+limit, or never without fresh prices.
 
 ### Built in 10.3r — our own choices, the default does not name them
-1. A **renewal** is an offer with a later last valid day on figures from before the offers already issued. A corrected price or another quantity until the same or an earlier day is not limited; otherwise
-   the third of three quantities offered on one day would be refused. A later last day counts whatever the price, the quantity or the quote.
-2. It holds per customer and style revision over all quotes. Withdrawn offers count.
+1. A **renewal** is an offer with a later last valid day than the offer issued just before it for the same customer, style revision **and quantity**, on figures from before that offer. A corrected price until the
+   same or an earlier day is not limited, and first offers for several quantities are not renewals of each other (10.3s, REV-1622). An offer for a slightly different quantity is therefore not caught;
+   accepted for now, because every offer still needs unchanged prices, rates and recipe.
+2. It holds over all quotes of the customer. Withdrawn offers count, and a far last day that was withdrawn or replaced does not switch the rule off (10.3s, REV-1623).
 3. The next renewal needs an estimate calculated **after** the last renewal was issued; one calculated between the first offer and its renewal is not enough. A fresh estimate starts a new round: one offer, one renewal.
 4. How long one renewal may be is not limited; a longest validity is a value the employer has not given (P10-D4).
 5. Changing it later is one value, `RENEWALS_WITHOUT_FRESH_ESTIMATE` in `costing/policy.py` (1 = once, None = without limit, 0 = never). The engine guards it, not the database, as for ended offers.

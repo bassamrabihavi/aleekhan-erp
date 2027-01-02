@@ -1,7 +1,7 @@
 {
  "phase": "PHASE_10",
  "step": "10.5",
- "commit_sha": "444abbe3",
+ "commit_sha": "c5b859d5",
  "status": "COMPLETE",
  "scope": [
   "Step 10.5k (the schema pattern allows only 10.5): REV-1552, 1592, 1593, 1611; text for QUOTE_RENEWAL_USED"
