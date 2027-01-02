@@ -360,13 +360,14 @@ export interface ChangeImpact {
   snapshots_to_write: number;
   unavailable_sections: UnavailableSection[];
 }
-export type DecisionKind = "ORDER_CONFIRM" | "CHANGE_DECIDE" | "CHANGE_PLANNING_DECISION" | "CODE_RULE_APPROVE";
+export type DecisionKind = "ORDER_CONFIRM" | "CHANGE_DECIDE" | "CHANGE_PLANNING_DECISION" | "CODE_RULE_APPROVE" | "PAY_CHANGE_DECIDE" | "PAY_CANCELLATION_DECIDE";
 export interface DecisionItem {
   kind: DecisionKind;
-  entity_type: "customer_order" | "change_request" | "code_rule_revision";
+  entity_type: "customer_order" | "change_request" | "code_rule_revision" | "pay_change_request";
   entity_id: string;
   number: string | null;
   revision_no: number | null;
+  /** Always null for the two kinds of pay: who asked is not said here. */
   requested_by: string | null;
   requested_by_name?: string | null;
   requested_at: string;

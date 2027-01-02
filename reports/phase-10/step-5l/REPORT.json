@@ -1,0 +1,84 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.5",
+ "commit_sha": "c13be066",
+ "status": "COMPLETE",
+ "scope": [
+  "Step 10.5l (the schema pattern allows only 10.5): REV-1530 (page part), 1641, 1642, 1643"
+ ],
+ "changes": [
+  "frontend/src: lib/{amounts10,labels10,labels02,nav}.ts, api/phase02.ts, auth/StepUpDialog.tsx, pages/{DecisionInbox,WorkPage,HrPay}.tsx, phase02.test.tsx, phase10.test.tsx",
+  "frontend/e2e/phase10.spec.ts",
+  "docs/ui/PHASE_10_UI.md"
+ ],
+ "migrations": [],
+ "test_evidence": [
+  {
+   "command": "npm run lint",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5l/logs/lint.log"
+  },
+  {
+   "command": "npm run typecheck",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5l/logs/typecheck.log"
+  },
+  {
+   "command": "npm test: 23 files, 436 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5l/logs/vitest.log"
+  },
+  {
+   "command": "npm run build",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5l/logs/build.log"
+  },
+  {
+   "command": "p10_fit_css.py --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5l/logs/fit_css_check.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase01.spec.ts): 11 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5l/logs/e2e_phase01.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase02.spec.ts): 10 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5l/logs/e2e_phase02.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase10.spec.ts): 26 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5l/logs/e2e_phase10.log"
+  },
+  {
+   "command": "scripts/fidelity.sh, pages 34, 35, 37, 38: 30 rows x 4 widths >= 95, lowest 95.2",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5l/logs/fidelity.log"
+  },
+  {
+   "command": "browser test of the inbox with the real answer of 10.3t (not merged yet)",
+   "outcome": "SKIPPED"
+  }
+ ],
+ "security_evidence": [
+  "unit: an item of pay shows no requester, even if one came",
+  "unit: hidden amounts close at the earlier end when the window gets shorter"
+ ],
+ "decisions": [
+  "DEC-176 second question and the inbox kinds are PROVISIONAL (DEC-068 default); no new rule"
+ ],
+ "risks": [
+  "Measured on uncommitted files",
+  "Must be merged together with 10.3t: before it the new tab of a pay decider is empty"
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-5l/logs",
+  "reports/phase-10/step-5l/fidelity",
+  "reports/phase-10/step-5l/screenshots"
+ ],
+ "rollback": "Revert the commit of this step",
+ "review_request": "PASS"
+}

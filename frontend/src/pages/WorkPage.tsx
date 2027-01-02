@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { read, workGuards, write, type Approval, type Task } from "../api/phase01";
 import { DECIDE_PERMS } from "../api/phase02";
+import { PERM10 } from "../api/phase10";
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
 import { DataView } from "../components/DataView";
@@ -34,8 +35,8 @@ export function WorkPage() {
   const { can, canAny } = useAuth();
   const tabs = [
     ...(can(P.apprRead) ? [{ id: "approvals", label: "تأییدها" }] : []),
-    // 02.5 (employer decision 2026-11-15): PHASE_02 decisions waiting for me
-    ...(canAny(DECIDE_PERMS) ? [{ id: "decisions", label: "تصمیم‌های سفارش و کد" }] : []),
+    // 02.5 (employer decision 2026-11-15): PHASE_02 decisions waiting for me; 10.5l: pay changes too
+    ...(canAny([...DECIDE_PERMS, PERM10.payRequestDecide]) ? [{ id: "decisions", label: "تصمیم‌های منتظر من" }] : []),
     ...(can(P.taskRead) ? [{ id: "tasks", label: "کارهای من" }] : []),
   ];
   const [tab, setTab] = useState(tabs[0]?.id ?? "tasks");

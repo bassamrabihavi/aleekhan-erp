@@ -76,8 +76,8 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
   `MASTER_NOT_ACTIVE` says that the customer is not active and what to do.
 - Approving a rate or a material price reads the estimates again.
 
-**Renewing an offer (10.5k; 10.3r, DEC-176 second question, PROVISIONAL).** A valid offer is renewed once on the same figures; a longer validity after that needs a fresh
-estimate. The page does not count renewals and says nothing before: the server decides, and the text of `QUOTE_RENEWAL_USED` names the rule and two ways out.
+**Renewing an offer (10.5k; 10.3r, DEC-176 second question, PROVISIONAL).** A valid offer is renewed once without a fresh estimate; a longer validity after that needs one
+that was calculated after the renewal. Another selling price changes nothing. The last day is compared with the offer issued just before for the same customer, style and quantity (10.3s, REV-1642). The page does not count renewals and says nothing before: the server decides, and the text of `QUOTE_RENEWAL_USED` names the rule and two ways out.
 
 ## Page 34: the basis by name (10.5f; P10-D15, PROVISIONAL)
 - «مبنای دیگر» is one list with a search on the server (`/costing/estimate-bases`): style, product, group, BOM and OPC with their numbers. No id is typed,
@@ -134,7 +134,7 @@ estimate. The page does not count renewals and says nothing before: the server d
 - **Clock.** What is left of the MFA is `mfa_fresh_until` minus `last_seen_at`, two times of the server; the clock of the computer is not used (REV-1551). Too old asks
   for the code. Left, hidden or printed asks again without a code.
 - **Window.** The page has no window of its own. `mfa_fresh_until` of `GET /auth/session` (contract 0.24.0-draft) is the end that the server itself goes by, so a
-  changed `mfa_step_up_window_minutes` counts from the next read on (REV-1552). Null = not fresh; an answer without the field = not known, nothing is shown.
+  changed `mfa_step_up_window_minutes` counts from the next read with such amounts on, also when it is shorter: the latest answer sets the end (REV-1552, REV-1641). Null = not fresh; an answer without the field = not known, nothing is shown.
   The field is used in `mfaEnds()` only, because the shared change still waits for the review of its owner.
 - **Log.** The server logs every read with amounts, also those that no click asked for: opening the page, a change of the estimate, the list beside it.
   **Several rows are one visit; a row is no proof of a deliberate view.** The window getting the focus back makes no read any more for these people.
@@ -193,6 +193,12 @@ request, pay box, request view).
   starts, that no deputy is named, or that nobody can decide (REV-1580). Wider screens do not show it.
 - Reason and note are pay texts: only in the logged view, under the same rules as the amount. The dialogs of the decision point to the view.
 - Every step sends the version of the list row; after a step, a 412, a 404 or a `PAY_CANCEL_*` refusal the list is read again.
+
+## Pay requests in the decision inbox (10.5l; REV-1530, server part 10.3t)
+- Page 39, tab «تصمیم‌های منتظر من» (`DecisionInbox.tsx`): `PAY_CHANGE_DECIDE` and `PAY_CANCELLATION_DECIDE` show the kind, the number and the time, and lead to page 38, which asks
+  for the code itself. The answer has no requester for them, so there is no such line; whom it is about is said on page 38 only.
+- `hr.payroll_request.decide` opens the page and the tab, also for a deputy. After a decision on page 38 the inbox is read again.
+- A kind or a record the page does not know is called «تصمیمی از نوع دیگر», without its code and without a link.
 
 ## Estimated times (10.5i; DEC-011, item 7)
 `estimated_time` true = «زمان تخمینی», null = «نوع زمان ثبت نشده», false = nothing. At the estimate and on an offer the badge opens its explanation (keyboard

@@ -573,6 +573,31 @@ describe("page 39 inbox: PHASE_02 decisions", () => {
     expect(screen.getByTestId("main-nav")).toHaveTextContent("کارها و تأییدها");
   });
 
+  const item = (kind: string, entity_type: string, n: number, over: Record<string, unknown> = {}) => ({ kind, entity_type, entity_id: `11111111-0000-4000-8000-00000000000${String(n)}`, number: `PR-1405-SYN${String(n)}`, revision_no: null, requested_by: null, requested_by_name: null, requested_at: NOW, row_version: 1, ...over });
+  it("10.5l (REV-1530): pay changes and their cancellations: kind, number, time and the page of the decision; no requester, not even if one came", async () => {
+    stub(signedIn(["hr.payroll_request.decide"], { "GET /me/decision-inbox": () => ok({ as_of: NOW, truncated: false, items: [item("PAY_CHANGE_DECIDE", "pay_change_request", 1), item("PAY_CANCELLATION_DECIDE", "pay_change_request", 2, { requested_by: OTHER, requested_by_name: "نام ساختگی" })] }) }));
+    renderAt("#/work");
+    const list = await screen.findByTestId("decisions-list");
+    expect(screen.getByTestId("main-nav")).toHaveTextContent("کارها و تأییدها"); // this right alone is enough for the page
+    const [change, cancel] = [within(list).getByTestId("decision-PAY_CHANGE_DECIDE"), within(list).getByTestId("decision-PAY_CANCELLATION_DECIDE")];
+    expect(change).toHaveTextContent(/تصمیم درباره تغییر حقوق.*PR-1405-SYN1.*زمان/);
+    expect(cancel).toHaveTextContent(/تصمیم درباره لغو تغییر حقوق تأییدشده.*PR-1405-SYN2/);
+    for (const c of [change, cancel]) {
+      expect(c).not.toHaveTextContent(/درخواست‌کننده|نام ساختگی|PAY_|—/);
+      expect(within(c).getByTestId("decision-open")).toHaveAttribute("href", "#/hr/skills");
+    }
+  });
+  it("10.5l: a kind or a record this page does not know: named as such, no code and no link; a missing requester has no label", async () => {
+    stub(signedIn(["commercial.order.confirm"], { "GET /me/decision-inbox": () => ok({ as_of: NOW, truncated: false, items: [item("LATER_KIND", "later_record", 1), item("LATER_KIND", "customer_order", 2), item("ORDER_CONFIRM", "later_record", 3)] }) }));
+    renderAt("#/work");
+    const list = await screen.findByTestId("decisions-list");
+    expect(within(list).getAllByTestId("decision-unknown")).toHaveLength(3);
+    expect(within(list).queryByRole("link")).toBeNull();
+    expect(list).not.toHaveTextContent(/LATER|later_|درخواست‌کننده/);
+    expect(within(list).getAllByText("تصمیمی از نوع دیگر")).toHaveLength(2);
+    expect(list).toHaveTextContent("PR-1405-SYN1");
+  });
+
   it("empty inbox", async () => {
     stub(signedIn(["commercial.change.decide"], { "GET /me/decision-inbox": () => ok({ as_of: NOW, truncated: false, items: [] }) }));
     renderAt("#/work");

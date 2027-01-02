@@ -1,4 +1,4 @@
-// MFA step-up (DEC-051: 15-minute window). Shown when an action answers 401 MFA_REQUIRED; the action is then
+// MFA step-up (DEC-051). How old a code may be is a parameter of the server, so no number stands here (REV-1643). Shown when an action answers 401 MFA_REQUIRED; the action is then
 // re-sent once (with a new Idempotency-Key - the refused request had no effect).
 import { useState } from "react";
 
@@ -28,7 +28,7 @@ export function StepUpDialog({ onDone, onCancel }: { onDone: () => void; onCance
     <Dialog title="تأیید دومرحله‌ای لازم است" onClose={onCancel} testId="step-up-dialog">
       <form onSubmit={(e) => void submit(e)} className="form">
         <p className="lead">
-          این اقدام به تأیید تازه دومرحله‌ای (حداکثر ۱۵ دقیقه پیش) نیاز دارد. کد شش‌رقمی برنامه احراز هویت یا یکی از
+          این اقدام به تأیید دومرحله‌ای تازه نیاز دارد. کد شش‌رقمی برنامه احراز هویت یا یکی از
           کدهای بازیابی را وارد کنید.
         </p>
         <label className="field">

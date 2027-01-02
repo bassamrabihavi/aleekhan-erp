@@ -845,7 +845,7 @@ test("QUOTE-02 (P10-D13): a replaced price makes an estimate outdated; the offer
   await answerStepUp(m, cm.totp, 2500);
   await expect(newest.getByTestId("quote-status")).toContainText("صادر");
   await prolong(60);
-  await expect(com.getByTestId("action-error")).toContainText("فقط یک بار با همان ارقام");
+  await expect(com.getByTestId("action-error")).toContainText("بدون برآورد تازه فقط یک بار");
   await expect(com.getByTestId("action-next")).toContainText("برآورد تازه‌ای محاسبه و بازبینی شود");
   await expectNoAxeViolations(com);
   await shots10(com, "quote-renewal-used", async () => { await expect(com.getByTestId("action-next")).toBeVisible(); });
@@ -1524,6 +1524,22 @@ test("[simulated] ERR-01: 409 / 412 / 422 / 429 with a next step, the key kept o
   expect(keys[1]).toBe(keys[0]); // 429: outcome unknown, the same request
   expect(keys[2]).toBe(keys[1]); // 503: the same
   expect(keys[3]).not.toBe(keys[2]); // 422 is a definite answer
+  await p.unrouteAll();
+});
+
+test("[simulated] INBOX-01 (REV-1530): pay decisions in the decision inbox lead to page 38; no name, no amount", async ({ browser }) => {
+  const { page: p } = await who("dep", browser);
+  const item = (kind: string, n: number) => ({ kind, entity_type: "pay_change_request", entity_id: `00000000-0000-4000-8000-00000000000${String(n)}`, number: `PR-1405-SYN${String(n)}`, revision_no: null, requested_by: null, requested_by_name: null, requested_at: "2027-01-02T08:00:00Z", row_version: 1 });
+  await p.route("**/api/v1/me/decision-inbox", (r) => r.fulfill({ json: { as_of: "2027-01-02T08:00:00Z", truncated: false, items: [item("PAY_CHANGE_DECIDE", 1), item("PAY_CANCELLATION_DECIDE", 2), { ...item("LATER_KIND", 3), entity_type: "later" }] } }));
+  await go(p, "/work", "page-work");
+  const card = p.getByTestId("decision-PAY_CANCELLATION_DECIDE");
+  await expect(card).toContainText("تصمیم درباره لغو تغییر حقوق تأییدشده");
+  await expect(p.getByTestId("decisions-list")).not.toContainText(/درخواست‌کننده|ریال|LATER/);
+  await expectNoAxeViolations(p);
+  await shots10(p, "inbox-pay", async () => { await expect(card).toBeVisible(); });
+  await card.getByTestId("decision-open").click();
+  await expect(p.getByTestId("page-hr-skills")).toBeVisible();
+  await expect(p.getByTestId("pay-requests-idle")).toBeVisible(); // the list is asked for there, with the code
   await p.unrouteAll();
 });
 

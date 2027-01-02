@@ -29,7 +29,7 @@ export const NAV: readonly NavItem[] = [
     label: "کارها و تأییدها",
     icon: "tasks",
     page: 39,
-    anyOf: ["platform.workflow.task.read", "platform.workflow.approval.read", ...DECIDE_PERMS],
+    anyOf: ["platform.workflow.task.read", "platform.workflow.approval.read", ...DECIDE_PERMS, PERM10.payRequestDecide],
   },
   // PHASE_02 (02.5)
   { path: "/serials", label: "مرکز کنترل سریال", icon: "serial", page: 1, anyOf: [PERM.serialRead] },

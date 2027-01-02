@@ -114,6 +114,8 @@ export const DECISION_KIND: Record<string, string> = {
   CHANGE_DECIDE: "تصمیم درباره درخواست تغییر سفارش",
   CHANGE_PLANNING_DECISION: "تصمیم برنامه‌ریزی برای تغییر تاریخ تحویل",
   CODE_RULE_APPROVE: "تأیید نسخه قاعده کد ۱۴رقمی",
+  PAY_CHANGE_DECIDE: "تصمیم درباره تغییر حقوق",
+  PAY_CANCELLATION_DECIDE: "تصمیم درباره لغو تغییر حقوق تأییدشده",
 };
 export const SECTION_LABEL: Record<string, string> = {
   materials: "مواد و انبار",

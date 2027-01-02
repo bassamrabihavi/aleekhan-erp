@@ -1,0 +1,7 @@
+$ npx vitest run src/phase10.test.tsx src/phase02.test.tsx   (new tests; src/pages, src/lib, src/api, src/auth of c13be066; only the failing lines)
+     × 10.5l (REV-1530): pay changes and their cancellations: kind, number, time and the page of the decision; no requester, not even if one came 1034ms
+     × 10.5l: a kind or a record this page does not know: named as such, no code and no link; a missing requester has no label 47ms
+     × REV-1641: the window gets shorter while amounts are open: they close at the earlier end; a late answer to an older question changes nothing 1181ms
+     × REV-1643: the dialog of the code names no number of minutes 12ms
+     × 10.5k: a second renewal is refused with the rule and both ways out (QUOTE_RENEWAL_USED, 10.3r) 2ms
+      Tests  5 failed | 197 passed (202)

@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { PERM5 } from "../api/phase05";
+import { K2 } from "../api/phase02";
 import { g10, K10, PERM10, read10, send10, type MemberPay, type PayCancellation, type PayRequestDetail, type PayRequestItem, type PayStage } from "../api/phase10";
 import { useAuth } from "../auth/context";
 import { Dialog } from "../components/Dialog";
@@ -231,14 +232,14 @@ export function PayRequests({ state, memberLabel, activity }: { state: PayReques
         {activity(dlg.row.member_id) === false ? <p className="ruleline ruleline--warning ruleline--tight" data-testid="decide-inactive">این فرد غیرفعال است: تأیید پذیرفته نمی‌شود، رد درخواست ممکن است.</p> : null}
         {activity(dlg.row.member_id) === null ? <p className="p10hint" data-testid="decide-activity-unknown">فعال‌بودن این فرد از فهرست نیرو خوانده نشد.</p> : null}
         <p>مرحله: {toneLabel(PAY_STAGE, dlg.row.stage).label}. {dlg.row.waiting_for === "DEPUTY" ? <span data-testid="decide-deputy">این درخواست درباره خود {STAGE_DECIDER[dlg.row.stage]} است؛ جانشین او یا {STAGE_DECIDER[dlg.row.stage]} دیگری تصمیم می‌گیرد.</span> : `تصمیم با ${STAGE_DECIDER[dlg.row.stage] ?? ""} است.`} مبلغ اینجا نشان داده نمی‌شود؛ برای دیدن آن، پیش از تصمیم «نمایش» را با هدف مشاهده بزنید.</p>
-      </>} next={STAGE_NEXT} send={(body, key) => send10(`/hr/pay-change-requests/${dlg.row.id}/decide`, g10.paySummary, body, key, liveRow(state.rows, dlg.row).row_version)} invalidate={[]} onConflict={() => void state.load()} onClose={close} onDone={() => void state.load()} testId="pay-decision-dialog" /> : null}
+      </>} next={STAGE_NEXT} send={(body, key) => send10(`/hr/pay-change-requests/${dlg.row.id}/decide`, g10.paySummary, body, key, liveRow(state.rows, dlg.row).row_version)} invalidate={[K2.inbox]} onConflict={() => void state.load()} onClose={close} onDone={() => void state.load()} testId="pay-decision-dialog" /> : null}
       {dlg?.kind === "cancel" ? <CancelDialog row={liveRow(state.rows, dlg.row)} name={nameOf(dlg.row)} onClose={close} reload={() => void state.load()} /> : null}
       {dlg?.kind === "decide-cancel" ? <DecisionDialog title={`تصمیم درباره لغو تغییر ${dlg.row.request_no}`} noAmount unset blocked={nameOf(dlg.row) === null} choices={["تأیید لغو؛ تغییر حقوق اجرا نمی‌شود", "رد لغو؛ تغییر حقوق تأییدشده می‌ماند"]} summary={<>
         <p data-testid="decide-person">لغو تغییر حقوق تأییدشده برای: <Person row={dlg.row} name={nameOf(dlg.row)} /></p>
         {nameOf(dlg.row) === null ? <p className="notice notice--error" role="alert" data-testid="decide-no-name">{NO_NAME}</p> : null}
         <StillStarts row={dlg.row} testId="cancel-still-starts" />
         <p>تأیید لغو برگشت ندارد. مبلغ و دلیل درخواست لغو اینجا نشان داده نمی‌شود؛ برای دیدن آن‌ها، پیش از تصمیم «نمایش» را با هدف مشاهده بزنید.</p>
-      </>} next={CANCEL_NEXT} send={(body, key) => send10(`/hr/pay-change-requests/${dlg.row.id}/cancellation/decide`, g10.paySummary, body, key, liveRow(state.rows, dlg.row).row_version)} invalidate={[]} onConflict={() => void state.load()} onClose={close} onDone={() => void state.load()} testId="pay-cancel-decision" /> : null}
+      </>} next={CANCEL_NEXT} send={(body, key) => send10(`/hr/pay-change-requests/${dlg.row.id}/cancellation/decide`, g10.paySummary, body, key, liveRow(state.rows, dlg.row).row_version)} invalidate={[K2.inbox]} onConflict={() => void state.load()} onClose={close} onDone={() => void state.load()} testId="pay-cancel-decision" /> : null}
     </Section>
   );
 }

@@ -20,6 +20,7 @@ import { barShare, comparison, componentRows, faNumber, moneyInput, perUnit, qua
 import { NAV } from "./lib/nav";
 import { PAY_VISIBLE_MS } from "./lib/payReveal";
 import { periodOf } from "./lib/period10";
+import { StepUpDialog } from "./auth/StepUpDialog";
 import { closeAmounts } from "./lib/amounts10";
 import { PayBox } from "./pages/HrPay";
 import { HrSkillsPage } from "./pages/HrSkillsPage";
@@ -1274,6 +1275,40 @@ describe("10.5h how long hidden amounts stay (REV-1496 to REV-1500)", () => {
     act(() => { vi.advanceTimersByTime(20_000); });
     await waitFor(() => { gone(kept); });
   });
+  it("REV-1641: the window gets shorter while amounts are open: they close at the earlier end; a late answer to an older question changes nothing", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const e = { ...est(1, "10", { outdated_kinds: [], review_by: "OWNER", may_review: true }), ...amounts };
+    const at = Date.now();
+    let window = 60;
+    let slow: (() => void) | null = null;
+    let hold = false;
+    const { qc, kept } = await show(["owner_admin"], COST, 0, {
+      "/api/v1/auth/session": () => {
+        const answer = json(session(at, window * MIN));
+        if (!hold) return answer;
+        hold = false;
+        return new Promise<Response>((r) => { slow = () => { r(answer); }; });
+      },
+      "/api/v1/costing/estimates": page([]), "/api/v1/costing/quotes": page([]), [`/api/v1/costing/estimates/${e.id}`]: () => json(e, 200, { ETag: '"1"' }),
+    });
+    expect(screen.getByTestId("kpi-total")).toHaveTextContent("۵۰۰ ریال");
+    const again = () => qc.invalidateQueries({ queryKey: ["p10", "estimates", "one"] });
+    hold = true; // asked with the long window, answered last
+    void again();
+    await waitFor(() => { expect(slow).not.toBeNull(); });
+    window = 5;
+    await act(async () => { await again(); });
+    await act(async () => { slow?.(); await Promise.resolve(); });
+    act(() => { vi.advanceTimersByTime(4 * MIN); });
+    expect(screen.getByTestId("kpi-total")).toHaveTextContent("۵۰۰ ریال");
+    act(() => { vi.advanceTimersByTime(MIN + 1000); });
+    await waitFor(() => { gone(kept); });
+  });
+  it("REV-1643: the dialog of the code names no number of minutes", () => {
+    render(<StepUpDialog onDone={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByTestId("step-up-dialog")).toHaveTextContent("تأیید دومرحله‌ای تازه نیاز دارد");
+    expect(screen.getByTestId("step-up-dialog")).not.toHaveTextContent(/دقیقه|[0-9۰-۹]/);
+  });
   it("REV-1552: a session answer without the field is not read as fresh", async () => {
     const older = { ...session(Date.now()), mfa_fresh_until: undefined };
     const { kept } = await show(["owner_admin"], COST, 0, { "/api/v1/auth/session": () => json(older) });
@@ -1861,9 +1896,9 @@ describe("10.5i estimated time standards (DEC-011, item 7)", () => {
   it("10.5k: a second renewal is refused with the rule and both ways out (QUOTE_RENEWAL_USED, 10.3r)", () => {
     const e = new ApiError({ kind: "problem", status: 409, code: "STATE_TRANSITION_NOT_ALLOWED", messageFa: "ممکن نیست.", fieldErrors: [{ field: "estimate_id", code: "QUOTE_RENEWAL_USED" }] });
     render(<Shell perms={[]} qc={client()}><ActionError10 error={e} /></Shell>);
-    expect(screen.getByTestId("action-error")).toHaveTextContent(/فقط یک بار با همان ارقام.*برای اعتبار طولانی‌تر، اکنون برآورد تازه لازم است/);
+    expect(screen.getByTestId("action-error")).toHaveTextContent(/بدون برآورد تازه فقط یک بار.*تغییر قیمت فروش در این قاعده اثری ندارد.*پس از همان تمدید محاسبه شده باشد/);
     expect(screen.getByTestId("action-error")).not.toHaveTextContent("QUOTE_RENEWAL_USED");
-    expect(screen.getByTestId("action-next")).toHaveTextContent(/چیزی ثبت نشد.*برآورد تازه‌ای محاسبه و بازبینی شود.*یا آخرین روز اعتبار/);
+    expect(screen.getByTestId("action-next")).toHaveTextContent(/چیزی ثبت نشد.*برآورد تازه‌ای محاسبه و بازبینی شود.*یا آخرین روز اعتبار را دیرتر از پیشنهاد صادرشده قبلی همین مشتری برای همین استایل و همین تعداد نگذارید/); // REV-1642
   });
   it("10.5k: a time of a style group has its label beside «زمان تخمینی» and alone, with the explanation; other lines have none", async () => {
     const lines = [{ ...line("MATERIAL", "1"), estimated_time: false, style_time_group_id: null }, { ...line("LABOUR", "3"), estimated_time: true, style_time_group_id: id(70) }, { ...line("MACHINE", "6"), estimated_time: false, style_time_group_id: id(70) }, { ...line("LABOUR", "7"), estimated_time: true, style_time_group_id: null }];

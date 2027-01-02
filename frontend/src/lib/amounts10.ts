@@ -64,7 +64,7 @@ export function closeAmounts(qc: QueryClient, why: Closed = "left"): void {
 }
 
 /** When the MFA of this session is too old: `mfa_fresh_until` of the session answer, which the step-up gate of the server asks too, so a
- * changed `mfa_step_up_window_minutes` counts at once (REV-1552; contract 0.24.0-draft, the only use of this field). Null = not fresh.
+ * changed `mfa_step_up_window_minutes` counts from the next answer with such amounts on, also when it is shorter (REV-1552; contract 0.24.0-draft, the only use of this field). Null = not fresh.
  * What is left is the difference of two times of the server (`last_seen_at` is this request), so a clock of this computer that is wrong
  * changes nothing (REV-1551). Counted from before the request: late by nothing. */
 async function mfaEnds(): Promise<number> {
@@ -76,13 +76,24 @@ async function mfaEnds(): Promise<number> {
   return asked + left;
 }
 
+/** The end by the latest question, also when it is earlier than the one before (REV-1641); an answer that was asked for before it and
+ * comes after it says nothing new. */
+let questions = 0;
+let latest = { asked: 0, ends: 0 };
+async function latestEnd(): Promise<number | null> {
+  const asked = ++questions;
+  const ends = await mfaEnds().catch(() => null); // not known = not shown
+  if (ends !== null && asked > latest.asked) latest = { asked, ends };
+  return ends === null ? null : latest.ends;
+}
+
 /** Lets an answer into the cache: with such amounts only while the page is open for them and the MFA is fresh. */
 async function admit<T>(answer: T, qc: QueryClient): Promise<T> {
   if (strip(answer, qc) === answer) return answer;
   if (!amountsClosed()) {
-    const ends = await mfaEnds().catch(() => null); // not known = not shown
+    const ends = await latestEnd();
     if (!amountsClosed() && ends !== null && Date.now() < ends) {
-      set({ closed: null, until: Math.max(state.until, ends) });
+      set({ closed: null, until: ends });
       return answer;
     }
     if (!amountsClosed()) closeAmounts(qc, ends === null ? "unread" : "old");
