@@ -7,7 +7,8 @@ may open.
 
 **A note never leaves the company**, so it is not screened: it is kept as the person wrote it (only blanks at
 both ends go), sealed with the key of its question and deleted with it. The one way out is
-``runner._send``. It sends the confirmed question and the results of this question's tools; nothing there reads this table, and
+``runner._send``. It sends
+the confirmed question and the results of this question's tools; nothing there reads this table, and
 ``test_phase11_notes.py`` holds that. If a note is ever to be sent, it must pass the filter first."""
 
 from __future__ import annotations
