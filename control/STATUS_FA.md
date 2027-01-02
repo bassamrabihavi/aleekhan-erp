@@ -8,7 +8,7 @@
 - **گام جاری:** 07.2 Database (در صف)
 - **پیشرفت:** 57/120 گام قبول‌شده
 - **آماده تست شما:** 2 مورد
-- **تصمیم P0 باز (کل پروژه):** 5
+- **تصمیم P0 باز (کل پروژه):** 4
 - **شروع پایلوت (PHASE_13):** خوش‌بینانه ۱۳ بهمن ۱۴۰۵ · مبنا **۲۴ بهمن ۱۴۰۵** · بدبینانه ۱۷ اسفند ۱۴۰۵
 - **مسیر بحرانی:** 00 → 01 → 02 → 03 → 04 → 05 → 07 → 08 → 09 → 10 → 12 → 13 — تا شروع پایلوت 36 هفته برآوردی
 
@@ -117,18 +117,18 @@ flowchart LR
 
 ## آخرین رویدادها
 
-- `2027-01-02T09:24:20+00:00` decision id=DEC-170 status=APPROVED by=Bassam (employer) note=PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh3bqfR1pq9Gtq7TF8ntcneF 2027-01-02 07:26 UTC: option (a), remnants stopped with the lot
-- `2027-01-02T09:24:20+00:00` decision_added id=DEC-170 status=OPEN
-- `2027-01-02T09:21:02+00:00` decision id=DEC-139 status=APPROVED by=Bassam (employer) note=extension, PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhM4XFYT48NzPH6rrh2yvRdf 2027-01-02 07:25 UTC: an interrupted housekeeping run is repeated by the system at most 3 times, then shown as failed on page 36
-- `2027-01-02T07:24:59+00:00` decision id=DEC-169 status=APPROVED by=Bassam (employer) note=PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhVXLJDnAqKThC7VqaKQnFyN 2027-01-02 07:19:51 UTC: option (a), own quality records only
-- `2027-01-02T07:24:58+00:00` decision_added id=DEC-169 status=OPEN
-- `2027-01-02T07:23:49+00:00` decision id=DEC-134 status=OPEN by=Bassam (employer), partial note=PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhBFpQ7viMeXVBTw7h4vSuuG 2027-01-02 07:20 UTC: management_viewer sees only the summary at the top of page 36, no job list, no buttons; other rows open
-- `2027-01-02T06:45:21+00:00` decision id=DEC-168 status=APPROVED by=Bassam (employer) note=PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhVhnzibL13MSXCMec3cDfA5 2027-01-02 04:32:18 UTC: option (a), store scrap, order stays complete
-- `2027-01-02T06:45:21+00:00` decision_added id=DEC-168 status=OPEN
-- `2027-01-02T06:45:10+00:00` step phase=PHASE_07 step=07.1 state=PASS
-- `2027-01-02T06:45:10+00:00` step phase=PHASE_07 step=07.1 state=IN_REVIEW commit=42cdc72
-- `2027-01-02T06:45:10+00:00` step phase=PHASE_07 step=07.1 state=IN_PROGRESS
-- `2027-01-02T04:32:45+00:00` decision id=DEC-167 status=APPROVED by=Bassam (employer) note=card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhSmUZGvMKt9K19wa6iQx5mw 2027-01-02 04:32 UTC: «بله، همه تأیید», all 10 interpretations as recommended
-- `2027-01-02T04:32:44+00:00` decision_added id=DEC-167 status=OPEN
-- `2027-01-02T04:27:40+00:00` decision id=DEC-166 status=APPROVED by=Bassam (employer) note=PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh5YqqGdhQsoCCN6RhnbertG 2026-12-30 16:14:40 UTC: matrix 8.1 as listed; nobody holds a role until the owner assigns it
-- `2027-01-02T04:27:40+00:00` decision_added id=DEC-166 status=OPEN
+- `2027-01-02T14:14:13+00:00` decision id=DEC-176 status=APPROVED by=Bassam (employer); second part DEC-068 default note=second part PROVISIONAL since 2027-01-02 13:20 UTC (PHASE_10 card unanswered): a valid offer is renewed at most once without a fresh estimate
+- `2027-01-02T13:54:16+00:00` decision id=DEC-189 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card asked 2027-01-02 10:44 UTC, unanswered: option (a) from 12:44 UTC; card open
+- `2027-01-02T13:54:16+00:00` decision_added id=DEC-189 status=OPEN
+- `2027-01-02T12:40:49+00:00` decision id=DEC-188 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card asked 2027-01-02 10:10 UTC, unanswered: option (a) from 12:10 UTC; card open; one setting reverses it
+- `2027-01-02T12:40:49+00:00` decision_added id=DEC-188 status=OPEN
+- `2027-01-02T12:16:24+00:00` decision id=DEC-134 status=OPEN by=DEC-068 default (partial) note=PROVISIONAL part: activation of an approved form layout by its approver or the owner, never an author; PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh4Zc916KXNqgA53MS4fJ5r9 asked 10:05 UTC, default 12:15 UTC
+- `2027-01-02T11:46:13+00:00` decision id=DEC-187 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card asked 2027-01-02 09:24 UTC, unanswered: option (a) read only from 11:24 UTC; card open
+- `2027-01-02T11:46:13+00:00` decision_added id=DEC-187 status=OPEN
+- `2027-01-02T11:13:28+00:00` decision id=DEC-021 status=OPEN by=Bassam (employer), partial note=answered: overhead per labour minute (card 2026-12-23 07:37 UTC); set-up once per order and tooling/packaging/waiting/fixed order cost inside overhead (defaults approved 2026-12-24 08:23 UTC); remaining parts per PHASE_10 packet
+- `2027-01-02T11:13:28+00:00` decision id=DEC-022 status=APPROVED by=Bassam (employer) note=visibility: 2026-12-22 16:47 UTC «مالک بغیر از مالی هم بتواند ببیند» (Finance sees no individual pay); approvers: card 2026-12-23 10:32 UTC production manager, then the owner; deputies P10-D18/D20
+- `2027-01-02T11:13:28+00:00` decision id=DEC-186 status=APPROVED by=Bassam (employer) note=P10-D20: employer 2027-01-02 07:26 UTC (a)
+- `2027-01-02T11:13:28+00:00` decision_added id=DEC-186 status=OPEN
+- `2027-01-02T11:13:28+00:00` decision id=DEC-185 status=APPROVED by=Bassam (employer) note=P10-D19: employer 2027-01-02 04:32 UTC (a)
+- `2027-01-02T11:13:28+00:00` decision_added id=DEC-185 status=OPEN
+- `2027-01-02T11:13:28+00:00` decision id=DEC-184 status=APPROVED by=Bassam (employer) note=P10-D18: employer 2026-12-30 13:41 UTC (b)

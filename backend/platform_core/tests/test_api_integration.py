@@ -22,7 +22,7 @@ from platform_core.devtools import factories
 from platform_core.engine.context import Actor, RequestContext
 from platform_core.integration import conflicts as cf
 from platform_core.integration.models import ConflictItem, IntegrationSource
-from platform_core.models import AuditEvent, OutboxEvent
+from platform_core.models import AuditEvent, IdempotencyRecord, OutboxEvent
 
 from . import openapi_contract as oc
 
@@ -240,8 +240,15 @@ def test_resolve_flow_preconditions_replay_and_terminal(client: Client) -> None:
         client, item, {"outcome": "APPLY", "note": "x"}, who=who, key=str(uuid.uuid4()), if_match=etag
     )
     assert r.status_code == 400 and _json(r)["errors"][0]["field"] == "outcome"
-    r = _resolve(client, item, {**body, "extra": 1}, who=who, key=str(uuid.uuid4()), if_match=etag)
-    assert r.status_code == 400 and _json(r)["errors"][0] == {"field": "extra", "code": "UNKNOWN_FIELD"}
+    # REV-1431: an unknown name is never repeated back, nor stored in the idempotency record
+    probe = "zz_probe_name_not_a_field"
+    bad_key = str(uuid.uuid4())
+    r = _resolve(client, item, {**body, probe: 1, "extra": 1}, who=who, key=bad_key, if_match=etag)
+    assert r.status_code == 400 and _json(r)["errors"] == [{"field": "body", "code": "UNKNOWN_FIELD"}]
+    assert probe.encode() not in r.content and b"extra" not in r.content
+    oc.validate_response("/integration/conflicts/{conflict_id}/resolve", "post", r)
+    stored = IdempotencyRecord.objects.filter(key=bad_key)
+    assert all(probe not in json.dumps(x.response_body) for x in stored)
     r = _resolve(client, item, body, who=who, key=str(uuid.uuid4()), if_match=f'"{item.row_version + 1}"')
     assert r.status_code == 412
     key = str(uuid.uuid4())

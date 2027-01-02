@@ -444,8 +444,10 @@ def _object(spec: Mapping[str, F], raw: Any, prefix: str, errors: list[FieldErro
         errors.append(FieldError(prefix or "body", "NOT_AN_OBJECT"))
         return {}
     out: dict[str, Any] = {}
-    for key in sorted(set(raw) - set(spec)):
-        errors.append(FieldError(f"{prefix}.{key}" if prefix else str(key)[:64], "UNKNOWN_FIELD"))
+    # REV-1431: a sent name that is not a field of this body is never repeated back; the error names the
+    # enclosing known field (nested object) or the body, once
+    if set(raw) - set(spec):
+        errors.append(FieldError(prefix or "body", "UNKNOWN_FIELD"))
     for name, field_spec in spec.items():
         path = f"{prefix}.{name}" if prefix else name
         if name not in raw:

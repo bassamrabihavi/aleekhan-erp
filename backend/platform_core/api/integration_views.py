@@ -197,12 +197,12 @@ class ConflictResolveView(AleekhanAPIView):
         data = request.data if isinstance(request.data, dict) else {}
 
         def handler(uow: UnitOfWork) -> StoredResponse:
-            unknown = sorted(set(data) - {"outcome", "note"})
-            if not isinstance(request.data, dict) or unknown:
-                raise ValidationFailed(
-                    errors=[FieldError(field=k, code="UNKNOWN_FIELD") for k in unknown]
-                    or [FieldError(field="body", code="NOT_AN_OBJECT")]
-                )
+            # REV-1431: a sent name that is not a field of this body is never repeated back (nor stored in the
+            # idempotency record); the error names the body
+            if not isinstance(request.data, dict):
+                raise ValidationFailed(errors=[FieldError(field="body", code="NOT_AN_OBJECT")])
+            if set(data) - {"outcome", "note"}:
+                raise ValidationFailed(errors=[FieldError(field="body", code="UNKNOWN_FIELD")])
             outcome = data.get("outcome")
             note = data.get("note")
             item = resolve_conflict(

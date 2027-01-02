@@ -699,7 +699,8 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   re-study flag names its cause (MATERIAL refused). PHASE_05 never makes an ESTIMATE or a flagged standard FIRM.
 - Shared, `CONTRACT_VERSION` = `0.24.0-draft`: `GET /auth/session` has `mfa_fresh_until` (date-time or null), the last moment of a fresh MFA,
   from `authz.policy.mfa_fresh_until`, which the step-up gate asks too; only this answer carries it (REV-1552). The JSON parser
-  names a field of a refused text only if the API has such a field, else `body` (REV-1431).
+  names a field of a refused text only if the API has such a field, else `body` with `UNKNOWN_FIELD`; all body checks do the same and never repeat an unknown name (REV-1431).
+  `standard_coverage` of a firm demand has `with_group_standard`: operations whose time comes from an approved style time group, counted in `with_published_standard` too.
 - PHASE_04 engine, DEC-011 signed method sheet item 6 (`CONTRACT_VERSION` = `0.23.0-draft`; migration
   `0064_dec011_style_time_groups`, matrix v6.4): style time groups under `/api/v1/engineering/style-time-groups`.
   `listStyleTimeGroups` (GET, optional `status` filter, paged, newest first), `getStyleTimeGroup` (GET `/{style_time_group_id}`,

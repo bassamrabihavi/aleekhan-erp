@@ -7,9 +7,11 @@ with
   UNKNOWN never) - and
 * an APPROVED OPC revision without a cycle;
 * time: an operation may have **no** standard (shown as ``NO_APPROVED_STANDARD``), but a value is shown only
-  from a PUBLISHED standard of the exact scope - a DRAFT / UNDER_REVIEW / APPROVED (unpublished) standard is
-  never a value of a release (``TIME_VALUE_NOT_PUBLISHED``; Gate a "no proposed time/consumption in a
-  Release");
+  from a PUBLISHED standard of the exact scope or - DEC-011 item 6, the same resolution as the PHASE_05
+  snapshot (``time_standards.find_for_operation``) - of another style of an APPROVED style time group
+  (marked ``reuse`` with the group and the source scope) - a DRAFT / UNDER_REVIEW / APPROVED (unpublished)
+  standard is never a value of a release (``TIME_VALUE_NOT_PUBLISHED``; Gate a "no proposed
+  time/consumption in a Release");
 * the PHASE_03 package checks still pass (pattern DXF current, tool revisions approved, cliche not disputed).
 The BOM / DXF reconciliation (DEC-077, N-4) joins the rule set once its golden comparison exists
 (reconciliation.py).
@@ -49,8 +51,9 @@ from .opc_models import OpcOperation, OpcRevision
 from .packages import package_problems
 from .phase04_common import edge4, not_same, record4
 from .phase04_refusals import R4, refuse
+from .time_groups import Reuse
 from .time_models import StandardStatus
-from .time_standards import find_published
+from .time_standards import find_for_operation
 
 RELEASE: Final = "engineering.package.release"
 READ: Final = "engineering.package.read"
@@ -63,18 +66,29 @@ NOT_STUDIED: Final = "NO_APPROVED_STANDARD"
 
 @dataclass(frozen=True)
 class TimeEntry:
-    """What a release shows for one operation: a standard (id + status) with a value, or nothing."""
+    """What a release shows for one operation: a standard (id + status) with a value, or nothing. ``reuse``
+    is set when the standard is one of another style of an APPROVED style time group (DEC-011 item 6)."""
 
     operation_id: str
     standard_id: str | None
     standard_status: str | None
     shows_value: bool
+    reuse: Reuse | None = None
 
     def as_dict(self) -> dict[str, Any]:
+        r = self.reuse
         return {
             "operation_id": self.operation_id,
             "standard_id": self.standard_id,
             "status": self.standard_status if self.shows_value else NOT_STUDIED,
+            "reuse": None
+            if r is None
+            else {
+                "style_time_group_id": str(r.style_time_group_id),
+                "group_code": r.group_code,
+                "source_style_revision_id": str(r.source_style_revision_id),
+                "source_opc_operation_id": str(r.source_opc_operation_id),
+            },
         }
 
 
@@ -88,14 +102,16 @@ def time_entry_problems(entries: Iterable[TimeEntry]) -> list[tuple[str, str]]:
 
 
 def release_time_view(opc: OpcRevision) -> list[TimeEntry]:
-    """Per operation: the PUBLISHED standard of the exact scope, else no value (never a draft/approved)."""
+    """Per operation: the PUBLISHED standard of the exact scope, else the reusable one of an APPROVED style
+    time group (DEC-011 item 6, the PHASE_05 snapshot's resolution), else no value (never draft/approved)."""
     out: list[TimeEntry] = []
     for op in OpcOperation.objects.filter(opc_revision=opc).order_by("seq_label"):
-        s = find_published(style_revision_id=opc.style_revision_id, opc_operation_id=op.pk)
-        if s is None:
+        found = find_for_operation(style_revision_id=opc.style_revision_id, opc_operation_id=op.pk)
+        if found is None:
             out.append(TimeEntry(str(op.pk), None, None, False))
         else:
-            out.append(TimeEntry(str(op.pk), str(s.pk), s.status, True))
+            s, reuse = found
+            out.append(TimeEntry(str(op.pk), str(s.pk), s.status, True, reuse))
     return out
 
 
@@ -234,6 +250,7 @@ def release_technical_package(
                 "decision": "DEC-075",
                 "operations": len(rc.time_view),
                 "published_standards": published,
+                "group_standards": sum(1 for e in rc.time_view if e.reuse is not None),
                 "without_standard": len(rc.time_view) - published,
             },
         )
