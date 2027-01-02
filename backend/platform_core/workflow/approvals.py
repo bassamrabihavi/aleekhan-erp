@@ -337,7 +337,7 @@ def bootstrap_self_approve(
             )
         if not RolePermission.objects.filter(role_id=ra.role_id, permission__business_approval=True).exists():
             raise SelfApprovalForbidden("the role holds no business-approval permission")
-        with connection.cursor() as cur:  # P10-D18: never alone, also not the first one (guard of 1010)
+        with connection.cursor() as cur:  # P10-D18, -D20: never alone, also not the first one (1010, 1013)
             cur.execute("SELECT public.phase10_role_is_pay_deputy(%s)", [ra.role_id])
             if cur.fetchone()[0]:
                 raise SelfApprovalForbidden("a deputy for pay is approved by a second person (DEC-032)")

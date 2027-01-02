@@ -1,0 +1,15 @@
+........................................................................ [ 56%]
+.F......................................................                 [100%]
+=================================== FAILURES ===================================
+_ test_the_deputy_of_hr_with_a_second_task_decides_one_stage_and_reads_no_pay __
+platform_core/tests/test_phase10_pay_deputy.py:287: in test_the_deputy_of_hr_with_a_second_task_decides_one_stage_and_reads_no_pay
+    assert Session.of(deputy).ask("listPayChangeRequests")["items"] == []
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+platform_core/tests/phase10_api.py:187: in ask
+    assert resp.status_code == status, (op_id, resp.status_code, resp.content)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: ('listPayChangeRequests', 404, b'{"type":"https://errors.aleekhan.invalid/NOT_FOUND","title":"Not found","status":404,"code":"NOT_FOUND","message_fa":"\xd9\x85\xd9\x88\xd8\xb1\xd8\xaf \xd8\xaf\xd8\xb1\xd8\xae\xd9\x88\xd8\xa7\xd8\xb3\xd8\xaa\xdb\x8c \xd9\xbe\xdb\x8c\xd8\xaf\xd8\xa7 \xd9\x86\xd8\xb4\xd8\xaf.","request_id":"3468c771-29b5-41c4-b3d8-add48d01935c"}')
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase10_pay_deputy.py::test_the_deputy_of_hr_with_a_second_task_decides_one_stage_and_reads_no_pay
+1 failed, 127 passed in 316.86s (0:05:16)
+exit 1

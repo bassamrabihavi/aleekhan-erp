@@ -36,8 +36,8 @@ P05_SEED = (APP, "0048_phase05_seed_catalogue")
 # or a v6.0 role holder exists - test_phase06_migrations.py)
 # 06.4: 0056 DEC-095 (c) + 0057 REV-0641; 06.6: 0058 + 0059; 06.8: 0060 matrix v6.1 (DEC-015 (a)) + 0061
 # matrix v6.2 (DEC-017 (b)); DEC-011 signed sheet: 0062 matrix v6.3 + 0063 time method columns; PHASE_10
-# (temporary numbers) 1001-1011 on top of 0063
-HEAD = (APP, "1012_phase10_pay_cancellation")
+# (temporary numbers) 1001-1013 on top of 0063
+HEAD = (APP, "1013_phase10_hr_deputy")
 GUARDS05 = import_module("platform_core.migrations.0047_phase05_db_guards")
 SEED05 = import_module("platform_core.migrations.0048_phase05_seed_catalogue")
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
@@ -46,6 +46,7 @@ V62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")  # + ware
 V63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")  # PM / PLM -> 6.3 (DEC-011 item 5)
 V100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")
 V103 = import_module("platform_core.migrations.1010_phase10_pay_deputies")
+V104 = import_module("platform_core.migrations.1013_phase10_hr_deputy")
 GUARDS04 = import_module("platform_core.migrations.0040_phase04_db_guards")
 P05_MIGRATIONS = {
     "0046_phase05_schema",
@@ -89,7 +90,7 @@ def test_0046_0049_reverse_to_0045_and_forward_restore_the_same_schema_and_catal
         assert after["permissions"] == [
             p
             for p in catalogue_before["permissions"]
-            if not any(p[0] in v.PERMISSIONS for v in (V50, V60, V100, V103))
+            if not any(p[0] in v.PERMISSIONS for v in (V50, V60, V100, V103, V104))
             and p[0] not in V62.NEW_PERMISSIONS
         ]
         # 0054 (v6.0) reverses first, then 0049 (v5.0)
@@ -103,7 +104,7 @@ def test_0046_0049_reverse_to_0045_and_forward_restore_the_same_schema_and_catal
                 ),
             )
             for code, kind, status, version in catalogue_before["roles"]
-            if not any(code in v.ROLES for v in (V50, V60, V100, V103))
+            if not any(code in v.ROLES for v in (V50, V60, V100, V103, V104))
         ]
         assert after["sources"] == catalogue_before["sources"]
     finally:
@@ -158,7 +159,7 @@ def without_v60(catalogue: dict[str, list[tuple[Any, ...]]]) -> dict[str, list[t
     """The catalogue as the reverse of 0054 (matrix v6.0, DEC-094) leaves it (after 1004, 0062 and 0061
     reversed first): no v10.0 and v6.0 permission or role, no v6.2 row (``warehouse.gap.cancel``), the re-used
     roles back on their previous version (``planning_manager`` back from v6.3 to 5.0 by the 0062 reverse)."""
-    gone = {*V60.PERMISSIONS, *V62.NEW_PERMISSIONS, *V100.PERMISSIONS, *V103.PERMISSIONS}
+    gone = {*V60.PERMISSIONS, *V62.NEW_PERMISSIONS, *V100.PERMISSIONS, *V103.PERMISSIONS, *V104.PERMISSIONS}
     before = {**V100.PREVIOUS_VERSIONS, **V63.PREVIOUS_VERSIONS, **V60.PREVIOUS_VERSIONS}
     return {
         "sources": catalogue["sources"],
@@ -166,7 +167,7 @@ def without_v60(catalogue: dict[str, list[tuple[Any, ...]]]) -> dict[str, list[t
         "roles": [
             (code, kind, status, before.get(code, version))
             for code, kind, status, version in catalogue["roles"]
-            if not any(code in v.ROLES for v in (V60, V100, V103))
+            if not any(code in v.ROLES for v in (V60, V100, V103, V104))
         ],
     }
 

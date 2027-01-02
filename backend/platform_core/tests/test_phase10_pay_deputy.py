@@ -1,9 +1,10 @@
-"""PHASE_10 / 10.3l (P10-D18 (b), the employer 2026-12-30): a named deputy decides a pay change about the
-production manager or the owner himself. Real roles, SYNTHETIC people and values only."""
+"""PHASE_10 / 10.3l and 10.3n (P10-D18 (b), P10-D20 (a)): a named deputy decides a pay change about the
+production manager, the HR manager or the owner himself. Real roles, SYNTHETIC people and values only."""
 
 from __future__ import annotations
 
 import uuid
+from importlib import import_module
 from typing import Any
 
 import pytest
@@ -19,7 +20,7 @@ from platform_core.engine.errors import AccessDenied, NotFound, SelfApprovalForb
 from platform_core.hr import commands, pay
 from platform_core.hr.models import PayAccessLog, PayChangeRequest
 from platform_core.identity import roles
-from platform_core.identity.models import RoleAssignment, User
+from platform_core.identity.models import Role, RoleAssignment, RolePermission, User
 from platform_core.models import AuditEvent
 from platform_core.tests import phase10_world as w
 from platform_core.tests.migration_helpers import drop_all_added_kind_counters
@@ -34,7 +35,12 @@ from platform_core.workflow.models import ApprovalRequest
 from platform_core.workforce.models import WorkforceMember
 
 tx = pytest.mark.django_db(transaction=True)
-OF = {"production_manager": "pay_deputy_production", "owner_admin": "pay_deputy_owner"}
+OF = {
+    "production_manager": "pay_deputy_production",
+    "hr_manager": "pay_deputy_hr",
+    "owner_admin": "pay_deputy_owner",
+}
+AFTER = {"production_manager": "HR_REVIEW", "hr_manager": "MANAGEMENT_APPROVAL", "owner_admin": "EFFECTIVE"}
 VALUE = "987654.5"
 
 
@@ -55,8 +61,9 @@ def entry(who: Session) -> WorkforceMember:
 def at_stage_of(role: str, member: WorkforceMember, officer: Session, **by: Session) -> Any:
     """A request about ``member`` that waits at the stage of ``role``; ``by`` = who decided before."""
     req = sent(officer, member, VALUE)
-    if role == "owner_admin":
+    if role != "production_manager":
         req = decided(by.get("production") or of("production_manager"), req)
+    if role == "owner_admin":
         req = decided(by.get("manager") or of("hr_manager"), req)
     return req
 
@@ -75,7 +82,7 @@ def end_roles(who: Session) -> None:
 @tx
 @pytest.mark.parametrize("role", list(OF))
 def test_the_deputy_decides_the_request_about_the_person_he_stands_in_for(http: None, role: str) -> None:
-    officer, hr, subject = of("hr_officer"), of("hr_manager"), of(role)
+    officer, subject = of("hr_officer"), of(role)
     req = at_stage_of(role, entry(subject), officer)
     ask = {"target": req["id"], "version": req["row_version"]}
     assert state(officer, req) == "DEPUTY_MISSING"
@@ -93,15 +100,19 @@ def test_the_deputy_decides_the_request_about_the_person_he_stands_in_for(http: 
 
     before = req["stage"]
     req = decided(deputy, req)
-    assert req["stage"] == {"production_manager": "HR_REVIEW", "owner_admin": "EFFECTIVE"}[role]
+    assert req["stage"] == AFTER[role]
     row = AuditEvent.objects.get(action="hr.pay_change_request.approve", actor_id=deputy.who.pk)
     assert (row.after or {})["as_deputy"] is True and (row.before or {})["stage"] == before
     # it is no longer there for him
     assert deputy.ask("listPayChangeRequests")["items"] == []
     deputy.fail("getPayChangeRequest", WHY, status=404, target=req["id"])
-    if role == "production_manager":
+    for after in {"production_manager": ("hr_manager", "owner_admin"), "hr_manager": ("owner_admin",)}.get(
+        role, ()
+    ):
+        holder_ = of(after)
         assert state(officer, req) == "STAGE_HOLDER"
-        assert decided(hr, req)["stage"] == "MANAGEMENT_APPROVAL"
+        req = decided(holder_, req)
+        assert req["stage"] == AFTER[after]
     own = AuditEvent.objects.filter(action="hr.pay_change_request.approve").exclude(actor_id=deputy.who.pk)
     assert own.exists() and not [r for r in own if "as_deputy" in (r.after or {})]
 
@@ -110,8 +121,13 @@ def test_the_deputy_decides_the_request_about_the_person_he_stands_in_for(http: 
 def test_the_deputy_finds_nothing_else(http: None) -> None:
     officer, hr = of("hr_officer"), of("hr_manager")
     production, owner = of("production_manager"), of("owner_admin")
-    of_production, of_owner = of(OF["production_manager"]), of(OF["owner_admin"])
-    about = {"worker": f5.member(), "production": entry(production), "owner": entry(owner)}
+    of_production, of_hr, of_owner = (of(code) for code in OF.values())
+    about = {
+        "worker": f5.member(),
+        "production": entry(production),
+        "hr": entry(hr),
+        "owner": entry(owner),
+    }
     f.pay_record(f.approved_pay_request(about["production"]))  # present pay of the person he stands in for
     old = PayChangeRequest.objects.get(member=about["production"])
     reqs = {n: sent(officer, m, VALUE, "2020-02-01") for n, m in about.items()}
@@ -136,20 +152,35 @@ def test_the_deputy_finds_nothing_else(http: None) -> None:
     assert [i["id"] for i in of_production.ask("listPayChangeRequests")["items"]] == [
         reqs["production"]["id"]
     ]
-    assert of_owner.ask("listPayChangeRequests")["items"] == []
-    for name in ("worker", "owner"):
+    for name in ("worker", "hr", "owner"):
         closed(of_production, reqs[name])
-    for req in (*reqs.values(), draft):
-        closed(of_owner, req)
+    for who in (of_hr, of_owner):
+        assert who.ask("listPayChangeRequests")["items"] == []
+        for req in (*reqs.values(), draft):
+            closed(who, req)
     closed(of_production, draft)
     closed(of_production, {"id": str(old.pk), "row_version": old.row_version})
-    # the last stage: only the one about the owner
-    for name in ("worker", "owner"):
-        reqs[name] = decided(hr, decided(production, reqs[name]))
-    assert [i["id"] for i in of_owner.ask("listPayChangeRequests")["items"]] == [reqs["owner"]["id"]]
-    closed(of_owner, reqs["worker"])
-    closed(of_production, reqs["owner"])
+    # the second stage: only the one about the HR manager, who reads it and cannot decide it
+    for name in ("worker", "hr", "owner"):
+        reqs[name] = decided(production, reqs[name])
+    assert [i["id"] for i in of_hr.ask("listPayChangeRequests")["items"]] == [reqs["hr"]["id"]]
+    hr.fail("decidePayChangeRequest", YES, status=403, reason="OWN_RECORD", target=reqs["hr"]["id"],
+            version=reqs["hr"]["row_version"])  # fmt: skip
+    for name in ("worker", "production", "owner"):
+        closed(of_hr, reqs[name])
     for who in (of_production, of_owner):
+        closed(who, reqs["hr"])
+    # the last stage: only the one about the owner
+    reqs["hr"] = decided(of_hr, reqs["hr"])
+    for name in ("worker", "owner"):
+        reqs[name] = decided(hr, reqs[name])
+    assert [i["id"] for i in of_owner.ask("listPayChangeRequests")["items"]] == [reqs["owner"]["id"]]
+    for name in ("worker", "hr"):
+        closed(of_owner, reqs[name])
+    for name in ("worker", "hr", "owner"):
+        closed(of_hr, reqs[name])
+    closed(of_production, reqs["owner"])
+    for who in (of_production, of_hr, of_owner):
         who.fail("getMemberPay", WHY, status=403, target=about["production"].pk)
         for op in ("listLabourRateRuns", "listCostRateCards", "listEstimates", "listQuotes", "listHrMembers"):
             who.ask(op, status=403)
@@ -162,7 +193,7 @@ def test_the_deputy_finds_nothing_else(http: None) -> None:
 def test_one_person_decides_one_stage_and_never_his_own(http: None) -> None:
     officer = of("hr_officer")
     # deputy for both: he decided the first stage of a person with both roles
-    subject, both = of("production_manager", "owner_admin"), of(*OF.values())
+    subject, both = of("production_manager", "owner_admin"), of(OF["production_manager"], OF["owner_admin"])
     req = decided(both, at_stage_of("production_manager", entry(subject), officer))
     req = decided(of("hr_manager"), req)
     assert state(officer, req) == "DEPUTY_MISSING"
@@ -219,11 +250,63 @@ def test_two_holders_a_deputy_who_leaves_and_a_subject_who_loses_the_role(http: 
     end_roles(deputy)
     assert state(officer, req) == "DEPUTY_MISSING"
     assert state(of(OF["production_manager"]), req) == "DEPUTY"
-    # the stage of HR has no deputy
+    # the stage of HR, before and after another HR manager is there
     hr = of("hr_manager")
     req = decided(third, sent(officer, entry(hr)))
-    assert state(officer, req) == "STAGE_HOLDER_MISSING"
-    assert state(of("hr_manager"), req) == "STAGE_HOLDER"
+    assert state(officer, req) == "DEPUTY_MISSING"
+    another = of("hr_manager")
+    assert state(another, req) == "STAGE_HOLDER"
+    end_roles(hr)
+    end_roles(another)
+    assert state(officer, req) == "STAGE_HOLDER_MISSING"  # about no holder any more
+
+
+@tx
+def test_the_deputy_of_hr_with_a_second_task_decides_one_stage_and_reads_no_pay(http: None) -> None:
+    officer = of("hr_officer")
+    subject, both = of("production_manager", "hr_manager"), of(OF["production_manager"], OF["hr_manager"])
+    req = decided(both, at_stage_of("production_manager", entry(subject), officer))
+    assert state(officer, req) == "DEPUTY_MISSING"
+    both.fail("decidePayChangeRequest", YES, status=403, reason="PAY_STAGE_ALREADY_DECIDED",
+              target=req["id"], version=req["row_version"])  # fmt: skip
+    other = of(OF["hr_manager"])
+    assert decided(other, req)["stage"] == "MANAGEMENT_APPROVAL"
+    # the requester as deputy of the HR manager
+    end_roles(subject)
+    end_roles(both)
+    end_roles(other)
+    maker, chief, production = of("hr_officer", OF["hr_manager"]), of("hr_manager"), of("production_manager")
+    req = decided(production, sent(maker, entry(chief)))
+    assert state(maker, req) == "DEPUTY_MISSING"
+    maker.fail("decidePayChangeRequest", YES, status=403, reason="APPROVER_IS_MAKER", target=req["id"],
+               version=req["row_version"])  # fmt: skip
+    # a unit scope gives nothing: the list is 404, as for every pay operation
+    deputy = holder(OF["hr_manager"])
+    w.narrow(deputy)
+    assert state(maker, req) == "DEPUTY_MISSING"
+    Session.of(deputy).fail("listPayChangeRequests", status=404)
+
+
+@tx
+def test_the_deputy_of_hr_has_no_part_in_a_cancellation(http: None) -> None:
+    """It is decided at the management stage, also for a change that he approved."""
+    officer, chief, production, owner = (
+        of(r) for r in ("hr_officer", "hr_manager", "production_manager", "owner_admin")
+    )
+    deputy = of(OF["hr_manager"])
+    req = decided(production, sent(officer, entry(chief), VALUE, "2099-01-01"))
+    req = decided(owner, decided(deputy, req))
+    assert req["stage"] == "APPROVED"
+    ask = {"target": req["id"], "version": req["row_version"]}
+    chief.fail("requestPayChangeCancellation", {"reason": "synthetic"}, status=403, **ask)
+    req = officer.do("requestPayChangeCancellation", {"reason": "synthetic"}, **ask)
+    assert state(officer, req) == "STAGE_HOLDER"
+    ask["version"] = req["row_version"]
+    assert deputy.ask("listPayChangeRequests")["items"] == []
+    deputy.fail("getPayChangeRequest", WHY, status=404, target=req["id"])
+    # he knows the change by his own decision, and still may not decide here
+    deputy.fail("decidePayChangeCancellation", YES, status=404, **ask)
+    assert owner.do("decidePayChangeCancellation", YES, **ask)["stage"] == "CANCELLED"
 
 
 @pytest.mark.django_db
@@ -329,17 +412,21 @@ def test_dec_055_is_as_before_for_another_role() -> None:
 
 # ------------------------------------------------------------------------------------------------ database
 @pytest.mark.django_db
-def test_the_database_refuses_a_deputy_for_anybody_else_and_the_person_himself() -> None:
-    subject, deputy = holder("production_manager"), holder(OF["production_manager"])
+@pytest.mark.parametrize("role", ["production_manager", "hr_manager"])
+def test_the_database_refuses_a_deputy_for_anybody_else_and_the_person_himself(role: str) -> None:
+    subject, deputy = holder(role), holder(OF[role])
+    stage = {"production_manager": "PERFORMANCE_REVIEW", "hr_manager": "HR_REVIEW"}[role]
     about_him, about_other = f.pay_request(f5.member(user=subject.user)), f.pay_request(f5.member())
     own = f.pay_request(f5.member(user=deputy.user))
     for req in (about_him, about_other, own):
         f.submit_pay(req)
+        if role == "hr_manager":
+            f.pay_decision(req, "PERFORMANCE_REVIEW")
     for req, rule in ((about_other, "deputy"), (own, "not_subject")):
         with pytest.raises(IntegrityError, match=f"ck_hr_pay_change_decision_{rule}"), transaction.atomic():
-            f.pay_decision(req, "PERFORMANCE_REVIEW", deputy.user)
-    f.pay_decision(about_him, "PERFORMANCE_REVIEW", deputy.user)
-    f.pay_decision(about_other, "PERFORMANCE_REVIEW", subject.user)
+            f.pay_decision(req, stage, deputy.user)
+    f.pay_decision(about_him, stage, deputy.user)
+    f.pay_decision(about_other, stage, subject.user)
 
 
 @pytest.mark.django_db
@@ -385,3 +472,62 @@ def test_1010_goes_down_and_up_and_not_while_somebody_was_named() -> None:
     finally:
         _migrate(_leaf())
     assert (_snapshot(), _catalogue()) == (schema, catalogue)
+
+
+@tx
+@pytest.mark.usefixtures("phase04_tx")
+def test_1013_goes_down_and_up_and_not_while_somebody_was_named() -> None:
+    drop_all_added_kind_counters()
+    schema, catalogue, name = _snapshot(), _catalogue(), "1013_phase10_hr_deputy"
+    before = ("platform_core", "1012_phase10_pay_cancellation")
+    code = OF["hr_manager"]
+
+    def body(function: str) -> str:
+        with connection.cursor() as cur:
+            cur.execute("SELECT prosrc FROM pg_proc WHERE proname = %s", [function])
+            ((src,),) = cur.fetchall()
+            return str(src)
+
+    changed = ("phase10_role_is_pay_deputy", "phase10_pay_decision_deputy")
+    same = ("phase10_holders_of", "phase10_pay_deputy_bootstrap", "phase10_pay_cancellation_guard")
+    up = {n: body(n) for n in (*changed, *same)}
+    try:
+        _migrate(before)
+        assert name not in _applied()
+        assert {r[0] for r in catalogue["roles"]} - {r[0] for r in _catalogue()["roles"]} == {code}
+        gone = {p[0] for p in catalogue["permissions"]} - {p[0] for p in _catalogue()["permissions"]}
+        assert gone == {"hr.payroll_hr.deputise"}
+        m1010 = import_module("platform_core.migrations.1010_phase10_pay_deputies")
+        for n in changed:  # byte for byte the functions of 1010
+            assert body(n) != up[n] and f"AS $fn${body(n)}$fn$;" in m1010.FORWARD_SQL
+        assert {n: body(n) for n in same} == {n: up[n] for n in same}
+    finally:
+        _migrate(_leaf())
+    assert (_snapshot(), _catalogue()) == (schema, catalogue)
+    w.narrow(holder(code), to_unit=False)  # also an ended one
+    with pytest.raises(RuntimeError, match=rf"PHASE10_DEPUTY_ROLLBACK_REFUSED: assignments .*{code}"):
+        _migrate(before)
+    assert name in _applied() and (_snapshot(), _catalogue()) == (schema, catalogue)
+
+
+@tx
+@pytest.mark.usefixtures("phase04_tx")
+@pytest.mark.parametrize("action", sorted(pay.DEPUTY_PERMISSION.values()))
+def test_going_back_names_another_role_with_the_right_of_a_deputy_before_anything_is_undone(
+    action: str,
+) -> None:
+    """REV-1526: a draft of the role page. 1010 would stop with a bare foreign key error, too late."""
+    drop_all_added_kind_counters()
+    draft = Role.objects.create(code="synthetic_draft", name_fa="synthetic", kind="BUSINESS", status="DRAFT")
+    RolePermission.objects.create(role=draft, permission_id=action, grant_mode="SCOPE", max_sensitivity="")
+    applied, schema, catalogue = _applied(), _snapshot(), _catalogue()
+    with pytest.raises(RuntimeError, match=r"PHASE10_DEPUTY_ROLLBACK_REFUSED: the right .*synthetic_draft$"):
+        _migrate(("platform_core", "1009_phase10_inactive_member_pay"))
+    assert (_applied(), _snapshot(), _catalogue()) == (applied, schema, catalogue)
+    RolePermission.objects.filter(role=draft).delete()
+    try:
+        _migrate(("platform_core", "1009_phase10_inactive_member_pay"))
+        assert Role.objects.filter(code="synthetic_draft").exists()
+    finally:
+        _migrate(_leaf())
+    assert _snapshot() == schema

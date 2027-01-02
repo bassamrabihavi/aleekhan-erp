@@ -272,7 +272,7 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         "data_integration_officer",
     }
     phase10_roles = {"cost_officer", "finance_manager", "hr_officer", "hr_manager"}
-    phase10_roles |= {"pay_deputy_production", "pay_deputy_owner"}  # 1010
+    phase10_roles |= {"pay_deputy_production", "pay_deputy_owner", "pay_deputy_hr"}  # 1010, 1013
     assert (
         set(roles)
         == set(ROLE_COLUMNS.values())
@@ -323,6 +323,7 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         **{code: "10.0" for code in phase10_roles},
         "pay_deputy_production": "10.3",  # 1010
         "pay_deputy_owner": "10.3",
+        "pay_deputy_hr": "10.4",  # 1013
         "hr_officer": "10.1",  # 1005
         "owner_admin": "10.2",  # 1007
         "management_viewer": "10.0",

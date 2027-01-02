@@ -11,10 +11,10 @@ INV-10-07, -08). Pay is the full cost to the employer per Jalali year (P10-D9).
   decider, nor the member. WHO decides a stage (DEC-022) is a permission:
   ``hr.payroll_request.decide`` of the contract plus the one of the stage (:data:`STAGE_PERMISSION`). With the
   contract permission alone an HR person could give the management approval. Performance: production manager,
-  HR: HR manager, management: owner (matrix v10.1, 1005). A request about somebody who
-  holds the right of the stage himself is decided by another holder or by his **deputy** (P10-D18, 1010): a
-  role whose right (:data:`DEPUTY_PERMISSION`) counts for such requests only. Without either it waits, and
-  ``waiting_for`` says so. The HR stage has no deputy.
+  HR: HR manager, management: owner (matrix v10.1, 1005). A request about somebody who holds the right of the
+  stage himself is decided by another holder or by his **deputy** (P10-D18, P10-D20; 1010, 1013): a role whose
+  right (:data:`DEPUTY_PERMISSION`) counts for such requests only. Without either it waits, and
+  ``waiting_for`` says so.
 * **Effect.** The pay record is written in the transaction of the last approval when the start date has come,
   otherwise by the job of :func:`pay_sweep` on that day; ``created_by`` is the person who gave the last
   approval.
@@ -104,9 +104,10 @@ STAGE_PERMISSION: Final = {
     PayStage.HR_REVIEW: "hr.payroll_hr.decide",
     PayStage.MANAGEMENT_APPROVAL: "hr.payroll_management.decide",
 }
-# the right of the stage, but only for a request about a person who holds the stage himself (P10-D18)
+# the right of the stage, but only for a request about a person who holds the stage himself (P10-D18, P10-D20)
 DEPUTY_PERMISSION: Final = {
     PayStage.PERFORMANCE_REVIEW: "hr.payroll_performance.deputise",
+    PayStage.HR_REVIEW: "hr.payroll_hr.deputise",
     PayStage.MANAGEMENT_APPROVAL: "hr.payroll_management.deputise",
 }
 _NEXT: Final = {
@@ -348,7 +349,7 @@ def _deputy_stages(caller: Caller) -> list[PayStage]:
 
 
 def _holders(action: str) -> RawSQL:
-    """The users with this right: the function that the guard of 1010 asks."""
+    """The users with this right: the function that the guards of 1010, 1012 and 1013 ask."""
     return RawSQL("SELECT public.phase10_holders_of(%s)", [action])
 
 
@@ -372,7 +373,7 @@ class WaitingFor(StrEnum):
 
     STAGE_HOLDER = "STAGE_HOLDER"
     DEPUTY = "DEPUTY"
-    STAGE_HOLDER_MISSING = "STAGE_HOLDER_MISSING"  # nobody who may, and this stage or person has no deputy
+    STAGE_HOLDER_MISSING = "STAGE_HOLDER_MISSING"  # nobody who may; he is no holder himself, so no deputy
     DEPUTY_MISSING = "DEPUTY_MISSING"  # about the holder himself, and no deputy is named who may decide
 
 
@@ -392,7 +393,7 @@ def _waiting_for(
     open_ = [r for r in rows if r.stage in DECISION_STAGES or r.pk in cancel]
     at = {r.pk: PayStage.MANAGEMENT_APPROVAL if r.pk in cancel else PayStage(r.stage) for r in open_}
     stages = set(at.values())
-    actions = {p[s] for p in (STAGE_PERMISSION, DEPUTY_PERMISSION) for s in stages if s in p}
+    actions = {p[s] for p in (STAGE_PERMISSION, DEPUTY_PERMISSION) for s in stages}
     held: dict[str, set[uuid.UUID]] = {}
     with connection.cursor() as cur:
         for action in actions:
@@ -415,13 +416,13 @@ def _waiting_for(
         else:
             able -= decided[r.pk]
         holders = held[STAGE_PERMISSION[stage]]
-        deputies = held.get(DEPUTY_PERMISSION.get(stage, ""), set())
+        deputies = held[DEPUTY_PERMISSION[stage]]
         own = subject in holders
         if own and able & deputies:
             out[r.pk] = WaitingFor.DEPUTY
         elif able & holders:
             out[r.pk] = WaitingFor.STAGE_HOLDER
-        elif own and stage in DEPUTY_PERMISSION:
+        elif own:
             out[r.pk] = WaitingFor.DEPUTY_MISSING
         else:
             out[r.pk] = WaitingFor.STAGE_HOLDER_MISSING

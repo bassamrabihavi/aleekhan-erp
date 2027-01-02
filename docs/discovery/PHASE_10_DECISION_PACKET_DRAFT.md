@@ -260,13 +260,29 @@ Consequence of (a): a new end state of the request and a place for the reason, s
 
 ### Built in 10.3m — our own choices, the answer does not name them
 1. "Before the start date" = the last possible day is the day before, in Tehran time, for asking **and** for approving. If nobody decides in time, the change takes effect;
-   nobody is told that it is urgent.
+   nobody is told that it is urgent (see "Nobody is told" below).
 2. Any HR officer may ask, not only the one who made the request; nobody for himself.
 3. The owner may approve the cancellation of a change that he approved himself. Who asked for the change does not decide, neither for nor against it.
 4. About the owner himself: his deputy (P10-D18) or another owner. Without one it waits (`DEPUTY_MISSING`) and the change takes effect on its day.
 5. A refused cancellation leaves the change approved; HR may ask again. HR cannot take a cancellation back, the owner can only refuse it.
 6. It also works for an inactive person. This is the way to stop a change that was approved before he left (P10-D12).
 7. Only this one change ends. Another approved change of the same person, before or after it, stays.
+
+### Nobody is told that a request or a cancellation waits (REV-1530) — not built, for a later step
+The system sends no message of any kind; a notification table was planned in PHASE_01 and never made. What exists, and why 10.3n did not use it:
+- **"Decisions waiting for me"** on the approvals page (`GET /me/decision-inbox`, 02.5) is the right place. It asks at each opening what the signed-in person may
+  decide, so it needs no list of names and nobody has to clean it up. Its items have room for what is harmless: kind, request number, time. Missing:
+  1. Two kinds (a pay change waits; a cancellation waits) in the contract `openapi-draft.yaml`, which allows only the four kinds of PHASE_02 and only CU-, SO- and CR- numbers, not PR-. That file was closed for 10.3n.
+  2. The page: it would print the raw code of an unknown kind and link it to the code rules. So the server part must not come before the page part.
+  3. The feed opens without a fresh MFA, the list of pay changes only with one. Our proposal: show kind, number and time, and leave the requester empty. **The number tells the decider
+     that a pay change waits, nothing else**; not about whom and not how much. The security review has to accept that.
+  4. The query must leave out requests about the reader, his own requests and those he already decided at an earlier stage. `hr.pay._waiting` leaves out only the first.
+- **Tasks** (PHASE_01) go to a named person, unit or position, carry a free text and are seen by others; somebody would have to choose the person, and a request about that person could reach him. Not suitable.
+- **The approval requests of PHASE_01** are themselves the decision, and the **warnings of the job timer** go to the operators, who must not learn of pay changes. Not suitable.
+
+It would still be seen only by somebody who opens the page. A message outside the system (e-mail, SMS) is a decision of its own and is not proposed here.
+Until then the page of pay changes can help with what the list already gives (`effective_from`, `cancellation_open`, `waiting_for`): open cancellations first, with the days left.
+**Open question, not asked yet:** is the line on the approvals page enough as a reminder?
 
 ## P10-D12 (P2) — pay change of an inactive person
 Asked 2026-12-28 15:03 UTC. **ANSWERED by the employer 2026-12-30 13:19 UTC: (b), refuse it.** State: built in 10.3k (server).
@@ -316,7 +332,7 @@ Due before a person gets the role.
 2. This right is not added to a role that somebody already has: revoke, change the role, assign again with approval.
 3. **Somebody besides the owner must be able to approve**, or the HR officer never becomes active: a person with the role `workflow_approver`, or a second owner.
 4. Unchanged: the owner may approve the first HR **manager** alone, once (DEC-055), and the HR manager reads pay as well. The answer named the
-   HR officer only. **Open question:** should this exception end for roles that read pay?
+   HR officer only. **Answered since: it stays, only for the first holder** (P10-D19 (a), the employer 2027-01-02).
 
 ## P10-D18 (P1) — who decides a pay change about the production manager or the owner
 Asked 2026-12-30 13:20 UTC. **ANSWERED by the employer 2026-12-30 13:41 UTC: (b), a named deputy.** State: built in 10.3l (server); nobody is named.
@@ -332,7 +348,7 @@ Nobody decides a request about himself.
 2. Naming him needs a second person. **The owner cannot name his own deputy alone, also not the first one** (the exception of DEC-055 does not apply to these two roles).
    So a person with the role `workflow_approver`, or a second owner, must exist first.
 3. A second production manager or owner may still decide too, as before. Whoever is first decides.
-4. A request about the HR manager has no deputy: only another HR manager decides it. Not asked. **Open question.**
+4. A request about the HR manager had no deputy. Asked since: he gets one too (P10-D20 (a), built in 10.3n).
 5. Without a deputy the request waits and says so (`DEPUTY_MISSING`).
 **Still open:** the two names. Limit: the owner can make a second account of his own the approver (P10-D19, way 2); this rule does not close that.
 
@@ -351,9 +367,17 @@ Our own choices: the estimate, its lines, the list and each offer carry the labe
 with the estimate and does not change when the time is measured later (then the estimate is outdated anyway). Estimates of before say "not recorded".
 
 ## P10-D20 (P1) — who decides the HR stage for a pay change about the HR manager himself
-Asked 2027-01-02 07:22 UTC. **ANSWERED by the employer 2027-01-02 07:26 UTC: (a), a named deputy.** State: being built. **Before: (b).**
+Asked 2027-01-02 07:22 UTC. **ANSWERED by the employer 2027-01-02 07:26 UTC: (a), a named deputy.** State: built in 10.3n (server); nobody is named. **Before: (b).**
 - (a) A named deputy, as in P10-D18: he sees and decides only these requests. **Recommended.**
 - (b) A second person with the role HR manager, who then reads everybody's pay. Without one the request waits without end.
+
+### Built in 10.3n — our own choices, the answer does not name them
+1. The same rules as P10-D18: a role (`pay_deputy_hr`) for a named user, a second person approves it also the first time, and it counts only for a request about a
+   holder of the HR stage, at that stage. The deputy reads no other pay.
+2. A second HR manager may still decide too. Whoever is first decides.
+3. One person may be deputy for several of the three, but decides only one stage of one request.
+4. Cancelling a change of the HR manager is decided by the owner, as for everybody (P10-D11). The deputy of the HR manager has no part in it.
+**Still open:** the name.
 
 ## Owned elsewhere
 SWU scale and rework credit: DEC-012 follow-up, decided in PHASE_07. Time-study method sheet: DEC-011.

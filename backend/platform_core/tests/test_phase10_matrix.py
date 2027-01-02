@@ -1,6 +1,6 @@
 """PHASE_10: permission matrix v10.0 of migration 1004 (P10-D1 (a), approved by the employer) and
 v10.1 of 1005 (labour rate runs for the HR officer; the approvers of a pay change, DEC-022) and v10.2 of 1007
-(the owner reviews an estimate, P10-D16).
+(the owner reviews an estimate, P10-D16), v10.3 of 1010 and v10.4 of 1013 (the deputies, P10-D18, -D20).
 
 The expected matrix is written out here (:data:`GOLDEN`), apart from the constants of the migration. It is the
 table of docs/security/PHASE_10_PERMISSION_MATRIX.md. Synthetic people and values only.
@@ -39,7 +39,7 @@ from platform_core.workforce.models import SkillValidity, WorkforceMember
 
 V100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")
 APP = "platform_core"
-HEAD = (APP, "1012_phase10_pay_cancellation")
+HEAD = (APP, "1013_phase10_hr_deputy")
 V101 = "1005_phase10_labour_overhead"
 BEFORE = (APP, "1003_phase10_rollback_guard")
 BEFORE_1008 = (APP, "1007_phase10_owner_review")
@@ -58,10 +58,11 @@ COLUMNS = {
     "MGT": "management_viewer",
     "PM": "production_manager",
     "DPM": "pay_deputy_production",
+    "DHR": "pay_deputy_hr",
     "DOA": "pay_deputy_owner",
 }
 NEW = ("cost_officer", "finance_manager", "hr_officer", "hr_manager")
-DEPUTIES = ("pay_deputy_production", "pay_deputy_owner")
+DEPUTIES = ("pay_deputy_production", "pay_deputy_hr", "pay_deputy_owner")
 # permission -> (flags, holders); MBS = fresh MFA, business approval, maker != checker
 GOLDEN: dict[str, tuple[str, str]] = {
     "costing.rate.read": ("", "COST FIN"),
@@ -84,13 +85,14 @@ GOLDEN: dict[str, tuple[str, str]] = {
     "hr.performance.read": ("", ""),
     "hr.labour_rate.run": ("M", "HRO"),
     "hr.payroll.read": ("M", "HRO HRM OA"),
-    "hr.payroll_request.read": ("M", "HRO HRM OA PM DPM DOA"),
+    "hr.payroll_request.read": ("M", "HRO HRM OA PM DPM DHR DOA"),
     "hr.payroll_request.create": ("", "HRO"),
-    "hr.payroll_request.decide": ("MBS", "HRM OA PM DPM DOA"),
+    "hr.payroll_request.decide": ("MBS", "HRM OA PM DPM DHR DOA"),
     "hr.payroll_performance.decide": ("MBS", "PM"),
     "hr.payroll_hr.decide": ("MBS", "HRM"),
     "hr.payroll_management.decide": ("MBS", "OA"),
     "hr.payroll_performance.deputise": ("MBS", "DPM"),
+    "hr.payroll_hr.deputise": ("MBS", "DHR"),
     "hr.payroll_management.deputise": ("MBS", "DOA"),
     "analytics.metric.read": ("", "OA MGT"),
     "analytics.metric.manage": ("", ""),
@@ -154,6 +156,7 @@ def test_the_database_holds_the_golden_matrix_and_nobody_is_assigned() -> None:
     assert {(p.matrix_version, p.decision_id, p.module == p.action.split(".")[0]) for p in ours} == {
         ("10.0", "DEC-068", True),
         ("10.3", "DEC-022", True),  # 1010, P10-D18
+        ("10.4", "DEC-022", True),  # 1013, P10-D20
     }
     rows = RolePermission.objects.filter(permission__in=ours)
     held: dict[str, set[str]] = {}
@@ -164,7 +167,7 @@ def test_the_database_holds_the_golden_matrix_and_nobody_is_assigned() -> None:
     roles = {r.code: r for r in Role.objects.filter(code__in=list(COLUMNS.values()))}
     versions = {c: r.matrix_version for c, r in roles.items()}
     moved = {"hr_officer": "10.1", "production_manager": "10.1", "owner_admin": "10.2"}  # 1005, 1007
-    moved |= dict.fromkeys(DEPUTIES, "10.3")  # 1010
+    moved |= dict.fromkeys(DEPUTIES, "10.3") | {"pay_deputy_hr": "10.4"}  # 1010, 1013
     assert versions == {c: moved.get(c, "10.0") for c in COLUMNS.values()}
     assert {(roles[c].kind, roles[c].status, roles[c].provenance) for c in (*NEW, *DEPUTIES)} == {
         ("BUSINESS", "ACTIVE", "MIGRATION_SEED")
@@ -190,6 +193,7 @@ def test_pay_is_read_by_hr_and_the_owner_and_decided_by_the_named_roles_only() -
         ("owner_admin", decider | {pay.PAY_READ, "hr.payroll_management.decide"}),
         ("production_manager", decider | {"hr.payroll_performance.decide"}),
         ("pay_deputy_production", decider | {"hr.payroll_performance.deputise"}),
+        ("pay_deputy_hr", decider | {"hr.payroll_hr.deputise"}),
         ("pay_deputy_owner", decider | {"hr.payroll_management.deputise"}),
     ):
         mine = RolePermission.objects.filter(role__code=code, permission__action__startswith="hr.")
@@ -562,7 +566,7 @@ def test_down_is_refused_while_a_person_holds_a_new_role(role: str) -> None:
     try:
         with pytest.raises(RuntimeError, match=rf"PHASE10_MATRIX_ROLLBACK_REFUSED: .*{role}"):
             _migrate(BEFORE)
-        # 1011 to 1005 went first, then 1004 refused
+        # 1013 to 1005 went first, then 1004 refused
         assert "1004_phase10_matrix_v100" in _applied() and V101 not in _applied()
         assert Role.objects.filter(code__in=NEW).count() == 4
     finally:
@@ -633,7 +637,7 @@ def test_1007_goes_down_and_up_also_while_the_owner_role_is_held() -> None:
         _migrate(BEFORE_1008)
         schema_1007 = _snapshot()
         _migrate((APP, "1006_phase10_jobs"))
-        deputies = {(r, a) for r in DEPUTIES for a in HELD[r]}  # 1010 went first
+        deputies = {(r, a) for r in DEPUTIES for a in HELD[r]}  # 1013 and 1010 went first
         assert full - grants() == mine | deputies and grants() < full
         assert _snapshot() == schema_1007  # no guard, no table
         down = {r[0]: r[3] for r in _catalogue()["roles"]}

@@ -1,7 +1,7 @@
 """Shared machinery of the PHASE_10 endpoints (10.4) on top of the PHASE_01 / PHASE_02 helpers.
 
 * **Permission** per operation as in ``docs/api/phase10-planned.yaml``, with a fresh MFA where the permission
-  asks for it. The matrix v10.3 (1004, 1005, 1007, 1010) gives them to roles; no person holds a new role
+  asks for it. The matrix v10.4 (1004, 1005, 1007, 1010, 1013) gives them to roles; no person holds a new role
   until the owner assigns one, and without a role every operation answers 403. A permission held outside
   the GLOBAL scope gives an empty list, and 404 everywhere else (the engine).
 * **Order**: rate limit, permission, ``Idempotency-Key``, ``If-Match``, body, engine.

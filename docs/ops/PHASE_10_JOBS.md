@@ -87,8 +87,9 @@ With PHASE_10 rows the rollback stops by itself; no row is lost (1011 drops the 
 
 | Stops at | While there is | Message |
 |---|---|---|
-| 1012 (nothing is undone yet) | a cancellation of a pay change | `PHASE10_CANCELLATION_ROLLBACK_REFUSED` |
-| 1010 | somebody is or was a deputy for pay; 1012 and 1011 are already undone | `PHASE10_DEPUTY_ROLLBACK_REFUSED` |
+| 1013 (nothing is undone yet) | somebody is or was the deputy of the HR manager, or another role holds the right of a deputy (the message names it: take the right from that role first) | `PHASE10_DEPUTY_ROLLBACK_REFUSED` |
+| 1012 (1013 is already undone) | a cancellation of a pay change | `PHASE10_CANCELLATION_ROLLBACK_REFUSED` |
+| 1010 | somebody is or was the deputy of the production manager or the owner; 1013, 1012 and 1011 are already undone | `PHASE10_DEPUTY_ROLLBACK_REFUSED` |
 | 1005 (1006 is already undone: **the jobs are gone**) | a labour rate run or an overhead line | `PHASE10_LABOUR_ROLLBACK_REFUSED` |
 | 1004 | a person with a new role | `PHASE10_MATRIX_ROLLBACK_REFUSED` |
 | 1003 | any row of the phase | `PHASE10_ROLLBACK_REFUSED` |

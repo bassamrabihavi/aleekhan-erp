@@ -718,15 +718,15 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   (expiry ascending, lots without expiry last) — server-side, so the filter and the order hold across pages.
 - `CONTRACT_VERSION` = `0.18.0-draft`. Tests: `test_api_phase06_contract.py`, `test_phase06_integration.py`.
 
-## PHASE_10 / 10.4, 10.3b to 10.3m (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.13.0-draft)
+## PHASE_10 / 10.4, 10.3b to 10.3n (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.14.0-draft)
 
 Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 50 of 51 operations are routed;
 `GET /hr/performance-summary` waits for PHASE_07 and is not (404). The merge into `openapi-draft.yaml` is open.
 
-- **Roles**: matrix v10.3, seeded by migrations 1004, 1005, 1007 and 1010 ([PHASE_10_PERMISSION_MATRIX.md](../security/PHASE_10_PERMISSION_MATRIX.md);
+- **Roles**: matrix v10.4, seeded by migrations 1004, 1005, 1007, 1010 and 1013 ([PHASE_10_PERMISSION_MATRIX.md](../security/PHASE_10_PERMISSION_MATRIX.md);
   P10-D1 (a), approved by the employer 2026-12-24). No person is assigned to a new role; without a role every operation answers 403. A pay
   request is decided by the production manager, then the HR manager, then the owner (`owner_admin`). A request about somebody who
-  holds the performance or management stage himself can be decided by his named deputy (10.3l, P10-D18; matrix document, "A request about a decider himself").
+  holds one of the three stages himself can be decided by his named deputy (10.3l and 10.3n, P10-D18, P10-D20; matrix document, "A request about a decider himself").
 - **Assigning a role that reads pay** (10.3j, P10-D17, PROVISIONAL): the role assignment of PHASE_01 answers `PENDING_APPROVAL` also for `hr_officer` and any
   other role with `hr.payroll.read`; it gives no right until a second person approves (matrix document).
 - **Order**: rate limit, session, permission (+ fresh MFA), `Idempotency-Key`, `If-Match`, body, engine. A
@@ -742,7 +742,7 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 50 of 51 op
   stage, and the attempt is audited.
 - **`waiting_for`** (10.3l) in list and view of a pay request: `STAGE_HOLDER`, `DEPUTY`, `DEPUTY_MISSING`, `STAGE_HOLDER_MISSING`, or null when there is nothing to decide. It is worked out at each read
   from the roles of that moment; answers of writes do not have it.
-- **Deputies** (10.3l): roles `pay_deputy_production` and `pay_deputy_owner`, assigned with the role assignment of PHASE_01. It answers `PENDING_APPROVAL`;
+- **Deputies** (10.3l, 10.3n): roles `pay_deputy_production`, `pay_deputy_hr` and `pay_deputy_owner`, assigned with the role assignment of PHASE_01. It answers `PENDING_APPROVAL`;
   `bootstrap-approve` is 403 `SELF_APPROVAL_FORBIDDEN` for them.
 - **Cancelling an approved change** (10.3m, P10-D11): `POST /hr/pay-change-requests/{id}/cancel` with `{reason}` (`hr.payroll_request.create`), then
   `.../cancellation/decide` with `{decision, note}` (`hr.payroll_request.decide` and the management stage or its deputy, fresh MFA). `If-Match` is the version of the

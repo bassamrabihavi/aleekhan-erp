@@ -135,6 +135,7 @@ def test_migrated_grants_equal_the_seed_constants() -> None:
     v60_roles = set(import_module("platform_core.migrations.0054_dec094_matrix_v60").ROLES)
     v100_roles = set(import_module("platform_core.migrations.1004_phase10_matrix_v100").ROLES)
     v100_roles |= set(import_module("platform_core.migrations.1010_phase10_pay_deputies").ROLES)
+    v100_roles |= set(import_module("platform_core.migrations.1013_phase10_hr_deputy").ROLES)
     assert (
         set(Role.objects.values_list("code", flat=True))
         == set(ROLES) | v30_roles | v40_roles | v50_roles | v60_roles | v100_roles

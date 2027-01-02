@@ -1545,6 +1545,7 @@ def test_a_line_and_a_backdated_end_of_its_price_never_both_succeed() -> None:
 
 # ======================================================================================== migrations
 V103 = import_module("platform_core.migrations.1010_phase10_pay_deputies")
+V104 = import_module("platform_core.migrations.1013_phase10_hr_deputy")
 # on tables of PHASE_01: 1008 (P10-D17) and 1010 (P10-D18)
 LATER_TRIGGERS = {"trg_role_permission_pay_read", "trg_approval_request_pay_deputy"}
 P10 = {"1001_phase10_schema", "1002_phase10_db_guards", "1003_phase10_rollback_guard"}
@@ -1555,12 +1556,14 @@ def without_v100(catalogue: dict[str, list[tuple[Any, ...]]]) -> dict[str, list[
     return {
         "sources": catalogue["sources"],
         "permissions": [
-            p for p in catalogue["permissions"] if p[0] not in {**MATRIX.PERMISSIONS, **V103.PERMISSIONS}
+            p
+            for p in catalogue["permissions"]
+            if p[0] not in {**MATRIX.PERMISSIONS, **V103.PERMISSIONS, **V104.PERMISSIONS}
         ],
         "roles": [
             (code, kind, status, {**V101.PREVIOUS_VERSIONS, **MATRIX.PREVIOUS_VERSIONS}.get(code, version))
             for code, kind, status, version in catalogue["roles"]
-            if code not in {**MATRIX.ROLES, **V103.ROLES}
+            if code not in {**MATRIX.ROLES, **V103.ROLES, **V104.ROLES}
         ],
     }
 

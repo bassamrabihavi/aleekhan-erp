@@ -61,7 +61,8 @@ PERMISSIONS: dict[str, bool] = {
     **{action: flags[1] for action, flags in MATRIX.PERMISSIONS.items()},
     **{
         a: v[1]
-        for a, v in import_module("platform_core.migrations.1010_phase10_pay_deputies").PERMISSIONS.items()
+        for name in ("1010_phase10_pay_deputies", "1013_phase10_hr_deputy")
+        for a, v in import_module(f"platform_core.migrations.{name}").PERMISSIONS.items()
     },
     "commercial.order.read": False,  # of another module, for the lineage tests
 }
