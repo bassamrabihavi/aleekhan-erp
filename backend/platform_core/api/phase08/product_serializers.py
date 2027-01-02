@@ -231,9 +231,10 @@ def grade_sheet(sheet: GradeSheet) -> Row:
 
 
 # ------------------------------------------------------------------------------------------- decisions
-def submissions(items: Sequence[QcSubmission]) -> list[Row]:
+def submissions(items: Sequence[QcSubmission], numbers: bool) -> list[Row]:
     """Read model of PHASE_07 with the figures of Quality: the lines of the decisions that stand. ``items``
-    from ``product_reads.submissions``. undecided + released + rework + scrap + held = submitted."""
+    from ``product_reads.submissions``. undecided + released + rework + scrap + held = submitted.
+    ``numbers``: ``product_reads.sees_numbers`` of the caller; without it both numbers are ``null``."""
     made = dict(
         QuantityLedgerEntry.objects.filter(
             qc_submission__in=items, kind__in=("QC_SUBMIT", "REWORK_RETURN")
@@ -252,7 +253,9 @@ def submissions(items: Sequence[QcSubmission]) -> list[Row]:
             "work_batch_id": str(s.work_batch_id),
             "batch_operation_id": str(s.batch_operation_id),
             "is_final_gate": s.is_final_gate,
+            "batch_no": s.work_batch.batch_no if numbers else None,
             "serial_id": str(s.work_batch.serial_id),
+            "serial_number": s.work_batch.serial.serial_number if numbers else None,
             "opc_revision_id": str(s.work_batch.opc_revision_id),
             "submission_no": s.submission_no,
             "origin": s.origin,

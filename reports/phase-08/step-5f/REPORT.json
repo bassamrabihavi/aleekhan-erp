@@ -1,0 +1,64 @@
+{
+ "phase": "PHASE_08",
+ "step": "08.5",
+ "commit_sha": "PENDING",
+ "status": "COMPLETE",
+ "scope": [
+  "WORK-AHEAD: PHASE_08 not formally started",
+  "08.5f: batch_no and serial_number in the read of a hand-over; uncommitted",
+  "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+ ],
+ "changes": [
+  "backend: quality/services/product_reads.py, api/phase08/product_serializers.py, release_views.py, tests",
+  "frontend: lib/queries08.ts, api/phase08.ts, pages/ProductQcPage.tsx, unit and browser tests",
+  "docs/api/planned/phase-08.yaml; docs/discovery/PHASE_08_INTEGRATION_NOTES.md sections 59, 65, 67 to 69"
+ ],
+ "migrations": [
+  "None"
+ ],
+ "test_evidence": [
+  {
+   "command": "ruff, mypy, makemigrations --check, secret scan",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5f/logs/01_static.log"
+  },
+  {
+   "command": "related backend tests: 165 passed (first run: 3 failures in tests, corrected)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5f/logs/02_backend.log"
+  },
+  {
+   "command": "tsc, eslint, build, unit tests: 486 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5f/logs/03_frontend.log"
+  },
+  {
+   "command": "Playwright phase08, phase08ncr, phase08qc: 15 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5f/logs/04_playwright.log"
+  },
+  {
+   "command": "fidelity pages 25 and 50, enforced: minimum 95.2%",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5f/logs/05_fidelity.log"
+  }
+ ],
+ "security_evidence": [
+  "No grant; the numbers are null for who could not see them before, except the product inspector",
+  "No customer, order or work order in the answer (pinned by a test)",
+  "Synthetic data only; logs redacted"
+ ],
+ "decisions": [
+  "DEC-189 and DEC-187 PROVISIONAL (DEC-068 default)"
+ ],
+ "risks": [
+  "Fidelity margin of 0.2 points on page 25 at 1180"
+ ],
+ "evidence_paths": [
+  "reports/phase-08/step-5f/logs/",
+  "reports/phase-08/step-5f/screenshots/",
+  "reports/phase-08/step-5f/fidelity/"
+ ],
+ "rollback": "let sees_numbers ask only for production.batch.read, or revert the files",
+ "review_request": "PASS"
+}

@@ -12,6 +12,7 @@ against the contract. :func:`proves` pins which operations a test proves this wa
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import Callable
 from typing import Any
@@ -19,8 +20,11 @@ from typing import Any
 import pytest
 from django.db import connection, transaction
 
+from platform_core.commercial.models import CustomerOrderLine
 from platform_core.devtools import phase08_factories as f8
 from platform_core.devtools import phase08_lot_factories as lf
+from platform_core.devtools.engine_fixtures import give_role
+from platform_core.devtools.phase01_factories import org_unit
 from platform_core.devtools.phase02_engine import holder
 from platform_core.documents import scanner
 from platform_core.documents import service as documents
@@ -893,3 +897,58 @@ def test_a_missing_or_unknown_filter_and_a_foreign_id_tell_nothing(d: Desk) -> N
     lot = lf.draft(lf.quarantined()[0])
     for part in ("actual-grades", "disposition"):
         assert d.qm.get(f"{INS}/{part}", lot.pk, want=404)["code"] == "NOT_FOUND"
+
+
+# ------------------------------------------------------------------------------------- DEC-187 and DEC-189
+SUBS = "/quality/qc-submissions"
+
+
+@proves()
+def test_the_product_inspector_sees_batch_and_serial_number_and_nothing_of_the_order(d: Desk) -> None:
+    plant = Plant(d.w)
+    sub = plant.g.submission(4)
+    batch, serial = sub.work_batch, sub.work_batch.serial
+    row = d.qci.get(SUBS, serial_id=str(serial.pk))["items"][0]
+    assert (row["batch_no"], row["serial_number"]) == (batch.batch_no, serial.serial_number)
+    # the answer has the fields of the contract and no other, and no value of the order is in it
+    schema = oc.ahead_spec("08")["components"]["schemas"]["InspectionSubmission"]
+    assert set(row) == set(schema["properties"]) == set(schema["required"])
+    assert not [k for k in row if any(x in k for x in ("customer", "order", "line_id", "po_"))]
+    text, line = json.dumps(row, ensure_ascii=False), CustomerOrderLine.objects.get(serial=serial)
+    hidden = [
+        line.pk,
+        line.order_id,
+        line.order.customer_id,
+        batch.work_order_id,
+        batch.work_order.order_no,
+    ]
+    assert not [x for x in hidden if str(x) in text]
+    # the two fields are all that he got: the doors of the other departments stay shut
+    for path in (f"/production/batches/{batch.pk}", f"/identity/serials/{serial.pk}", "/production/batches"):
+        r = get(d.qci.c, path)
+        assert (r.status_code, code(r)) == (403, "ACCESS_DENIED"), path
+
+
+@proves()
+def test_nobody_else_learns_a_number_from_the_hand_over(d: Desk) -> None:
+    plant = Plant(d.w)
+    sub = plant.g.submission(4)
+    numbers = (sub.work_batch.batch_no, sub.work_batch.serial.serial_number)
+
+    def seen(who: Api) -> tuple[Any, Any]:
+        row = who.get(SUBS)["items"][0]
+        assert row["serial_id"] == str(plant.g.serial.pk)
+        return row["batch_no"], row["serial_number"]
+
+    # may read the hand-overs, but no batch
+    assert seen(Api(holder("owner_admin"))) == (None, None)
+    # may read batches anyway: the same numbers as there
+    for who in (d.qai, d.qm):
+        there = body(get(who.c, f"/production/batches/{sub.work_batch_id}"))
+        assert seen(who) == numbers == (there["batch_no"], there["serial_number"])
+    # may read the batches of one line only: still none here
+    both = holder("owner_admin")
+    give_role(both.user, "line_supervisor", scope_kind="ORG_UNIT", scope_unit=org_unit(unit_type_id="LINE"))
+    assert seen(Api(both)) == (None, None)
+    for who in (d.sales, d.store, d.nobody):
+        assert who.get(SUBS, want=403)["code"] == "ACCESS_DENIED"

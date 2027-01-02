@@ -192,7 +192,10 @@ export interface Pieces {
 export interface QcSubmission {
   qc_submission_id: string;
   work_batch_id: string;
+  /** null: this person may not see the two numbers. */
+  batch_no: string | null;
   serial_id: string;
+  serial_number: string | null;
   is_final_gate: boolean;
   submission_no: number;
   origin: "FIRST" | "REWORK";

@@ -46,7 +46,7 @@ const permit: Record<string, unknown> & { customer_consent_document_revision_id:
 };
 const file = { document_revision_id: FILE, title_fa: "مدرک ساختگی", original_name: "syn.pdf", size_bytes: 9, uploaded_at: NOW, attached: false, scan_status: "CLEAN" };
 const grade = (pk: string, code: string, rank: number) => ({ grade_id: pk, code, name_fa: code, applies_to: "PRODUCT", rank, status: "APPROVED" });
-const sub = { qc_submission_id: SUB, work_batch_id: id(90), serial_id: SER, is_final_gate: true, submission_no: 1, origin: "FIRST", submitted_quantity: { quantity: 10, unit: "PIECE" }, released_quantity: 0, rework_quantity: 0, scrap_quantity: 0, held_quantity: 0, undecided_quantity: 10, submitted_at: NOW };
+const sub = { qc_submission_id: SUB, work_batch_id: id(90), batch_no: null, serial_id: SER, serial_number: null, is_final_gate: true, submission_no: 1, origin: "FIRST", submitted_quantity: { quantity: 10, unit: "PIECE" }, released_quantity: 0, rework_quantity: 0, scrap_quantity: 0, held_quantity: 0, undecided_quantity: 10, submitted_at: NOW };
 
 const READ = [PERM8.inspectionRead, PERM8.ncrRead, PERM8.deviationRead, PERM8.defectRead, PERM8.specRead, PERM8.gradeRead, PERM8.releaseRead];
 const INSPECTOR = [...READ, PERM8.ncrCreate, PERM8.ncrManage, PERM8.capaManage, PERM8.capaComplete, PERM8.deviationRequest, PERM8.evidenceUpload, PERM8.inspectionRecord];
@@ -228,6 +228,23 @@ describe("page 50: what it says", () => {
     await user.keyboard("{Escape}");
     await user.click(screen.getByTestId("page-help"));
     clean();
+  });
+});
+
+describe("page 50: numbers of serials (DEC-189)", () => {
+  it("names the serial in the list, a permit, the case and both choices, from the hand-over alone", async () => {
+    const calls = start(INSPECTOR, { "GET /quality/qc-submissions": page([{ ...sub, batch_no: "SYN-WB-7", serial_number: "90007" }]), "GET /quality/ncrs": page([ncr]), [`GET /quality/ncrs/${NCR}`]: () => json(ncr), ...onePermit({ state: "APPROVED" }) });
+    const user = userEvent.setup();
+    const row = await screen.findByTestId("ncr-row");
+    await waitFor(() => { expect(row).toHaveTextContent("90007"); });
+    await waitFor(() => { expect(screen.getByTestId("page-nonconformity").textContent).not.toContain(SER.slice(0, 8)); });
+    await within(screen.getByTestId("request-serial")).findByRole("option", { name: "90007" });
+    await user.click(screen.getByTestId("permit-open"));
+    await waitFor(() => { expect(screen.getByTestId("permit-dialog")).toHaveTextContent("90007"); });
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByTestId("ncr-new"));
+    await within(await screen.findByTestId("case-dialog")).findByRole("option", { name: "سریال 90007" });
+    expect(calls.filter((c) => /^\/(production|identity|commercial)\//.test(c.path))).toEqual([]);
   });
 });
 

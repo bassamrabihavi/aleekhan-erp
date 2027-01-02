@@ -74,6 +74,7 @@ test("NC-01: a case from its opening to its closing, by the people who may do ea
   await expectNoAxeViolations(ins);
   await ins.getByTestId("ncr-new").click();
   const c = ins.getByTestId("case-dialog");
+  await expect(c.getByTestId("case-goods")).toContainText(`سریال ${seed.wq.waiting.serial_no}`); // the number, not the short id (DEC-189)
   await c.getByTestId("case-goods").selectOption(seed.wq.waiting.serial_id);
   await c.getByTestId("case-severity").selectOption("MAJOR");
   await c.getByTestId("case-title").fill("لبه ناهموار ساختگی");
@@ -144,6 +145,7 @@ test("NC-02: who carried out the action does not judge it; another manager does"
 
 test("NC-03: a permit with the consent of the customer, two approvals and the revoking", async ({ browser }) => {
   const ins = await page50("ins", browser);
+  await expect(ins.getByTestId("request-serial")).toContainText(seed.wq.waiting.serial_no);
   await ins.getByTestId("request-serial").selectOption(seed.wq.waiting.serial_id);
   await ins.getByTestId("request-quantity").fill("۲");
   await ins.getByTestId("request-open").click();
@@ -198,7 +200,7 @@ test("NC-03: a permit with the consent of the customer, two approvals and the re
 test("NC-04: from a critical defect on page 25 to the case and back to the decision", async ({ browser }) => {
   const ins = await page50("ins", browser);
   await ins.goto("/#/qa/products");
-  await ins.getByTestId("qc-row").filter({ hasText: seed.wq.critical.serial_id.slice(0, 8) }).getByTestId("qc-open").click();
+  await ins.getByTestId("qc-row").filter({ hasText: seed.wq.critical.serial_no }).getByTestId("qc-open").click();
   await ins.getByTestId("submission-dialog").getByTestId("inspection-open").first().click();
   const i = ins.getByTestId("inspection-dialog");
   await i.getByTestId("critical-case-new").click();

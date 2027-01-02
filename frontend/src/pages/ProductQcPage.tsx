@@ -23,7 +23,7 @@ import { pieces } from "../lib/qcSplit";
 import { placeOf, type Place } from "../lib/qaLinks";
 import { useAllPages, usePaging } from "../lib/queries06";
 import { navigate } from "../lib/router";
-import { useGoodsNames, useGrades, useRequiredGrades, useSerialInspections, type Goods, type Names } from "../lib/queries08";
+import { goodsNames, useGrades, useRequiredGrades, useSerialInspections, type Goods, type Names } from "../lib/queries08";
 import { Events, type QaEvent } from "./QaEvents";
 import { Denied, InfoButtons, Kpis, SearchField } from "./engTemplate";
 import { P3Head } from "./phase03Shared";
@@ -95,7 +95,7 @@ function QcView({ at }: { at: Place | null }) {
   }
   const shownReleases = [...standing].sort((a, b) => b.released_at.localeCompare(a.released_at)).slice(0, 20);
   const held = standing.filter((r) => r.state === "ON_HOLD");
-  const names = useGoodsNames([...rows, ...shownReleases, ...held]);
+  const names = goodsNames([...all, ...rows]);
   const required = useRequiredGrades([...rows, ...shownReleases, ...back.slice(0, 20)].map((r) => r.serial_id));
   // the grade that stood in the order when the goods were inspected
   const atInspection = (r: ReleaseRecord): RequiredGrade | null => live.find((i) => i.inspection_id === r.inspection_id)?.required_grade ?? required.get(r.serial_id) ?? null;

@@ -14,12 +14,12 @@ from typing import Any
 from django.db.models import Exists, IntegerField, OuterRef, QuerySet, Sum
 from django.db.models.expressions import RawSQL
 
-from platform_core.authz.policy import Caller
+from platform_core.authz.policy import Caller, can
 from platform_core.commercial.models import CustomerOrderLine
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import NotFound
 from platform_core.product_identity.models import Serial
-from platform_core.product_identity.usecase import authorize
+from platform_core.product_identity.usecase import GLOBAL_RECORD, authorize
 from platform_core.production.models import QcSubmission
 
 from .. import inputs
@@ -45,6 +45,8 @@ from .reads import get_record, visible
 
 INSPECTION_READ = "quality.inspection.read"
 RELEASE_READ = "quality.release_status.read"
+PRODUCT_INSPECTOR = "quality.actual_grade.propose"  # the right that only who inspects products has
+BATCH_READ = "production.batch.read"
 INCOMING = "INCOMING"  # the kind of an inspection of a lot; a product has PRODUCT or RETURN
 
 
@@ -170,7 +172,7 @@ def submissions(caller: Caller, *, open_only: bool = False) -> QuerySet[QcSubmis
     """Every submission with ``undecided_now`` and ``held_now``, counted by the database for each row, so that
     a page of 100 reads 100. ``open_only``: undecided or held pieces are left."""
     authorize(caller, INSPECTION_READ)
-    rows = QcSubmission.objects.select_related("work_batch").annotate(
+    rows = QcSubmission.objects.select_related("work_batch__serial").annotate(
         undecided_now=RawSQL(_LEFT.format("undecided"), (), output_field=IntegerField()),  # noqa: S611 - fixed
         held_now=RawSQL(_LEFT.format("held"), (), output_field=IntegerField()),  # noqa: S611 - fixed
     )
@@ -178,6 +180,13 @@ def submissions(caller: Caller, *, open_only: bool = False) -> QuerySet[QcSubmis
         return rows
     left = RawSQL(_LEFT.format("undecided + held"), (), output_field=IntegerField())  # noqa: S611 - fixed
     return rows.annotate(open_now=left).filter(open_now__gt=0)
+
+
+def sees_numbers(caller: Caller) -> bool:
+    """Whether the submissions show this caller the number of their batch and serial: who inspects products
+    (DEC-189, PROVISIONAL), and who may read every batch in Production anyway. Nobody else learns a number
+    here. Both rights count factory-wide only, as the list itself asks."""
+    return any(can(caller, right, GLOBAL_RECORD) for right in (PRODUCT_INSPECTOR, BATCH_READ))
 
 
 def inspections_of(

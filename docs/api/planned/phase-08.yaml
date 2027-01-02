@@ -8151,7 +8151,9 @@ components:
       - work_batch_id
       - batch_operation_id
       - is_final_gate
+      - batch_no
       - serial_id
+      - serial_number
       - opc_revision_id
       - submission_no
       - origin
@@ -8179,9 +8181,23 @@ components:
         is_final_gate:
           type: boolean
           description: Fixed by PHASE_07 when the work order is released. Only true creates a release record.
+        batch_no:
+          type:
+          - string
+          - 'null'
+          maxLength: 32
+          description: 'The number of the batch. Given to who inspects products (quality.actual_grade.propose; DEC-189, PROVISIONAL) and
+            to who may read every batch in Production (production.batch.read); null for everybody else. No answer of
+            this operation names the customer, the order or the work order.'
         serial_id:
           type: string
           format: uuid
+        serial_number:
+          type:
+          - string
+          - 'null'
+          maxLength: 32
+          description: The number of the serial, as text. Shown and hidden together with batch_no.
         opc_revision_id:
           type: string
           format: uuid

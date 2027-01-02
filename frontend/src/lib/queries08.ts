@@ -3,8 +3,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 
 import { g, get, PERM } from "../api/phase02";
 import { g6, get6, PERM6, type QualityHold } from "../api/phase06";
-import { g7, get7, K7, PERM7, type WorkBatch } from "../api/phase07";
-import { g8, get8, K8, PERM8, send8, type Grade, type Inspection, type RequiredGrade } from "../api/phase08";
+import { g8, get8, K8, PERM8, send8, type Grade, type Inspection, type QcSubmission, type RequiredGrade } from "../api/phase08";
 import { useAuth } from "../auth/context";
 import { fetchAllOptions } from "./paging";
 import { useAllPages } from "./queries06";
@@ -118,27 +117,16 @@ export function useGrades(): Grades {
   };
 }
 
-/** Numbers of batches and serials as people know them; only who may read batches gets them. */
+/** Numbers of batches and serials as people know them, null where the server gives none. */
 export interface Names {
   batch: (workBatchId: string) => string | null;
   serial: (serialId: string) => string | null;
 }
-export function useGoodsNames(rows: readonly { work_batch_id: string; serial_id: string }[]): Names {
-  const { can } = useAuth();
-  const ids = can(PERM7.batchRead) ? [...new Set(rows.map((r) => r.work_batch_id))] : [];
-  const found = useQueries({
-    queries: ids.map((id) => ({
-      queryKey: [...K7.all, "batch-name", id],
-      staleTime: 300_000,
-      queryFn: async ({ signal }: { signal: AbortSignal }) => (await get7(`/production/batches/${id}`, g7.batch, undefined, signal)).data,
-    })),
-  });
-  const byBatch = new Map<string, WorkBatch>();
-  for (const q of found) if (q.data) byBatch.set(q.data.work_batch_id, q.data);
-  return {
-    batch: (id) => byBatch.get(id)?.batch_no ?? null,
-    serial: (id) => byBatch.get(rows.find((r) => r.serial_id === id && byBatch.has(r.work_batch_id))?.work_batch_id ?? "")?.serial_number ?? null,
-  };
+/** From the hand-overs of Production: the server writes the two numbers there for who may see them. */
+export function goodsNames(subs: readonly QcSubmission[]): Names {
+  const batches = new Map(subs.map((s) => [s.work_batch_id, s.batch_no]));
+  const serials = new Map(subs.map((s) => [s.serial_id, s.serial_number] as const).filter(([, no]) => no));
+  return { batch: (id) => batches.get(id) ?? null, serial: (id) => serials.get(id) ?? null };
 }
 
 /** The grade that the order of each serial asks for now. */
@@ -187,7 +175,7 @@ export function useRevision(id: string | null | undefined) {
 }
 
 // ------------------------------------------------------------------------------------------- cases and permits (page 50)
-/** The numbers of serials as people know them: from the serial itself, or from its batch. null = this role may not see it. */
+/** The numbers of serials as people know them: from the serial itself, or from what Production handed over. null = this role may not see it. */
 export function useSerialNames(serialIds: readonly string[]): (id: string) => string | null {
   const { can } = useAuth();
   const ids = [...new Set(serialIds)];
@@ -199,10 +187,8 @@ export function useSerialNames(serialIds: readonly string[]): (id: string) => st
       queryFn: async ({ signal }: { signal: AbortSignal }) => (await get(`/identity/serials/${id}`, g.serial, undefined, signal)).data,
     })),
   });
-  const subs = useAllPages([...K8.submissions, "all"], "/quality/qc-submissions", g8.submissionPage, {}, !direct && ids.length > 0 && can(PERM8.inspectionRead) && can(PERM7.batchRead));
-  const seen = new Set<string>();
-  const first = (subs.data?.items ?? []).filter((s) => ids.includes(s.serial_id) && !seen.has(s.serial_id) && !!seen.add(s.serial_id));
-  const names = useGoodsNames(first);
+  const subs = useAllPages([...K8.submissions, "all"], "/quality/qc-submissions", g8.submissionPage, {}, !direct && ids.length > 0 && can(PERM8.inspectionRead));
+  const names = goodsNames(subs.data?.items ?? []);
   return (id) => read.find((q) => q.data?.serial_id === id)?.data?.serial_number ?? names.serial(id);
 }
 

@@ -1,0 +1,40 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_api_phase08_products.py platform_core/tests/test_api_phase08_contract.py platform_core/tests/test_api_contract_planned_phase08.py
+tree: 08.5f working tree on f4f63b15; database test_imp_f1
+..............................FF................................F....... [ 94%]
+....                                                                     [100%]
+=================================== FAILURES ===================================
+_ test_the_product_inspector_sees_batch_and_serial_number_and_nothing_of_the_order _
+platform_core/tests/test_api_phase08_products.py:925: in test_the_product_inspector_sees_batch_and_serial_number_and_nothing_of_the_order
+    batch.work_order.work_order_no,
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'WorkOrder' object has no attribute 'work_order_no'
+_____________ test_nobody_else_learns_a_number_from_the_hand_over ______________
+platform_core/tests/test_api_phase08_products.py:959: in test_nobody_else_learns_a_number_from_the_hand_over
+    assert seen(Api(Who(user, caller))) == want
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+platform_core/tests/test_api_phase08_products.py:941: in seen
+    row = who.get(SUBS)["items"][0]
+          ^^^^^^^^^^^^^
+platform_core/tests/test_api_phase08_flows.py:74: in get
+    assert r.status_code == want, (tpl, r.status_code, r.content.decode())
+E   AssertionError: ('/quality/qc-submissions', 404, '{"type":"https://errors.aleekhan.invalid/NOT_FOUND","title":"Not found","status":404,"code":"NOT_FOUND","message_fa":"مورد درخواستی پیدا نشد.","request_id":"7201a079-916f-4beb-a89a-400ffa591c9c"}')
+E   assert 404 == 200
+E    +  where 404 = <Response status_code=404, "application/problem+json">.status_code
+____ test_every_release_has_a_work_batch_and_a_submission_names_its_source _____
+platform_core/tests/test_api_contract_planned_phase08.py:899: in test_every_release_has_a_work_batch_and_a_submission_names_its_source
+    assert _valid("InspectionSubmission", {**body, "source_kind": "ORDER", "source_id": None})
+E   AssertionError: assert False
+E    +  where False = _valid('InspectionSubmission', {'qc_submission_id': '11111111-1111-4111-8111-111111111111', 'work_batch_id': '11111111-1111-4111-8111-111111111111', 'batch_operation_id': '11111111-1111-4111-8111-111111111111', 'is_final_gate': True, ...})
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase08_products.py::test_the_product_inspector_sees_batch_and_serial_number_and_nothing_of_the_order
+FAILED platform_core/tests/test_api_phase08_products.py::test_nobody_else_learns_a_number_from_the_hand_over
+FAILED platform_core/tests/test_api_contract_planned_phase08.py::test_every_release_has_a_work_batch_and_a_submission_names_its_source
+3 failed, 73 passed in 239.63s (0:03:59)
+EXIT 1
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_api_phase08_products.py platform_core/tests/test_api_phase08_contract.py platform_core/tests/test_api_contract_planned_phase08.py platform_core/tests/test_api_phase08_flows.py platform_core/tests/test_phase08_product_engine.py platform_core/tests/test_phase08_matrix.py
+tree: 08.5f working tree on f4f63b15; database test_imp_f1
+........................................................................ [ 43%]
+........................................................................ [ 87%]
+.....................                                                    [100%]
+165 passed in 658.56s (0:10:58)
+EXIT 0

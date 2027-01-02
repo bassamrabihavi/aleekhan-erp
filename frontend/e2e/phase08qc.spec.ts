@@ -43,11 +43,10 @@ async function qcPage(k: WhoQc, browser: Parameters<typeof login>[0], all = fals
   await expect(p.locator(".state--loading")).toHaveCount(0, { timeout: 30_000 });
   return p;
 }
-/** The inspector may not read batches: he sees the short id of a serial instead of its number. */
-const nameOf = (k: WhoQc, x: Piece8): string => (k === "ins" ? x.serial_id.slice(0, 8) : x.serial_no);
-const row = (p: Page, k: WhoQc, x: Piece8): Locator => p.getByTestId("qc-row").filter({ hasText: nameOf(k, x) });
-async function openGoods(p: Page, k: WhoQc, x: Piece8): Promise<Locator> {
-  await row(p, k, x).getByTestId("qc-open").click();
+/** By the number of the serial: the inspector sees it too (DEC-189), without the right on batches. */
+const row = (p: Page, x: Piece8): Locator => p.getByTestId("qc-row").filter({ hasText: x.serial_no });
+async function openGoods(p: Page, x: Piece8): Promise<Locator> {
+  await row(p, x).getByTestId("qc-open").click();
   const d = p.getByTestId("submission-dialog");
   await expect(d.getByTestId("submission-facts")).toBeVisible();
   await expect(d.locator(".state--loading")).toHaveCount(0);
@@ -103,7 +102,7 @@ test("QC-01: inspection with the customer's standard, proposal, submission and t
   const ins = await qcPage("ins", browser);
   await shots(ins, "products");
   await expectNoAxeViolations(ins);
-  const d = await openGoods(ins, "ins", wq.waiting);
+  const d = await openGoods(ins, wq.waiting);
   await expect(d.getByTestId("submission-no-inspection")).toBeVisible();
   await d.getByTestId("start-standard").selectOption(wq.waiting.spec);
   await d.getByTestId("inspection-start").click();
@@ -124,7 +123,7 @@ test("QC-01: inspection with the customer's standard, proposal, submission and t
   await expect(i.getByTestId("decision")).toHaveCount(0);
 
   const qm = await qcPage("qm", browser);
-  const m = await openGoods(qm, "qm", wq.waiting);
+  const m = await openGoods(qm, wq.waiting);
   const e = await openInspection(qm, m);
   await part(e, "سالم، گرید A+").fill("6");
   await part(e, "بازکاری").fill("2");
@@ -140,12 +139,12 @@ test("QC-01: inspection with the customer's standard, proposal, submission and t
   await qm.keyboard.press("Escape");
   await expect(m.getByTestId("submission-facts")).toContainText("۶ عدد");
   await qm.keyboard.press("Escape");
-  await expect(row(qm, "qm", wq.waiting).getByTestId("qc-row-state")).toHaveText("نگه‌داشته");
+  await expect(row(qm, wq.waiting).getByTestId("qc-row-state")).toHaveText("نگه‌داشته");
 });
 
 test("QC-02: a grade below the order is marked and needs the approved permit", async ({ browser }) => {
   const qm = await qcPage("qm", browser);
-  const i = await openInspection(qm, await openGoods(qm, "qm", wq.lower));
+  const i = await openInspection(qm, await openGoods(qm, wq.lower));
   await expect(i.getByTestId("inspection-summary")).toContainText("A+");
   await i.getByTestId("decision-take-proposal").click();
   await expect(part(i, "سالم، گرید A")).toHaveValue("4");
@@ -165,7 +164,7 @@ test("QC-02: a grade below the order is marked and needs the approved permit", a
 
 test("QC-03: after a critical defect nothing is released and the case is compulsory", async ({ browser }) => {
   const qm = await qcPage("qm", browser);
-  const i = await openInspection(qm, await openGoods(qm, "qm", wq.critical));
+  const i = await openInspection(qm, await openGoods(qm, wq.critical));
   await expect(i.getByTestId("split-no-good")).toBeVisible();
   await expect(i.getByTestId("split").getByRole("textbox", { name: /سالم/ })).toHaveCount(0);
   await part(i, "ضایعات").fill("10");
@@ -174,7 +173,7 @@ test("QC-03: after a critical defect nothing is released and the case is compuls
   await expect(i).toContainText("هنوز پرونده بازی برای این کالا نیست");
 
   const ins = await qcPage("ins", browser);
-  const d = await openGoods(ins, "ins", wq.critical);
+  const d = await openGoods(ins, wq.critical);
   await d.getByTestId("case-new").click();
   const c = ins.getByTestId("case-dialog");
   await c.getByTestId("case-severity").selectOption("CRITICAL");
@@ -184,7 +183,7 @@ test("QC-03: after a critical defect nothing is released and the case is compuls
   await expect(d.getByTestId("case-row")).toContainText("شکستگی ساختگی");
 
   const m = await qcPage("qm", browser);
-  const e = await openInspection(m, await openGoods(m, "qm", wq.critical));
+  const e = await openInspection(m, await openGoods(m, wq.critical));
   await part(e, "ضایعات").fill("10");
   await e.getByTestId("decision-case").selectOption({ index: 1 });
   await decide(m, e);
@@ -193,7 +192,7 @@ test("QC-03: after a critical defect nothing is released and the case is compuls
 
 test("QC-04: hold, lift by another person, withdrawal, and a reversal that asks for a file", async ({ browser }) => {
   const qm = await qcPage("qm", browser, true);
-  const d = await openGoods(qm, "qm", wq.released);
+  const d = await openGoods(qm, wq.released);
   await d.getByTestId("submission-release").click();
   const r = qm.getByTestId("release-dialog");
   await r.getByTestId("release-hold").click();
@@ -219,7 +218,7 @@ test("QC-04: hold, lift by another person, withdrawal, and a reversal that asks 
   await q2.keyboard.press("Escape");
 
   // a release that was not received yet is withdrawn with a reason; the goods have no decision again
-  const low = await openGoods(q2, "qm2", wq.lower);
+  const low = await openGoods(q2, wq.lower);
   await low.getByTestId("submission-release").first().click();
   await r2.getByTestId("release-withdraw").click();
   const w = q2.getByTestId("withdraw-dialog");
@@ -231,7 +230,7 @@ test("QC-04: hold, lift by another person, withdrawal, and a reversal that asks 
   await q2.keyboard.press("Escape");
 
   // a decision goes back only with a file, which the manager brings himself (DEC-169)
-  const inspection = await openInspection(q2, await openGoods(q2, "qm2", wq.released));
+  const inspection = await openInspection(q2, await openGoods(q2, wq.released));
   await inspection.getByTestId("decision-reverse").click();
   const back = q2.getByTestId("reverse-dialog");
   await back.getByTestId("reverse-reason").fill("دلیل ساختگی برگشت");

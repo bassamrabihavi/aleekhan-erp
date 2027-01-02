@@ -27,7 +27,7 @@ const broken = () => json({ type: "about:blank", title: "x", status: 500, code: 
 
 const needs = { required_grade_text: "A+", grade_id: GA1, mapping: "EXACT_CODE" };
 const sub = {
-  qc_submission_id: SUB, work_batch_id: BATCH, serial_id: SER, is_final_gate: true, submission_no: 1, origin: "FIRST", submitted_quantity: { quantity: 10, unit: "PIECE" },
+  qc_submission_id: SUB, work_batch_id: BATCH, batch_no: null, serial_id: SER, serial_number: null, is_final_gate: true, submission_no: 1, origin: "FIRST", submitted_quantity: { quantity: 10, unit: "PIECE" },
   released_quantity: 0, rework_quantity: 0, scrap_quantity: 0, held_quantity: 0, undecided_quantity: 10, submitted_at: NOW,
 };
 const grade = (pk: string, code: string, rank: number) => ({ grade_id: pk, code, name_fa: code, applies_to: "PRODUCT", rank, status: "APPROVED" });
@@ -110,8 +110,20 @@ describe("page 25: what the page says", () => {
     await waitFor(() => { expect(screen.getByTestId("kpi-qc-lower")).toHaveTextContent("۴"); });
     expect(screen.getByTestId("qc-alert-lower")).toHaveTextContent("پایین‌تر از سفارش");
     expect(within(await screen.findByTestId("release-row")).getByTestId("grade-lower")).toBeInTheDocument();
-    // a role without the right to read batches sees the short id, never an invented number
+    // where the server gives no number the short id stands, never an invented one
     expect(row).toHaveTextContent(SER.slice(0, 8));
+  });
+
+  it("shows the product inspector the numbers of batch and serial from the hand-over, in every place, and asks nobody else for them (DEC-189)", async () => {
+    const calls = start(INSPECTOR, { "GET /quality/release-records": page([{ ...record, state: "ON_HOLD" }]), "GET /quality/return-reinspections": page([back]), "GET /quality/qc-submissions": page([{ ...sub, batch_no: "SYN-WB-7", serial_number: "90007" }]) });
+    const user = userEvent.setup();
+    const row = await screen.findByTestId("qc-row");
+    expect(row).toHaveTextContent("SYN-WB-7 · ۱");
+    expect(row).toHaveTextContent("90007");
+    await waitFor(() => { expect(screen.getByTestId("release-row")).toHaveTextContent("90007"); });
+    await waitFor(() => { expect(screen.getByTestId("qc-page").textContent).not.toContain(SER.slice(0, 8)); });
+    expect(await openGoods(user)).toHaveTextContent("سریال 90007");
+    expect(calls.filter((c) => /^\/(production|identity|commercial)\//.test(c.path))).toEqual([]);
   });
 
   it("a read that failed or is not allowed is «—», never a zero", async () => {

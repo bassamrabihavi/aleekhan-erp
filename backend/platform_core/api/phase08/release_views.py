@@ -66,7 +66,8 @@ class SubmissionsView(Phase08View):
     def get(self, request: Request) -> Response:
         filters = {"work_batch__serial_id": query_uuid(request, "serial_id")}
         found = product_reads.submissions(self.caller(), open_only=bool(query_bool(request, "open_only")))
-        return page(self, found, P.submissions, filters, ordering=("submitted_at", "id"))
+        rows = partial(P.submissions, numbers=product_reads.sees_numbers(self.caller()))
+        return page(self, found, rows, filters, ordering=("submitted_at", "id"))
 
 
 class DispositionCommand(Phase08View):

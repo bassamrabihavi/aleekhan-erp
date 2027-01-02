@@ -892,10 +892,14 @@ def test_every_release_has_a_work_batch_and_a_submission_names_its_source() -> N
     ]
     assert {"source_kind", "source_id"} <= set(submission["required"])
     assert "customer_return_id" not in submission["properties"]
+    # the two numbers alone (DEC-189): nothing that names the customer or the order
+    assert {"batch_no", "serial_number"} <= set(submission["required"])
+    assert not [k for k in submission["properties"] if "customer" in k or "order" in k]
     body: dict[str, Any] = dict.fromkeys(submission["properties"], UUID_A)
     body |= dict.fromkeys((k for k in body if k.endswith("_quantity")), 0)
     body |= {"is_final_gate": True, "submission_no": 1, "origin": "FIRST", "submitted_at": NOW}
     body |= {"submitted_quantity": {"quantity": 1, "unit": "PIECE"}, "parent_submission_id": None}
+    body |= {"batch_no": None, "serial_number": None}
     assert _valid("InspectionSubmission", {**body, "source_kind": "ORDER", "source_id": None})
     assert not _valid("InspectionSubmission", {**body, "source_kind": "ORDER", "source_id": UUID_A})
     for kind in ("CUSTOMER_RETURN", "STORE_BLOCKED", "RECEIPT_REVERSED"):
