@@ -24,7 +24,7 @@ not stop it; 10:41 UTC the automatic stop after an abnormal cost report stays, t
 again. Only the owner may revoke a tool of the assistant (11:04 UTC).
 On 2026-12-24 11:33 UTC a further part (DEC-134 stays OPEN): a new **layout** is approved by the configuration approver or the owner, never by its author. No grant is seeded.
 On 2026-12-30 13:17 UTC, with DEC-139, a further part (DEC-134 stays OPEN): the owner and IT see page 36. No grant is seeded.
-On 2027-01-02 07:20 UTC a further part (DEC-134 stays OPEN): the viewing managers keep the summary of page 36, «بله، فقط خلاصه بالای صفحه», without the list of jobs and the buttons. As delivered; no grant is seeded.
+On 2027-01-02 07:20 UTC a further part (DEC-134 stays OPEN): the viewing managers keep the summary of page 36, «بله، فقط خلاصه بالای صفحه», without the list of jobs and the buttons. The rights stay as they were; the button «اجرای خودآزمایی» and the lines of the periodic jobs are now hidden for them (our stricter reading). No grant is seeded.
 At 07:25 UTC he extended **DEC-139**: the system itself repeats a housekeeping run that was cut off, «بله، حداکثر ۳ بار», three repeats after the first run.
 At 11:30 UTC he answered **N11-4 (DEC-136) with option (a)**: five forms first, a second person approves layouts and new fields and
 never the author, a mandatory field counts only for records made after its start. No S3 field is our design limit. The gate is open.

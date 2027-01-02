@@ -76,8 +76,11 @@ This is option (b) for **layouts** too: `config_approver` and `owner_admin`, nev
 **Answered in part: who sees and operates page 36 (2026-12-30 13:17 UTC; DEC-134 stays OPEN).** The owner and IT, see N11-8. No grant is seeded. `management_viewer` sees the upper part since
 PHASE_01.
 **Answered in part: the viewing managers on page 36 (2027-01-02 07:20 UTC; DEC-134 stays OPEN).** Exact card text. Question: «مدیران بیننده هم خلاصه سلامت سیستم را در صفحه ۳۶ ببینند؟». Chosen: «بله، فقط خلاصه بالای صفحه». Card text: «مثل امروز خلاصه را می‌بینند، ولی فهرست کارها و دکمه‌ها را نه.»
-That is the delivered state: `management_viewer` holds `platform.ops.health.read` and no other `platform.ops` right. Nothing was changed and no grant is seeded.
-**Our reading, not his word:** none is needed: «دکمه‌ها را نه» covers every button, so «اجرای خودآزمایی» is hidden for him too, although it only reads the same figures again (it needs the right to read jobs since 2027-01-02). The page refreshes by itself.
+The rights were already so: `management_viewer` holds `platform.ops.health.read` and no other `platform.ops` right; no grant was added or taken away. Two things he still saw were taken away on 2027-01-02, both **our stricter reading, not his word** (the card also says «مثل امروز»):
+- «دکمه‌ها را نه» covers every button, so «اجرای خودآزمایی» is hidden for him, although it only reads the same figures again. The page refreshes by itself.
+- «فهرست کارها را نه» covers the periodic housekeeping jobs too: he sees how many of them need attention, not one line per job. The server does not send him the lines (`GET /admin/health`, REV-1294).
+
+Both need the right to read jobs (`platform.ops.job.read`). If he wants the lines back for them, it is one condition in `api/phase01/ops_views.py` and one on the page.
 **Still open:** whether the owner also publishes a new **field** (`platform.config.field.publish`; the card named layouts only), who publishes a layout, how the owner is told
 about a cost stop, and the roles and grants themselves.
 

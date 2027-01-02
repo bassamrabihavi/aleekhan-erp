@@ -451,8 +451,8 @@ the policy never lets a technical role such as `it_ops` hold such a right (Disco
 
 **Extension of DEC-139: the system repeats by itself** (employer, 2027-01-02 07:25 UTC). Question: «اگر یک کار نگهداری سیستم نیمه‌کاره قطع شد، خودش دوباره اجرا شود؟». Chosen: «بله، حداکثر ۳ بار». Card text: «سیستم خودش تکرار می‌کند و اگر باز نشد، در صفحه ۳۶ ناموفق نشان داده می‌شود.»
 It concerns a housekeeping run whose process died (section 11, `jobs/recovery.py`). Until then the limit was three runs, so two repeats; now it is three repeats after the first run.
-**Our reading, not on the card:** the waiting times (5, 10, 20 minutes), the 24 hours, that a later run of the same job makes the repeat needless, and that a run that ended with an error is not repeated by
-the system. The third repeat always fits: with a lease of 30 minutes the four runs and three pauses take about 2 hours 35 minutes, and the 24 hours count from the end of each run.
+**Our reading, not on the card:** the waiting times (5, 10, 20 minutes), the 24 hours, that a later run of the same job makes the repeat needless, that a run that ended with an error is not repeated by
+the system, and that a repeat by a person counts towards the three: if somebody repeats once, the system repeats at most twice (REV-1295). The third repeat always fits: with a lease of 30 minutes the four runs and three pauses take about 2 hours 35 minutes, and the 24 hours count from the end of each run.
 To go back: `MAX_REPEATS` in `jobs/recovery.py` (0 = never).
 
 **The way back**

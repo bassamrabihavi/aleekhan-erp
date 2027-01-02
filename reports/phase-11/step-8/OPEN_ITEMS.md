@@ -37,12 +37,12 @@ Smaller questions without a number, to be asked together with the decision named
 1. How is the owner told that the system stopped the assistant because of cost? (DEC-134; no message channel exists)
 2. How does the owner name the users of the assistant: by role or by person? (DEC-134)
 3. Does the month of the cost ceiling follow the Jalali or the Gregorian calendar? (DEC-140; both work)
-4. **Answered 2027-01-02 07:25 UTC** (extension of DEC-139): «بله، حداکثر ۳ بار». The system repeats a housekeeping run that was cut off three times after the first run (two before); then it is shown as failed on page 36. Our reading: the waiting times of 5, 10 and 20 minutes and the 24 hours.
+4. **Answered 2027-01-02 07:25 UTC** (extension of DEC-139): «بله، حداکثر ۳ بار». The system repeats a housekeeping run that was cut off three times after the first run (two before); then it is shown as failed on page 36. Our reading: the waiting times of 5, 10 and 20 minutes, the 24 hours, and that a repeat by a person counts as one of the three.
 5. DEC-135 speaks of the two people. Two conditions were built with it and not named by him: a version that is put back starts at its publication, and the golden cases of the
    original count for it.
 6. A name made only of ordinary words («تولید جدید») is replaced also for a person who may not see customers. That shows that such a customer exists. Acceptable? (in the UAT)
 7. Can a customer be recognised without his name? The employer looks at the synthetic examples in `step-7/logs/r18_outgoing_message_samples.txt`. (R-18)
-8. **Answered 2027-01-02 07:20 UTC** (part of DEC-134): `management_viewer` keeps the summary of page 36, «بله، فقط خلاصه بالای صفحه». Held by tests. «دکمه‌ها را نه» covers «اجرای خودآزمایی» too, which is now hidden for him.
+8. **Answered 2027-01-02 07:20 UTC** (part of DEC-134): `management_viewer` keeps the summary of page 36, «بله، فقط خلاصه بالای صفحه». Held by tests. Our stricter reading, to tell him: «دکمه‌ها را نه» covers «اجرای خودآزمایی» too, and «فهرست کارها را نه» the periodic jobs: he sees how many need attention, not one line per job (the server does not send the lines, REV-1294).
 9. Two older services have limits that end them without a safe point: the capacity calculation (45 minutes, 4 GB memory, slowed above two processors) and the sending of events
    (10 minutes). He chose «safe stop only» for jobs; these limits were not on that card. Keep them? They stay as they are until he answers. (beside DEC-024)
 10. The Gate acceptance of PHASE_06, PHASE_07 and later PHASE_11 is never a default.
@@ -57,6 +57,7 @@ Smaller questions without a number, to be asked together with the decision named
 4. [ ] Permissions: a new version of the matrix by migration (30 keys, MFA flags, roles, grants as decided; the keys of page 36 without the flag «business approval», else IT can never use them), `docs/security/PERMISSION_MATRIX_DRAFT.md`.
        The test that nobody holds the permissions is then replaced by one for the decided table.
 5. [ ] API: merge `docs/api/planned/phase-11.yaml` into `openapi-draft.yaml`, raise `CONTRACT_VERSION`, remove the word PROPOSED, simplify the route parity test, build the client types.
+       Text only: `HealthDetail.jobs.housekeeping` in `openapi-draft.yaml` should say that the list is absent for a reader without `platform.ops.job.read` (REV-1294). It is optional there already, so the answer is valid as it is.
 6. [ ] Events: rows of PHASE_11 in `docs/integration/EVENT_CATALOGUE.md`; the golden event file with the new migration name.
 7. [ ] ERD: move `docs/db/PHASE_11_ERD.md` into `docs/db/ERD.md`.
 8. [ ] Registers: `CONFLICTS.md` (P11-C-01 to 17), `RISKS.md` (P11-R-01 to 23), `DECISION_LOG`, `docs/ui/MOCKUP_SIGNOFF.md` (pages 36, 42, 45, 47), `CHANGELOG.md`.

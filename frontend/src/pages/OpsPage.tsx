@@ -143,6 +143,7 @@ function Counter({ label, value, testId, title }: { label: string; value: number
 }
 
 function HealthPanel() {
+  const { can } = useAuth();
   const q = useHealth();
   return (
     <section className="panel panel--wide" aria-labelledby="health-title" data-testid="health-panel">
@@ -177,7 +178,7 @@ function HealthPanel() {
             </div>
             {h.outbox.oldest_pending_at ? <p className="panel__meta">قدیمی‌ترین رویداد در انتظار: {formatJalaliDateTime(h.outbox.oldest_pending_at)}</p> : null}
             {h.integration ? <IntegrationBlock i={h.integration} /> : null}
-            {h.jobs.housekeeping ? <HousekeepingBlock jobs={h.jobs.housekeeping} alerts={h.jobs.housekeeping_alerts ?? 0} /> : null}
+            {h.jobs.housekeeping || h.jobs.housekeeping_alerts !== undefined ? <HousekeepingBlock jobs={can(PERM11.jobRead) ? (h.jobs.housekeeping ?? []) : []} alerts={h.jobs.housekeeping_alerts ?? 0} /> : null}
           </>
         )}
       </DataView>
@@ -222,7 +223,8 @@ function IntegrationBlock({ i }: { i: NonNullable<HealthDetail["integration"]> }
 }
 
 // 01.7: one row per housekeeping job type. There is no scheduler in PHASE_01, so a job that never ran is shown as
-// «عقب‌افتاده» (overdue) - honest, not an error of this page.
+// «عقب‌افتاده» (overdue) - honest, not an error of this page. Without the right to read jobs the server sends only the
+// number of alerts (REV-1294): no line per job then.
 function HousekeepingBlock({ jobs, alerts }: { jobs: HousekeepingJobHealth[]; alerts: number }) {
   const defs = useJobDefinitions();
   const name = new Map((defs.data?.items ?? []).map((d) => [d.job_type, d.name_fa]));
@@ -231,9 +233,9 @@ function HousekeepingBlock({ jobs, alerts }: { jobs: HousekeepingJobHealth[]; al
       <h3>کارهای نگهداری دوره‌ای</h3>
       <p className="panel__meta">
         هشدار: <StatusChip tone={alerts > 0 ? "warning" : "success"} label={alerts > 0 ? `${toFaDigits(alerts)} مورد نیازمند بررسی` : "همه به‌موقع"} testId="housekeeping-alerts" />
-        {" "}(به‌موقع یعنی اجرای موفق در {toFaDigits(Math.round((jobs[0]?.max_age_seconds ?? 0) / 3600))} ساعت گذشته، پیش‌فرض فنی)
+        {jobs[0] ? ` (به‌موقع یعنی اجرای موفق در ${toFaDigits(Math.round(jobs[0].max_age_seconds / 3600))} ساعت گذشته، پیش‌فرض فنی)` : null}
       </p>
-      <ul className="list" aria-label="کارهای نگهداری">
+      {jobs.length > 0 ? <ul className="list" aria-label="کارهای نگهداری">
         {jobs.map((j) => {
           const [tone, label] = j.failing
             ? (["danger", "ناموفق"] as const)
@@ -248,7 +250,7 @@ function HousekeepingBlock({ jobs, alerts }: { jobs: HousekeepingJobHealth[]; al
             </li>
           );
         })}
-      </ul>
+      </ul> : null}
     </div>
   );
 }

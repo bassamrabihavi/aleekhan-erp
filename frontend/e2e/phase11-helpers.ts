@@ -22,6 +22,7 @@ const PEOPLE = {
   names: [[...READ11, ...CONFIG11, ...USERS11], ""],
   nameless: [[...READ11, ...CONFIG11], ""],
   denied: [[], "commercial_officer"],
+  manager: [[], "management_viewer"],
   // page 42: the author of a layout and a second person who also holds the author's rights (only DEC-136 separates them)
   designer: [DESIGNER11, ""],
   approver: [APPROVER11, ""],

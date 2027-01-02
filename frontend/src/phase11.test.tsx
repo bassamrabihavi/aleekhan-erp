@@ -381,7 +381,7 @@ describe("page 36: health and jobs (11.5)", () => {
   const OPS = ["platform.ops.health.read", "platform.ops.job.read", "platform.ops.job.cancel", "platform.ops.job.retry", "platform.ops.dead_letter.read", "platform.ops.dead_letter.replay", "platform.ops.dead_letter.discard"];
   const waiting = () => prob("RULE_NOT_APPROVED", 409, "DEC-139");
   const world = (more: Record<string, Route> = {}): Record<string, Route> => ({
-    "GET /admin/health": () => ok({ checked_at: NOW, components: [{ name: "database", status: "up" }], outbox: { pending: 2, failed: 1, dead_letter: 1, oldest_pending_at: NOW }, jobs: { running: 1, queued: 0, failed_24h: 1 }, security: { failed_logins_24h: 4, locked_users: 0 } }),
+    "GET /admin/health": () => ok({ checked_at: NOW, components: [{ name: "database", status: "up" }], outbox: { pending: 2, failed: 1, dead_letter: 1, oldest_pending_at: NOW }, jobs: { running: 1, queued: 0, failed_24h: 1, housekeeping_alerts: 2, housekeeping: [{ job_type: "syn_job", last_state: "FAILED", last_succeeded_at: null, last_failed_at: NOW, last_error_code: "SYN_FAILED", max_age_seconds: 93600, overdue: true, failing: true }] }, security: { failed_logins_24h: 4, locked_users: 0 } }),
     "GET /admin/health/subsystems": () => ok({ items: [
       { subsystem_key: "database", name_fa: "پایگاه داده", state: "UP", reason_codes: [], last_success_at: null, checked_at: NOW },
       { subsystem_key: "outbox", name_fa: "ارسال رویدادها", state: "DEGRADED", reason_codes: ["DEAD_LETTER_PRESENT"], last_success_at: null, checked_at: NOW },
@@ -514,8 +514,27 @@ describe("page 36: health and jobs (11.5)", () => {
     open("#/ops");
     expect(await screen.findByTestId("part-database")).toHaveTextContent("سالم");
     expect(screen.getByTestId("kpi-health")).toHaveTextContent("۱ از ۳");
-    for (const id of ["self-test", "self-test-disabled", "jobs-table", "job-retry", "job-retry-disabled", "job-cancel", "job-cancel-disabled", "dead-letter-row", "queue-event_outbox"]) expect(screen.queryByTestId(id)).not.toBeInTheDocument();
+    for (const id of ["self-test", "self-test-disabled", "jobs-table", "job-retry", "job-retry-disabled", "job-cancel", "job-cancel-disabled", "dead-letter-row", "queue-event_outbox", "hk-syn_job"]) expect(screen.queryByTestId(id)).not.toBeInTheDocument();
+    // REV-1294: of the housekeeping jobs only the number of alerts, even if a server sent the lines
+    const block = screen.getByTestId("housekeeping-health");
+    expect(within(block).getByTestId("housekeeping-alerts")).toHaveTextContent("۲ مورد نیازمند بررسی");
+    expect(block).not.toHaveTextContent(/ساعت گذشته|syn_job|SYN_FAILED/);
+    expect(within(block).queryByRole("list")).not.toBeInTheDocument();
+    // REV-1296: for them it is decided, so nothing waits
+    expect(screen.getByTestId("dead-forbidden")).toHaveTextContent(/^شما به این فهرست دسترسی ندارید\.$/);
     expect(calls.filter((c) => /jobs|job-definitions|queues|dead-letters/.test(c.path) || c.method !== "GET")).toEqual([]);
+  });
+
+  it("the summary of a server that sends no lines: the number of alerts; who reads jobs sees the lines (REV-1294)", async () => {
+    const health = { checked_at: NOW, components: [], outbox: { pending: 0, failed: 0, dead_letter: 0, oldest_pending_at: null }, jobs: { running: 0, queued: 0, failed_24h: 0, housekeeping_alerts: 0 } };
+    stub(["platform.ops.health.read"], world({ "GET /admin/health": () => ok(health) }));
+    const view = open("#/ops");
+    expect(await screen.findByTestId("housekeeping-alerts")).toHaveTextContent("همه به‌موقع");
+    view.unmount();
+    stub(OPS, world());
+    open("#/ops");
+    expect(await screen.findByTestId("hk-syn_job")).toHaveTextContent("ناموفق");
+    expect(screen.getByTestId("housekeeping-health")).toHaveTextContent("۲۶ ساعت");
   });
 
   it("without the dead-letter permission: the reason and no request", async () => {

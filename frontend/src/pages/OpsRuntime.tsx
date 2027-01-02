@@ -265,7 +265,11 @@ export function DeadLettersPanel() {
           )}
         </DataView>
       ) : (
-        <p className="field__hint" data-testid="dead-forbidden">دیدن فهرست مجوز <bdi dir="ltr">{PERM11.deadRead}</bdi> می‌خواهد. تقسیم این مجوزها منتظر تصمیم کارفرما (DEC-134) است.</p>
+        <p className="field__hint" data-testid="dead-forbidden">
+          {can(PERM11.jobRead)
+            ? <>دیدن فهرست مجوز <bdi dir="ltr">{PERM11.deadRead}</bdi> می‌خواهد. تقسیم این مجوزها منتظر تصمیم کارفرما (DEC-134) است.</>
+            : "شما به این فهرست دسترسی ندارید."}
+        </p>
       )}
       {move ? (
         <ReasonDialog

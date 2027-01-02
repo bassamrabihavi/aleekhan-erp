@@ -1,0 +1,47 @@
+# command: python /tmp/r15/faults.py
+# cwd: /tmp/r15/copy
+# env: ALEEKHAN_ENV=test db=test_p11a
+# started (UTC): 2027-01-02T10:33:26Z
+# ---- output
+ 1. CAUGHT: the server sends the lines to everybody
+       FAILED platform_core/tests/test_phase11_step7_permissions.py::test_the_management_viewer_reads_the_summary_of_page_36_and_nothing_else
+ 2. CAUGHT: the server sends the lines to every reader of the health
+       FAILED platform_core/tests/test_phase11_step7_permissions.py::test_the_management_viewer_reads_the_summary_of_page_36_and_nothing_else
+ 3. CAUGHT: the server sends the lines to nobody (readers of jobs)
+       FAILED platform_core/tests/test_phase11_step7_permissions.py::test_the_management_viewer_reads_the_summary_of_page_36_and_nothing_else
+ 4. CAUGHT: the server sends the lines to nobody (test of PHASE_01)
+       FAILED platform_core/tests/test_phase01_step7_ops.py::test_health_endpoint_shows_housekeeping_alerts
+ 5. CAUGHT: the number of alerts is missing without the lines
+       FAILED platform_core/tests/test_phase11_step7_permissions.py::test_the_management_viewer_reads_the_summary_of_page_36_and_nothing_else
+ 6. CAUGHT: the page shows the lines without the right
+       × the viewing managers see the summary of today and no list of jobs, no button of a job (card 2027-01-02) 41ms
+       FAIL  src/phase11.test.tsx > page 36: health and jobs (11.5) > the viewing managers see the summary of today and no list of jobs, no button of a job (card 2027-01-02)
+ 7. CAUGHT: the page shows the lines to nobody
+       × lists every housekeeping job with on time / failed / never run from the server flags 52ms
+       × the summary of a server that sends no lines: the number of alerts; who reads jobs sees the lines (REV-1294) 1037ms
+       FAIL  src/phase01.test.tsx > page 36: Farsi wording and housekeeping jobs (01.7, REV-0131) > lists every housekeeping job with on time / failed / never run from the server flags
+       FAIL  src/phase11.test.tsx > page 36: health and jobs (11.5) > the summary of a server that sends no lines: the number of alerts; who reads jobs sees the lines (REV-1294)
+ 8. CAUGHT: the number of alerts only with the lines
+       × the summary of a server that sends no lines: the number of alerts; who reads jobs sees the lines (REV-1294) 1013ms
+       FAIL  src/phase11.test.tsx > page 36: health and jobs (11.5) > the summary of a server that sends no lines: the number of alerts; who reads jobs sees the lines (REV-1294)
+ 9. CAUGHT: failed events «wait for the decision» for the viewing managers
+       × the viewing managers see the summary of today and no list of jobs, no button of a job (card 2027-01-02) 47ms
+       FAIL  src/phase11.test.tsx > page 36: health and jobs (11.5) > the viewing managers see the summary of today and no list of jobs, no button of a job (card 2027-01-02)
+10. CAUGHT: failed events without a reason for IT
+       × without the dead-letter permission: the reason and no request 17ms
+       FAIL  src/phase11.test.tsx > page 36: health and jobs (11.5) > without the dead-letter permission: the reason and no request
+11. CAUGHT: a repeat by a person starts the count again
+       FAILED platform_core/tests/test_phase11_integration.py::test_three_repeats_that_wait_longer_each_time_then_it_is_shown_as_failed
+       FAILED platform_core/tests/test_phase11_integration.py::test_rev1295_a_repeat_by_a_person_counts_towards_the_three[1]
+       FAILED platform_core/tests/test_phase11_integration.py::test_rev1295_a_repeat_by_a_person_counts_towards_the_three[2]
+       FAILED platform_core/tests/test_phase11_integration.py::test_rev1295_a_repeat_by_a_person_counts_towards_the_three[3]
+12. CAUGHT: a repeat by a person is not counted
+       FAILED platform_core/tests/test_phase11_integration.py::test_rev1295_a_repeat_by_a_person_counts_towards_the_three[1]
+       FAILED platform_core/tests/test_phase11_integration.py::test_rev1295_a_repeat_by_a_person_counts_towards_the_three[2]
+       FAILED platform_core/tests/test_phase11_integration.py::test_rev1295_a_repeat_by_a_person_counts_towards_the_three[3]
+13. CAUGHT: a run repeated by a person is never repeated by the system
+       FAILED platform_core/tests/test_phase11_integration.py::test_rev1295_a_repeat_by_a_person_counts_towards_the_three[1]
+       FAILED platform_core/tests/test_phase11_integration.py::test_rev1295_a_repeat_by_a_person_counts_towards_the_three[2]
+13 of 13 caught
+# exit code: 0
+# finished (UTC): 2027-01-02T10:35:43Z

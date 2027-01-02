@@ -254,6 +254,20 @@ test("OPS-01 (page 36): parts, queues and events; no force stop; IT repeats, onl
   await shots11(p, "page36-ops", async () => { await expect(p.getByTestId("jobs-table")).toBeVisible(); });
 });
 
+test("OPS-02 (page 36): the viewing managers get the summary only: no job, no button (card 2027-01-02, REV-1294)", async ({ browser }) => {
+  const p = (await who("manager", browser)).page;
+  const answer = p.waitForResponse((r) => r.url().endsWith("/api/v1/admin/health"));
+  await go(p, "/ops", "housekeeping-alerts");
+  const jobs = ((await (await answer).json()) as { jobs: Record<string, unknown> }).jobs;
+  expect(Object.keys(jobs).sort()).toEqual(["failed_24h", "housekeeping_alerts", "queued", "running"]);
+  await expect(p.getByTestId("part-database")).toContainText("سالم");
+  for (const id of ["jobs-table", "queues-table", "dead-letters-table", "self-test", "self-test-disabled"]) await expect(p.getByTestId(id)).toHaveCount(0);
+  await expect(p.locator("[data-testid^='hk-']")).toHaveCount(0);
+  await expect(p.getByTestId("dead-forbidden")).toHaveText("شما به این فهرست دسترسی ندارید.");
+  await expectNoAxeViolations(p);
+  await shots11(p, "page36-manager", async () => { await expect(p.getByTestId("housekeeping-alerts")).toBeVisible(); });
+});
+
 test("[simulated failure] loading, error and stale states of both pages", async ({ browser }) => {
   const p = (await who("viewer", browser)).page;
   let release: () => void = () => undefined;

@@ -25,6 +25,7 @@ from django.db import OperationalError, connection, transaction
 from platform_core.ai import gateway, retention, runner
 from platform_core.ai.models import AiConversation, AiRequest, AiUsage
 from platform_core.devtools.engine_fixtures import ensure_catalogue
+from platform_core.devtools.phase02_engine import Who
 from platform_core.engine.context import Actor, RequestContext, db_now
 from platform_core.engine.uow import unit_of_work
 from platform_core.jobs import recovery, retry
@@ -208,11 +209,35 @@ def test_three_repeats_that_wait_longer_each_time_then_it_is_shown_as_failed() -
     assert not body(get(c, "/admin/jobs", {"state": "QUEUED"}))["items"]
     parts = {x["subsystem_key"]: x for x in body(get(c, "/admin/health/subsystems"))["items"]}
     assert "HOUSEKEEPING_FAILING" in parts["housekeeping"]["reason_codes"]
-    # somebody repeats it by hand and it dies again: the system does not begin anew
-    with unit_of_work(SYS) as uow:
-        retry.create_repeat(uow, run, requested_by=None, reason="synthetic")
+    repeat_by(a.holder("it_ops"), run)  # a person, and it dies again: the system does not begin anew
     dead_run(retry_of=run)
     assert recovery.close_dead(lease=ZERO) == 1
+    assert recovery.repeat_dead(now=db_now() + timedelta(hours=1)) == 0
+
+
+def repeat_by(who: Who, run: JobRun) -> None:
+    with unit_of_work(who.caller.context()) as uow:
+        retry.create_repeat(uow, run, requested_by=who.user.pk, reason="synthetic")
+
+
+@pytest.mark.parametrize("nth", [1, 2, 3])
+def test_rev1295_a_repeat_by_a_person_counts_towards_the_three(nth: int) -> None:
+    """Our reading, not on the card: whoever repeats, four runs in a row are all, and the pauses go on."""
+    run, by_system, who = dead_run(), [], a.holder("it_ops")
+    for repeat in (1, 2, 3):
+        assert recovery.close_dead(lease=ZERO) == 1
+        run.refresh_from_db()
+        if repeat == nth:
+            repeat_by(who, run)
+        else:
+            due = recovery.BACKOFF * 2 ** (repeat - 1)
+            assert recovery.repeat_dead(now=db_now() + due - timedelta(minutes=1)) == 0
+            assert recovery.repeat_dead(now=db_now() + due + timedelta(minutes=1)) == 1
+            by_system.append(repeat)
+        run = dead_run(retry_of=run)
+        assert run.requested_by_id == (who.user.pk if repeat == nth else None)
+    assert recovery.close_dead(lease=ZERO) == 1
+    assert len(by_system) == 2 and JobRun.objects.count() == 4
     assert recovery.repeat_dead(now=db_now() + timedelta(hours=1)) == 0
 
 

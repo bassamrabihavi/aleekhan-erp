@@ -61,7 +61,8 @@ seeded by migrations 0011, 0018 and 0029): newest run state, last success / fail
 within `HOUSEKEEPING_MAX_AGE` = 26 h, TECHNICAL DEFAULT for a daily schedule; a type that never ran is
 overdue - PHASE_01 has no scheduler, so this is the honest answer) and `failing` (newest finished run FAILED,
 machine `error_code` only). Shown on page 36 («کارهای نگهداری دوره‌ای») and in `GET /admin/health`
-(`jobs.housekeeping`, `jobs.housekeeping_alerts`, contract 0.6.3-draft, additive).
+(`jobs.housekeeping`, `jobs.housekeeping_alerts`, contract 0.6.3-draft, additive). Since 2027-01-02 the lines per job
+(`jobs.housekeeping`) are sent only to a reader with `platform.ops.job.read`; the viewing managers get the number of alerts.
 
 ```bash
 python manage.py job_status                  # one line per job type + verdict ok|warn
@@ -329,7 +330,7 @@ would stop a running job by force, and the employer wants safe stop only (DEC-02
 `outbox-dispatcher` do have limits; whether they stay was not on his card and is an open question.
 
 **Repeats by the system.** A housekeeping run whose process died is repeated at most 3 times after the first run (employer, 2027-01-02 07:25 UTC, extension of DEC-139), 5, 10 and 20 minutes after the end
-of the one before (technical defaults). If the last one dies too, it stays `FAILED / RUN_STALE` on page 36 and `HOUSEKEEPING_FAILING` here, until a later run succeeds: look for the cause in the service log.
+of the one before (technical defaults). A repeat by a person counts as one of the three. If the last one dies too, it stays `FAILED / RUN_STALE` on page 36 and `HOUSEKEEPING_FAILING` here, until a later run succeeds: look for the cause in the service log.
 
 **`job_status`** has three more blocks, all counts, times and codes only: `runners`, `queues` (`housekeeping`, `rule_simulation`,
 `ai_request`), `assistant`. `outbox_status` has `assistant` too. All reasons are `warn`; `--fail-on warn` exits 1.

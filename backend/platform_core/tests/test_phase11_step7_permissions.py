@@ -38,6 +38,7 @@ from platform_core.devtools.phase01_factories import org_unit
 from platform_core.devtools.phase02_engine import Who, holder
 from platform_core.devtools.phase05_engine import seed_phase05
 from platform_core.identity.models import Role, RolePermission
+from platform_core.jobs.service import HOUSEKEEPING_TYPES
 from platform_core.params import form_fields, layouts
 from platform_core.planning.models import Commitment
 from platform_core.planning.read_models import control_tower
@@ -284,6 +285,18 @@ def test_the_management_viewer_reads_the_summary_of_page_36_and_nothing_else() -
     viewer = session_client(holder("management_viewer").user)
     for path in ("/admin/health", "/admin/health/subsystems"):
         assert get(viewer, path).status_code == 200, path
+    # REV-1294: no line per housekeeping job, only the number of alerts; who reads jobs gets both
+    answers = {}
+    for role in ("management_viewer", "it_ops", "owner_admin"):
+        r = get(session_client(holder(role).user), "/admin/health")
+        oc.validate_response("/admin/health", "get", r)
+        answers[role] = r.json()["jobs"]
+    assert set(answers["management_viewer"]) == {"running", "queued", "failed_24h", "housekeeping_alerts"}
+    for role in ("it_ops", "owner_admin"):
+        lines = answers[role].pop("housekeeping")
+        assert {x["job_type"] for x in lines} == set(HOUSEKEEPING_TYPES), role
+        assert answers[role] == answers["management_viewer"]
+        assert answers[role]["housekeeping_alerts"] == len(lines)  # none ever ran
     for path in ("/admin/jobs", "/admin/job-definitions", "/admin/queues", "/admin/dead-letters"):
         assert get(viewer, path).status_code == 403, path
     acts = {"retryJob", "replayDeadLetter", "discardDeadLetter", "requestJobForceCancel"}
