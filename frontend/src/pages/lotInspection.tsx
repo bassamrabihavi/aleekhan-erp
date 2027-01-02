@@ -15,6 +15,7 @@ import { toneLabel } from "../lib/labels";
 import { HOLD_KIND, qty } from "../lib/labels06";
 import { DISPOSITION, FIELDS, INSPECTION_STATUS, WITHOUT_STANDARD } from "../lib/labels08qa";
 import { useCases, useCriticalSeen, type Goods } from "../lib/queries08";
+import { placeOf } from "../lib/qaLinks";
 import { useAction } from "../lib/useAction";
 import { CaseField, GoodsCases, InspectionView, ReplacedCritical } from "./qualityInspection";
 
@@ -27,6 +28,7 @@ function lotGoods(lot: MaterialLot): Goods {
     unit: lot.uom,
     there: `در لات: ${qty(lot.on_hand_qty, lot.uom)}`,
     bare: "این ماده استاندارد تأییدشده ندارد. بازرس نتیجه بازرسی چشمی را می‌نویسد و مدیر کیفیت برای آزادسازی دلیل ثبت می‌کند.",
+    place: placeOf("materials/lot", lot.material_lot_id),
     subject: { subject_kind: "MATERIAL_LOT", material_lot_id: lot.material_lot_id },
   };
 }
@@ -118,7 +120,7 @@ function Decision({ i, lot, holds }: { i: Inspection; lot: MaterialLot; holds: Q
           )}
         </Field>
         {seen.failed ? <p className="notice notice--error p8form__wide" role="alert">عیب‌های بازرسی‌های قبلی این لات دریافت نشد؛ تصمیم ثبت نمی‌شود.</p> : null}
-        <CaseField goods={lotGoods(lot)} cases={open} loaded={cases.isSuccess} required={critical} value={caseId} onChange={setCaseId} />
+        <CaseField goods={lotGoods(lot)} inspectionId={i.inspection_id} cases={open} loaded={cases.isSuccess} required={critical} value={caseId} onChange={setCaseId} />
         {bare ? <Field label="دلیل آزادسازی بدون استاندارد (لازم)">{(id) => <textarea id={id} className="input" rows={2} maxLength={500} value={without} onChange={(e) => { setWithout(e.target.value); }} data-testid="decision-without" />}</Field> : null}
         <Field label="یادداشت تصمیم (لازم)">{(id) => <textarea id={id} className="input" rows={2} maxLength={500} value={note} onChange={(e) => { setNote(e.target.value); }} data-testid="decision-note" />}</Field>
         <div className="form__actions p8form__wide">

@@ -131,7 +131,7 @@ export function EvidenceField({ path, value, onChange, required }: { path: strin
             {d.items.map((f) => (
               <label key={f.document_revision_id}>
                 <input type="checkbox" disabled={f.scan_status !== "CLEAN"} checked={value.includes(f.document_revision_id)} onChange={(e) => { onChange(e.target.checked ? [...value, f.document_revision_id] : value.filter((x) => x !== f.document_revision_id)); }} data-testid="evidence-file" />{" "}
-                {f.title_fa}{" "}
+                {f.title_fa} · <bdi dir="ltr">{f.original_name}</bdi>{" "}
                 {f.scan_status === "CLEAN" ? <a href={`/api/v1${asked}/files/${f.document_revision_id}/content`} download>دانلود</a> : <ScanState f={f} />}
               </label>
             ))}

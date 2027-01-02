@@ -1,0 +1,59 @@
+{
+ "phase": "PHASE_08",
+ "step": "08.5",
+ "commit_sha": "PENDING",
+ "status": "PARTIAL",
+ "scope": [
+  "WORK-AHEAD: PHASE_08 not formally started",
+  "08.5d: page 50 on the real API, uncommitted",
+  "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+ ],
+ "changes": [
+  "frontend/src: pages/NonconformityPage.tsx, ncrCase.tsx, caseForm.tsx, permitParts.tsx, qualityInspection.tsx, qcParts.tsx, lib/caseFlow.ts, qaLinks.ts, tehranDay.ts, queries08.ts, api/phase08.ts, App.tsx",
+  "frontend/e2e: phase08ncr.spec.ts, phase08ncr-seed.ts, fidelity (page-50.json, config, spec, README)",
+  "docs/discovery/PHASE_08_INTEGRATION_NOTES.md sections 65 and 66"
+ ],
+ "migrations": [
+  "None"
+ ],
+ "test_evidence": [
+  {
+   "command": "tsc, eslint, build, unit tests: 467 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5d/logs/01_frontend.log"
+  },
+  {
+   "command": "Playwright page 50: 5 passed; pages 24 and 25: 10 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5d/logs/02_playwright.log"
+  },
+  {
+   "command": "fidelity pages 24, 25, 50, enforced: page 50 97.4%, 95.3%, 98.2%, 98.8%",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5d/logs/03_fidelity.log"
+  },
+  {
+   "command": "secret scan",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5d/logs/04_secret_scan.log"
+  }
+ ],
+ "security_evidence": [
+  "No grant changed; the server checks every call",
+  "Synthetic data only; logs redacted"
+ ],
+ "decisions": [
+  "DEC-147, DEC-143, DEC-153, DEC-019 Q6, DEC-169 applied; N8-8 open: those kinds are not offered"
+ ],
+ "risks": [
+  "Small fidelity margin at 1180",
+  "An action can only be owned by the person who plans it"
+ ],
+ "evidence_paths": [
+  "reports/phase-08/step-5d/logs/",
+  "reports/phase-08/step-5d/screenshots/",
+  "reports/phase-08/step-5d/fidelity/"
+ ],
+ "rollback": "remove the page files and the route",
+ "review_request": "PASS"
+}

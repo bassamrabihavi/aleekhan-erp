@@ -45,13 +45,13 @@ const revision = {
 const code = (pk: string, name: string, severity: string, over = {}) => ({ defect_id: pk, code: name, name_fa: name, description_fa: null, applies_to: "MATERIAL", severity, status: "APPROVED", row_version: 1, ...over });
 const codes = [code(MINOR, "لکه ساختگی", "MINOR"), code(WORST, "پارگی ساختگی", "CRITICAL"), code(id(30), "عیب محصول", "MINOR", { applies_to: "PRODUCT" }), code(id(31), "عیب تأییدنشده", "MINOR", { status: "PROPOSED" })];
 const found = { inspection_defect_id: FOUND, inspection_id: INS, defect_id: WORST, severity: "CRITICAL", quantity: null, quantity_text: "1", note: null, evidence_document_revision_ids: [], supersedes_inspection_defect_id: null, recorded_by: ME, recorded_at: NOW };
-const ncr = { ncr_id: NCR, ncr_no: "SYN-NCR-1", state: "OPEN", subject_kind: "MATERIAL_LOT", material_lot_id: LOT, severity: "CRITICAL", title_fa: "پرونده ساختگی", created_at: NOW, row_version: 1 };
+const ncr = { ncr_id: NCR, ncr_no: "SYN-NCR-1", state: "OPEN", subject_kind: "MATERIAL_LOT", material_lot_id: LOT, severity: "CRITICAL", title_fa: "پرونده ساختگی", defect_ids: [], created_at: NOW, row_version: 1 };
 
 const READ = ["qa.material_hold.read", "warehouse.stock.read", "quality.inspection.read", "quality.spec.read", "quality.defect.read", "quality.ncr.read"];
 const INSPECTOR = [...READ, "quality.inspection.record", "quality.ncr.create", "qa.material_hold.apply"];
 const MANAGER = [...READ, "quality.incoming_inspection.decide", "qa.material_hold.release"];
 
-function start(actions: string[], extra: Record<string, Handler>): Call[] {
+function start(actions: string[], extra: Record<string, Handler>, hash = "#/qa/materials"): Call[] {
   const routes: Record<string, Handler> = {
     "GET /version": () => json({ api_version: "v1", contract_version: "0.22.0-draft", build_commit: "abcdef1234567", environment: "dev" }),
     "GET /auth/session": () => json({ session_handle: "s1", state: "ACTIVE", user_id: ME, created_at: NOW, last_seen_at: NOW, expires_at: NOW, mfa_verified_at: NOW, network_zone: "INTERNAL" }),
@@ -73,7 +73,7 @@ function start(actions: string[], extra: Record<string, Handler>): Call[] {
     const r = routes[`${method} ${path}`]?.() ?? (method === "GET" ? page([])() : null);
     return r ? Promise.resolve(r) : Promise.reject(new TypeError(`unrouted ${method} ${path}`));
   }));
-  window.location.hash = "#/qa/materials";
+  window.location.hash = hash;
   render(<QueryClientProvider client={createQueryClient()}><App /></QueryClientProvider>);
   return calls;
 }
@@ -299,6 +299,40 @@ describe("page 24: the inspector", () => {
     const d = await openInspection(userEvent.setup());
     expect(within(d).getByTestId("inspection-waits")).toBeInTheDocument();
     for (const t of ["decision", "submission-form", "measurement-form", "defect-form", "evidence-upload"]) expect(within(d).queryByTestId(t)).toBeNull();
+  });
+});
+
+describe("page 24: from a critical defect to its case and back (08.5d)", () => {
+  const worst = { [`GET /quality/inspections/${INS}/defects`]: page([found]) };
+  const HERE = `/qa/materials/lot/${LOT}/${INS}`;
+
+  it("the inspector opens the case from the inspection: severity and defect are already filled in", async () => {
+    const user = userEvent.setup();
+    const calls = start(INSPECTOR, { ...withInspection(inspection), ...worst, "POST /quality/ncrs": () => json({ ...ncr, serial_id: null, required_grade_text: null }, 201) });
+    const d = await openInspection(user);
+    expect(await within(d).findByTestId("critical-case")).toHaveTextContent("بدون پرونده عدم انطباقِ باز هیچ تصمیمی ثبت نمی‌شود");
+    await user.click(within(d).getByTestId("critical-case-new"));
+    const c = await screen.findByTestId("case-dialog");
+    expect(within(c).getByTestId("case-severity")).toHaveValue("CRITICAL");
+    await user.type(within(c).getByTestId("case-title"), "پارگی");
+    await user.type(within(c).getByTestId("case-text"), "شرح ساختگی");
+    await user.click(within(c).getByTestId("case-submit"));
+    await waitFor(() => { expect(posts(calls)).toHaveLength(1); });
+    expect(posts(calls)[0]?.body).toMatchObject({ material_lot_id: LOT, severity: "CRITICAL", defect_ids: [WORST] });
+  });
+
+  it("who may not open a case reads who does; an open case is linked with the way back", async () => {
+    const user = userEvent.setup();
+    start(MANAGER, { ...withInspection(submitted), ...worst });
+    const d = await openInspection(user);
+    expect(await within(d).findByTestId("critical-case")).toHaveTextContent("بازرس کیفیت پرونده را باز می‌کند");
+    expect(within(d).queryByTestId("critical-case-new")).toBeNull();
+  });
+
+  it("the address of a waiting decision opens the lot and its inspection", async () => {
+    start(MANAGER, { ...withInspection(submitted), ...worst, "GET /quality/ncrs": page([{ ...ncr, serial_id: null, required_grade_text: null }]) }, `#${HERE}`);
+    const d = await screen.findByTestId("inspection-dialog");
+    expect(await within(d).findByTestId("critical-case-link")).toHaveAttribute("href", `#/qa/nonconformity/${NCR}/from${HERE}`);
   });
 });
 

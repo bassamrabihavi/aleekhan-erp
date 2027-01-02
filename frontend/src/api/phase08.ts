@@ -1,4 +1,4 @@
-// PHASE_08 operations (docs/api/planned/phase-08.yaml, work ahead; served since 08.4) used by pages 24 and 25 (step 08.5):
+// PHASE_08 operations (docs/api/planned/phase-08.yaml, work ahead; served since 08.4) used by pages 24, 25 and 50 (step 08.5):
 // inspections with their measurements, defects and files, the decisions of the quality manager, standards, grades, releases
 // with their holds, returned goods and the compulsory case (NCR). Types mirror backend platform_core/api/phase08/{product_serializers,serializers}.py;
 // the guards check the required keys of every body. Quantities and measured values are decimal TEXT, never a JSON number.
@@ -125,16 +125,53 @@ export interface EffectiveSpec {
   spec_revision: SpecRevision | null;
   reason: "RESOLVED" | "NO_APPROVED_SPEC" | "AMBIGUOUS";
 }
+/** A case of nonconformity. Who contained or analysed it is not in the read; the server knows it and refuses him later. */
 export interface Ncr {
   ncr_id: string;
   ncr_no: string;
-  state: string;
+  state: NcrState;
+  subject_kind: "MATERIAL_LOT" | "SERIAL";
   material_lot_id: string | null;
+  serial_id: string | null;
+  /** The grade the order asked for when the case was opened. */
+  required_grade_text: string | null;
   severity: Severity;
+  defect_ids: string[];
   title_fa: string;
+  description_fa: string;
+  affected_quantity_text: string | null;
+  affected_uom: string | null;
+  containment_note: string | null;
+  root_cause_fa: string | null;
+  action_plan_approved_by: string | null;
+  action_plan_approved_at: string | null;
+  verification: { verified_by: string; verified_at: string; note: string } | null;
+  closure: { closed_by: string; closed_at: string; note: string } | null;
+  created_by: string | null;
   created_at: string;
+  row_version: number;
 }
-
+export type NcrState = "OPEN" | "CONTAINED" | "INVESTIGATED" | "ACTION_APPROVED" | "VERIFIED" | "CLOSED";
+export type CapaState = "PLANNED" | "APPROVED" | "DONE" | "EFFECTIVE" | "NOT_EFFECTIVE" | "CANCELLED";
+export interface CapaAction {
+  capa_action_id: string;
+  ncr_id: string;
+  action_no: number;
+  kind: "CORRECTIVE" | "PREVENTIVE";
+  state: CapaState;
+  description_fa: string;
+  owner_user_id: string;
+  due_at: string | null;
+  completed_by: string | null;
+  completed_at: string | null;
+  effectiveness_checks: { check_id: string; result: "EFFECTIVE" | "NOT_EFFECTIVE"; checked_by: string; checked_at: string; note: string }[];
+  supersedes_action_id: string | null;
+  superseded_by_action_id: string | null;
+  cancel_reason: string | null;
+  created_by: string | null;
+  created_at: string;
+  row_version: number;
+}
 
 // ------------------------------------------------------------------------------------------- products (page 25)
 /** What the order asks for, as it stood when the inspection started; `grade_id` is null while the text is no approved grade. */
@@ -246,15 +283,37 @@ export interface ReturnReinspection {
   disposition: { parts: { part_no: number; outcome: "RELEASED" | "REWORK" | "SCRAP"; quantity: number; grade_id: string | null; note: string | null }[]; decided_at: string } | null;
   row_version: number;
 }
+export type PermitCapacity = "QA" | "COMMERCIAL";
+/** quantity = reserved by releases + remaining; dispatched = what left with it. */
 export interface DeviationPermit {
   deviation_permit_id: string;
   permit_no: string;
   kind: string;
-  state: string;
+  state: "DRAFT" | "SUBMITTED" | "APPROVED" | "REJECTED" | "EXPIRED" | "REVOKED";
   serial_id: string;
+  spec_revision_id: string | null;
+  required_grade_id: string | null;
   accepted_grade_id: string | null;
+  quantity: number;
+  reserved_quantity: number;
   remaining_quantity: number;
+  dispatched_quantity: number;
   unit: string;
+  valid_from: string;
+  valid_to: string;
+  justification_fa: string;
+  customer_consent_document_revision_id: string | null;
+  approvals: { capacity: string; approved_by: string; approved_at: string; note: string | null }[];
+  missing_capacities: string[];
+  created_by: string | null;
+  created_at: string;
+  row_version: number;
+}
+export interface PermitUse {
+  use_id: string;
+  kind: "USE" | "GIVE_BACK";
+  quantity: number;
+  used_at: string;
 }
 
 // ------------------------------------------------------------------------------------------- guards
@@ -267,7 +326,12 @@ const defect = shape<FoundDefect>("inspection_defect_id", "defect_id", "severity
 const revisionKeys = shape<SpecRevision>("spec_revision_id", "spec_id", "revision_no", "status");
 const revision = (v: unknown): v is SpecRevision => revisionKeys(v) && Array.isArray(v.characteristics);
 const file = shape<RecordFile>("document_revision_id", "title_fa", "original_name", "attached", "scan_status");
-const ncr = shape<Ncr>("ncr_id", "ncr_no", "state", "severity", "title_fa");
+const ncrKeys = shape<Ncr>("ncr_id", "ncr_no", "state", "subject_kind", "severity", "title_fa", "row_version");
+const ncr = (v: unknown): v is Ncr => ncrKeys(v) && Array.isArray(v.defect_ids);
+const capaKeys = shape<CapaAction>("capa_action_id", "ncr_id", "action_no", "kind", "state", "owner_user_id", "row_version");
+const capa = (v: unknown): v is CapaAction => capaKeys(v) && Array.isArray(v.effectiveness_checks);
+const permitKeys = shape<DeviationPermit>("deviation_permit_id", "permit_no", "kind", "state", "serial_id", "quantity", "remaining_quantity", "valid_from", "valid_to", "row_version");
+const permit = (v: unknown): v is DeviationPermit => permitKeys(v) && Array.isArray(v.approvals) && Array.isArray(v.missing_capacities);
 
 const sheetKeys = shape<GradeSheet>("inspection_id", "open_quantity", "lines", "row_version");
 const dispositionKeys = shape<QcDisposition>("disposition_id", "inspection_id", "decided_quantity", "lines", "reversal");
@@ -307,7 +371,11 @@ export const g8 = {
   returned: returnedGoods,
   returnPage: pageOf(returnedGoods),
   returnDecision: shape<{ return_disposition_id: string; parts: unknown[] }>("return_disposition_id", "parts"),
-  permitPage: pageOf(shape<DeviationPermit>("deviation_permit_id", "permit_no", "kind", "state", "remaining_quantity")),
+  capa,
+  capaPage: pageOf(capa),
+  permit,
+  permitPage: pageOf(permit),
+  usePage: pageOf(shape<PermitUse>("use_id", "kind", "quantity", "used_at")),
 };
 export type { Page };
 
@@ -318,6 +386,11 @@ export function get8<T>(path: string, guard: (v: unknown) => v is T, query?: Que
 /** POST mutation: Idempotency-Key always; If-Match when a row version is given. */
 export function send8<T>(path: string, guard: (v: unknown) => v is T, body: unknown, key: string, ifMatch?: number | null): Promise<ApiResponse<T>> {
   return apiRequest(path, guard, { method: "POST", body, idempotencyKey: key, ifMatch });
+}
+
+/** A change of a record that is still open: the row version is always named. */
+export function patch8<T>(path: string, guard: (v: unknown) => v is T, body: unknown, key: string, ifMatch: number): Promise<ApiResponse<T>> {
+  return apiRequest(path, guard, { method: "PATCH", body, idempotencyKey: key, ifMatch });
 }
 
 /** One file for a quality record the caller works on or decides on (DEC-169): `path` is the record. */
@@ -332,6 +405,8 @@ export const K8 = {
   all: ["p8"] as const,
   inspections: ["p8", "inspections"] as const,
   ncrs: ["p8", "ncrs"] as const,
+  capa: ["p8", "capa"] as const,
+  permits: ["p8", "permits"] as const,
   submissions: ["p8", "submissions"] as const,
   releases: ["p8", "releases"] as const,
   returns: ["p8", "returns"] as const,
@@ -347,10 +422,20 @@ export const PERM8 = {
   defectRead: "quality.defect.read",
   ncrRead: "quality.ncr.read",
   ncrCreate: "quality.ncr.create",
+  ncrManage: "quality.ncr.manage",
+  ncrApprove: "quality.ncr.approve_action",
+  ncrVerify: "quality.ncr.verify",
+  ncrClose: "quality.ncr.close",
+  capaManage: "quality.capa.manage",
+  capaComplete: "quality.capa.complete",
+  capaCheck: "quality.capa.verify_effectiveness",
   gradeRead: "quality.grade.read",
   gradePropose: "quality.actual_grade.propose",
   releaseRead: "quality.release_status.read",
   deviationRead: "quality.deviation.read",
+  deviationRequest: "quality.deviation.request",
+  deviationApprove: "quality.deviation.approve",
+  deviationRevoke: "quality.deviation.revoke",
   dispositionDecide: "quality.qc_disposition.decide",
   dispositionReverse: "quality.qc_disposition.reverse",
   productHoldRead: "quality.product_hold.read",

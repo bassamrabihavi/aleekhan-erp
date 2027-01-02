@@ -290,3 +290,129 @@
 .p8upload .notice {
   flex: 1 1 100%;
 }
+
+/* ---- page 50 (08.5d): 45_52 shell; heights of the mockup, a longer list scrolls inside its panel ---- */
+.p8link {
+  display: inline-block;
+  margin-block-start: 4px;
+  font-size: var(--font-size-xs);
+}
+.p50text {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.p50tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+/* G-1: texts of tables and cards are centred */
+.p6fit--p50 .kpi,
+.p6fit--p50 .table th,
+.p6fit--p50 .table td,
+.p6fit--p50 .bullet,
+.p50callout {
+  text-align: center;
+}
+.p6fit--p50 .cell-sub {
+  margin-inline: auto;
+}
+.p50callout {
+  margin-block-end: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-surface-muted);
+  font-size: var(--font-size-xs);
+}
+.p50permit .form__actions {
+  margin-block-start: 10px;
+}
+.p50callout p {
+  margin: 6px 0 0;
+  line-height: 1.8;
+}
+@media (min-width: 1391px) {
+  .p6fit--p50 [data-fid="kpis"] {
+    min-height: 6.4cqw;
+  }
+  .p6fit--p50 [data-fid="cases"] {
+    min-height: 32.1cqw;
+  }
+  .p6fit--p50 [data-fid="case-flow"] {
+    min-height: 32.1cqw;
+  }
+  .p6fit--p50 [data-fid="permit"] {
+    min-height: 15.2cqw;
+  }
+  .p6fit--p50 [data-fid="cases"] .p3tablewrap {
+    max-height: max(120px, calc(32.1cqw - 244px));
+    overflow: auto;
+  }
+}
+@media (min-width: 1101px) and (max-width: 1390px) {
+  .p6fit--p50 [data-fid="kpis"] {
+    min-height: 7.9cqw;
+  }
+  .p6fit--p50 [data-fid="cases"] {
+    min-height: 39.6cqw;
+  }
+  .p6fit--p50 [data-fid="case-flow"] {
+    min-height: 39.6cqw;
+  }
+  .p6fit--p50 [data-fid="permit"] {
+    min-height: 24.3cqw;
+  }
+  .p6fit--p50 [data-fid="cases"] .p3tablewrap {
+    max-height: max(120px, calc(39.6cqw - 244px));
+    overflow: auto;
+  }
+}
+@media (min-width: 641px) and (max-width: 1100px) {
+  .p6fit--p50 [data-fid="kpis"] {
+    min-height: 24.5cqw;
+  }
+  .p6fit--p50 [data-fid="cases"] {
+    min-height: 55.9cqw;
+  }
+  .p6fit--p50 [data-fid="case-flow"] {
+    min-height: 49.9cqw;
+  }
+  .p6fit--p50 [data-fid="permit"] {
+    min-height: 35.4cqw;
+  }
+  .p6fit--p50 [data-fid="cases"] .p3tablewrap {
+    max-height: max(120px, calc(55.9cqw - 244px));
+    overflow: auto;
+  }
+}
+@media (max-width: 640px) {
+  .p6fit--p50 [data-fid="kpis"] {
+    min-height: 44.3cqw;
+  }
+  .p6fit--p50 [data-fid="cases"] {
+    min-height: 109cqw;
+  }
+  .p6fit--p50 [data-fid="case-flow"] {
+    min-height: 111cqw;
+  }
+  .p6fit--p50 [data-fid="permit"] {
+    min-height: 80.1cqw;
+  }
+  .p6fit--p50 [data-fid="cases"] .p3tablewrap {
+    max-height: max(120px, calc(109cqw - 244px));
+    overflow: auto;
+  }
+}
+/* the filter and the three notes leave the height of the mockup to the rows of the table */
+@media (min-width: 641px) {
+  .p6fit--p50 [data-fid="cases"] .togglebar5 .btn {
+    min-height: 26px;
+    padding-block: 1px;
+  }
+  .p6fit--p50 [data-fid="cases"] .bullet {
+    padding-block: 3px;
+  }
+}

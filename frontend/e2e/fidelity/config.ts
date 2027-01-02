@@ -732,6 +732,31 @@ export const MOCKUPS_P07: MockupDef[] = [
 ];
 MOCKUPS.push(...MOCKUPS_P07);
 
+// ------------------------------------------------------------------------------------------------ PHASE_08 (08.5d)
+// 50 renders (45_52/index.html). Not required: the sample cases, numbers and the name of a customer, and the demo button text
+// «آزمایشی» (the request is real). A count beside a step of the flow is real data and no part of its label.
+export const MOCKUPS_P08: MockupDef[] = [
+  {
+    page: "50",
+    title_fa: "عدم انطباق، CAPA و مجوز انحراف",
+    route: "/qa/nonconformity",
+    ready_testid: "ncr-table",
+    html: `${P45_52}/index.html`,
+    query: "?page=50",
+    files: [...P45_52_FILES, ...pv6(P45_52, "50")],
+    content_selector: "main.content",
+    excluded: P6_EXCLUDED,
+    regions: [
+      ...SHELL_29_36,
+      ...INTRO_29_36,
+      { id: "cases", label_fa: "پرونده‌های عدم انطباق QA", kind: "table", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(1)", children: [".panelhead h2", "th", ".parttitle", ".bullet strong"] },
+      { id: "case-flow", label_fa: "گردش کار اصلاح و بررسی اثربخشی", kind: "side-panel", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(2)", children: [".panelhead h2", ".step", "th"] },
+      { id: "permit", label_fa: "مجوز انحراف (Deviation Permit)", kind: "panel", frame: "content", selector: "#dashboard > section.panel", children: [".panelhead h2", "label.field > span"] },
+    ],
+  },
+];
+MOCKUPS.push(...MOCKUPS_P08);
+
 /** Hand-authored pages (concept PNGs / contact sheets only). Their spec files are never overwritten by the extractor. */
 export const HAND_PAGES = [
   { page: "01", title_fa: "مرکز کنترل سریال — نمای خلاصه", route: "/serials/{serial_id}", ready_testid: "serial-summary" },

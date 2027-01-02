@@ -20,7 +20,9 @@ import { toneLabel, type ToneLabel } from "../lib/labels";
 import { shortId } from "../lib/labels06";
 import { INSPECTION_STATUS, RELEASE_STATE, RETURN_ORIGIN, RETURN_STATE } from "../lib/labels08qa";
 import { pieces } from "../lib/qcSplit";
+import { placeOf, type Place } from "../lib/qaLinks";
 import { useAllPages, usePaging } from "../lib/queries06";
+import { navigate } from "../lib/router";
 import { useGoodsNames, useGrades, useRequiredGrades, type Goods, type Names } from "../lib/queries08";
 import { Events, type QaEvent } from "./QaEvents";
 import { Denied, InfoButtons, Kpis, SearchField } from "./engTemplate";
@@ -34,10 +36,11 @@ import { GoodsCases } from "./qualityInspection";
 const RULES = "همه کالای تحویل‌شده بازرسی می‌شود. بازرس استاندارد همان مشتری را انتخاب می‌کند، نتیجه را ثبت می‌کند و گرید پیشنهاد می‌دهد. مدیر کیفیت که روی آن بازرسی کار نکرده، تعداد را به سالم، بازکاری، نگه‌داری و ضایعات تقسیم می‌کند. گرید برابر یا بالاتر از سفارش آزاد است؛ گرید پایین‌تر مجوز تأییدشده مدیر کیفیت و مدیر بازرگانی می‌خواهد. عیب بحرانی تا باز شدن پرونده عدم انطباق هیچ تصمیمی نمی‌پذیرد و کالایش ترخیص نمی‌شود. کالای بازکاری‌شده دوباره بازرسی می‌شود.";
 const NO_NAME = "شماره سریال برای نقش شما قابل مشاهده نیست؛ شناسه کوتاه نشان داده می‌شود.";
 
-export function ProductQcPage() {
+/** `at`: a submission or returned goods that a case leads back to, with the inspection that waits. */
+export function ProductQcPage({ at = null }: { at?: Place | null }) {
   const { can } = useAuth();
   if (!can(PERM8.inspectionRead)) return <Denied testId="qc-page" page="صفحه ۲۵ · کنترل کیفیت" title="کنترل کیفیت نهایی و درجه‌بندی (QC)" />;
-  return <QcView />;
+  return <QcView at={at} />;
 }
 
 type Open = { sub: string } | { back: string } | { release: string };
@@ -57,12 +60,13 @@ function SerialName({ id, names }: { id: string; names: Names }) {
   return no ? <bdi dir="ltr">{no}</bdi> : <bdi dir="ltr" className="muted" title={NO_NAME}>{shortId(id)}</bdi>;
 }
 
-function QcView() {
+function QcView({ at }: { at: Place | null }) {
   const { can } = useAuth();
   const grades = useGrades();
   const [status, setStatus] = useState<"open" | "all">("open");
   const [term, setTerm] = useState("");
-  const [open, setOpen] = useState<Open | null>(null);
+  const [open, setOpen] = useState<Open | null>(at ? (at.kind === "products/return" ? { back: at.id } : at.kind === "products/release" ? { release: at.id } : { sub: at.id }) : null);
+  const close = () => { setOpen(null); if (at) navigate("/qa/products"); };
   const [tool, setTool] = useState<"start" | "sample" | "check" | "history" | null>(null);
   const paging = usePaging({ status });
   const table = useQuery({
@@ -125,7 +129,8 @@ function QcView() {
   const pick = all.find((s) => open && "sub" in open && s.qc_submission_id === open.sub) ?? rows.find((s) => open && "sub" in open && s.qc_submission_id === open.sub) ?? null;
   const pickBack = back.find((b) => open && "back" in open && b.return_reinspection_id === open.back) ?? null;
   const pickRelease = records.find((r) => open && "release" in open && r.release_record_id === open.release) ?? null;
-  const goodsOf = (serialId: string, there: string): Goods => ({
+  const goodsOf = (serialId: string, there: string, place: string): Goods => ({
+    place,
     pieces: true,
     title: `سریال ${names.serial(serialId) ?? shortId(serialId)}`,
     unit: "عدد",
@@ -408,9 +413,9 @@ function QcView() {
           <div className="form__actions"><button type="button" className="btn btn--secondary" onClick={() => { setTool(null); }}>بستن</button></div>
         </Dialog>
       ) : null}
-      {pick ? <SubmissionDialog key={pick.qc_submission_id} sub={pick} goods={goodsOf(pick.serial_id, `مانده برای بازرسی: ${pieces(left(pick))}`)} required={required.get(pick.serial_id) ?? null} inspections={live.filter((i) => i.qc_submission_id === pick.qc_submission_id)} records={records} onRelease={(id) => { setOpen({ release: id }); }} onClose={() => { setOpen(null); }} /> : null}
-      {pickBack ? <ReturnDialog key={pickBack.return_reinspection_id} back={pickBack} goods={goodsOf(pickBack.serial_id, `شمارش‌شده: ${pieces(pickBack.counted_quantity.quantity)}`)} required={required.get(pickBack.serial_id) ?? null} onClose={() => { setOpen(null); }} /> : null}
-      {pickRelease ? <ReleaseDialog key={pickRelease.release_record_id} record={pickRelease} goods={goodsOf(pickRelease.serial_id, "")} required={atInspection(pickRelease)} onClose={() => { setOpen(null); }} /> : null}
+      {pick ? <SubmissionDialog key={pick.qc_submission_id} sub={pick} goods={goodsOf(pick.serial_id, `مانده برای بازرسی: ${pieces(left(pick))}`, placeOf("products/sub", pick.qc_submission_id))} required={required.get(pick.serial_id) ?? null} inspections={live.filter((i) => i.qc_submission_id === pick.qc_submission_id)} records={records} onRelease={(id) => { setOpen({ release: id }); }} inspection={at?.id === pick.qc_submission_id ? at.inspection : null} onClose={close} /> : null}
+      {pickBack ? <ReturnDialog key={pickBack.return_reinspection_id} back={pickBack} goods={goodsOf(pickBack.serial_id, `شمارش‌شده: ${pieces(pickBack.counted_quantity.quantity)}`, placeOf("products/return", pickBack.return_reinspection_id))} required={required.get(pickBack.serial_id) ?? null} inspection={at?.id === pickBack.return_reinspection_id ? at.inspection : null} onClose={close} /> : null}
+      {pickRelease ? <ReleaseDialog key={pickRelease.release_record_id} record={pickRelease} goods={goodsOf(pickRelease.serial_id, "", placeOf("products/release", pickRelease.release_record_id))} required={atInspection(pickRelease)} onClose={close} /> : null}
     </div>
   );
 }
@@ -436,10 +441,10 @@ function PickSubmission({ mode, items, loaded, failed, name, onPick, onClose }: 
   );
 }
 
-function SubmissionDialog({ sub, goods, required, inspections, records, onRelease, onClose }: { sub: QcSubmission; goods: Goods; required: RequiredGrade | null; inspections: Inspection[]; records: ReleaseRecord[]; onRelease: (id: string) => void; onClose: () => void }) {
+function SubmissionDialog({ inspection, sub, goods, required, inspections, records, onRelease, onClose }: { inspection: string | null; sub: QcSubmission; goods: Goods; required: RequiredGrade | null; inspections: Inspection[]; records: ReleaseRecord[]; onRelease: (id: string) => void; onClose: () => void }) {
   const { can } = useAuth();
   const grades = useGrades();
-  const [inspectionId, setInspectionId] = useState<string | null>(null);
+  const [inspectionId, setInspectionId] = useState<string | null>(inspection);
   const open = inspections.some((i) => i.status === "DRAFT" || i.status === "SUBMITTED");
   const mine = records.filter((r) => inspections.some((i) => i.inspection_id === r.inspection_id));
   const rows: [string, ReactNode][] = [
@@ -481,9 +486,9 @@ function SubmissionDialog({ sub, goods, required, inspections, records, onReleas
   );
 }
 
-function ReturnDialog({ back, goods, required, onClose }: { back: ReturnReinspection; goods: Goods; required: RequiredGrade | null; onClose: () => void }) {
+function ReturnDialog({ inspection, back, goods, required, onClose }: { inspection: string | null; back: ReturnReinspection; goods: Goods; required: RequiredGrade | null; onClose: () => void }) {
   const { can } = useAuth();
-  const [inspectionId, setInspectionId] = useState<string | null>(null);
+  const [inspectionId, setInspectionId] = useState<string | null>(inspection);
   const rows: [string, ReactNode][] = [
     ["وضعیت", <StatusChip key="s" {...toneLabel(RETURN_STATE, back.state)} />],
     ["گرید لازم سفارش", <RequiredGradeText key="r" r={required} />],

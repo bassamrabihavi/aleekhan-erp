@@ -72,6 +72,7 @@ export const NAV: readonly NavItem[] = [
   { path: "/qa/materials", label: "QA مواد و قرنطینه", icon: "quality", page: 24, anyOf: [PERM6.holdRead] },
   // PHASE_08 (08.5)
   { path: "/qa/products", label: "کنترل کیفیت محصول (QC)", icon: "quality", page: 25, anyOf: [PERM8.inspectionRead] },
+  { path: "/qa/nonconformity", label: "عدم انطباق و مجوز انحراف", icon: "quality", page: 50, anyOf: [PERM8.ncrRead, PERM8.deviationRead] },
   { path: "/integration/imports", label: "ورود اطلاعات راهکاران", icon: "source", page: 43, anyOf: [PERM6.importRead] },
   { path: "/integration/reconciliation", label: "مغایرت و تطبیق", icon: "check", page: 44, anyOf: [PERM6.reconRead] },
   // PHASE_07 (07.5)

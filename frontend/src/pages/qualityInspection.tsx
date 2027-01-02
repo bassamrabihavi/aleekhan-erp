@@ -23,7 +23,9 @@ import { toLatinDigits } from "../lib/jalali";
 import { fetchAllOptions } from "../lib/paging";
 import { useAllPages } from "../lib/queries06";
 import { useCases, useDefectNames, useFoundDefects, type Goods } from "../lib/queries08";
-import { useAction, type Action } from "../lib/useAction";
+import { caseHref } from "../lib/qaLinks";
+import { useAction } from "../lib/useAction";
+import { CaseDialog } from "./caseForm";
 import { EvidenceUpload, ScanNote, ScanState } from "./evidenceUpload";
 
 const AFTER = [K8.all, K6.qa, K6.stock];
@@ -46,6 +48,7 @@ export function InspectionView({ goods, inspectionId, facts, extra, decision, af
               <Summary i={i} facts={facts?.(i) ?? []} />
               <Measurements i={i} goods={goods} write={write} />
               <Defects i={i} goods={goods} write={write} />
+              {i.status === "DRAFT" || i.status === "SUBMITTED" ? <CriticalCase i={i} goods={goods} /> : null}
               <Files i={i} write={write} brings={write || (i.status === "SUBMITTED" && decision !== null)} />
               {extra?.(i)}
               {write ? <Submission i={i} goods={goods} /> : null}
@@ -286,6 +289,29 @@ function DefectForm({ i, goods, codes, fix, onDone }: { i: Inspection; goods: Go
   );
 }
 
+/** After a critical defect no decision is taken without an open case (DEC-153): open it here, or go to it and come back. An
+ * entry that was replaced counts too, as on the server. */
+function CriticalCase({ i, goods }: { i: Inspection; goods: Goods }) {
+  const { can } = useAuth();
+  const found = useFoundDefects(i);
+  const cases = useCases(goods);
+  const [open, setOpen] = useState(false);
+  const critical = (found.data?.items ?? []).filter((d) => d.severity === "CRITICAL");
+  if (critical.length === 0 || !can(PERM8.ncrRead) || !cases.isSuccess) return null;
+  const live = cases.data.items.filter((n) => n.state !== "CLOSED");
+  return (
+    <div className={live.length > 0 ? "notice notice--info" : "notice notice--warning"} role="status" data-testid="critical-case">
+      {live.length > 0 ? (
+        <p>برای این {goods.pieces ? "کالا" : "لات"} پرونده عدم انطباق باز است: {live.map((n, k) => <span key={n.ncr_id}>{k > 0 ? "، " : ""}<a href={caseHref(n.ncr_id, `${goods.place}/${i.inspection_id}`)} data-testid="critical-case-link"><bdi dir="ltr">{n.ncr_no}</bdi></a></span>)}</p>
+      ) : (
+        <p>عیب بحرانی ثبت شده است؛ بدون پرونده عدم انطباقِ باز هیچ تصمیمی ثبت نمی‌شود.{can(PERM8.ncrCreate) ? "" : " بازرس کیفیت پرونده را باز می‌کند."}</p>
+      )}
+      {live.length === 0 && can(PERM8.ncrCreate) ? <button type="button" className="btn btn--outline btn--small" onClick={() => { setOpen(true); }} data-testid="critical-case-new">باز کردن پرونده عدم انطباق</button> : null}
+      {open ? <CaseDialog goods={goods} preset={{ severity: "CRITICAL", defects: [...new Set(critical.map((d) => d.defect_id))] }} onClose={() => { setOpen(false); }} /> : null}
+    </div>
+  );
+}
+
 // ------------------------------------------------------------------------------------------- files
 /** `brings`: who may bring a file now - the inspector of a draft, or who decides while the decision is open (DEC-169). */
 function Files({ i, write, brings }: { i: Inspection; write: boolean; brings: boolean }) {
@@ -390,26 +416,28 @@ export function ReplacedCritical({ i, goods }: { i: Inspection; goods: Goods }) 
 }
 
 /** The case that a decision names; compulsory after a critical defect (DEC-153). */
-export function CaseField({ goods, cases, loaded, required, value, onChange }: { goods: Goods; cases: Ncr[]; loaded: boolean; required: boolean; value: string; onChange: (v: string) => void }) {
+export function CaseField({ goods, inspectionId, cases, loaded, required, value, onChange }: { goods: Goods; inspectionId?: string; cases: Ncr[]; loaded: boolean; required: boolean; value: string; onChange: (v: string) => void }) {
   if (!required && cases.length === 0) return null;
   return (
     <Field label={required ? "پرونده عدم انطباق (لازم)" : "پرونده عدم انطباق"} {...(required && loaded && cases.length === 0 ? { hint: `عیب بحرانی پرونده می‌خواهد و هنوز پرونده بازی برای این ${goods.pieces ? "کالا" : "لات"} نیست. بازرس آن را از پنجره همین ${goods.pieces ? "کالا" : "لات"} باز می‌کند.` } : {})}>
       {(id) => (
+        <>
         <select id={id} className="input" value={value} onChange={(e) => { onChange(e.target.value); }} data-testid="decision-case">
           <option value="">{required ? "انتخاب کنید" : "بدون پرونده"}</option>
           {cases.map((n) => <option key={n.ncr_id} value={n.ncr_id}>{n.ncr_no} · {n.title_fa}</option>)}
         </select>
+        {value ? <a className="p8link" href={caseHref(value, inspectionId ? `${goods.place}/${inspectionId}` : goods.place)} data-testid="decision-case-open">دیدن پرونده</a> : null}
+        </>
       )}
     </Field>
   );
 }
 
 // ------------------------------------------------------------------------------------------- cases of the goods
-/** The cases (NCR) of the goods, and the form that opens one (the page of the cases, 50, is not built yet). */
+/** The cases (NCR) of the goods, and the form that opens one; each case leads to page 50 and back here. */
 export function GoodsCases({ goods }: { goods: Goods }) {
   const { can } = useAuth();
   const q = useCases(goods);
-  const action = useAction();
   const [open, setOpen] = useState(false);
   if (!can(PERM8.ncrRead)) return null;
   return (
@@ -418,46 +446,12 @@ export function GoodsCases({ goods }: { goods: Goods }) {
       <DataView query={q} loading="در حال دریافت پرونده‌ها…" errorTitle="پرونده‌ها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "پرونده‌ای باز نشده است." }}>
         {(d) => (
           <ul className="plain-list">
-            {d.items.map((n) => <li key={n.ncr_id} data-testid="case-row"><bdi dir="ltr">{n.ncr_no}</bdi> · <StatusChip {...toneLabel(NCR_STATE, n.state)} /> · <StatusChip {...toneLabel(SEVERITY, n.severity)} /> · {n.title_fa}</li>)}
+            {d.items.map((n) => <li key={n.ncr_id} data-testid="case-row"><a href={caseHref(n.ncr_id, goods.place)} data-testid="case-link"><bdi dir="ltr">{n.ncr_no}</bdi></a> · <StatusChip {...toneLabel(NCR_STATE, n.state)} /> · <StatusChip {...toneLabel(SEVERITY, n.severity)} /> · {n.title_fa}</li>)}
           </ul>
         )}
       </DataView>
-      {can(PERM8.ncrCreate) ? <div className="form__actions"><button type="button" className="btn btn--outline" onClick={() => { action.reset(); setOpen(true); }} data-testid="case-new">باز کردن پرونده عدم انطباق</button></div> : null}
-      {open ? <CaseDialog goods={goods} action={action} onClose={() => { setOpen(false); }} /> : null}
+      {can(PERM8.ncrCreate) ? <div className="form__actions"><button type="button" className="btn btn--outline" onClick={() => { setOpen(true); }} data-testid="case-new">باز کردن پرونده عدم انطباق</button></div> : null}
+      {open ? <CaseDialog goods={goods} onClose={() => { setOpen(false); }} /> : null}
     </section>
-  );
-}
-
-function CaseDialog({ goods, action, onClose }: { goods: Goods; action: Action; onClose: () => void }) {
-  const [severity, setSeverity] = useState("");
-  const [title, setTitle] = useState("");
-  const [text, setText] = useState("");
-  return (
-    <Dialog title={`پرونده عدم انطباق ${goods.title}`} onClose={onClose} testId="case-dialog">
-      <form
-        className="form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const body = { ...goods.subject, severity, title_fa: title.trim(), description_fa: text.trim() };
-          void action.run((key) => send8("/quality/ncrs", g8.ncr, body, key), [K8.ncrs]).then((ok) => { if (ok) onClose(); });
-        }}
-      >
-        <Field label="شدت">
-          {(id) => (
-            <select id={id} className="input" value={severity} onChange={(e) => { setSeverity(e.target.value); }} data-testid="case-severity">
-              <option value="">انتخاب کنید</option>
-              {Object.entries(SEVERITY).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-            </select>
-          )}
-        </Field>
-        <Field label="عنوان">{(id) => <input id={id} className="input" maxLength={200} value={title} onChange={(e) => { setTitle(e.target.value); }} data-testid="case-title" />}</Field>
-        <Field label="شرح">{(id) => <textarea id={id} className="input" rows={3} maxLength={2000} value={text} onChange={(e) => { setText(e.target.value); }} data-testid="case-text" />}</Field>
-        <ActionError error={action.error} plain />
-        <div className="form__actions">
-          <button type="submit" className="btn btn--primary" disabled={!severity || title.trim().length < 3 || text.trim().length < 3 || action.pending} data-testid="case-submit">باز کردن پرونده</button>
-          <button type="button" className="btn btn--secondary" onClick={onClose}>انصراف</button>
-        </div>
-      </form>
-    </Dialog>
   );
 }

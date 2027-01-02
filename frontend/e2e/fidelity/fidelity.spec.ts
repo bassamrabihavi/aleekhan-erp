@@ -26,6 +26,7 @@ import { world6Py, type World6 } from "../phase06-seed";
 import { maint51Py } from "../phase07-maint-seed";
 import { world7Py } from "../phase07-seed";
 import { world6Again, world8Py } from "../phase08-seed";
+import { world50Py } from "../phase08ncr-seed";
 import { worldQcPy } from "../phase08qc-seed";
 
 test.describe.configure({ mode: "serial" });
@@ -288,6 +289,14 @@ from platform_core.identity.models import User as _Uq
 from platform_core.devtools.engine_fixtures import give_role
 give_role(_Uq.objects.get(username="${username}"), "qc_inspector")
 ${worldQcPy()}
+`;
+/** Page 50 (08.5d): cases in every state and one approved permit; the viewer is product inspector for it, perhaps since page 25. */
+const seed50 = (username: string, inspector: boolean): string => `
+from platform_core.identity.models import User as _U5
+from platform_core.devtools.engine_fixtures import give_role
+${inspector ? "" : `give_role(_U5.objects.get(username="${username}"), "qc_inspector")`}
+${worldQcPy()}
+${world50Py()}
 `;
 const PAGES7 = ["22", "23", "28", "48"];
 const seed7 = (username: string): string => `
@@ -640,7 +649,7 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   const helper = await browser.newPage();
   await helper.setContent("<!doctype html><html><body></body></html>");
   const only = (process.env.FIDELITY_PAGES ?? "").split(",").filter(Boolean);
-  const pages = ["01", "02", "04", "29", "33", "07", "08", "09", "10", "11", "12", "13", "14", "17", "05", "06", "15", "16", "03", "30", "31", "32", "51", "49", "18", "19", "20", "24", "25", "43", "44", "22", "23", "28", "48"].filter((p) => only.length === 0 || only.includes(p));
+  const pages = ["01", "02", "04", "29", "33", "07", "08", "09", "10", "11", "12", "13", "14", "17", "05", "06", "15", "16", "03", "30", "31", "32", "51", "49", "18", "19", "20", "24", "25", "50", "43", "44", "22", "23", "28", "48"].filter((p) => only.length === 0 || only.includes(p));
   let floor = false;
   for (const page of pages) {
     // REV-1058: does page 3 hold with a factory of more lines? Off in the gate run: its data stays as it is.
@@ -656,6 +665,10 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
     }
     if (page === "25") {
       runPython(seed25(sd.person.username));
+      await s.page.reload(); // the viewer is product inspector now
+    }
+    if (page === "50") {
+      runPython(seed50(sd.person.username, pages.includes("25")));
       await s.page.reload(); // the viewer is product inspector now
     }
     if (!floor && PAGES7.includes(page)) {
@@ -695,6 +708,6 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   );
   fs.writeFileSync(path.join(OUT_DIR, "BASELINE.md"), renderMarkdown(results, meta), "utf8");
   for (const r of results) expect(r.widths).toHaveLength(WIDTHS.length);
-  if (only.length === 0) expect(results).toHaveLength(35); // the gate run scores every page
+  if (only.length === 0) expect(results).toHaveLength(36); // the gate run scores every page
   if (process.env.FIDELITY_ENFORCE === "1") for (const r of results) expect(r.min, `page ${r.page}`).toBeGreaterThanOrEqual(THRESHOLD);
 });

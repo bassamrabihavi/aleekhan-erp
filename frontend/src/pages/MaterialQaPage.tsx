@@ -24,7 +24,9 @@ import { toneLabel } from "../lib/labels";
 import { HOLD_KIND, HOLD_STATUS, LOT_KIND, LOT_STATUS, qty } from "../lib/labels06";
 import { tehranMidnight } from "../lib/labels05";
 import { DISPOSITION, FIELDS, holdSays, INSPECTION_STATUS } from "../lib/labels08qa";
+import { type Place } from "../lib/qaLinks";
 import { useAllCount, useAllPages, usePaging } from "../lib/queries06";
+import { navigate } from "../lib/router";
 import { endHold, startInspection, useLotInspections } from "../lib/queries08";
 import { useAction } from "../lib/useAction";
 import { Events, type QaEvent } from "./QaEvents";
@@ -33,10 +35,11 @@ import { InspectionDialog, InspectionState, LotCases, StandardMark } from "./lot
 import { P3Head } from "./phase03Shared";
 import { MaterialRef, P6Pager, ProductionChips, SnapshotFreshness } from "./phase06Shared";
 
-export function MaterialQaPage() {
+/** `at`: a lot that a case leads back to, with the inspection that waits. */
+export function MaterialQaPage({ at = null }: { at?: Place | null }) {
   const { can } = useAuth();
   if (!can(PERM6.holdRead)) return <Denied testId="qa-page" page="صفحه ۲۴ · کیفیت مواد" title="تضمین کیفیت مواد و قرنطینه (QA)" />;
-  return <QaView />;
+  return <QaView at={at} />;
 }
 
 const RULES = "لات قرنطینه یا Hold در موجودی آزاد، رزرو و نیازسنجی حساب نمی‌شود. هر ماده‌ای که می‌رسد پیش از مصرف بازرسی ثبت‌شده می‌خواهد. بازرس نتیجه را ثبت می‌کند و مدیر کیفیت که روی آن بازرسی کار نکرده تصمیم می‌گیرد. عیب بحرانی تا باز شدن پرونده عدم انطباق هیچ تصمیمی نمی‌پذیرد. ماده بدون استاندارد تأییدشده با بازرسی چشمی و دلیل مدیر کیفیت آزاد می‌شود و نشان «بدون استاندارد» می‌گیرد. گرید لات متن آزاد است و فقط با گرید سفارش دقیقاً هم‌خوان رزرو می‌شود.";
@@ -65,11 +68,11 @@ function HoldEnd({ h, what, open, onClick }: { h: QualityHold; what: "RELEASE" |
   return <button type="button" className={what === "RELEASE" ? "btn btn--outline btn--small" : "btn btn--danger btn--small"} onClick={onClick} data-testid={testId} data-hold={h.quality_hold_id}>{label}</button>;
 }
 
-function QaView() {
+function QaView({ at }: { at: Place | null }) {
   const { can } = useAuth();
   const [status, setStatus] = useState("");
   const [term, setTerm] = useState("");
-  const [lotId, setLotId] = useState<string | null>(null);
+  const [lotId, setLotId] = useState<string | null>(at?.id ?? null);
   const [tool, setTool] = useState<"start" | "sample" | "check" | "history" | null>(null);
   // REV-0651: the lot table is cursor-paged; every figure (KPIs, status cards, alerts) reads the WHOLE list (all
   // pages, refused past the cap: then «—»), never the visible page
@@ -326,7 +329,7 @@ function QaView() {
           <div className="form__actions"><button type="button" className="btn btn--secondary" onClick={() => { setTool(null); }}>بستن</button></div>
         </Dialog>
       ) : null}
-      {lot ? <LotQaDialog key={lot.material_lot_id} lot={lot} holds={hs.filter((h) => h.material_lot_id === lot.material_lot_id)} onClose={() => { setLotId(null); }} /> : null}
+      {lot ? <LotQaDialog key={lot.material_lot_id} lot={lot} holds={hs.filter((h) => h.material_lot_id === lot.material_lot_id)} inspection={at?.id === lot.material_lot_id ? at.inspection : null} onClose={() => { setLotId(null); if (at) navigate("/qa/materials"); }} /> : null}
     </div>
   );
 }
@@ -398,11 +401,11 @@ function DataCheck({ lots, bare, loaded, drafts, waiting, onClose }: { lots: num
   );
 }
 
-function LotQaDialog({ lot, holds, onClose }: { lot: MaterialLot; holds: QualityHold[]; onClose: () => void }) {
+function LotQaDialog({ inspection, lot, holds, onClose }: { inspection: string | null; lot: MaterialLot; holds: QualityHold[]; onClose: () => void }) {
   const { can } = useAuth();
   const action = useAction();
   const [dialog, setDialog] = useState<"hold" | { h: QualityHold; what: "RELEASE" | "REJECT_LOT" } | null>(null);
-  const [inspectionId, setInspectionId] = useState<string | null>(null);
+  const [inspectionId, setInspectionId] = useState<string | null>(inspection);
   const [grade, setGrade] = useState(lot.grade_text ?? "");
   const [note, setNote] = useState("");
   const inv = [K6.qa, K6.stock, K8.inspections];

@@ -883,7 +883,7 @@ In the catalogue only the four permissions that DEC-143 settles carry `decision_
   - The lot read has the mark "without standard" since 08.5c (§63), for everybody who may read the lot. It does not have its last inspection: the page joins all inspections itself (limit 5000, above it "—").
   - `qa_inspector` and `quality_manager` have no `material.master.read` and no `warehouse.snapshot.read`: they see a short material id instead of its name, and no freshness of the stock. Nothing was granted. Question for the employer.
   - Files: the inspector and the quality manager upload them on the page (§61); before that only document control could.
-  - Page 50 is not built. A small form on page 24 opens a case, because a critical defect needs one.
+  - A form on page 24 opens a case, because a critical defect needs one; the case itself is on page 50 (§65).
 - `e2e/phase06.spec.ts` QA-01 expected the open page of a second person to change without a reload. It failed on c077b910 too; it reloads now. The seven tests behind it run again.
 
 ## 56. Texts
@@ -932,7 +932,7 @@ Route `/qa/products`, `frontend/src/pages/ProductQcPage.tsx`; mockup: top-left r
   - `qc_inspector` has no `production.batch.read`. He sees a short id instead of the numbers of batch and serial.
   - `qc_inspector` has no `maintenance.instrument.read`. **He cannot record a characteristic for which the standard requires an instrument, so he cannot submit such an inspection.** The form says so.
 - **Waits for PHASE_09:** rework and scrap of returned goods are refused (`INTERFACE_NOT_CONNECTED`); the end of a decision on blocked goods too (§57). The page shows the refusal in Persian.
-- **No page yet:** requesting and approving a deviation permit (the decision takes approved ones); page 50 (a small form opens a case, as on page 24).
+- Deviation permits are requested and approved on page 50, and cases are worked on there (§65). The decision here takes approved permits.
 - The page joins submissions, inspections and releases itself (limit 5000 each, above it "—") and reads the number of each serial and its required grade one by one. Proposal: serial number, batch number, customer and required grade as fields of the submission read.
 - «مغایرت گرید» counts released pieces whose grade is lower than the order asked for when the goods were inspected.
 - The person brings the file for a reversal, a correction or the end of a hold in the same dialog (§61).
@@ -999,3 +999,32 @@ Migration **0810** (three triggers, no row) and 0807 in place.
 - `docs/engine/ERROR_CODES.md`: `RECORD_NOT_YOURS`, `ACCESS_DENIED`.
 - `docs/ops/ROLLBACK.md`: "0810 is reversible at any time (triggers and functions, no row). Remnants that it stopped stay on hold."
 - `CHANGELOG.md`: "08.5c quality people upload their own files; remnants stop with their lot; the lot read carries the mark «بدون استاندارد»; the hold page says the real cause of a refusal."
+
+# PHASE_08 / 08.5d (page 50 on the real API) — integration notes
+
+## 65. Page 50, nonconformity, CAPA and deviation permits
+Route `/qa/nonconformity`, `frontend/src/pages/NonconformityPage.tsx`; mockup: `45_52_ai_security_pilot/index.html?page=50` (DEC-163), G-1. No backend change, no grant.
+
+| File | What is in it |
+|---|---|
+| `lib/caseFlow.ts` | the seven steps, who does the next one, why somebody cannot. It explains; the server decides |
+| `pages/ncrCase.tsx`, `caseForm.tsx` | one case with its actions, files and steps; the form of a case, one for pages 24, 25 and 50 |
+| `pages/permitParts.tsx` | request, consent of the customer, approvals, rejecting, revoking, uses |
+| `lib/qaLinks.ts` | `/qa/nonconformity/{case}/from/{place}`: from a waiting decision to the case and back. Only addresses of pages 24 and 25 are accepted as the way back |
+
+- **Pages 24 and 25** say after a critical defect that a case is needed. The case is opened there with severity and defect filled in, and the decision is reached again from the case.
+- **Kinds of permits:** only a grade below the order. The other three are named as "no rule yet" and cannot be chosen (N8-8). The technical package as the basis of a permit is not offered.
+- **Sending a request without the consent** is allowed by the server, but such a request can only be rejected. The page does not offer it and says why.
+- **The list of files to tick** shows the file name too, on pages 24, 25 and 50: all files of one record have the same title.
+- **Gaps in rights, nothing was granted:**
+  - Inspectors have no `platform.identity.user.read`: an action cannot be given to somebody else, its owner is always the person who plans it, and people are shown as "you" or "another colleague".
+  - `commercial_manager` has no `quality.ncr.read` and no `quality.spec.read`: he sees no cases, and not which standard a permit names. He can open the consent and approve.
+  - `qc_inspector` has no `production.batch.read` and no `warehouse.stock.read`: short ids of serials, no lots. `qa_inspector` has no `quality.deviation.read`: no permits.
+- **Not in the read, so only the server can say it:** who contained and who analysed a case. The page cannot warn such a person before he sends.
+- The page reads whole lists (limit 5000, above it "—") and shows the newest 50. Serials to choose come from the submissions of Production, newest first, at most 200. The list of standards shows all customers, as on page 25.
+- A permit shows pieces as dispatched only when PHASE_09 is connected.
+- The list of requests and permits is not in the mockup and stands below it.
+
+## 66. Texts
+- `CHANGELOG.md`: "08.5d page 50 carries a nonconformity from containment to closing, and deviation permits from the request to the revoking; pages 24 and 25 lead to the case and back."
+- `frontend/e2e/fidelity/README.md`: changed here (title, row of page 50).

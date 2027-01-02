@@ -1,7 +1,8 @@
-// Shared PHASE_08 reads and calls of pages 24 and 25 (kept out of the component files for react-refresh).
+// Shared PHASE_08 reads and calls of pages 24, 25 and 50 (kept out of the component files for react-refresh).
 import { useQueries, useQuery } from "@tanstack/react-query";
 
-import { g6, type QualityHold } from "../api/phase06";
+import { g, get, PERM } from "../api/phase02";
+import { g6, get6, PERM6, type QualityHold } from "../api/phase06";
 import { g7, get7, K7, PERM7, type WorkBatch } from "../api/phase07";
 import { g8, get8, K8, PERM8, send8, type Grade, type Inspection, type RequiredGrade } from "../api/phase08";
 import { useAuth } from "../auth/context";
@@ -19,6 +20,8 @@ export interface Goods {
   /** What it means that there is no approved standard. */
   bare: string;
   /** The subject of a case (NCR) of these goods, also the filter that finds them. */
+  /** The address of these goods on their page: a case leads back to the decision that waits there. */
+  place: string;
   subject: { subject_kind: "MATERIAL_LOT"; material_lot_id: string } | { subject_kind: "SERIAL"; serial_id: string };
 }
 
@@ -145,7 +148,7 @@ export function useRequiredGrades(serialIds: readonly string[]): ReadonlyMap<str
 /** The permits that allow a lower grade for this serial and are approved now. */
 export function usePermits(serialId: string) {
   const { can } = useAuth();
-  return useAllPages([...K8.ref, "permits"], "/quality/deviation-permits", g8.permitPage, { serial_id: serialId, state: "APPROVED" }, can(PERM8.deviationRead));
+  return useAllPages([...K8.permits, "of"], "/quality/deviation-permits", g8.permitPage, { serial_id: serialId, state: "APPROVED" }, can(PERM8.deviationRead));
 }
 
 /** The approved standards of products: the inspector names the one of the customer. */
@@ -160,5 +163,47 @@ export function useRevision(id: string | null | undefined) {
     queryKey: [...K8.ref, "revision", id],
     enabled: !!id && can(PERM8.specRead),
     queryFn: async ({ signal }) => (await get8(`/quality/spec-revisions/${id ?? ""}`, g8.revision, undefined, signal)).data,
+  });
+}
+
+// ------------------------------------------------------------------------------------------- cases and permits (page 50)
+/** The numbers of serials as people know them: from the serial itself, or from its batch. null = this role may not see it. */
+export function useSerialNames(serialIds: readonly string[]): (id: string) => string | null {
+  const { can } = useAuth();
+  const ids = [...new Set(serialIds)];
+  const direct = can(PERM.serialRead);
+  const read = useQueries({
+    queries: (direct ? ids : []).map((id) => ({
+      queryKey: [...K8.ref, "serial-name", id],
+      staleTime: 300_000,
+      queryFn: async ({ signal }: { signal: AbortSignal }) => (await get(`/identity/serials/${id}`, g.serial, undefined, signal)).data,
+    })),
+  });
+  const subs = useAllPages([...K8.submissions, "all"], "/quality/qc-submissions", g8.submissionPage, {}, !direct && ids.length > 0 && can(PERM8.inspectionRead) && can(PERM7.batchRead));
+  const seen = new Set<string>();
+  const first = (subs.data?.items ?? []).filter((s) => ids.includes(s.serial_id) && !seen.has(s.serial_id) && !!seen.add(s.serial_id));
+  const names = useGoodsNames(first);
+  return (id) => read.find((q) => q.data?.serial_id === id)?.data?.serial_number ?? names.serial(id);
+}
+
+/** Lots by id, for who may read the stock. */
+export function useLots(enabled = true) {
+  const { can } = useAuth();
+  return useAllPages([...K8.ref, "lots"], "/warehouse/lots", g6.lotPage, {}, enabled && can(PERM6.stockRead));
+}
+
+export function useCaseActions(ncrId: string) {
+  const { can } = useAuth();
+  const q = useAllPages([...K8.capa, "of"], "/quality/capa-actions", g8.capaPage, { ncr_id: ncrId }, can(PERM8.ncrRead));
+  return { ...q, items: [...(q.data?.items ?? [])].sort((a, b) => a.action_no - b.action_no) };
+}
+
+/** The active holds of one lot: a containment names one of them. */
+export function useLotHolds(lotId: string | null) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K8.ref, "holds", lotId],
+    enabled: !!lotId && can(PERM6.holdRead),
+    queryFn: ({ signal }) => fetchAllOptions(async (p) => (await get6("/qa/material-holds", g6.holdPage, { ...p, material_lot_id: lotId ?? "", status: "ACTIVE" }, signal)).data, 20),
   });
 }

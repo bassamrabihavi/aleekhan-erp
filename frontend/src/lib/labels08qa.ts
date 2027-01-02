@@ -1,6 +1,6 @@
-// Persian labels of pages 24 and 25 (08.5): inspections, their decisions, releases, returned goods and the compulsory case.
+// Persian labels of pages 24, 25 and 50 (08.5): inspections, their decisions, releases, returned goods and the compulsory case.
 import { toLatinDigits } from "./jalali";
-import type { ToneLabel } from "./labels";
+import { toneLabel, type ToneLabel } from "./labels";
 
 export const INSPECTION_STATUS: Readonly<Record<string, ToneLabel>> = {
   DRAFT: { tone: "info", label: "در حال بازرسی" },
@@ -130,4 +130,44 @@ export const RETURN_ORIGIN: Readonly<Record<string, string>> = {
   DISPATCH_ENTRY_ERROR: "ثبت اشتباه ارسال",
   RECEIPT_ENTRY_ERROR: "ثبت اشتباه رسید",
   GRADE_ERROR: "گرید اشتباه",
+};
+
+// ------------------------------------------------------------------------------------------- cases and permits (page 50)
+export const CAPA_STATE: Readonly<Record<string, ToneLabel>> = {
+  PLANNED: { tone: "neutral", label: "برنامه‌ریزی‌شده" },
+  APPROVED: { tone: "info", label: "تأییدشده، در انتظار اجرا" },
+  DONE: { tone: "warning", label: "انجام شد، اثر بررسی نشده" },
+  EFFECTIVE: { tone: "success", label: "اثربخش" },
+  NOT_EFFECTIVE: { tone: "danger", label: "بی‌اثر" },
+  CANCELLED: { tone: "neutral", label: "لغو شد" },
+};
+export const CAPA_KIND: Readonly<Record<string, string>> = { CORRECTIVE: "اقدام اصلاحی", PREVENTIVE: "اقدام پیشگیرانه" };
+export const PERMIT_STATE: Readonly<Record<string, ToneLabel>> = {
+  DRAFT: { tone: "neutral", label: "پیش‌نویس" },
+  SUBMITTED: { tone: "warning", label: "در انتظار تأیید" },
+  APPROVED: { tone: "success", label: "معتبر" },
+  REJECTED: { tone: "danger", label: "رد شد" },
+  EXPIRED: { tone: "neutral", label: "مدت تمام شد" },
+  REVOKED: { tone: "danger", label: "لغو شد" },
+};
+/** An approved permit counts only inside its time, whatever is stored (the server looks at the clock too). */
+export function permitState(p: { state: string; valid_from: string; valid_to: string }, now: number): ToneLabel {
+  if (p.state === "APPROVED" && Date.parse(p.valid_to) <= now) return PERMIT_STATE.EXPIRED as ToneLabel;
+  if (p.state === "APPROVED" && Date.parse(p.valid_from) > now) return { tone: "info", label: "تأیید شد، هنوز شروع نشده" };
+  return toneLabel(PERMIT_STATE, p.state);
+}
+export const PERMIT_KIND: Readonly<Record<string, string>> = {
+  GRADE_DIFFERENCE: "ارسال گرید پایین‌تر از سفارش",
+  MATERIAL_SUBSTITUTION: "جایگزینی ماده",
+  APPEARANCE_CHANGE: "تغییر ظاهری",
+  PROCESS_CHANGE: "تغییر فرایند",
+};
+export const CAPACITY: Readonly<Record<string, string>> = { QA: "مدیر کیفیت", COMMERCIAL: "مدیر بازرگانی", ENGINEERING: "مهندسی", PLANNING: "برنامه‌ریزی" };
+/** Fields of a case, an action and a permit; «kind» and «state» mean something else here than in an inspection. */
+export const FIELDS50: Readonly<Record<string, string>> = {
+  ...FIELDS, kind: "نوع", state: "وضعیت", ncr_id: "پرونده", capa_action_id: "اقدام", defect_ids: "عیب‌ها", affected_quantity: "مقدار درگیر", affected_quantity_text: "مقدار درگیر",
+  affected_uom: "واحد مقدار درگیر", subject_kind: "موضوع", containment_note: "شرح مهار", no_hold_reason: "دلیل نبود توقف", root_cause_fa: "علت ریشه‌ای",
+  owner_user_id: "مسئول اقدام", due_at: "مهلت", supersedes_action_id: "اقدام قبلی", result: "نتیجه", verification_acknowledged: "تأیید راستی‌آزمایی",
+  deviation_permit_id: "مجوز", required_grade_id: "گرید سفارش", accepted_grade_id: "گرید مجاز", valid_from: "شروع اعتبار", valid_to: "پایان اعتبار",
+  justification_fa: "دلیل درخواست", customer_consent_document_revision_id: "رضایت کتبی مشتری", capacity: "سمت", technical_package_id: "بسته فنی",
 };

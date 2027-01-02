@@ -41,9 +41,9 @@ const revision = {
   grade_criteria: [GA1, GA, GB].map((g) => ({ grade_id: g, characteristic_no: null, criterion_fa: "معیار ساختگی" })),
 };
 const record = { release_record_id: REC, state: "ACTIVE", origin: "QC_DISPOSITION", work_batch_id: BATCH, serial_id: SER, inspection_id: INS, grade_id: GA, deviation_permit_id: PERMIT, quantity: 4, unit: "PIECE", released_at: NOW, withdrawal_reason: null, row_version: 3 };
-const permit = { deviation_permit_id: PERMIT, permit_no: "SYN-DP-1", kind: "GRADE_DIFFERENCE", state: "APPROVED", serial_id: SER, accepted_grade_id: GA, remaining_quantity: 10, unit: "PIECE" };
+const permit = { deviation_permit_id: PERMIT, permit_no: "SYN-DP-1", kind: "GRADE_DIFFERENCE", state: "APPROVED", serial_id: SER, accepted_grade_id: GA, quantity: 10, remaining_quantity: 10, unit: "PIECE", valid_from: NOW, valid_to: NOW, approvals: [], missing_capacities: [], row_version: 1 };
 const critical = { inspection_defect_id: id(40), inspection_id: INS, defect_id: WORST, severity: "CRITICAL", quantity: 1, quantity_text: null, note: null, evidence_document_revision_ids: [], supersedes_inspection_defect_id: null, recorded_at: NOW };
-const ncr = { ncr_id: NCR, ncr_no: "SYN-NCR-1", state: "OPEN", subject_kind: "SERIAL", material_lot_id: null, severity: "CRITICAL", title_fa: "پرونده ساختگی", created_at: NOW };
+const ncr = { ncr_id: NCR, ncr_no: "SYN-NCR-1", state: "OPEN", subject_kind: "SERIAL", material_lot_id: null, severity: "CRITICAL", title_fa: "پرونده ساختگی", defect_ids: [], created_at: NOW, row_version: 1 };
 const back = {
   return_reinspection_id: BACK, state: "IN_INSPECTION", serial_id: SER, original_release_record_ids: [REC], counted_quantity: { quantity: 2, unit: "PIECE" }, origin: "REFUSED", reason: "SYN", received_at: NOW,
   inspection_id: INS, disposition: null, row_version: 9,

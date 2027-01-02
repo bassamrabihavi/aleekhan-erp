@@ -205,7 +205,7 @@ function QcDecision({ i, sub, goods, grades }: { i: Inspection; sub: QcSubmissio
             {over ? "جمع از تعداد موجود بیشتر است." : `تعیین‌شده: ${pieces(splitSum(fresh) + splitSum(held))}. باقی‌مانده بدون تغییر می‌ماند: ${pieces(sub.undecided_quantity - splitSum(fresh))} بی‌تکلیف${sub.held_quantity > 0 ? ` و ${pieces(sub.held_quantity - splitSum(held))} نگه‌داشته` : ""}.`}
           </p>
         </div>
-        <CaseField goods={goods} cases={open} loaded={loaded} required={needCase} value={caseId} onChange={setCaseId} />
+        <CaseField goods={goods} inspectionId={i.inspection_id} cases={open} loaded={loaded} required={needCase} value={caseId} onChange={setCaseId} />
         <Field label="یادداشت تصمیم (لازم)">{(id) => <textarea id={id} className="input" rows={2} maxLength={500} value={note} onChange={(e) => { setNote(e.target.value); }} data-testid="decision-note" />}</Field>
         <div className="form__actions p8form__wide"><button type="submit" className="btn btn--primary" disabled={!ready || action.pending} data-testid="decision-submit">ثبت تصمیم</button></div>
         <div className="p8form__wide"><ActionError error={action.error} fields={rowFields("lines", (lines ?? []).map((l) => l.label))} plain /></div>
@@ -315,7 +315,7 @@ function ReturnDecision({ i, back, goods, grades }: { i: Inspection; back: Retur
           <p className={sum > total ? "notice notice--error" : "field__hint"} role="status" data-testid="decision-sum">{sum === total ? "همه تعداد برگشتی تعیین شد." : `تعیین‌شده: ${pieces(sum)} از ${pieces(total)}. همه تعداد باید تعیین شود.`}</p>
         </div>
         {scrapped ? <label className="p8form__wide p8confirm"><input type="checkbox" checked={scrap} onChange={(e) => { setScrap(e.target.checked); }} data-testid="decision-scrap" /> ضایعات شدن این کالا را تأیید می‌کنم؛ برگشت ندارد.</label> : null}
-        <CaseField goods={goods} cases={open} loaded={loaded} required={needCase} value={caseId} onChange={setCaseId} />
+        <CaseField goods={goods} inspectionId={i.inspection_id} cases={open} loaded={loaded} required={needCase} value={caseId} onChange={setCaseId} />
         <Field label="یادداشت تصمیم (لازم)">{(id) => <textarea id={id} className="input" rows={2} maxLength={500} value={note} onChange={(e) => { setNote(e.target.value); }} data-testid="decision-note" />}</Field>
         <div className="form__actions p8form__wide"><button type="submit" className="btn btn--primary" disabled={!ready || action.pending} data-testid="decision-submit">ثبت تصمیم</button></div>
         <div className="p8form__wide"><ActionError error={action.error} fields={rowFields("parts", (parts ?? []).map((p) => p.l.label))} plain /></div>
