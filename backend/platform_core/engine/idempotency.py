@@ -322,16 +322,17 @@ def run_idempotent(
         # (e.g. lost DB connection) the lease lets a retry take over later; never mask the original exception.
         stored = False
         if isinstance(exc, ClientError) and is_replayable_client_error(exc):
-            record = refused(exc) if refused is not None else None
-            if record is not None:
-                try:
+            try:
+                record = refused(exc) if refused is not None else None
+                if record is not None:
                     with unit_of_work(ctx, require_event=False, using=using) as uow:
                         record(uow)
                         complete(claim, stored_problem(exc, ctx), using=using)
-                except BaseException:
-                    with contextlib.suppress(Exception):
-                        release_for_retry(claim, using=using)
-                    raise
+            except BaseException:  # of the hook or of the record (REV-1511)
+                with contextlib.suppress(Exception):
+                    release_for_retry(claim, using=using)
+                raise
+            if record is not None:
                 raise
             with contextlib.suppress(Exception):
                 complete(claim, stored_problem(exc, ctx), using=using)

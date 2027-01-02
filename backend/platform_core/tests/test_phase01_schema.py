@@ -321,6 +321,8 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         "production_manager": "10.1",  # 1005
         "planning_manager": "6.3",
         **{code: "10.0" for code in phase10_roles},
+        "pay_deputy_production": "10.3",  # 1010
+        "pay_deputy_owner": "10.3",
         "hr_officer": "10.1",  # 1005
         "owner_admin": "10.2",  # 1007
         "management_viewer": "10.0",

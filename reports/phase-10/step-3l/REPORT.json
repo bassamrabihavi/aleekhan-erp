@@ -1,0 +1,120 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.3",
+ "status": "COMPLETE",
+ "commit_sha": "working tree on 440d804",
+ "scope": [
+  "10.3l: P10-D18 (b), DEC-011 item 7, REV-1511"
+ ],
+ "changes": [
+  "MOD hr/pay, views; costing/pure, estimate_inputs, estimates, views, read, commands, models; workflow/approvals; engine/idempotency, events",
+  "ADD migrations 1010, 1011; tests/test_phase10_pay_deputy.py, test_phase10_estimated_time.py",
+  "MOD tests, contract 10.12.0-draft, documents, ops checks and drill"
+ ],
+ "migrations": [
+  "1010_phase10_pay_deputies (reversible while no deputy was named)",
+  "1011_phase10_estimated_time (reversible, drops the labels)"
+ ],
+ "security_evidence": [
+  "a deputy gets 404 for every other request",
+  "the owner cannot name a deputy alone",
+  "the database refuses a decision about oneself and a deputy for anybody else",
+  "each view is logged"
+ ],
+ "decisions": [
+  "P10-D18 (b), employer 2026-12-30",
+  "DEC-011 item 7, signed"
+ ],
+ "risks": [
+  "P10-D19 is open: a second account of the owner can approve the deputy",
+  "the names of the deputies are not given yet"
+ ],
+ "rollback": "migrate to 1009, revert the code",
+ "test_evidence": [
+  {
+   "command": "ruff, ruff format, mypy (606 files), makemigrations --check (clean)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3l/logs/static.log"
+  },
+  {
+   "command": "pytest pins of phases 01 to 06, earlier run (1 failed, 428 passed: version of the two new roles in a pin; fixed)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3l/logs/second_run_07_pins.log"
+  },
+  {
+   "command": "pytest deputies, HR services and races, inactive person, idempotency engine (115 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3l/logs/01_deputy_pay.log"
+  },
+  {
+   "command": "pytest estimated time, contract, access, pay API, security (55 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3l/logs/02_api.log"
+  },
+  {
+   "command": "pytest matrix and pay role with 1004 to 1011 down and up (33 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3l/logs/03_matrix.log"
+  },
+  {
+   "command": "pytest costing engine, outdated, races, bases, reviewer, labour rates (217 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3l/logs/04_engine.log"
+  },
+  {
+   "command": "pytest jobs, schema, metrics (104 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3l/logs/05_jobs_schema.log"
+  },
+  {
+   "command": "pytest migration round trips of phases 03 and 05 (10 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3l/logs/06_migr_03_05.log"
+  },
+  {
+   "command": "pytest pins, schema, privacy, events of phases 01 to 06 (421 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3l/logs/07_pins.log"
+  },
+  {
+   "command": "pytest matrix of phase 06, DEC-011 (33 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3l/logs/08_matrix06_dec011.log"
+  },
+  {
+   "command": "pytest migration round trips of phases 04 and 06 (18 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3l/logs/09_migr_04_06.log"
+  },
+  {
+   "command": "ops/db/roles_check.sh, DATABASE_URL unset (397 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3l/logs/roles_check.log"
+  },
+  {
+   "command": "ops/backup/phase10_drill.sh, DATABASE_URL unset (32 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3l/logs/phase10_drill.log"
+  },
+  {
+   "command": "full suite",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "e2e",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "performance",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "general drill and rollback rehearsal",
+   "outcome": "SKIPPED"
+  }
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-3l/logs/"
+ ],
+ "review_request": "PASS"
+}

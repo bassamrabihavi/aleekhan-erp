@@ -1,6 +1,6 @@
 == server 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
 == 1 backup
-psql:/tmp/wt110/ops/db/backup_role.sql:15: WARNING:  role "aleekhan_p10_backup_1bd178c2" has not been granted membership in role "pg_read_all_data" by role "postgres"
+psql:/tmp/p10l_copy/ops/db/backup_role.sql:15: WARNING:  role "aleekhan_p10_backup_35c93ef4" has not been granted membership in role "pg_read_all_data" by role "postgres"
 seeded full
 {
  "mode": "right",
@@ -50,7 +50,7 @@ PASS the search finds a planted value
 == 2 restore
 PASS the dump is unchanged
 PASS pg_restore
-restore: 2922 ms, dump 2842266 bytes
+restore: 2066 ms, dump 2842169 bytes
 PASS all rows are equal
 PASS the schema is equal: tables, indexes, constraints, views, functions, triggers, owners, rights
 schema: 46080 lines compared
@@ -115,7 +115,7 @@ PASS nor after it
 PASS the jobs run on the restored database
 NOTE: PUBLIC may connect to the restored database: t; app role by itself: f
 NOTE: settings of the roles in the restored database (statement_timeout, read-only): 0 of 2 roles; pg_dump does not carry them
-psql:/tmp/wt110/ops/db/backup_role.sql:15: WARNING:  role "aleekhan_p10_backup_1bd178c2" has not been granted membership in role "pg_read_all_data" by role "postgres"
+psql:/tmp/p10l_copy/ops/db/backup_role.sql:15: WARNING:  role "aleekhan_p10_backup_35c93ef4" has not been granted membership in role "pg_read_all_data" by role "postgres"
 PASS backup_role.sql for a second database with the same role, and a dump of it
 PASS there too the backup role writes nothing
 == 3 rollback

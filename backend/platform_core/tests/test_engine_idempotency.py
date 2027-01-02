@@ -409,6 +409,42 @@ def test_the_long_part_before_the_lock_runs_once_and_its_refusal_is_kept_or_not(
     assert not send(later).replayed and len(calls) == 2
 
 
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("audit_cleanup")
+@pytest.mark.parametrize("fails_in", ["hook", "record"])
+def test_a_refusal_that_cannot_be_recorded_releases_the_claim(fails_in: str) -> None:
+    """REV-1511: the hook itself is inside the block that releases the claim, like the record it returns."""
+    key, actor = uuid.uuid4(), uuid.uuid4()
+    broken = [True]
+
+    def refused(_exc: ClientError) -> Any:
+        def record(uow: UnitOfWork) -> None:
+            if broken and fails_in == "record":
+                raise RuntimeError("synthetic")
+            uow.audit(action="platform.synthetic.create", resource_type="platform.synthetic", resource_id="1")
+
+        if broken and fails_in == "hook":
+            raise RuntimeError("synthetic")
+        return record
+
+    def handler(_uow: UnitOfWork) -> idem.StoredResponse:
+        raise NotFound()
+
+    def send() -> idem.IdempotentResult:
+        ctx = RequestContext(Actor.user(actor))
+        return idem.run_idempotent(ctx, key=key, method="POST", endpoint=ENDPOINT, body={}, handler=handler,
+                                   refused=refused)  # fmt: skip
+
+    with pytest.raises(RuntimeError, match="synthetic"):
+        send()
+    row = IdempotencyRecord.objects.get(actor_id=actor, key=key)
+    assert row.state == IdempotencyState.FAILED_RETRYABLE
+    broken.clear()
+    with pytest.raises(NotFound):  # the same key again: refused and kept, not "in progress"
+        send()
+    assert send().replayed and AuditEvent.objects.count() == 1
+
+
 def test_replayable_classification_covers_every_client_error() -> None:
     from platform_core.engine import errors as E
 

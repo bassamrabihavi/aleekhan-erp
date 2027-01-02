@@ -2,8 +2,8 @@
 
 * **Permission** per operation as in ``docs/api/phase10-planned.yaml``, with a fresh MFA where the permission
   asks for it. The matrix v10.3 (1004, 1005, 1007, 1010) gives them to roles; no person holds a new role
-  until the owner assigns one, and without a role every operation answers 403. A permission held outside the GLOBAL
-  scope gives an empty list, and 404 everywhere else (the engine).
+  until the owner assigns one, and without a role every operation answers 403. A permission held outside
+  the GLOBAL scope gives an empty list, and 404 everywhere else (the engine).
 * **Order**: rate limit, permission, ``Idempotency-Key``, ``If-Match``, body, engine.
 * **Writes** go only through ``commands.run`` of their module (:func:`write`), never through
   ``api.idempotent``: the engine checks and hashes the request, for pay as a keyed fingerprint. The stored
