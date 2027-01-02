@@ -98,6 +98,8 @@ export interface EstimateLine {
   problem: string | null;
   /** true = rests on an estimated, not measured, time standard; null = calculated before this was recorded (DEC-011, item 7). */
   estimated_time?: boolean | null;
+  /** The approved style time group whose other style gives the time; null = the time of the style itself, or no time (DEC-011, item 6). */
+  style_time_group_id?: string | null;
 }
 export interface Estimate {
   id: string;

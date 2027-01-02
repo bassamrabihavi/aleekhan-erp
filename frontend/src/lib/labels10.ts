@@ -2,6 +2,7 @@
 // the API. Money is always labelled (lib/currency10.ts); an unknown figure is a named text, a figure the reader may not see is
 // «دسترسی محدود» - never 0 and never a sample number.
 import { toFaDigits } from "./format";
+import { GROUP_STANDARD_LABEL } from "../api/phase04";
 import type { ToneLabel } from "./labels";
 import type { CostComponent, HiddenReason, MetricState, PayCancellation, PayStage, PriceBasis, RateKind, WaitingFor } from "../api/phase10";
 
@@ -34,6 +35,7 @@ export const REASON10: Readonly<Record<string, string>> = {
   ESTIMATE_REVIEW_BY_OWNER: "بازبینی این برآورد با مالک است، نه مدیر مالی.",
   ESTIMATE_REVIEW_BY_FINANCE: "بازبینی این برآورد با مدیر مالی است، نه مالک.",
   QUOTE_EXPIRED: "اعتبار پیشنهاد پایان یافته است؛ برآورد تازه با تاریخ بعدی لازم است.",
+  QUOTE_RENEWAL_USED: "پیشنهاد معتبر فقط یک بار با همان ارقام تمدید می‌شود و این تمدید انجام شده است؛ برای اعتبار طولانی‌تر، اکنون برآورد تازه لازم است.",
   QUOTE_ISSUED_IMMUTABLE: "پیشنهاد صادرشده تغییر نمی‌کند؛ نسخه تازه بسازید.",
   PAY_REQUEST_STAGE_ORDER: "درخواست در مرحله‌ای نیست که این اقدام را بپذیرد.",
   METRIC_NOT_PUBLISHED: "این شاخص تعریف منتشرشده ندارد.",
@@ -44,6 +46,7 @@ export const REASON10: Readonly<Record<string, string>> = {
   PAY_STAGE_ALREADY_DECIDED: "شما در یک مرحله همین درخواست تصمیم گرفته‌اید؛ مرحله بعد با شخص دیگری است.",
   OWN_RECORD: "هیچ‌کس پرونده خودش را ثبت یا تأیید نمی‌کند.",
   PAY_MEMBER_INACTIVE: "این فرد دیگر فعال نیست؛ حقوق فرد غیرفعال تغییر نمی‌کند.",
+  PAY_DEPUTY_HOLDS_STAGE: "یک نفر نمی‌تواند هم جانشین تأیید حقوق باشد و هم یکی از سه مرحله تأیید حقوق (مدیر تولید، مدیر منابع انسانی، مالک) را بر عهده داشته باشد؛ وگرنه درخواستی که درباره آن تصمیم گرفته، در مرحله بعد بی‌تصمیم می‌ماند. چیزی ثبت نشد. شخص دیگری را برگزینید، یا اول نقش دیگر او را لغو کنید.",
   PAY_CANCEL_TOO_LATE: "تاریخ شروع این تغییر رسیده است؛ دیگر لغو نمی‌شود.",
   PAY_CANCEL_PENDING: "یک درخواست لغو برای همین تغییر منتظر تصمیم است.",
   LABOUR_GROUP_EMPTY: "در این روز هیچ فرد فعالی مهارت تأییدشده این گروه را ندارد.",
@@ -170,6 +173,7 @@ export const NEXT10: Readonly<Record<string, string>> = {
   ESTIMATE_OUTDATED: "برآورد تازه‌ای محاسبه و بازبینی شود؛ پیشنهاد قیمت را روی برآورد تازه بسازید.",
   ESTIMATE_REVIEW_BY_OWNER: "چیزی ثبت نشد. از مالک بخواهید این برآورد را بازبینی کند.",
   ESTIMATE_REVIEW_BY_FINANCE: "چیزی ثبت نشد. از مدیر مالی بخواهید این برآورد را بازبینی کند.",
+  QUOTE_RENEWAL_USED: "چیزی ثبت نشد. برآورد تازه‌ای محاسبه و بازبینی شود و پیشنهاد روی آن ساخته شود؛ یا آخرین روز اعتبار را دیرتر از پیشنهادهای صادرشده همین مشتری برای این استایل نگذارید.",
   PAY_MEMBER_INACTIVE: "چیزی ثبت نشد. رد درخواست، یا پس‌گرفتن پیش‌نویس، همچنان ممکن است. اگر این فرد دوباره فعال شود، همین کار را از نو انجام دهید.",
   PAY_CANCEL_TOO_LATE: "چیزی ثبت نشد. لغو فقط تا روز پیش از تاریخ شروع ممکن است و این تغییر اجرا می‌شود. برای اصلاح، درخواست تازه‌ای با تاریخ شروع بعدی بسازید.",
   PAY_CANCEL_PENDING: "درخواست دیگری ثبت نشد. مالک، یا اگر تغییر درباره خود اوست جانشین او، درباره همان درخواست لغو تصمیم می‌گیرد.",
@@ -182,6 +186,9 @@ export const TIME_KIND: { readonly estimated: ToneLabel & { why: string }; reado
   unknown: { label: "نوع زمان ثبت نشده", tone: "neutral", why: "این برآورد پیش از آن محاسبه شده که سامانه تخمینی یا اندازه‌گیری‌بودن زمان را ثبت کند. اگر لازم است بدانید، برآورد تازه‌ای محاسبه کنید." },
 };
 export const timeKind = (v: boolean | null | undefined): (typeof TIME_KIND)["estimated"] | null => (v === true ? TIME_KIND.estimated : v === null ? TIME_KIND.unknown : null);
+
+/** DEC-011, item 6: the time of a line is the published standard of another style. The same words as on the pages of time studies. */
+export const GROUP_TIME = { label: GROUP_STANDARD_LABEL, why: "برای این عملیات در خود این استایل زمان منتشرشده‌ای نیست؛ زمان استاندارد استایل دیگری از همان گروه تأییدشده به کار رفته است. شناسه ستون «منبع» از همان استاندارد است." } as const;
 
 export const ESTIMATE_STATUS: Record<string, ToneLabel> = {
   DRAFT: { label: "پیش‌نویس", tone: "neutral" },

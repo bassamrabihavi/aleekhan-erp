@@ -22,7 +22,7 @@ import { bothUnits, fixedOffer, useCurrency } from "../lib/currency10";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { formatJalaliDate, todayTehranIso } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
-import { COMPLETENESS, COMPONENT_FA, ESTIMATE_STATUS, IN_OVERHEAD, knownOld, needsNewBasis, outdatedNames, problemName, problemWhy, QUOTE_STATUS, RESTRICTED, TIME_KIND } from "../lib/labels10";
+import { COMPLETENESS, COMPONENT_FA, ESTIMATE_STATUS, GROUP_TIME, IN_OVERHEAD, knownOld, needsNewBasis, outdatedNames, problemName, problemWhy, QUOTE_STATUS, RESTRICTED, TIME_KIND } from "../lib/labels10";
 import { barShare, basisKey, comparison, componentRows, faNumber, newestFirst, problemCounts, quantityInput, type ComponentRow } from "../lib/money10";
 import { useCustomerNames, useEstimate, useEstimates, useQuotes } from "../lib/queries10";
 import { notShown, reviewerName, useHiddenAmounts, useReviewer, useSeesHidden, type HiddenAmounts } from "../lib/review10";
@@ -375,7 +375,7 @@ function LineDetails({ e }: { e: Estimate }) {
             {(e.lines ?? []).map((l, i) => (
               <tr key={`${l.component}-${l.source_id ?? ""}-${l.opc_operation_id ?? ""}-${String(i)}`}>
                 <td>{COMPONENT_FA[l.component].label}</td>
-                <td>{l.input_qty === null ? "نامعلوم" : faNumber(l.input_qty)} <bdi dir="ltr">{l.input_unit}</bdi> {l.component === "MATERIAL" ? null : <TimeChip value={l.estimated_time} />}</td>
+                <td>{l.input_qty === null ? "نامعلوم" : faNumber(l.input_qty)} <bdi dir="ltr">{l.input_unit}</bdi> {l.component === "MATERIAL" ? null : <TimeChip value={l.estimated_time} />}{l.style_time_group_id ? <> <span title={GROUP_TIME.why}><StatusChip tone="info" label={GROUP_TIME.label} testId="group-time-chip" /></span></> : null}</td>
                 <td>{l.amount_rial === null ? <span className="p10missing">{problemName(l.problem, l.component)}</span> : <Money value={l.amount_rial} />}</td>
                 <td>{l.source_id ? <code dir="ltr" title={l.source_id}>{shortId(l.source_id)}</code> : "—"}{l.source_revision_no ? ` · نسخه ${toFaDigits(l.source_revision_no)}` : ""}</td>
               </tr>
@@ -383,6 +383,7 @@ function LineDetails({ e }: { e: Estimate }) {
           </tbody>
         </table>
       </TableWrap>
+      {e.lines?.some((l) => l.style_time_group_id) ? <p className="p10hint" data-testid="group-time-why">{GROUP_TIME.label}: {GROUP_TIME.why}</p> : null}
     </details>
   );
 }

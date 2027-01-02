@@ -20,7 +20,7 @@ import { barShare, comparison, componentRows, faNumber, moneyInput, perUnit, qua
 import { NAV } from "./lib/nav";
 import { PAY_VISIBLE_MS } from "./lib/payReveal";
 import { periodOf } from "./lib/period10";
-import { closeAmounts, MFA_WINDOW_MS } from "./lib/amounts10";
+import { closeAmounts } from "./lib/amounts10";
 import { PayBox } from "./pages/HrPay";
 import { HrSkillsPage } from "./pages/HrSkillsPage";
 import { ManagementReportPage } from "./pages/ManagementReportPage";
@@ -40,8 +40,13 @@ const est = (n: number, quantity: string, over: Partial<Estimate> = {}): Estimat
   id: id(n), row_version: 1, estimate_no: `ES-SYN-${String(n)}`, style_revision_id: id(901), bom_revision_id: id(902), opc_revision_id: id(903), quantity, as_of: "2026-01-01", status: "CALCULATED", completeness: "COMPLETE", input_hash: null, rule_version: null, problem_count: 0, in_overhead_rate: [], ...over,
 });
 
-/** GET /auth/session with the last MFA at this moment. */
-const session = (mfaAt: number) => ({ session_handle: id(7), state: "ACTIVE", user_id: id(6), created_at: "2026-01-01T00:00:00Z", last_seen_at: new Date().toISOString(), expires_at: "2099-01-01T00:00:00Z", mfa_verified_at: new Date(mfaAt).toISOString(), network_zone: "INTERNAL" });
+/** The server's window of a fresh MFA in these tests (DEC-051: 15 minutes). The page does not know it. */
+const MFA_WINDOW_MS = 15 * 60_000;
+/** GET /auth/session with the last MFA at this moment, `ahead` ms before the clock of this computer. */
+const session = (mfaAt: number, window = MFA_WINDOW_MS, ahead = 0) => {
+  const now = Date.now() - ahead;
+  return { session_handle: id(7), state: "ACTIVE", user_id: id(6), created_at: "2026-01-01T00:00:00Z", last_seen_at: new Date(now).toISOString(), expires_at: "2099-01-01T00:00:00Z", mfa_verified_at: new Date(mfaAt).toISOString(), mfa_fresh_until: mfaAt + window >= now ? new Date(mfaAt + window).toISOString() : null, network_zone: "INTERNAL" };
+};
 
 function auth(perms: readonly string[], over: Partial<AuthState> = {}): AuthState {
   const permissions = new Set(perms);
@@ -1230,7 +1235,7 @@ describe("10.5h how long hidden amounts stay (REV-1496 to REV-1500)", () => {
     const e = est(1, "10", { outdated_kinds: [], review_by: "OWNER", may_review: true });
     const now = (): Estimate => (fresh() ? { ...e, ...amounts } : e);
     const { kept, step } = await show(["owner_admin"], COST, 0, {
-      "/api/v1/auth/session": () => json({ ...session(mfa.at), last_seen_at: new Date(Date.now() - ahead * MIN).toISOString() }),
+      "/api/v1/auth/session": () => json(session(mfa.at, MFA_WINDOW_MS, ahead * MIN)),
       "/api/v1/costing/estimates": () => json({ items: [now()], page: { page_size: 100, next_cursor: null } }),
       [`/api/v1/costing/estimates/${e.id}`]: () => json(now(), 200, { ETag: '"1"' }),
     }, { requireStepUp: () => { mfa.at = Date.now() - ahead * MIN; asks(); return Promise.resolve(); } });
@@ -1246,7 +1251,7 @@ describe("10.5h how long hidden amounts stay (REV-1496 to REV-1500)", () => {
     expect(document.body).not.toHaveTextContent("با ترک، قفل یا چاپ");
     expect(screen.getByTestId("estimate-review")).toBeEnabled();
   });
-  it("REV-1551: too old for the page but not for the server (a longer window): the button asks for the code, no false text", async () => {
+  it("REV-1552: null is not fresh, also when amounts come with it: not shown; the button asks for the code, no false text", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const e = { ...est(1, "10", { outdated_kinds: [], review_by: "OWNER", may_review: true }), ...amounts };
     const { mfa, step } = await show(["owner_admin"], COST, 20 * MIN, { [`/api/v1/costing/estimates/${e.id}`]: () => json(e, 200, { ETag: '"1"' }) });
@@ -1255,6 +1260,24 @@ describe("10.5h how long hidden amounts stay (REV-1496 to REV-1500)", () => {
     await waitFor(() => { expect(screen.getByTestId("kpi-total")).toHaveTextContent("۵۰۰ ریال"); });
     expect(step).toHaveBeenCalledTimes(1);
     expect(Date.now() - mfa.at).toBeLessThan(MIN);
+  });
+  it.each([[5, 4, 2], [60, 40, 21]])("REV-1552: a window of %i minutes is followed: an MFA %i minutes old ends the amounts after the rest of it, not at 15", async (window, age, wait) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const e = { ...est(1, "10", { outdated_kinds: [], review_by: "OWNER", may_review: true }), ...amounts };
+    const at = Date.now() - age * MIN;
+    const { kept } = await show(["owner_admin"], COST, 0, {
+      "/api/v1/auth/session": () => json(session(at, window * MIN)),
+      "/api/v1/costing/estimates": () => json({ items: [e], page: { page_size: 100, next_cursor: null } }), [`/api/v1/costing/estimates/${e.id}`]: () => json(e, 200, { ETag: '"1"' }),
+    });
+    act(() => { vi.advanceTimersByTime((wait - 1) * MIN - 10_000); });
+    expect(screen.getByTestId("kpi-total")).toHaveTextContent("۵۰۰ ریال");
+    act(() => { vi.advanceTimersByTime(20_000); });
+    await waitFor(() => { gone(kept); });
+  });
+  it("REV-1552: a session answer without the field is not read as fresh", async () => {
+    const older = { ...session(Date.now()), mfa_fresh_until: undefined };
+    const { kept } = await show(["owner_admin"], COST, 0, { "/api/v1/auth/session": () => json(older) });
+    gone(kept);
   });
   it("REV-1551: a session that cannot be read has its own text, asks for no code, and the button works once it can", async () => {
     let down = true;
@@ -1834,6 +1857,29 @@ describe("10.5i estimated time standards (DEC-011, item 7)", () => {
     render(<Shell perms={[PERM10.estimateRead, PERM10.breakdownRead]} qc={client()}><PricingPage estimateId={e.id} /></Shell>);
     const rows = within(await screen.findByTestId("line-details")).getAllByRole("row").slice(1);
     expect(rows.map((r) => within(r).queryAllByTestId("time-chip").length)).toEqual([0, 1]);
+  });
+  it("10.5k: a second renewal is refused with the rule and both ways out (QUOTE_RENEWAL_USED, 10.3r)", () => {
+    const e = new ApiError({ kind: "problem", status: 409, code: "STATE_TRANSITION_NOT_ALLOWED", messageFa: "ممکن نیست.", fieldErrors: [{ field: "estimate_id", code: "QUOTE_RENEWAL_USED" }] });
+    render(<Shell perms={[]} qc={client()}><ActionError10 error={e} /></Shell>);
+    expect(screen.getByTestId("action-error")).toHaveTextContent(/فقط یک بار با همان ارقام.*برای اعتبار طولانی‌تر، اکنون برآورد تازه لازم است/);
+    expect(screen.getByTestId("action-error")).not.toHaveTextContent("QUOTE_RENEWAL_USED");
+    expect(screen.getByTestId("action-next")).toHaveTextContent(/چیزی ثبت نشد.*برآورد تازه‌ای محاسبه و بازبینی شود.*یا آخرین روز اعتبار/);
+  });
+  it("10.5k: a time of a style group has its label beside «زمان تخمینی» and alone, with the explanation; other lines have none", async () => {
+    const lines = [{ ...line("MATERIAL", "1"), estimated_time: false, style_time_group_id: null }, { ...line("LABOUR", "3"), estimated_time: true, style_time_group_id: id(70) }, { ...line("MACHINE", "6"), estimated_time: false, style_time_group_id: id(70) }, { ...line("LABOUR", "7"), estimated_time: true, style_time_group_id: null }];
+    const show = async (ls: typeof lines) => {
+      const e = est(1, "10", { total_amount_rial: "17", unit_cost_rial: "1.7", estimated_time: true, lines: ls });
+      stubFetch({ "/api/v1/costing/estimates": page([e]), [`/api/v1/costing/estimates/${e.id}`]: () => json(e, 200, { ETag: '"1"' }), "/api/v1/costing/quotes": page([]) });
+      render(<Shell perms={[PERM10.estimateRead, PERM10.breakdownRead]} qc={client()}><PricingPage estimateId={e.id} /></Shell>);
+      return within(await screen.findByTestId("line-details"));
+    };
+    const d = await show(lines);
+    const rows = d.getAllByRole("row").slice(1);
+    expect(rows.map((r) => [within(r).queryAllByTestId("time-chip").length, within(r).queryAllByTestId("group-time-chip").length])).toEqual([[0, 0], [1, 1], [0, 1], [1, 0]]);
+    expect(within(rows[1] as HTMLElement).getByTestId("group-time-chip")).toHaveTextContent("زمان استاندارد گروه");
+    expect(d.getByTestId("group-time-why")).toHaveTextContent("استایل دیگری از همان گروه تأییدشده");
+    cleanup();
+    expect((await show(lines.slice(3))).queryByTestId("group-time-why")).toBeNull();
   });
   it("an offer says it too", async () => {
     const revision = { id: id(21), row_version: 1, quote_id: id(20), revision_no: 1, estimate_id: id(1), estimated_time: true, unit_price_rial: "100", valid_until: null, status: "DRAFT", created_by: id(5), issued_by: null, issued_at: null };

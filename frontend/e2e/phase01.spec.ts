@@ -287,6 +287,9 @@ test("pages 46 + 39: a deputy for pay is never approved by the owner alone, also
   await owner.getByTestId("tab-assignments").click();
   await owner.getByTestId("grant-open").click();
   const role = owner.getByTestId("grant-role").locator("option", { hasText: "(pay_deputy_owner)" });
+  const stage = owner.getByTestId("grant-role").locator("option", { hasText: "(hr_manager)" }); // REV-1611: the other order
+  await owner.getByTestId("grant-role").selectOption((await stage.getAttribute("value")) ?? "");
+  await expect(owner.getByTestId("grant-stage-deputy")).toContainText("کسی که جانشین تأیید حقوق است این نقش را نمی‌گیرد");
   await owner.getByTestId("grant-role").selectOption((await role.getAttribute("value")) ?? "");
   await owner.getByTestId("grant-user").selectOption({ label: `تأییدکننده ساختگی (${SYN_LABEL}) (${APPROVER})` });
   await expect(owner.getByTestId("grant-needs-second")).toContainText("همیشه نفر دوم تأیید می‌کند");

@@ -39,6 +39,8 @@ export interface SessionInfo {
   last_seen_at: string;
   expires_at: string;
   mfa_verified_at: string | null;
+  /** Only in the answer of GET /auth/session: the last moment of a fresh MFA; null = not fresh now. */
+  mfa_fresh_until?: string | null;
   network_zone: "INTERNAL" | "EXTERNAL" | "UNKNOWN";
   is_current?: boolean;
   password_change_required?: boolean;

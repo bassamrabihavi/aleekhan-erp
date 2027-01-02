@@ -2,7 +2,7 @@
 // lines of an estimate with review_by OWNER, and the margin of an offer on it (price minus margin is the cost). The rule
 // follows what a person may read, not one role: somebody can hold several. The page shows them as soon as the server
 // sends them, also without a click right after a login; the server logs each such read. They leave the screen and the
-// query cache when the MFA is 15 minutes old, when the tab is hidden, the page is printed or the session ends, and with
+// query cache when the MFA is no longer fresh, when the tab is hidden, the page is printed or the session ends, and with
 // the page. After that no answer brings them back, however late it comes: only «دیدن مبلغ‌ها» does.
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useSyncExternalStore } from "react";
@@ -11,10 +11,6 @@ import { auth } from "../api/phase01";
 import { K10, PERM10, type Estimate, type Quote, type QuoteRevision } from "../api/phase10";
 import { useAuth } from "../auth/context";
 import { useDropOnLeave } from "./payReveal";
-
-/** The window of a fresh MFA (DEC-051: 15 minutes). The owner can change it (parameter `mfa_step_up_window_minutes`) and no answer of the
- * server carries it, so the page cannot follow (REV-1552). */
-export const MFA_WINDOW_MS = 15 * 60_000;
 
 type Answer = { data?: unknown; items?: readonly unknown[] };
 type Item = Partial<Estimate> & Partial<Quote>;
@@ -67,15 +63,17 @@ export function closeAmounts(qc: QueryClient, why: Closed = "left"): void {
   for (const queryKey of [K10.estimates, K10.quotes]) qc.setQueriesData<unknown>({ queryKey }, (d: unknown) => strip(d, qc));
 }
 
-/** When the MFA of this session is too old. Its age is the difference of two times of the server (`last_seen_at` is this request), so
- * a clock of this computer that is wrong changes nothing (REV-1551). Counted from before the request: late by nothing. */
+/** When the MFA of this session is too old: `mfa_fresh_until` of the session answer, which the step-up gate of the server asks too, so a
+ * changed `mfa_step_up_window_minutes` counts at once (REV-1552; contract 0.24.0-draft, the only use of this field). Null = not fresh.
+ * What is left is the difference of two times of the server (`last_seen_at` is this request), so a clock of this computer that is wrong
+ * changes nothing (REV-1551). Counted from before the request: late by nothing. */
 async function mfaEnds(): Promise<number> {
   const asked = Date.now();
   const s = (await auth.session()).data;
-  if (!s.mfa_verified_at) return 0;
-  const age = Math.max(0, Date.parse(s.last_seen_at) - Date.parse(s.mfa_verified_at));
-  if (Number.isNaN(age)) throw new Error("session without times");
-  return asked + MFA_WINDOW_MS - age;
+  if (s.mfa_fresh_until === null) return 0;
+  const left = Date.parse(s.mfa_fresh_until ?? "") - Date.parse(s.last_seen_at);
+  if (Number.isNaN(left)) throw new Error("session without times");
+  return asked + left;
 }
 
 /** Lets an answer into the cache: with such amounts only while the page is open for them and the MFA is fresh. */

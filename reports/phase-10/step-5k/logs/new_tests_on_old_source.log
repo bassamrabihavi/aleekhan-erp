@@ -1,0 +1,9 @@
+$ npx vitest run src/phase10.test.tsx src/phase01.test.tsx   (new tests; src/pages, src/lib, src/api of 444abbe3; only the failing lines)
+     × page 46, the deputy role second: the rule before sending; the refusal says why, that nothing was stored and what to do 98ms
+     × page 46, the stage role second: the rule before sending; the refusal says why, that nothing was stored and what to do 89ms
+     × REV-1552: a window of 5 minutes is followed: an MFA 4 minutes old ends the amounts after the rest of it, not at 15 1074ms
+     × REV-1552: a window of 60 minutes is followed: an MFA 40 minutes old ends the amounts after the rest of it, not at 15 49ms
+     × REV-1552: a session answer without the field is not read as fresh 23ms
+     × 10.5k: a second renewal is refused with the rule and both ways out (QUOTE_RENEWAL_USED, 10.3r) 3ms
+     × 10.5k: a time of a style group has its label beside «زمان تخمینی» and alone, with the explanation; other lines have none 27ms
+      Tests  7 failed | 197 passed (204)

@@ -1,0 +1,90 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.5",
+ "commit_sha": "444abbe3",
+ "status": "COMPLETE",
+ "scope": [
+  "Step 10.5k (the schema pattern allows only 10.5): REV-1552, 1592, 1593, 1611; text for QUOTE_RENEWAL_USED"
+ ],
+ "changes": [
+  "frontend/src: lib/{amounts10,labels10,payDeputy}.ts, api/{phase01,phase10}.ts, pages/{PricingPage,SecurityPage}.tsx, phase01.test.tsx, phase10.test.tsx",
+  "frontend/e2e: phase01.spec.ts, phase10.spec.ts, phase10-helpers.ts, phase10-seed.ts",
+  "docs/ui/PHASE_10_UI.md"
+ ],
+ "migrations": [],
+ "test_evidence": [
+  {
+   "command": "npm run lint",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5k/logs/lint.log"
+  },
+  {
+   "command": "npm run typecheck",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5k/logs/typecheck.log"
+  },
+  {
+   "command": "npm test: 23 files, 432 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5k/logs/vitest.log"
+  },
+  {
+   "command": "npm run build",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5k/logs/build.log"
+  },
+  {
+   "command": "p10_fit_css.py --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5k/logs/fit_css_check.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase10.spec.ts), run 1: TIME-01 failed (wrong number in the test)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-5k/logs/failed_e2e_phase10_run1.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase10.spec.ts), run 2: PAY-03 stopped at one unread answer, no pay value found",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-5k/logs/failed_e2e_phase10_run2.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase01.spec.ts): 11 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5k/logs/e2e_phase01.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase10.spec.ts): 25 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5k/logs/e2e_phase10.log"
+  },
+  {
+   "command": "the same again: 25 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5k/logs/e2e_phase10_repeat.log"
+  },
+  {
+   "command": "scripts/fidelity.sh, pages 34, 35, 37, 38: 30 rows x 4 widths >= 95, lowest 95.3",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5k/logs/fidelity.log"
+  }
+ ],
+ "security_evidence": [
+  "unit: hidden amounts end at the server's mfa_fresh_until; null or missing shows nothing",
+  "e2e PAY-03 twice: no pay value for Finance, cost officer and administrator"
+ ],
+ "decisions": [
+  "DEC-011 item 6, DEC-176 (second question PROVISIONAL), REV-1566 followed; no new rule"
+ ],
+ "risks": [
+  "Measured on uncommitted files",
+  "mfa_fresh_until is used before the owner of the shared contract has reviewed it"
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-5k/logs",
+  "reports/phase-10/step-5k/fidelity",
+  "reports/phase-10/step-5k/screenshots"
+ ],
+ "rollback": "Revert the commit of this step",
+ "review_request": "PASS"
+}

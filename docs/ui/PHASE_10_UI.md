@@ -76,6 +76,9 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
   `MASTER_NOT_ACTIVE` says that the customer is not active and what to do.
 - Approving a rate or a material price reads the estimates again.
 
+**Renewing an offer (10.5k; 10.3r, DEC-176 second question, PROVISIONAL).** A valid offer is renewed once on the same figures; a longer validity after that needs a fresh
+estimate. The page does not count renewals and says nothing before: the server decides, and the text of `QUOTE_RENEWAL_USED` names the rule and two ways out.
+
 ## Page 34: the basis by name (10.5f; P10-D15, PROVISIONAL)
 - «مبنای دیگر» is one list with a search on the server (`/costing/estimate-bases`): style, product, group, BOM and OPC with their numbers. No id is typed,
   and the lists of BOM and OPC are not asked for. Several words, the type and the category, and Persian digits work (10.3g). Enter searches at once
@@ -125,17 +128,17 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
   HR manager in one person. It covers total, unit cost and lines of an estimate with `review_by` OWNER, and margin and margin basis of an offer on it.
 - **When they appear.** As soon as the server sends them: right after a login also without a click. Without them «دیدن مبلغ‌ها (با MFA)» reads again and asks
   for the code only when it is needed.
-- **When they go.** When the MFA is 15 minutes old, when the tab is hidden, the page is printed or the session ends, and with the page. Not when
+- **When they go.** When the MFA is no longer fresh, when the tab is hidden, the page is printed or the session ends, and with the page. Not when
   another estimate of the same page is opened. An answer that arrives later comes in without them; only the button brings them back. When the
   session cannot be read they are not shown, and the text says so.
-- **Clock.** The age of the MFA is `last_seen_at` minus `mfa_verified_at`, two times of the server; the clock of the computer is not used (REV-1551). Too old asks
-  for the code, also when the server would still accept it. Left, hidden or printed asks again without a code.
-- **Window.** The 15 minutes are fixed in the page. The owner can change `mfa_step_up_window_minutes` and no answer carries it. **Missing server field:** in
-  `GET /auth/session`, `mfa_fresh_until` (UTC, null without MFA). Until then a smaller value leaves amounts on the page longer than the server
-  gives them, so the parameter must not be lowered; a larger one only asks for the code early (REV-1552).
+- **Clock.** What is left of the MFA is `mfa_fresh_until` minus `last_seen_at`, two times of the server; the clock of the computer is not used (REV-1551). Too old asks
+  for the code. Left, hidden or printed asks again without a code.
+- **Window.** The page has no window of its own. `mfa_fresh_until` of `GET /auth/session` (contract 0.24.0-draft) is the end that the server itself goes by, so a
+  changed `mfa_step_up_window_minutes` counts from the next read on (REV-1552). Null = not fresh; an answer without the field = not known, nothing is shown.
+  The field is used in `mfaEnds()` only, because the shared change still waits for the review of its owner.
 - **Log.** The server logs every read with amounts, also those that no click asked for: opening the page, a change of the estimate, the list beside it.
   **Several rows are one visit; a row is no proof of a deliberate view.** The window getting the focus back makes no read any more for these people.
-- **Not like the pay box.** There a value stays 30 seconds; here up to 15 minutes, because an estimate has to be read before it is reviewed. Open for the employer.
+- **Not like the pay box.** There a value stays 30 seconds; here as long as the MFA is fresh (now 15 minutes), because an estimate has to be read before it is reviewed. Open for the employer.
 - **Pictures.** No test or fidelity run keeps a picture of the page with such amounts.
 
 ## Approval of a pay change (10.5b)
@@ -168,8 +171,10 @@ request, pay box, request view).
   The texts are built from the name of the stage's holder.
 - The line below the list says what it holds: the own stage, the requests as a deputy, or both for somebody who has both (REV-1577). A reader of pay
   sees all requests; if he is a deputy as well, the line says so.
-- Page 46 says, when such a role is chosen, that the person should hold none of the three stages himself, and why (REV-1566). It is a text only: the page
-  does not look up the roles of the person and refuses nothing.
+- Page 46 states the rule before sending, in both orders (REV-1566, REV-1611): when the role of a deputy is chosen, that the person holds none of the three
+  stages; when a role with a stage is chosen, that the person is no deputy. Each with the reason and the way out; only for the whole factory, as the server does. The page
+  does not look up the roles of the person; the server refuses the second of the two assignments (`PAY_DEPUTY_HOLDS_STAGE`, 10.3p). The text of that refusal is in `REASON10`, so every
+  page that gets the code shows it: why, that nothing was stored, and to name somebody else or take the other role away first.
 - Names of the roles and their permissions come from the server (`name_fa`, `description_fa`); page 46 shows them as every other role.
 - Page 46 and page 39 (`lib/payDeputy.ts`): a role with one of these permissions is never approved by the owner alone, so «تأیید اولیه نخستین دارنده» is not
   offered and the text says that a second person approves it. The page asks for the assignment and the roles; if it may not read them, the
@@ -192,6 +197,9 @@ request, pay box, request view).
 ## Estimated times (10.5i; DEC-011, item 7)
 `estimated_time` true = «زمان تخمینی», null = «نوع زمان ثبت نشده», false = nothing. At the estimate and on an offer the badge opens its explanation (keyboard
 and touch); in the lines and the list it is a label (never on a material line, which has no time, REV-1579): the estimate or offer that the row opens explains it, and so does the help of the page. It closes no button and changes no figure.
+
+**Time of a style group (10.5k; DEC-011, item 6).** A line with `style_time_group_id` has the label «زمان استاندارد گروه», the words of page 20, beside «زمان تخمینی» when both apply; a line below
+the table explains it. Estimates in a list and offers do not have it: the API sends it with the lines only, so a reader without the breakdown does not see it.
 
 ## Pay (`src/lib/payReveal.ts`)
 - A value exists only in the state of the mounted box. It is never a query or mutation cache entry, and it has no query
@@ -254,5 +262,5 @@ may be recorded as one more view (`RequestKind` in `labels10.ts`). After a 412 t
 9. A decided request disappears for the production manager; he has no list of his own decisions.
 10. (closed by 10.3k: `may_review`)
 11. An approval request names the assignment but not its role: page 39 needs two more reads to know that it is one of a deputy.
-12. The session answer has no end of a fresh MFA (`mfa_fresh_until`), see «Hidden amounts on the page».
+12. (closed by 10.3q: `mfa_fresh_until`)
 13. `hr.pay_change_request` in the list does not say who asked for the change or its cancellation: an owner who did so sees «تصمیم لغو» and is refused.

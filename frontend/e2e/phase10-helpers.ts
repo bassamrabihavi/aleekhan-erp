@@ -104,7 +104,7 @@ export function seedPhase10(run: string): Seed10 {
  * that the menu and the permissions of the earlier pages' viewer stay as they were measured before. */
 export interface SeedFidelity10 {
   people: Record<"viewer" | "pm" | "owner" | "hrm" | "fin" | "com" | "dep", Person>;
-  w: Omit<World10, "groups" | "run_pay_markers" | "year_start" | "swap" | "due_request_no" | "estimated_time_id">;
+  w: Omit<World10, "groups" | "run_pay_markers" | "year_start" | "swap" | "due_request_no" | "estimated_time_id" | "group_time_id">;
   /** Estimates of more bases: no labour rate; no overhead rate; no labour, machine and overhead rate and material price;
    * work minutes on a waiting operation (no rule for it); a replaced BOM; an estimated time standard. */
   gaps: { labour: string; overhead: string; inputs: string; waiting: string; replaced: string; estimated: string };

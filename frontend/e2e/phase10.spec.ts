@@ -29,7 +29,7 @@
 //   CUR-01 (P10-D2): toman for reading only, one choice; entry and an issued offer in rial
 //   ERR-01 [simulated]: 409 / 412 / 422 / 429 texts, the key kept over a retry, double click makes one request
 //   denied roles, menu, keyboard, axe, screenshots at 1440 / 1180 / 768 / 390.
-import { expect, test, type Locator, type Page, type Response } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request, type Response } from "@playwright/test";
 
 import { answerStepUp, expectNoAxeViolations, SYN_LABEL } from "./phase01-helpers";
 import { login, type Session } from "./phase02-helpers";
@@ -48,11 +48,17 @@ const reading: Promise<void>[] = [];
 /** Answers whose text could not be read (a page that moved on): they must not hide a leak of a role without pay. */
 const unread = new Map<string, Who10>();
 let nth = 0;
+/** Calls of a page that have not ended yet: one that gets its answer just before a reload would stay unread. */
+const inFlight = new WeakMap<Page, Set<Request>>();
 
 async function who(k: Who10, browser: Parameters<typeof login>[0]): Promise<Session> {
   const have = s[k];
   if (have) return have;
   const x = await login(browser, seed.people[k]);
+  const open = new Set<Request>();
+  inFlight.set(x.page, open);
+  x.page.on("request", (r) => { if (r.url().includes("/api/")) open.add(r); });
+  for (const end of ["requestfinished", "requestfailed"] as const) x.page.on(end as "requestfinished", (r) => { open.delete(r); });
   x.page.on("response", (r: Response) => {
     if (!r.url().includes("/api/")) return;
     const id = `${String(++nth)} ${r.url()}`;
@@ -67,7 +73,8 @@ async function who(k: Who10, browser: Parameters<typeof login>[0]): Promise<Sess
 let loads = 0;
 async function go(page: Page, hash: string, testId: string): Promise<void> {
   // One full load, and only after the answers so far are read: a reload in the middle of an answer leaves it unread, and
-  // PAY-03 wants to have seen every one.
+  // PAY-03 wants to have seen every one. That includes the answers to calls that are still under way here.
+  for (let i = 0; i < 60 && (inFlight.get(page)?.size ?? 0) > 0; i++) await page.waitForTimeout(50);
   await Promise.race([Promise.all(reading), new Promise((ok) => setTimeout(ok, 3000))]);
   await page.goto(`/?load=${String(++loads)}#${hash}`); // another query is a full load; another hash alone is not
   await expect(page.getByTestId(testId).first()).toBeVisible({ timeout: 30_000 });
@@ -813,6 +820,49 @@ test("QUOTE-02 (P10-D13): a replaced price makes an estimate outdated; the offer
   await m.getByTestId("quote-action-submit").click();
   await answerStepUp(m, cm.totp, 2500);
   await expect(newest.getByTestId("quote-status")).toContainText("صادر");
+
+  // 10.3r: on the same figures the valid offer is renewed once; the next longer validity is refused with the way out
+  const prolong = async (day: number): Promise<void> => {
+    await go(com, "/pricing", "page-pricing");
+    await com.getByTestId("quote-row").filter({ hasText: quoteNo }).getByTestId("quote-open").first().click();
+    await com.getByTestId("quote-revise").click();
+    await com.getByTestId("offer-estimate").selectOption(fresh);
+    await com.getByTestId("offer-price").fill("225000");
+    await com.getByTestId("offer-margin-basis").fill(`تمدید ساختگی ${RUN}`);
+    await com.getByTestId("offer-valid-until").fill(jalali(day));
+    await com.getByTestId("quote-revise-submit").click();
+  };
+  await prolong(50);
+  await expect(com.getByTestId("quote-revision")).toHaveCount(3);
+  await go(m, "/pricing", "page-pricing");
+  await m.getByTestId("quote-row").filter({ hasText: quoteNo }).getByTestId("quote-open").first().click();
+  await newest.getByTestId("quote-review").click();
+  await m.getByTestId("quote-action-text").fill(`بازبینی ساختگی ${RUN}`);
+  await m.getByTestId("quote-action-submit").click();
+  await newest.getByTestId("quote-issue").click();
+  await m.getByTestId("quote-action-text").fill(`صدور ساختگی ${RUN}`);
+  await m.getByTestId("quote-action-submit").click();
+  await answerStepUp(m, cm.totp, 2500);
+  await expect(newest.getByTestId("quote-status")).toContainText("صادر");
+  await prolong(60);
+  await expect(com.getByTestId("action-error")).toContainText("فقط یک بار با همان ارقام");
+  await expect(com.getByTestId("action-next")).toContainText("برآورد تازه‌ای محاسبه و بازبینی شود");
+  await expectNoAxeViolations(com);
+  await shots10(com, "quote-renewal-used", async () => { await expect(com.getByTestId("action-next")).toBeVisible(); });
+});
+
+test("TIME-02 (DEC-011, item 6): the line with the time of a style group says so beside «زمان تخمینی», also on a phone", async ({ browser }) => {
+  const { page: p } = await who("cost", browser);
+  await go(p, `/pricing/estimates/${seed.w.group_time_id}`, "page-pricing");
+  const lines = p.getByTestId("line-details");
+  await lines.locator("summary").click();
+  const row = lines.locator("tbody tr").filter({ has: p.getByTestId("group-time-chip") });
+  await expect(row).toHaveCount(1);
+  await expect(row.getByTestId("group-time-chip")).toContainText("زمان استاندارد گروه");
+  await expect(row.getByTestId("time-chip")).toContainText("زمان تخمینی");
+  await expect(lines.getByTestId("group-time-why")).toBeVisible();
+  await expectNoAxeViolations(p);
+  await shots10(p, "pricing-group-time", async () => { await row.getByTestId("group-time-chip").scrollIntoViewIfNeeded(); await expect(row.getByTestId("group-time-chip")).toBeInViewport({ ratio: 1 }); });
 });
 
 test("SKILL-01 (page 38): the level scale is refused with its decision; certificate and training", async ({ browser }) => {
@@ -1319,7 +1369,7 @@ test("TIME-01 (DEC-011, item 7): an estimated time standard is said at the estim
   await expect(badge.locator("p")).toContainText("بسته نمی‌شود");
   await expect(p.getByTestId("estimate-completeness")).toContainText("کامل");
   await expect(p.getByTestId("calc-submit")).toBeEnabled();
-  await expect(p.getByTestId("estimate-row").filter({ hasText: "زمان تخمینی" })).toHaveCount(1); // the others are measured
+  await expect(p.getByTestId("estimate-row").filter({ hasText: "زمان تخمینی" })).toHaveCount(1); // the opened one; the others in sight are measured
   await expectNoAxeViolations(p);
   await shots10(p, "pricing-estimated-time", async () => { await expect(badge.locator("p")).toBeVisible(); });
   const { page: c } = await who("com", browser);

@@ -48,6 +48,8 @@ export interface World10 {
   /** e2e only: an approved change whose start date is today and that the job has not applied yet; an estimate on an estimated time standard. */
   due_request_no: string;
   estimated_time_id: string;
+  /** An estimate whose labour time is the estimated one of another style of an approved group. */
+  group_time_id: string;
   /** e2e only: a basis without an estimate; the test calculates on it and then replaces its BOM (REV-1371). */
   swap: { style_revision_id: string; bom_revision_id: string; bom_no: string; opc_no: string };
   performance_request_id: string;
@@ -183,8 +185,14 @@ _swap = _w10.world(price_amount="28000", labour_amount="40000", machine_amount="
 _we = _w10.world(price_amount="28000", labour_amount="40000", machine_amount="60000", members=3, labour_minutes={"basis": "ESTIMATE"})
 _et = _est10.create_estimate(_caller10(_cost10), style_revision_id=str(_we.bom.style_revision_id), bom_revision_id=str(_we.bom.pk), opc_revision_id=str(_we.opc.pk), quantity="500", as_of=(_t - _dt10.timedelta(days=1)).isoformat())  # of yesterday: the others stay the newest
 assert _et.estimated_time is True and _et.completeness == "COMPLETE"
+_shape = _w10.Shape.new()
+_source = _w10.world(shape=_shape, price_amount="28000", labour_amount="40000", machine_amount="60000", members=3, labour_minutes={"basis": "ESTIMATE"})
+_target = _w10.world(shape=_shape, price_amount="28000", labour_amount="40000", machine_amount="60000", members=3, own_time=False)
+_w10.time_group(_source, _target)
+_gt = _est10.create_estimate(_caller10(_cost10), style_revision_id=str(_target.bom.style_revision_id), bom_revision_id=str(_target.bom.pk), opc_revision_id=str(_target.opc.pk), quantity="500", as_of=(_t - _dt10.timedelta(days=1)).isoformat())
+assert _gt.estimated_time is True and _gt.completeness == "COMPLETE"
 world10.update({
-    "due_request_no": _due.request_no, "estimated_time_id": str(_et.pk),
+    "due_request_no": _due.request_no, "estimated_time_id": str(_et.pk), "group_time_id": str(_gt.pk),
     "swap": {"style_revision_id": str(_swap.bom.style_revision_id), "bom_revision_id": str(_swap.bom.pk), "bom_no": _swap.bom.bom_no, "opc_no": _swap.opc.opc_no},
     "run_pay_markers": _pays, "groups": {"visible": str(_g1.pk), "comparison": str(_g2.pk), "small": str(_g3.pk), "empty": str(_g4.pk), "gap": str(_g5.pk), "pending": str(_g6.pk)},
     "year_start": _days[0].isoformat(),

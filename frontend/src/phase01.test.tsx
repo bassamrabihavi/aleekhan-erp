@@ -508,6 +508,40 @@ describe("10.5h an assignment that waits for a second person (P10-D17, REV-1479)
   });
 });
 
+describe("10.5k a deputy who holds a stage himself is refused (10.3p, REV-1566)", () => {
+  it.each([
+    ["the deputy role second", "pay_deputy_hr", "hr.payroll_hr.deputise", "grant-deputy-stage", /^قاعده: جانشین تأیید حقوق هیچ‌یک از سه مرحله.*نمی‌پذیرد.*شخص دیگری/],
+    ["the stage role second", "hr_manager", "hr.payroll_hr.decide", "grant-stage-deputy", /^قاعده: کسی که جانشین تأیید حقوق است این نقش را نمی‌گیرد.*نمی‌پذیرد.*اول نقش جانشینی/],
+  ] as const)("page 46, %s: the rule before sending; the refusal says why, that nothing was stored and what to do", async (_, code, permission, notice, rule) => {
+    const user = userEvent.setup();
+    const A = "platform.identity.";
+    const list = (items: unknown[]) => () => ok({ items, page: { page_size: 100, next_cursor: null } });
+    const role = { role_id: "dddddddd-0000-4000-8000-000000000005", code, name_fa: "نقش", kind: "BUSINESS", status: "ACTIVE", permissions: [permission], row_version: 1 };
+    stub(signedIn([`${A}user.read`, `${A}role.read`, `${A}assignment.read`, `${A}assignment.grant`], {
+      "GET /admin/users": list([USER, { ...USER, user_id: "aaaaaaaa-0000-4000-8000-000000000002", username: "syn.two" }]), "GET /admin/roles": list([role]), "GET /admin/permissions": list([]), "GET /admin/role-assignments": list([]),
+      "POST /admin/role-assignments": () => prob("STATE_TRANSITION_NOT_ALLOWED", 409, { errors: [{ field: "role_code", code: "PAY_DEPUTY_HOLDS_STAGE" }] }),
+    }));
+    renderAt("#/security");
+    await user.click(await screen.findByTestId("tab-assignments"));
+    await user.click(await screen.findByTestId("grant-open"));
+    await within(screen.getByTestId("grant-dialog")).findByRole("option", { name: /syn\.two/ });
+    await within(screen.getByTestId("grant-dialog")).findByRole("option", { name: new RegExp(code) });
+    await user.selectOptions(screen.getByTestId("grant-user"), "aaaaaaaa-0000-4000-8000-000000000002"); // not himself
+    await user.selectOptions(screen.getByTestId("grant-role"), role.role_id);
+    expect(screen.getByTestId(notice)).toHaveTextContent(rule);
+    expect(screen.getAllByText(/^قاعده:/)).toHaveLength(1);
+    await user.selectOptions(screen.getByTestId("grant-scope"), "ORG_UNIT");
+    expect(screen.queryByText(/^قاعده:/)).toBeNull(); // the server looks at roles for the whole factory only
+    await user.selectOptions(screen.getByTestId("grant-scope"), "GLOBAL");
+    await user.type(screen.getByTestId("grant-reason"), "ساختگی");
+    await user.click(screen.getByTestId("grant-submit"));
+    const error = await screen.findByTestId("action-error");
+    expect(error).toHaveTextContent(/هم جانشین تأیید حقوق باشد و هم یکی از سه مرحله.*چیزی ثبت نشد.*شخص دیگری/);
+    expect(error).not.toHaveTextContent("PAY_DEPUTY_HOLDS_STAGE");
+    expect(screen.queryByTestId("grant-result")).toBeNull();
+  });
+});
+
 describe("10.5i the first deputy for pay is approved by a second person (P10-D18)", () => {
   const A = "platform.identity.";
   const roleId = "dddddddd-0000-4000-8000-000000000009";
