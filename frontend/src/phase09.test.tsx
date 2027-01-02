@@ -88,6 +88,12 @@ describe("client", () => {
     expect(g9.shipment(JSON.parse(JSON.stringify({ ...ship(1), lines: [{ ...ship(1).lines[0], received_qty: undefined }] })))).toBe(false);
     expect(g9.eligibility({ shipment_id: uid("51", 1), eligible: true, checked_at: NOW, findings: [], warnings: [] })).toBe(false);
   });
+  it("refuses a record of the store that does not name its serial", () => {
+    const lines = [{ line_id: uid("cc", 1), serial_id: uid("5e", 1), serial_number: "900001", qc_release_id: uid("4e", 1), location_id: uid("10", 1), counted_qty: 4, expected_qty: null }];
+    expect([g9.goodsReturn(back()), g9.count(count({ lines })), g9.countGoodsPage({ items: [goods()], page: { page_size: 20, next_cursor: null } })]).toEqual([true, true, true]);
+    const without = (x: object) => JSON.parse(JSON.stringify({ ...x, serial_number: undefined })) as unknown;
+    expect([g9.goodsReturn(without(back())), g9.count(count({ lines: lines.map(without) as never }))]).toEqual([false, false]);
+  });
   it("whole numbers with any digits; never rounded, never 0", () => {
     expect(["3", "۳", "٣", " ۱۰ ", "1000000"].map((x) => wholeNumber(x))).toEqual([3, 3, 3, 10, 1_000_000]);
     expect(["", "0", "2.5", "۲٫۵", "-1", "1e3", "1000001", "x"].map((x) => wholeNumber(x))).toEqual(Array<null>(8).fill(null));
@@ -456,18 +462,16 @@ describe("locations", () => {
 // ------------------------------------------------------------------------------------------- part B
 const row = (more: Partial<FgStockRow> = {}): FgStockRow => ({ serial_id: uid("5e", 1), serial_number: "900001", qc_release_id: uid("4e", 1), return_id: null, actual_grade: "A", location_id: uid("10", 1), on_hand_qty: 10, picked_qty: 0, dispatchable_qty: 2, blocked_reasons: [], ...more });
 const receipt = (i: number, more: Partial<FgReceipt> = {}): FgReceipt => ({ receipt_id: uid("7e", i), receipt_no: `FG-1300-${String(i)}`, qc_release_id: uid("4e", 1), batch_id: uid("ba", 1), serial_id: uid("5e", 1), serial_number: "900001", actual_grade: "A", released_qty: 10, counted_qty: 10, location_id: uid("10", 1), erp_document_ref: null, state: "RECEIVED", counted_by: OTHER, counted_at: NOW, erp_matched_by: null, row_version: 1, ...more });
-const back = (more: Partial<DispatchReturn> = {}): DispatchReturn => ({ return_id: uid("9e", 1), return_no: "RT-1300-1", shipment_line_id: uid("52", 1), receipt_id: null, graded_release_id: null, serial_id: uid("5e", 1), origin: "REFUSED", qty: 3, counted_qty: null, reason: "REFUSED_BY_CUSTOMER", state: "AUTHORIZED", authorized_by: ME, received_by: null, decided_parts: [], outcomes: [], row_version: 1, ...more });
+const back = (more: Partial<DispatchReturn> = {}): DispatchReturn => ({ return_id: uid("9e", 1), return_no: "RT-1300-1", shipment_line_id: uid("52", 1), receipt_id: null, graded_release_id: null, serial_id: uid("5e", 1), serial_number: "900001", origin: "REFUSED", qty: 3, counted_qty: null, reason: "REFUSED_BY_CUSTOMER", state: "AUTHORIZED", authorized_by: ME, received_by: null, decided_parts: [], outcomes: [], row_version: 1, ...more });
 const count = (more: Partial<FgCount> = {}): FgCount => ({ count_id: uid("c0", 1), count_no: "FC-1300-1", state: "OPEN", location_id: uid("10", 1), lines: [], uncounted_release_ids: null, counted_by: [OTHER], decided_by: null, row_version: 1, ...more });
 const PLACES = { "GET /fg/locations": () => page([place(1), place(2), place(3, { kind: "QUARANTINE" }), place(4, { status: "RETIRED" })]) };
-/** The serial and then the release of the goods that a counter found. */
-async function pickGoods(d: HTMLElement) {
-  const option = async (id: string, value: string) => {
-    const select = await within(d).findByTestId(id);
-    await waitFor(() => { expect([...select.querySelectorAll("option")].map((o) => o.value)).toContain(value); });
-    await userEvent.selectOptions(select, value);
-  };
-  await option("count-serial", uid("5e", 1));
-  await option("count-goods", uid("4e", 1));
+const goods = (i = 1) => ({ serial_id: uid("5e", i), serial_number: String(900000 + i), qc_release_id: uid("4e", i), actual_grade: "A" });
+/** The goods that a counter found. */
+async function pickGoods(d: HTMLElement, i = 1) {
+  const select = await within(d).findByTestId("count-goods");
+  const value = `${goods(i).serial_id} ${goods(i).qc_release_id}`;
+  await waitFor(() => { expect([...select.querySelectorAll("option")].map((o) => o.value)).toContain(value); });
+  await userEvent.selectOptions(select, value);
 }
 const summary26 = (more: object = {}) => json({ receivable_qty: 0, dispatchable_qty: 8, open_discrepancies: 0, receipts_today: 1, matched_receipts: 1, total_receipts: 1, as_of: NOW, ...more });
 const refresh = () => { act(() => { window.dispatchEvent(new Event("visibilitychange")); }); };
@@ -722,14 +726,14 @@ describe("page 26, the store", () => {
     expect(writes(calls).map((c) => c.ifMatch)).toEqual(['"1"', '"2"']);
   });
   it("a blind count shows no book quantity while it is open, and says so to a counter afterwards", async () => {
-    const line = { line_id: uid("cc", 1), serial_id: uid("5e", 1), qc_release_id: uid("4e", 1), location_id: uid("10", 1), counted_qty: 4, expected_qty: null as number | null };
+    const line = { line_id: uid("cc", 1), serial_id: uid("5e", 1), serial_number: "900001", qc_release_id: uid("4e", 1), location_id: uid("10", 1), counted_qty: 4, expected_qty: null as number | null };
     const c = { now: count() };
     const base = `/fg/counts/${c.now.count_id}`;
     const calls = serve(ALL, {
       ...PLACES,
       "GET /fg/stock": () => page([row({ on_hand_qty: 5 })]),
       "GET /fg/counts": () => page([c.now]),
-      "GET /fg/receipts": () => page([receipt(1)]),
+      [`GET ${base}/goods`]: () => page([goods()]),
       [`GET ${base}`]: () => json(c.now),
       [`POST ${base}/lines`]: () => { c.now = count({ lines: [line], row_version: 2 }); return json(c.now); },
       [`POST ${base}/submit`]: () => { c.now = count({ state: "SUBMITTED", lines: [line], uncounted_release_ids: [uid("4e", 5)], row_version: 3 }); return json(c.now); },
@@ -847,7 +851,7 @@ describe("after the review of 09.5 part B", () => {
   it("REV-1926: with three open alerts the third is named too", async () => {
     serve(ALL, {
       "GET /fg/summary": () => summary26({ open_discrepancies: 1, matched_receipts: 2, total_receipts: 5 }),
-      "GET /fg/discrepancies": () => page([{ discrepancy_id: uid("dc", 1), qc_release_id: uid("4e", 1), serial_id: uid("5e", 1), released_qty: 10, counted_qty: 9, state: "OPEN", resolution: null, reason: null, resolved_by: null, row_version: 1 }]),
+      "GET /fg/discrepancies": () => page([{ discrepancy_id: uid("dc", 1), qc_release_id: uid("4e", 1), serial_id: uid("5e", 1), serial_number: "900001", released_qty: 10, counted_qty: 9, state: "OPEN", resolution: null, reason: null, resolved_by: null, row_version: 1 }]),
       "GET /fg/counts": () => page([count({ state: "SUBMITTED" })]),
     });
     open("#/fg/store");
@@ -876,16 +880,16 @@ describe("after the review of 09.5 part B", () => {
     await waitFor(() => { expect(writes(calls)).toHaveLength(1); });
     expect(writes(calls)[0]?.body).toMatchObject({ receiver_name: "گیرنده ساختگی", proof_document_revision_id: uid("f1", 1) });
   });
-  it.each([[true], [false]])("REV-1924: while a count is open nothing asks for the quantities of the books (serial search: %s)", async (search) => {
+  it("REV-1924: while a count is open nothing with a quantity of the books is read; goods that are not listed are found by their number", async () => {
     const c = { now: count() };
     const base = `/fg/counts/${c.now.count_id}`;
-    const calls = serve(search ? [...ALL, "identity.serial.read"] : ALL, {
+    const calls = serve([...ALL, "identity.serial.read"], {
       ...PLACES,
       "GET /fg/stock": () => page([row({ on_hand_qty: 5 })]),
       "GET /fg/counts": () => page([c.now]),
-      "GET /fg/receipts": () => page([receipt(1), receipt(2, { qc_release_id: uid("4e", 1) })]),
-      "GET /identity/serials": () => page([{ serial_id: uid("5e", 1), serial_number: "900001", serial_namespace: "X", customer_id: CUST, style_id: "x", style_revision_id: "x", status: "OPEN", current_snapshot_version: 1, allocated_at: NOW, row_version: 1, order_id: null, order_line_id: null, line_no: null, product_code: null }]),
+      "GET /fg/receipts": () => page([receipt(1)]),
       [`GET ${base}`]: () => json(c.now),
+      [`GET ${base}/goods`]: (x) => page(x.query.get("serial_number") === "900002" ? [goods(2)] : x.query.get("serial_number") === null ? [goods()] : []),
       [`POST ${base}/lines`]: () => { c.now = { ...c.now, row_version: c.now.row_version + 1 }; return json(c.now); },
     });
     open("#/fg/store");
@@ -896,16 +900,25 @@ describe("after the review of 09.5 part B", () => {
     await userEvent.click(opener);
     const d = await screen.findByTestId("count-dialog");
     await pickGoods(d);
-    expect(within(d).getByTestId("count-goods").querySelectorAll("option")).toHaveLength(2); // one release, two receipts
+    expect(within(d).getByTestId("count-goods").querySelectorAll("option")).toHaveLength(2);
     await type(within(d).getByTestId("count-qty"), "4");
     await userEvent.click(within(d).getByTestId("count-add"));
     await waitFor(() => { expect(within(d).getByTestId("count-qty")).toHaveValue(""); });
+    await userEvent.click(within(d).getByText("کالای پیداشده در فهرست نیست؟"));
+    await userEvent.type(within(d).getByTestId("count-number"), "۹۰۰۰۰۲");
+    await userEvent.click(within(d).getByTestId("count-find"));
+    await pickGoods(d, 2);
+    await type(within(d).getByTestId("count-qty"), "1");
+    await userEvent.click(within(d).getByTestId("count-add"));
+    await pickGoods(d); // and back to the goods of the place
     refresh();
     await waitFor(() => { expect(calls.slice(before).filter((x) => x.path === base).length).toBeGreaterThan(1); });
-    expect(calls.slice(before).map((x) => x.path)).not.toContain("/fg/stock");
-    if (search) expect(calls.slice(before).map((x) => x.path)).toContain("/identity/serials");
+    expect(writes(calls).map((x) => x.body)).toEqual([{ serial_id: uid("5e", 1), qc_release_id: uid("4e", 1), counted_qty: 4 }, { serial_id: uid("5e", 2), qc_release_id: uid("4e", 2), counted_qty: 1 }]);
+    const read = calls.slice(before).map((x) => x.path);
+    for (const p of ["/fg/stock", "/fg/receipts", "/fg/ledger-entries", "/fg/discrepancies", "/fg/summary"]) expect(read).not.toContain(p);
     await userEvent.click(within(d).getByTestId("count-close"));
     await waitFor(() => { expect(calls.slice(before).map((x) => x.path)).toContain("/fg/stock"); }); // the page reads again
+    expect(calls.slice(before).map((x) => x.path)).toContain("/fg/receipts");
   });
   it("REV-1925: 5 (answer lost), 6, 5 again: the third is a new request; the note of a repeat stands in the dialog", async () => {
     const c = { now: count() };
@@ -915,13 +928,13 @@ describe("after the review of 09.5 part B", () => {
     const calls = serve(ALL, {
       ...PLACES,
       "GET /fg/counts": () => page([c.now]),
-      "GET /fg/receipts": () => page([receipt(1)]),
+      [`GET ${base}/goods`]: () => page([goods()]),
       [`GET ${base}`]: () => json(c.now),
       [`POST ${base}/lines`]: (x) => {
         const old = stored.get(x.key ?? "");
         const n = (x.body as { counted_qty: number }).counted_qty;
         if (!old) {
-          c.now = count({ row_version: c.now.row_version + 1, lines: [{ line_id: uid("cc", 1), serial_id: uid("5e", 1), qc_release_id: uid("4e", 1), location_id: uid("10", 1), counted_qty: n, expected_qty: null }] });
+          c.now = count({ row_version: c.now.row_version + 1, lines: [{ line_id: uid("cc", 1), serial_id: uid("5e", 1), serial_number: "900001", qc_release_id: uid("4e", 1), location_id: uid("10", 1), counted_qty: n, expected_qty: null }] });
           stored.set(x.key ?? "", c.now);
         }
         if (lose > 0) { lose -= 1; return lost(); }
@@ -935,7 +948,7 @@ describe("after the review of 09.5 part B", () => {
     await userEvent.click(await screen.findByTestId("count-open"));
     const d = await screen.findByTestId("count-dialog");
     const enter = async (n: string) => {
-      if ((await within(d).findByTestId<HTMLSelectElement>("count-serial")).value === "") await pickGoods(d);
+      if ((await within(d).findByTestId<HTMLSelectElement>("count-goods")).value === "") await pickGoods(d);
       await type(within(d).getByTestId("count-qty"), n);
       await userEvent.click(within(d).getByTestId("count-add"));
     };

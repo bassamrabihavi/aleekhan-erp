@@ -6,7 +6,7 @@ import { ActionError } from "../components/ActionError";
 import { STALE_AFTER_MS } from "../components/DataView";
 import { ShortId } from "../components/Form";
 import type { IconName } from "../components/Icon";
-import { CustomerName, Num } from "../components/Phase02";
+import { CustomerName } from "../components/Phase02";
 import { IconKpi } from "../components/Phase03";
 import { StaleBadge } from "../components/States";
 import { toFaDigits } from "../lib/format";

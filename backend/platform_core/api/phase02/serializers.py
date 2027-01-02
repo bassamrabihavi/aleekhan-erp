@@ -16,6 +16,7 @@ from typing import Any, Final
 
 from django.db.models import Max
 
+from platform_core.commercial import ports
 from platform_core.commercial.models import (
     CustomerOrder,
     CustomerOrderLine,
@@ -322,7 +323,9 @@ def historical(h: HistoricalOrderRecord) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------------------------- commercial
-def order_line(ln: CustomerOrderLine) -> dict[str, Any]:
+def order_line(ln: CustomerOrderLine, *, shipped: int = 0) -> dict[str, Any]:
+    """``shipped_qty`` (PHASE_09, ``extends`` in its fragment): the lowest quantity the line can still get.
+    Only while goods are outside, so every other answer is the one of PHASE_02."""
     code = _code_of(ln.product_code_id)
     number = (
         Serial.objects.filter(pk=ln.serial_id).values_list("serial_number", flat=True).first()
@@ -343,13 +346,15 @@ def order_line(ln: CustomerOrderLine) -> dict[str, Any]:
         "serial_id": sid(ln.serial_id),
         "serial_number": number,
         "order_version": ln.order_version,
+        **({"shipped_qty": shipped} if shipped else {}),
         "row_version": ln.row_version,
     }
 
 
 def customer_order(o: CustomerOrder, *, representative: str | None) -> dict[str, Any]:
     """``representative``: the value the caller may see (engine ``get_order``) or :data:`REDACTED`."""
-    lines = CustomerOrderLine.objects.filter(order=o).order_by("line_no")
+    lines = list(CustomerOrderLine.objects.filter(order=o).order_by("line_no"))
+    shipped = ports.delivery().shipped([ln.serial_id for ln in lines if ln.serial_id])
     return {
         "order_id": str(o.pk),
         "order_no": o.order_no,
@@ -367,7 +372,9 @@ def customer_order(o: CustomerOrder, *, representative: str | None) -> dict[str,
         "hold_reason": o.hold_reason,
         "cancel_reason": o.cancel_reason,
         "current_version": o.current_version,
-        "lines": [order_line(ln) for ln in lines],
+        "lines": [
+            order_line(ln, shipped=shipped.get(ln.serial_id, 0) if ln.serial_id else 0) for ln in lines
+        ],
         "row_version": o.row_version,
         "created_at": utc_req(o.created_at),
         "updated_at": utc_req(o.updated_at),

@@ -28,8 +28,9 @@ from platform_core.engine.context import db_now
 from platform_core.identity.models import RolePermission
 from platform_core.models import OutboxEvent
 
+from . import openapi_contract as oc
 from . import test_api_phase05_flows as planning
-from .phase01_api import idem, session_client
+from .phase01_api import get, idem, session_client
 from .phase09_api import Unchanged, call, cl, document, match, ok, plan, refused
 from .phase09_delivery_world import Depot, depot
 from .phase09_world import NOTE
@@ -461,3 +462,41 @@ def test_a_refusal_has_its_reason_and_no_internal_name(w: Depot) -> None:
             refused(r, name, status, code, *reasons)
             text = r.content.decode()
             assert not INTERNAL.search(text) and NOTE not in text and str(w.rec.pk) not in text, text
+
+
+# ------------------------------------------------------------------------------------------- 09.6
+def test_the_order_says_how_many_pieces_have_left(w: Depot) -> None:
+    """REV-1945: the lowest quantity the line can still get, for everybody who may read the order. Without
+    goods outside the answer is exactly the one of PHASE_02."""
+    path = "/commercial/customer-orders/{order_id}"
+    c = session_client(holder("planning_officer").user)
+    assert call(c, "getSerialCloseout", w.rec.serial_id).status_code == 403  # no right of the delivery
+
+    def line(doc: dict[str, Any] | None = None) -> dict[str, Any]:
+        r = get(c, path.replace("{order_id}", str(w.ln.order_id)))
+        assert r.status_code == 200, r.content
+        oc.validate_response(path, "get", r, doc)
+        (ln,) = r.json()["lines"]
+        return dict(ln)
+
+    assert "shipped_qty" not in line()
+    dl = w.document(w.ln, 10)
+    gone = w.gone(3, dl)
+    ours = oc.spec_with_phase09()
+    assert line(ours)["shipped_qty"] == 3
+    w.deliver(gone, 3)
+    back = w.back(gone, 1)
+    assert line(ours)["shipped_qty"] == 3  # on its way back
+    w.count_in(back, 1)
+    assert line(ours)["shipped_qty"] == 2  # counted: one is owed again
+    w.gone(7, dl)
+    assert line(ours)["shipped_qty"] == 9
+
+
+def test_a_return_names_its_serial(w: Depot) -> None:
+    sh = w.gone(3)
+    w.deliver(sh, 3)
+    r, number = w.back(sh, 1), w.rec.serial.serial_number
+    wo = cl(w.wo)
+    one = ok(call(wo, "getReturn", r), "getReturn")
+    assert one["serial_number"] == number and items(wo, "listReturns") == [one]

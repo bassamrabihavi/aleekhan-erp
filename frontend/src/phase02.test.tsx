@@ -470,7 +470,7 @@ describe("page 33 change requests", () => {
     let status = "PARTIAL_FULFILLED";
     const calls = stub({
       ...routes(cr(), ["commercial.change.request"]),
-      ["GET /commercial/customer-orders/" + ORDER]: () => ok(order({ status }), 200, 5),
+      ["GET /commercial/customer-orders/" + ORDER]: () => ok(order({ status, lines: [{ ...line, shipped_qty: 3 }, { ...line, line_id: "l-whole", line_no: 2 }, { ...line, line_id: "l-gone", line_no: 3, shipped_qty: 40 }] }), 200, 5),
       "POST /commercial/change-requests": () => prob("STATE_TRANSITION_NOT_ALLOWED", 409, { errors: [{ field: "items[0].quantity", code: "QTY_BELOW_SHIPPED" }] }),
     });
     const { unmount } = renderAt(`#/changes/new/${ORDER}`);
@@ -478,7 +478,10 @@ describe("page 33 change requests", () => {
     expect([...kind.querySelectorAll("option")].map((x) => x.value)).toEqual(["DUE_DATE_CHANGE", "QTY_CHANGE", "HOLD"]);
     await userEvent.selectOptions(kind, "QTY_CHANGE");
     expect(screen.getByTestId("change-new")).toHaveTextContent("نه کمتر از تعداد ارسال‌شده");
+    // only the serial that has partly left is offered, and its lowest quantity is named (REV-1945)
+    expect([...screen.getByTestId("change-line").querySelectorAll("option")].map((x) => x.value)).toEqual(["", LINE]);
     await userEvent.selectOptions(screen.getByTestId("change-line"), LINE);
+    expect(screen.getByTestId("change-new")).toHaveTextContent("کمترین تعداد مجاز ۳ است");
     await userEvent.type(screen.getByTestId("change-qty"), "2");
     await userEvent.type(screen.getByTestId("change-reason"), "کاهش ساختگی");
     await userEvent.click(screen.getByTestId("change-submit"));
@@ -488,6 +491,33 @@ describe("page 33 change requests", () => {
     status = "FULFILLED";
     renderAt(`#/changes/new/${ORDER}`);
     expect(await screen.findByTestId("state-empty")).toHaveTextContent("درخواست تغییری مجاز نیست");
+  });
+
+  it("the order shows how many pieces have left and how many are still to go; nothing while none has", async () => {
+    let lines: object[] = [{ ...line, shipped_qty: 3 }];
+    stub({ ...routes(cr(), []), ["GET /commercial/customer-orders/" + ORDER]: () => ok(order({ status: "PARTIAL_FULFILLED", lines }), 200, 5) });
+    const { unmount } = renderAt(`#/orders/${ORDER}`);
+    expect(await screen.findByTestId("line-shipped")).toHaveTextContent("۳ ارسال‌شده · ۳۷ مانده");
+    unmount();
+    lines = [line];
+    renderAt(`#/orders/${ORDER}`);
+    await screen.findByTestId("lines-table");
+    expect(screen.queryByTestId("line-shipped")).toBeNull();
+  });
+
+  it("REV-1943: a request of a fulfilled order is rejected or withdrawn, and not approved or applied", async () => {
+    const all = ["commercial.change.decide", "commercial.change.planning_approve", "commercial.change.apply", "commercial.change.request"];
+    const gone = (c: ReturnType<typeof cr>) => ({ ...routes(c, all), ["GET /commercial/customer-orders/" + ORDER]: () => ok(order({ status: "FULFILLED" }), 200, 5) });
+    stub(gone(cr()));
+    const one = renderAt(`#/changes/${CR}`);
+    expect(await screen.findByTestId("cr-fulfilled")).toHaveTextContent("دیگر تأیید یا اعمال نمی‌شود");
+    for (const id of ["cr-approve", "cr-plan-approve", "cr-apply", "cr-withdraw"]) expect(screen.queryByTestId(id)).toBeNull();
+    for (const id of ["cr-reject", "cr-plan-reject"]) expect(screen.getByTestId(id)).toBeEnabled();
+    one.unmount();
+    stub(gone(cr({ kind: "HOLD", items: [], status: "APPROVED", requested_by: ME, decided_by: OTHER, decided_at: NOW, planning_required: false })));
+    renderAt(`#/changes/${CR}`);
+    expect(await screen.findByTestId("cr-withdraw")).toBeEnabled();
+    expect(screen.queryByTestId("cr-apply")).toBeNull();
   });
 
   it("the states of the delivery have Persian labels, for the serial and the order", () => {

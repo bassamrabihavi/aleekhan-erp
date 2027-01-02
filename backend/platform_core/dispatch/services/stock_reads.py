@@ -37,6 +37,7 @@ from platform_core.quality.product_models import QualityReleaseRecord
 from .. import inputs, partners
 from ..commands import ACTION
 from ..delivery_models import DispatchReturn
+from ..refusals import R9, refuse
 from ..stock_models import (
     FgCount,
     FgCountLine,
@@ -176,7 +177,7 @@ def get_receipt(caller: Caller, receipt_id: Any) -> dict[str, Any]:
 # ------------------------------------------------------------------------------------------- discrepancies
 def query_discrepancies(caller: Caller, *, serial_id: Any = None) -> QuerySet[FgReceiptDiscrepancy]:
     """Open ones first (OPEN sorts before RESOLVED)."""
-    rows = _scoped(caller, "listFgDiscrepancies", FgReceiptDiscrepancy).select_related("qc_release")
+    rows = _scoped(caller, "listFgDiscrepancies", FgReceiptDiscrepancy).select_related("qc_release__serial")
     if serial_id is not None:
         rows = rows.filter(qc_release__serial=inputs.uid(serial_id, field="serial_id"))
     return rows.order_by("state", "-created_at", "pk")
@@ -188,6 +189,7 @@ def discrepancy_views(rows: Iterable[FgReceiptDiscrepancy]) -> list[dict[str, An
             "discrepancy_id": d.pk,
             "qc_release_id": d.qc_release_id,
             "serial_id": d.qc_release.serial_id,
+            "serial_number": d.qc_release.serial.serial_number,
             "released_qty": d.released_qty,
             "counted_qty": d.counted_qty,
             "state": d.state,
@@ -255,7 +257,7 @@ def list_stock(
 # ------------------------------------------------------------------------------------------- ledger
 def query_ledger(caller: Caller, *, serial_id: Any = None) -> QuerySet[FgStockLedgerEntry]:
     rows = _of(_scoped(caller, "listFgLedger", FgStockLedgerEntry), serial=serial_id)
-    return rows.order_by("-recorded_at", "pk")
+    return rows.select_related("serial").order_by("-recorded_at", "pk")
 
 
 def ledger_views(entries: Iterable[FgStockLedgerEntry]) -> list[dict[str, Any]]:
@@ -265,6 +267,7 @@ def ledger_views(entries: Iterable[FgStockLedgerEntry]) -> list[dict[str, Any]]:
             "transaction_id": e.transaction_id,
             "kind": e.kind,
             "serial_id": e.serial_id,
+            "serial_number": e.serial.serial_number,
             "qc_release_id": e.qc_release_id,
             "return_id": e.goods_return_id,
             "qty": e.qty,
@@ -289,7 +292,11 @@ def get_posting(caller: Caller, operation: str, transaction_id: uuid.UUID) -> di
     """The answer of ``moveFgStock`` / ``issueBlockedStock``: the entries of one command, for who may run
     it."""
     authorize(caller, ACTION[operation])
-    entries = FgStockLedgerEntry.objects.filter(transaction_id=transaction_id).order_by("pk")
+    entries = (
+        FgStockLedgerEntry.objects.filter(transaction_id=transaction_id)
+        .select_related("serial")
+        .order_by("pk")
+    )
     if not entries:
         raise NotFound()
     return {"transaction_id": transaction_id, "entries": ledger_views(entries)}
@@ -312,7 +319,8 @@ def count_views(counts: Iterable[FgCount]) -> list[dict[str, Any]]:
     """``expected_qty`` stays null while the count is OPEN (blind), and so does ``uncounted_release_ids``."""
     given = list(counts)
     lines: dict[uuid.UUID, list[FgCountLine]] = defaultdict(list)
-    for ln in FgCountLine.objects.filter(count__in=given).order_by("created_at", "pk"):
+    found = FgCountLine.objects.filter(count__in=given).select_related("serial")
+    for ln in found.order_by("created_at", "pk"):
         lines[ln.count_id].append(ln)
     return [
         {
@@ -324,6 +332,7 @@ def count_views(counts: Iterable[FgCount]) -> list[dict[str, Any]]:
                 {
                     "line_id": ln.pk,
                     "serial_id": ln.serial_id,
+                    "serial_number": ln.serial.serial_number,
                     "qc_release_id": ln.qc_release_id,
                     "location_id": c.location_id,
                     "counted_qty": ln.counted_qty,
@@ -346,6 +355,36 @@ def list_counts(caller: Caller, *, limit: int = 25, offset: int = 0) -> list[dic
 
 def get_count(caller: Caller, count_id: Any) -> dict[str, Any]:
     return count_views([_one(caller, "getFgCount", FgCount, count_id, field="count_id")])[0]
+
+
+def query_count_goods(caller: Caller, count_id: Any, *, serial_number: Any = None) -> QuerySet[Any]:
+    """What a counter looks for, while the count is OPEN: the releases in the location, or with
+    ``serial_number`` every release of that serial the store ever received, because goods are also found where
+    the books do not have them. The quantity of a balance decides only whether it is listed."""
+    c = _one(caller, "listFgCountGoods", FgCount, count_id, field="count_id")
+    if c.state != FgCountState.OPEN:
+        refuse(R9.STATE_NOT_ALLOWED, field="count_id", detail="the count is submitted")
+    rows = QualityReleaseRecord.objects.all()
+    if serial_number is None:
+        here = FgStockBalance.objects.filter(location=c.location_id, on_hand_qty__gt=0)
+        rows = rows.filter(pk__in=here.filter(qc_release__isnull=False).values("qc_release"))
+    else:
+        received = FgReceipt.objects.filter(serial__serial_number=serial_number)
+        rows = rows.filter(pk__in=received.values("qc_release"))
+    return rows.select_related("serial", "grade").order_by("serial__serial_number", "pk")
+
+
+def count_goods_views(releases: Iterable[Any]) -> list[dict[str, Any]]:
+    """Blind: no quantity, and nothing that depends on one."""
+    return [
+        {
+            "serial_id": r.serial_id,
+            "serial_number": r.serial.serial_number,
+            "qc_release_id": r.pk,
+            "actual_grade": r.grade.code,
+        }
+        for r in releases
+    ]
 
 
 # ------------------------------------------------------------------------------------------- summary

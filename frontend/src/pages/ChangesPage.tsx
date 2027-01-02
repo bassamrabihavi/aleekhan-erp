@@ -372,7 +372,7 @@ function NewChangeForm({ o, version }: { o: CustomerOrder; version: number }) {
   const [due, setDue] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const partly = o.status === "PARTIAL_FULFILLED";
-  // of an order with goods outside, only the quantity of a serial that has partly left is lowered (DEC-159)
+  // of an order with goods outside, only the quantity of a serial that has partly left is lowered (DEC-127, DEC-128)
   const live = o.lines.filter((l) => l.status === "CONFIRMED" && (kind !== "QTY_CHANGE" || !partly || (l.shipped_qty !== undefined && l.shipped_qty < l.quantity)));
   const chosen = live.find((l) => l.line_id === lineId);
   function items(): ChangeItem[] | null {

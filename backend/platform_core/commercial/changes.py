@@ -23,10 +23,11 @@ After release only DUE_DATE_CHANGE / HOLD / RESUME. When goods have left (PARTIA
 QTY_CHANGE, as far as DEC-128 (a) and DEC-127 decided it: a partly delivered serial is lowered, never below
 what has left. More pieces, and the other serials of the order, are not decided and stay refused; so is every
 change of a FULFILLED order. A request that was open when the last goods left can no longer be approved or
-applied; its requester withdraws it, also when it is approved already, or it is rejected (REV-1943). A held order whose stored state is CONFIRMED may be
-cancelled directly (CANCEL_ORDER / CANCEL_LINE, amendment 2026-11-12); quantity, due date and new lines on a
-held order are not decided and are refused (``ORDER_ON_HOLD``). Concurrent CRs on the same base are safe: the
-first applied one moves the version, every other one is then ``STALE_BASE_VERSION`` (re-submit).
+applied; its requester withdraws it, also when it is approved already, or it is rejected (REV-1943).
+A held order whose stored state is CONFIRMED may be cancelled directly (CANCEL_ORDER / CANCEL_LINE, amendment
+2026-11-12); quantity, due date and new lines on a held order are not decided and are refused
+(``ORDER_ON_HOLD``). Concurrent CRs on the same base are safe: the first applied one moves the version, every
+other one is then ``STALE_BASE_VERSION`` (re-submit).
 
 DEC-059 amendment 2026-11-17 (REV-0203 / REV-0290):
 

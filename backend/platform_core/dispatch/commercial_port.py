@@ -28,6 +28,10 @@ class DeliveryOfCommercial:
         follow(cmd, serial_ids)
         cmd.settle()
 
+    def shipped(self, serial_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, int]:
+        found = deliveries(serial_ids)
+        return {pk: d.quantities.net_shipped for pk, d in found.items() if d.quantities.net_shipped}
+
 
 def connect() -> None:
     ports.connect(DeliveryOfCommercial())

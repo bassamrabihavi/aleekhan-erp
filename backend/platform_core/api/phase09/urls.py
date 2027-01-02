@@ -34,6 +34,7 @@ urlpatterns: list[URLPattern] = [
     path(f"{FG}/blocked-stock-issues", S.BlockedStockIssuesView.as_view()),
     path(f"{FG}/counts", S.CountsView.as_view()),
     path(COUNT, S.CountView.as_view()),
+    path(f"{COUNT}/goods", S.CountGoodsView.as_view()),
     path(f"{COUNT}/lines", S.CountLinesView.as_view()),
     path(f"{COUNT}/submit", S.SubmitCountView.as_view()),
     path(f"{COUNT}/approve", S.ApproveCountView.as_view()),

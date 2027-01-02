@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -18,9 +18,10 @@ from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools.engine_fixtures import ensure_migration_seeds
 from platform_core.devtools.phase01_factories import user
 from platform_core.engine.context import db_now
+from platform_core.engine.errors import AleekhanError
 from platform_core.engineering.opc_models import OpcOperation, OpcRevision
 from platform_core.planning import apply as apply_mod
-from platform_core.planning import scenarios, snapshot
+from platform_core.planning import runs, scenarios, snapshot
 from platform_core.planning.models import Commitment, CommittedAllocation, OperationInstance, ScheduleVersion
 from platform_core.product_identity.models import Serial
 from platform_core.resources.models import LineProductType
@@ -54,13 +55,13 @@ class Mill:
         w = w5.World(
             self.p,
             self.first.style,
-            None,
+            cast(Any, None),
             [self.first, self.second],
             [],
-            None,
-            None,
+            cast(Any, None),
+            cast(Any, None),
             {},
-            {},  # type: ignore[arg-type]
+            {},
         )
         line = w5.add_line(w, "L1")
         LineProductType.objects.create(
@@ -110,13 +111,13 @@ class Mill:
 
     # --- what a run and a version say about one serial
     @staticmethod
-    def input_of(r: Any, ln: CustomerOrderLine) -> tuple[str, dict[str, tuple[str, str, bool]]]:
+    def input_of(r: Any, ln: CustomerOrderLine) -> tuple[str, dict[str, tuple[str | None, str, bool]]]:
         """Owed quantity, and per operation: its quantity, its person minutes, frozen."""
         sid, snap = str(ln.serial_id), r.input_snapshot
         (s,) = [x for x in snap["serials"] if x["serial_id"] == sid]
         names = {str(o.pk): o.seq_label for o in OpcOperation.objects.all()}
         ops = {
-            names[o["opc_operation_id"]]: (o["quantity"], o["person_minutes"], o["fixed"] is not None)
+            names[o["opc_operation_id"]]: (o.get("quantity"), o["person_minutes"], o["fixed"] is not None)
             for o in snap["operations"]
             if o["serial_id"] == sid
         }
@@ -161,7 +162,7 @@ def test_planning_makes_only_what_is_still_owed(mill: Mill) -> None:
     )
     m.leave(m.first, 10)
     m.leave(m.second, 3)
-    assert Serial.objects.get(pk=m.first.serial_id).status == "CLOSED"
+    assert Serial.objects.get(pk=str(m.first.serial_id)).status == "CLOSED"
 
     r = m.run()
     assert m.input_of(r, m.first) == ("0", {CUT: FROZEN})
@@ -197,6 +198,32 @@ def test_a_serial_outside_the_scope_of_the_scenario_is_planned_for_its_rest(mill
     v2 = m.applied(r)
     assert m.planned(v2, m.first) == {CUT: (10, 60), GATE: (7, 42), PACK: (7, 42)}
     assert m.committed(m.first) == m.committed(m.second) == [v2.version_no]
+
+
+def test_a_run_of_the_old_snapshot_version_is_not_applied(
+    mill: Mill, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run from before REV-1942 that is still queued is solved as before; it is refused cleanly at the
+    apply, and a new run goes through."""
+    m = mill
+    add = snapshot.build_snapshot
+
+    def old(*args: Any, **kw: Any) -> Any:
+        snap = add(*args, **kw)
+        for o in snap["operations"]:
+            del o["quantity"]
+        return {**snap, "snapshot_version": 1}
+
+    with monkeypatch.context() as mp:
+        mp.setattr(runs, "build_snapshot", old)
+        r = m.run()
+    assert r.input_snapshot["snapshot_version"] == 1
+    with pytest.raises(AleekhanError) as exc:
+        m.applied(r)
+    assert [x.code for x in exc.value.errors] == ["INPUT_SNAPSHOT_STALE"]
+    assert not ScheduleVersion.objects.filter(source_run=r).exists()
+    assert m.committed(m.first) == m.committed(m.second) == [m.v1.version_no]
+    assert m.applied(m.run()).version_no == m.v1.version_no + 1
 
 
 def test_a_held_order_owes_its_rest_too(mill: Mill) -> None:

@@ -72,6 +72,10 @@ def spec_with_phase09() -> dict[str, Any]:
     assert not set(base["paths"]) & set(part["paths"]) and not set(schemas) & set(more)
     base["paths"].update(part["paths"])
     schemas.update(more)
+    # properties that the phase adds to answers of the shared contract (``shipped_qty`` of an order line)
+    for name, properties in part["x-aleekhan-fragment"]["extends"].items():
+        assert not set(schemas[name]["properties"]) & set(properties)
+        schemas[name]["properties"].update(properties)
     return base
 
 

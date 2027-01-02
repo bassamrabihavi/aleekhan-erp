@@ -566,7 +566,7 @@ def test_a_lowered_quantity_gives_its_forecast_back(w: Depot, p: e.People) -> No
     assert bucket() == ("6", "0", "21", "21") and states(w) == (S.CLOSED, ORD.FULFILLED)
 
 
-# ====================================================================== a request that is open when the last goods leave
+# ====================================================================== a request open at the last departure
 def _open(w: Depot, p: e.People, kind: str, items: list[dict[str, Any]] | None = None) -> OrderChangeRequest:
     o = order_of(w)
     return changes.create_change_request(
@@ -604,7 +604,9 @@ def test_a_request_of_a_fulfilled_order_is_not_approved_and_has_a_way_out(
     assert states(w) == (S.CLOSED, ORD.FULFILLED)
 
 
-def test_an_approved_request_of_a_fulfilled_order_is_withdrawn_by_its_requester(w: Depot, p: e.People) -> None:
+def test_an_approved_request_of_a_fulfilled_order_is_withdrawn_by_its_requester(
+    w: Depot, p: e.People
+) -> None:
     """REV-1943: nobody can apply it. While it is applicable it cannot be withdrawn, as before."""
     dl = w.document(w.ln, 10)
     w.gone(3, dl)

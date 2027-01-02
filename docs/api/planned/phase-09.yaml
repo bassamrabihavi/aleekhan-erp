@@ -1091,6 +1091,14 @@ paths:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/PageSize'
+      - name: serial_number
+        in: query
+        required: false
+        description: Every release of this serial that the store has ever received, wherever the books have it, for
+          goods that are found and not listed.
+        schema:
+          type: string
+          maxLength: 32
       responses:
         '200':
           description: Success

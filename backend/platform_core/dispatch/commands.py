@@ -105,6 +105,7 @@ STOCK_PERMISSION: Final[Mapping[str, str]] = {
     "moveFgStock": "fg.stock.move",
     "issueBlockedStock": "fg.stock.issue_blocked",
     "startFgCount": "fg.count.manage",
+    "listFgCountGoods": "fg.count.manage",
     "recordFgCountLine": "fg.count.manage",
     "submitFgCount": "fg.count.manage",
     "getFgCount": "fg.stock.read",

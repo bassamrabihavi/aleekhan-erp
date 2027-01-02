@@ -397,3 +397,62 @@ def test_a_receipt_is_posted_once_for_its_key(w: Shop) -> None:
         assert ok(again, name, 201) == first and again["Idempotent-Replayed"] == "true"
         refused(call(c, name, None, w.receipt(5), **headers), name, 422, "IDEMPOTENCY_KEY_REUSED")
     assert FgStockLedgerEntry.objects.count() == 1 and w.on_hand(w.a) == 4
+
+
+# ------------------------------------------------------------------------------------------- the blind list
+def test_the_counter_gets_the_goods_of_the_place_and_no_quantity(w: Shop) -> None:
+    """REV-1924, the rest: the list is the same for 10, 9 and 1 pieces, and nothing in it tells them apart."""
+    other = w.release(2)
+    w.receive(10)
+    w.receive(2, rec=other, loc=w.b)
+    wo, name = cl(w.wo), "listFgCountGoods"
+    ok(call(wo, "startFgCount", None, {"location_id": w.a.pk}), "startFgCount", 201)
+    count = FgCount.objects.get()
+    number = w.rec.serial.serial_number
+    goods = {"serial_id": str(w.rec.serial_id), "serial_number": number, "qc_release_id": str(w.rec.pk)}
+    goods["actual_grade"] = w.rec.grade.code
+    for moved in (0, 1, 8):
+        if moved:
+            ok(call(wo, "moveFgStock", None, w.moving(moved, w.a, w.b)), "moveFgStock", 201)
+        got = ok(call(wo, name, count), name)
+        assert (
+            got["items"] == [goods] and set(got) == {"items", "page"} and "ETag" not in call(wo, name, count)
+        )
+    # found here, but the books have it elsewhere
+    found = ok(call(wo, name, count, {"serial_number": number}), name)["items"]
+    assert {x["qc_release_id"] for x in found} == {str(w.rec.pk), str(other.pk)}
+    assert all(set(x) == set(goods) for x in found)
+    assert ok(call(wo, name, count, {"serial_number": "999999999"}), name)["items"] == []
+    for bad in ("", "0", "12x", "1" + chr(0)):
+        refused(call(wo, name, count, {"serial_number": bad}), name, 400, BAD, "INVALID")
+    # page by page
+    first = ok(call(wo, name, count, {"serial_number": number, "page_size": 1}), name)
+    more = {"serial_number": number, "page_size": 1, "cursor": first["page"]["next_cursor"]}
+    assert first["items"] + ok(call(wo, name, count, more), name)["items"] == found
+    # the last piece leaves the place: nothing to look for; and not after the submit, and not for a reader
+    ok(call(wo, "moveFgStock", None, w.moving(1, w.a, w.b)), "moveFgStock", 201)
+    assert ok(call(wo, name, count), name)["items"] == []
+    refused(call(cl(w.co), name, count), name, 403, "ACCESS_DENIED")
+    refused(call(wo, name, uuid.uuid4()), name, 404, "NOT_FOUND")
+    for step, data in (("recordFgCountLine", w.line(0)), ("submitFgCount", None)):
+        ok(call(wo, step, count, data), step)
+    refused(call(wo, name, count), name, 409, CONFLICT, "STATE_NOT_ALLOWED")
+
+
+def test_every_record_of_the_store_names_its_serial(w: Shop) -> None:
+    number = w.rec.serial.serial_number
+    wo, wm = cl(w.wo), cl(w.wm)
+    ok(call(wo, "postFgReceipt", None, w.receipt(7, final=True)), "postFgReceipt", 201)
+    (d,) = items(wo, "listFgDiscrepancies")
+    r = call(
+        wm,
+        "resolveFgDiscrepancy",
+        FgReceiptDiscrepancy.objects.get(),
+        {"resolution": "RECOUNTED", "reason": NOTE},
+    )
+    solved = ok(r, "resolveFgDiscrepancy")
+    moved = ok(call(wo, "moveFgStock", None, w.moving(1, w.a, w.b)), "moveFgStock", 201)["entries"]
+    w.counted(6)
+    lines = [ln for c in items(wo, "listFgCounts") for ln in c["lines"]]
+    seen = [d, solved, *moved, *items(wo, "listFgLedger"), *lines]
+    assert len(seen) == 6 and {x["serial_number"] for x in seen} == {number}

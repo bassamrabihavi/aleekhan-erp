@@ -358,7 +358,9 @@ def nothing_is_left_behind(apps: Any, schema_editor: Any) -> None:
         cur.execute(LEFT_BEHIND_SQL)
         found = cur.fetchone()[0]
     if found:
-        raise RuntimeError(f"PHASE09_DELIVERY_STATUS_UNCLEAR: {found} serials or orders with departures are in no state that can follow them")
+        raise RuntimeError(
+            f"PHASE09_DELIVERY_STATUS_UNCLEAR: {found} serials or orders with departures are in no state that can follow them"
+        )
 
 
 def refuse_while_used(apps: Any, schema_editor: Any) -> None:

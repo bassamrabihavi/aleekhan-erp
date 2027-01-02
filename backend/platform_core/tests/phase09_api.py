@@ -52,6 +52,7 @@ MAY: Final[dict[str, set[str]]] = {
     "resolveFgDiscrepancy": {"wm"},
     "moveFgStock": _STORE,
     "issueBlockedStock": _STORE,  # with quality.blocked_goods.hand_over of PHASE_08 (0808)
+    "listFgCountGoods": _STORE,
     "startFgCount": _STORE,
     "recordFgCountLine": _STORE,
     "submitFgCount": _STORE,
@@ -254,6 +255,7 @@ def store_requests(w: Depot) -> Requests:
         "moveFgStock": (None, w.moving(1, w.a, w.b)),
         "issueBlockedStock": (None, {"qc_disposition_id": decided.pk, "location_id": w.b.pk, "qty": 1}),
         "startFgCount": (None, {"location_id": w.a.pk}),
+        "listFgCountGoods": (w.count(f9.location()), None),
         "recordFgCountLine": (w.count(f9.location()), empty),
         "submitFgCount": (counted(submit=False), None),
         "approveFgCount": (counted(submit=True), {"reason": NOTE}),

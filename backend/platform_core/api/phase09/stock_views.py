@@ -4,6 +4,7 @@ hand-over of blocked goods and the figures of page 26, over ``dispatch/services`
 from __future__ import annotations
 
 import functools
+import re
 import uuid
 from collections.abc import Iterable
 from typing import Any, Final
@@ -35,7 +36,8 @@ from platform_core.dispatch.stock_models import (
     FgReceipt,
     FgReceiptDiscrepancy,
 )
-from platform_core.engine.errors import NotFound
+from platform_core.engine.errors import FieldError, NotFound, ValidationFailed
+from platform_core.product_identity.models import SERIAL_NUMBER_PATTERN
 
 from ..phase01.common import NO_STORE, etag_response, query_choice, query_uuid
 from ..phase02.common import GLOBAL
@@ -251,6 +253,20 @@ class CountView(Phase09View):
             raise NotFound()
         out = plain(count_views(caller, [row])[0])
         return etag_response(out, out["row_version"])
+
+
+class CountGoodsView(Phase09View):
+    """What to look for, for the counter; it never has a quantity."""
+
+    required_action = ACTION["listFgCountGoods"]
+
+    def get(self, request: Request, count_id: uuid.UUID) -> Response:
+        number = request.query_params.get("serial_number")
+        if number is not None and not re.fullmatch(SERIAL_NUMBER_PATTERN, number):
+            raise ValidationFailed(errors=[FieldError("serial_number", "INVALID")])
+        rows = stock_reads.query_count_goods(self.in_scope(), count_id, serial_number=number)
+        rows = rows.annotate(serial_number=F("serial__serial_number"))  # for the cursor
+        return listing(self, rows, stock_reads.count_goods_views, ordering=("serial_number", "id"))
 
 
 class CountLinesView(Phase09View):

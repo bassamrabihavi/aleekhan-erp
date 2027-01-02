@@ -34,7 +34,7 @@ OF_QUALITY: Final = frozenset(
 
 # ------------------------------------------------------------------------------------------- returns
 def query_returns(caller: Caller, *, serial_id: Any = None) -> QuerySet[DispatchReturn]:
-    rows = _scoped(caller, "listReturns", DispatchReturn)
+    rows = _scoped(caller, "listReturns", DispatchReturn).select_related("serial")
     if serial_id is not None:
         rows = rows.filter(serial=inputs.uid(serial_id, field="serial_id"))
     return rows.order_by("-created_at", "pk")
@@ -62,6 +62,7 @@ def return_views(returns: Iterable[DispatchReturn]) -> list[dict[str, Any]]:
             "receipt_id": r.receipt_id,
             "graded_release_id": r.graded_release_id,
             "serial_id": r.serial_id,
+            "serial_number": r.serial.serial_number,
             "origin": r.origin,
             "qty": r.qty,
             "counted_qty": r.counted_qty,

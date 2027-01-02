@@ -21,6 +21,9 @@ class DeliveryPort(Protocol):
         """The ordered quantity of these serials is new: the delivery closes or opens again, in this
         transaction and in the name of the caller. The caller holds the order and its lines."""
 
+    def shipped(self, serial_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, int]:
+        """Pieces of each serial that have left and are not owed again; serials without any are left out."""
+
 
 _delivery: DeliveryPort | None = None
 

@@ -72,7 +72,7 @@ def test_every_operation_is_routed_or_named_with_a_reason() -> None:
         if path.startswith(("/fg", "/dispatch")) or view.__module__.startswith("platform_core.api.phase09"):
             served |= {(path, m): view for m in HTTP if hasattr(view, m)}
     assert set(by_id()) == set(ACTION) | set(NOT_SERVED) and all(NOT_SERVED.values())
-    assert set(served) == {WHERE[o] for o in by_id() if o not in NOT_SERVED} and len(served) == 50
+    assert set(served) == {WHERE[o] for o in by_id() if o not in NOT_SERVED} and len(served) == 51
     for operation, action in ACTION.items():
         op, view = by_id()[operation], served[WHERE[operation]]
         write = WHERE[operation][1] != "get"
@@ -161,7 +161,7 @@ def test_outside_the_scope_a_record_is_404_and_a_list_empty() -> None:
     with Unchanged():
         for operation, (record, data) in given.items():
             r = call(c, operation, record, data)
-            if operation.startswith("list"):
+            if operation.startswith("list") and record is None:  # a list of one record: 404 like the record
                 assert ok(r, operation)["items"] == [], operation
                 assert ok(call(cl(w.both), operation), operation)["items"], operation
                 continue

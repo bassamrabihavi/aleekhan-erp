@@ -35,7 +35,8 @@ and refuses when the hash differs (``INPUT_SNAPSHOT_STALE``). Nothing is invente
   machines from the donor line to the receiver line inside the transfer period.
 * **frozen operations** (INV-05-04 / -17): instances of the COMMITTED version marked ``frozen`` or starting
   before ``as_of`` + the freeze horizon (TECHNICAL DEFAULT 0 minutes until DEC-088 values exist) are fixed
-  with their resources, quantity and minutes; ``applyScenarioRun`` refuses a run that moved one (``FROZEN_OPERATION_MOVED``).
+  with their resources, quantity and minutes; ``applyScenarioRun`` refuses a run that moved one
+  (``FROZEN_OPERATION_MOVED``).
 * **FastTrack** (DEC-014 (a)): REQUESTED / APPROVED requests prioritise their serial **only in WHAT_IF runs**;
   in committable runs they are ignored with ``FASTTRACK_RULE_NOT_APPROVED`` (no approved cap / freeze values).
 * **rule set** (DEC-088 (a)): :func:`current_rule_set` - TECHNICAL_DEFAULT until the employer's values are
@@ -183,7 +184,7 @@ def demand_rows() -> list[dict[str, Any]]:
 
 
 def _pieces_left(order_line_ids: list[str]) -> dict[uuid.UUID, int]:
-    """How many pieces of each line have left the factory and are not owed again (as ``planning_demand_v``)."""
+    """How many pieces of each line have left the factory and are not owed again, as in the demand."""
     with connection.cursor() as cur:
         cur.execute(
             "SELECT l.id, f.in_transit + f.delivered FROM public.commercial_customer_order_line l,"

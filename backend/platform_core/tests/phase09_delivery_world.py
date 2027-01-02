@@ -236,10 +236,10 @@ def depot(**kw: Any) -> Depot:
     return Depot(**kw)
 
 
-def ordered(n: int) -> list[CustomerOrderLine]:
+def ordered(n: int, *, customer: Any = None) -> list[CustomerOrderLine]:
     """``n`` confirmed lines of 10 of one order, each with a style (and so a package) of its own."""
     maker = user()
-    o = f2.order(f2.customer(), maker, required_quality_requirement="A+")
+    o = f2.order(customer or f2.customer(), maker, required_quality_requirement="A+")
     for no in range(1, n + 1):
         *_chain, style, revision = f2.styled()
         f2.line(o, style, revision, line_no=no, requested_due_date=DUE)
