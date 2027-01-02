@@ -1,0 +1,13 @@
+# Every minute (TECHNICAL DEFAULT; silent for 15 min = RUNNER_SILENT in job_status).
+[Unit]
+Description=Aleekhan rule simulation pass (run_rule_simulations) timer
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=1min
+AccuracySec=10s
+Persistent=true
+Unit=aleekhan-rule-simulations.service
+
+[Install]
+WantedBy=timers.target

@@ -47,6 +47,7 @@ from .common import (
     stored,
     utc,
     utc_req,
+    visible,
     write,
 )
 
@@ -92,7 +93,7 @@ class HealthDetailView(Phase01View):
             JobRun.objects.values_list("state").annotate(n=Count("id")).values_list("state", "n")
         )
         housekeeping = housekeeping_health(now=now)  # 01.7 (contract 0.6.3-draft, additive)
-        body = {
+        body: dict[str, Any] = {
             "checked_at": utc_req(now.replace(microsecond=0)),
             "components": components,
             "outbox": {
@@ -108,7 +109,6 @@ class HealthDetailView(Phase01View):
                     state="FAILED", finished_at__gte=now - timedelta(hours=24)
                 ).count(),
                 "housekeeping_alerts": sum(1 for j in housekeeping if j.overdue or j.failing),
-                "housekeeping": [_housekeeping(j) for j in housekeeping],
             },
             # 01.6: event delivery freshness / ordering / compensation (counts only, no payloads or ids)
             "integration": _integration(now),
@@ -119,6 +119,9 @@ class HealthDetailView(Phase01View):
                 "locked_users": User.objects.filter(status="LOCKED").count(),
             },
         }
+        # one line per job only for a reader of the jobs; everybody else gets the number of alerts (REV-1294)
+        if visible(self.caller(), JOB_READ, NO_UNIT):
+            body["jobs"]["housekeeping"] = [_housekeeping(j) for j in housekeeping]
         return Response(body, headers=NO_STORE)
 
 

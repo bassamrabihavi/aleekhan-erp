@@ -1,0 +1,145 @@
+# command: npx vitest run --reporter=default
+# cwd: /home/user/aleekhan-erp/frontend
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME= PGPORT=5433
+# started (UTC): 2026-12-24T13:12:30Z
+# ---- output
+
+ RUN  v5.0.5 /home/user/aleekhan-erp/frontend
+
+ ✓ src/phase02.test.tsx (26 tests) 9133ms
+   ✓ pages 1/2 serial control center (DEC-027 P-A) (5)
+     ✓ summary: header from PHASE_02 data, codes as LTR text, later-phase sections without any number 727ms
+     ✓ order tab: masked representative, snapshot, versions and timeline; keyboard tabs (RTL arrows) 955ms
+     ✓ order tab: the serial and the order reference panels have distinct titles (REV-0252) 788ms
+   ✓ page 29 orders (4)
+     ✓ wizard step 1 sends ISO dates from Jalali input and keeps the Idempotency-Key across a retry 1186ms
+     ✓ validate: duplicate PO warning must be acknowledged, then sent with acknowledge_possible_duplicate 413ms
+     ✓ confirm answers 401 MFA_REQUIRED -> fresh MFA prompt; a 412 shows the data-changed state 375ms
+   ✓ page 4 products and styles (4)
+     ✓ belt type asks buckle + 2-digit width and sends them; other types never do 564ms
+     ✓ style: code preview (side-effect free, no Idempotency-Key) then issue (Idempotency-Key, rule revision) 408ms
+     ✓ RULE_NOT_APPROVED on preview names the decision and blocks the action 524ms
+   ✓ customers and code rules (3)
+     ✓ customer create: duplicate-name warning must be acknowledged; the CU- number is shown as text 419ms
+   ✓ regression: one react-query cache, order page then serial page (2)
+     ✓ the serial header renders after the order page cached the same order (no shape collision) 312ms
+ ✓ src/phase11b.test.tsx (32 tests) 13938ms
+   ✓ page 42: form layouts and fields (18)
+     ✓ a moved field is saved as a whole list with If-Match; nothing is sent before 1893ms
+     ✓ whoever wrote on the revision neither approves nor publishes it, the owner included (DEC-136) 912ms
+     ✓ says on the page and in the publish dialogs that no form uses a layout yet (REV-1181) 554ms
+     ✓ the author of a field sees why he cannot publish it 369ms
+     ✓ reads older layouts after a click and lets one be picked 533ms
+     ✓ going back to a layout asks for a second person (DEC-135) 765ms
+     ✓ a field is retired by a request and a second person; the asker takes it back only 943ms
+     ✓ the second person approves the retirement of a field 705ms
+     ✓ a retirement refused by the condition of another field says so and names the place (REV-1201) 591ms
+     ✓ the same for the authors of a draft field 350ms
+     ✓ problems of the server are named; trial values go to the preview only when asked 445ms
+     ✓ the comparison of layouts shows its start time in the Jalali calendar of Tehran 317ms
+     ✓ the second person rejects a layout with a reason 408ms
+     ✓ a REFERENCE field names the form its records come from 519ms
+     ✓ a field that is mandatory on a condition: complete before it is taken over, saved as an expression 829ms
+     ✓ a condition that is met marks the field in the preview 531ms
+   ✓ page 45: assistant (11)
+     ✓ a note waits for DEC-138: a state, not an error 324ms
+     ✓ a daily ceiling carries no calendar of months 677ms
+     ✓ the owner rejects a proposed tool; who proposed it cannot 524ms
+     ✓ cost stop: the reason for everybody; only the owner can start again or take a tool away 315ms
+ ✓ src/phase11.test.tsx (32 tests) 15344ms
+   ✓ page 47: rules and master data (18)
+     ✓ lists registry and module rules; a family without a rule is empty and shows no sample value 1325ms
+     ✓ a rule of another module is read-only: owner, no revision action, no revision request 311ms
+     ✓ golden cases are read back with the result of each; a failed one is shown as failed 498ms
+     ✓ the author cannot approve his own revision; a second person sends reason, If-Match and a key 1098ms
+     ✓ somebody who only edited the revision of another person is an author too (REV-1173) 313ms
+     ✓ publication of a rule whose decision is not approved: waiting for the employer, not an error 652ms
+     ✓ putting a version back asks for a second person (DEC-135) 535ms
+     ✓ who put a version back does not decide on it, the owner included 486ms
+     ✓ a new DRAFT is sent as structured content with text figures; it cannot be sent before it is complete 1454ms
+     ✓ the newest simulation is read back after a reload; an unread list is not «never simulated» 1086ms
+     ✓ the second person rejects a rule with a reason; the author cannot 614ms
+     ✓ a rule for one UNIT names it; without the choice nothing is sent 1008ms
+     ✓ a rule for one LINE names it; without the choice nothing is sent 927ms
+     ✓ a rule for one PRODUCT names it; without the choice nothing is sent 717ms
+     ✓ a rule for one STYLE names it; without the choice nothing is sent 976ms
+   ✓ page 47: older versions (1)
+     ✓ reads them after a click only, keeps the ones read, repeats a failed page and lets one be picked 446ms
+   ✓ page 36: health and jobs (11.5) (10)
+     ✓ the self-test tells a full, a partial and a failed measurement apart (REV-1171) 354ms
+     ✓ retry and both dead-letter actions answer that the employer's decision DEC-139 is awaited 563ms
+     ✓ an event is set aside with a reason and is gone from the list 475ms
+ ✓ src/phase06.wiring.test.tsx (18 tests) 5794ms
+   ✓ 06.8 page 49: return and opening balance follow matrix v6.1 (3)
+     ✓ a warehouse role with warehouse.issue.post posts a real return (Idempotency-Key, no WITHHELD text) 1516ms
+     ✓ warehouse.opening.post: the unlotted opening from the ACCOUNTED snapshot at a warehouse-level location 575ms
+   ✓ 06.8 page 18: the issue is a real call against active reservations; reserving is a real call (4)
+     ✓ issue.post holder with an active reservation: posts items with If-Match 457ms
+   ✓ 06.8 final wiring page 49: the physical receipt follows matrix v6.2 (DEC-017 (b)) (3)
+     ✓ warehouse.receipt.post holder: one line in the stock unit, Idempotency-Key, no gate note 417ms
+   ✓ 06.8 page 19: GAP allocation and cancel follow DEC-098 (a) (6)
+     ✓ the manager: «تخصیص رسید» (warehouse.receipt.post) and «لغو» with a reason and If-Match; no manual «بستن» 352ms
+     ✓ the dialog lists the receipts with a rest; a refused one cannot be picked; the full allocation closes the GAP 499ms
+   ✓ 06.8 final wiring page 24: the lot grade is a real call (DEC-096 (a)) (1)
+     ✓ qa.material_grade.set holder: posts the grade text with If-Match; no gate note 455ms
+Not implemented: navigation to another Document
+ ✓ src/phase03.paging.test.tsx (4 tests) 4537ms
+   ✓ REV-0344: lists and pickers reach the last row (more rows than one page) (4)
+     ✓ page 8 die bank: 120 dies at 50 per page -> the pager reaches SYN-DIE-120; the export reads every page 1892ms
+     ✓ page 11 cliche bank: 150 cliches at 100 per page -> the pager reaches SYN-CL-150 1022ms
+     ✓ product picker (new package dialog): 130 products -> «موارد بیشتر» reaches product 9130; `q` searches on the server 1141ms
+     ✓ package-item picker (افزودن نسخه): 130 ACTIVE dies -> «موارد بیشتر» reaches SYN-DIE-130 and it can be chosen 479ms
+ ✓ src/phase04.test.tsx (17 tests) 4290ms
+   ✓ page 15 BOM editor (8)
+     ✓ shows loading, then lines with honest unknowns, server problems, real KPIs and the closed DEC-031 actions 1071ms
+     ✓ maker submits a DRAFT with Idempotency-Key and If-Match of the revision 332ms
+   ✓ production sheet (pages 5 / 6) (1)
+     ✓ print is disabled with the honest «no PDF» reason; a serial without a released package cannot be issued 803ms
+ ✓ src/phase01.test.tsx (21 tests) 4001ms
+   ✓ shell and login (4)
+     ✓ no session -> login form; a failed login shows the server message with code and request id 545ms
+   ✓ MFA step-up (2)
+     ✓ 401 MFA_REQUIRED opens the step-up dialog, then the action is re-sent once with a new key 522ms
+   ✓ page 36: event delivery freshness (01.6) (3)
+     ✓ an older server without the optional block shows no invented freshness 396ms
+   ✓ page 46: one-time password (1)
+     ✓ is shown once after create and the dialog closes only after acknowledgement 424ms
+ ✓ src/phase04.rework.test.tsx (14 tests) 1993ms
+   ✓ issued production sheet: versioned order facts, live values marked (REV-0805) (1)
+     ✓ brand and order date come from the snapshot's order version; live values carry «مقدار فعلی» outside the snapshot group 408ms
+   ✓ sheet values that do not fit (REV-0807) (2)
+     ✓ a cut value has its full text as title and a «نمایش کامل» button that opens and closes it 421ms
+stderr | src/App.test.tsx > System status page > refresh button is a real button reachable by keyboard
+The current testing environment is not configured to support act(...)
+
+ ✓ src/App.test.tsx (9 tests) 1009ms
+ ✓ src/phase06.paging.test.tsx (8 tests) 2684ms
+   ✓ REV-0651: PHASE_06 KPIs, tables and pickers read past the first page (4)
+     ✓ page 24 QA: KPIs count every page of lots and holds; the lot table pages to the last lot 952ms
+     ✓ page 19 GAP: the list pages to the last GAP; the KPIs count all 70 530ms
+     ✓ page 49 count: the Lot picker of a count line lists lots from every page 565ms
+ ✓ src/phase05.test.tsx (18 tests) 729ms
+   ✓ accessible Gantt (3)
+     ✓ is a keyboard-reachable region; arrows, Home and End move between bars; Enter selects 419ms
+ ✓ e2e/fidelity/score.vitest.ts (25 tests) 147ms
+ ✓ src/components/Dialog.test.tsx (3 tests) 352ms
+   ✓ Dialog with the focus lost to <body> (3)
+     ✓ Escape closes it and Tab returns the focus inside 312ms
+ ✓ src/phase06.gating.test.ts (9 tests) 64ms
+ ✓ src/phase06.test.tsx (13 tests) 146ms
+ ✓ src/lib/paging.test.ts (5 tests) 27ms
+ ✓ src/api/client.test.ts (6 tests) 29ms
+ ✓ src/phase03.test.ts (13 tests) 14ms
+ ✓ src/lib/jalali.test.ts (8 tests) 9ms
+ ✓ src/lib/format.test.ts (8 tests) 5ms
+
+ Test Files  20 passed (20)
+      Tests  289 passed (289)
+   Start at  13:12:31
+   Duration  36.57s (tests 62%, environment 24%, import 8%, transform 3%, setup 3%)
+
+    Isolate  20 workers spawned · ~1.48s startup each (spawn + environment, per file)
+             at least ~8.38s faster with isolate: false — reuses workers across files instead of one per file
+
+# exit code: 0
+# finished (UTC): 2026-12-24T13:13:07Z

@@ -1,0 +1,2 @@
+$ # in a temporary copy the interpreter path (not installed here) is replaced by /bin/true; d=$(mktemp -d); for u in rule-simulations ai-requests ai-retention housekeeping-queued housekeeping; do for x in service timer; do sed "s#/opt/aleekhan/.venv/bin/python#/bin/true#" ops/systemd/aleekhan-$u.$x >$d/aleekhan-$u.$x; done; done; systemd-analyze verify $d/*.timer $d/*.service
+exit 0

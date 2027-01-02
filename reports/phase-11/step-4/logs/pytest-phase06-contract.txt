@@ -1,0 +1,6 @@
+$ pytest platform_core/tests/test_api_phase06_contract.py platform_core/tests/test_engine_rules_state.py platform_core/tests/test_api_platform.py
+........................................................................ [ 41%]
+........................................................................ [ 83%]
+.............................                                            [100%]
+173 passed in 174.98s (0:02:54)
+exit 0

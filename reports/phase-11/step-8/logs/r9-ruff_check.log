@@ -1,0 +1,8 @@
+# command: ruff check .
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_TEST_DB_NAME=test_p11a PGPORT=5433
+# started (UTC): 2026-12-30T15:44:57Z
+# ---- output
+All checks passed!
+# exit code: 0
+# finished (UTC): 2026-12-30T15:44:57Z

@@ -1,0 +1,6 @@
+# command: python manage.py makemigrations --check --dry-run
+# cwd: /home/user/aleekhan-erp/backend
+# started (UTC): 2026-12-24T09:43:08Z
+No changes detected
+# exit code: 0
+# finished (UTC): 2026-12-24T09:43:11Z

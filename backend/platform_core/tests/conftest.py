@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
+import os
+import shutil
 from collections.abc import Iterator, Mapping
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -21,6 +25,19 @@ def assert_throwaway_test_db(settings_dict: Mapping[str, Any], env: str) -> None
         raise RuntimeError(f"destructive test helper refused: ALEEKHAN_ENV={env!r} is not 'test'")
     if not name.startswith("test_"):
         raise RuntimeError(f"destructive test helper refused: database {name!r} is not a test_ database")
+
+
+@pytest.fixture(autouse=True)
+def _own_ai_keys() -> Iterator[None]:
+    """Every test starts without a key of the assistant (11.7): the rows of a test are rolled back, a file is
+    not. Only the directory that ``settings_test`` named is made and removed."""
+    base = Path(os.environ["ALEEKHAN_TEST_AI_KEY_BASE"])
+    mine = base / os.environ.get("PYTEST_XDIST_WORKER", "main")
+    mine.mkdir(mode=0o700, parents=True, exist_ok=True)
+    yield
+    shutil.rmtree(mine)
+    with contextlib.suppress(OSError):  # another worker still has its part
+        base.rmdir()
 
 
 @pytest.fixture

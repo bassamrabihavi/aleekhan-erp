@@ -1,0 +1,91 @@
+# command: python /tmp/keyfaults3.py
+# cwd: /tmp
+# env: ALEEKHAN_TEST_DB_NAME= PGPORT=5433
+# started (UTC): 2026-12-24T09:51:47Z
+# ---- output
+control:
+19 passed, 73 deselected in 94.90s (0:01:34)
+ 1 CAUGHT 1221: key read although no title needs it
+     2 failed, 17 passed, 73 deselected in 18.00s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_bad_file_stops_no_other_month_and_goes_when_nobody_needs_it[short]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_bad_file_stops_no_other_month_and_goes_when_nobody_needs_it[open to others]
+ 2 CAUGHT 1221/1224: trouble of one month ends the pass
+     3 failed, 16 passed, 73 deselected in 16.49s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_bad_file_that_a_living_title_needs_stays_and_is_named[short]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_bad_file_that_a_living_title_needs_stays_and_is_named[open to others]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_lost_key_of_today_ends_no_pass_and_stops_no_other_month
+ 3 CAUGHT 1224: missing key of today not caught
+     1 failed, 18 passed, 73 deselected in 16.84s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_lost_key_of_today_ends_no_pass_and_stops_no_other_month
+ 4 CAUGHT 1221: trouble not counted
+     3 failed, 16 passed, 73 deselected in 17.38s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_bad_file_that_a_living_title_needs_stays_and_is_named[short]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_bad_file_that_a_living_title_needs_stays_and_is_named[open to others]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_lost_key_of_today_ends_no_pass_and_stops_no_other_month
+ 5 CAUGHT 1222: new key made although a known month is absent
+     2 failed, 17 passed, 73 deselected in 16.44s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_an_unmounted_volume_gets_no_new_key_and_the_alarm_stays
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_key_that_is_lost_for_good_is_declared_and_the_work_goes_on
+ 6 CAUGHT 1222: monitoring does not ask for absent months
+     1 failed, 18 passed, 73 deselected in 17.54s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_an_unmounted_volume_gets_no_new_key_and_the_alarm_stays
+ 7 CAUGHT 1222: monitoring does not try the keys of kept texts
+     2 failed, 17 passed, 73 deselected in 17.92s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_bad_file_that_a_living_title_needs_stays_and_is_named[short]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_bad_file_that_a_living_title_needs_stays_and_is_named[open to others]
+ 8 CAUGHT 1222: only months with kept texts count as known
+     1 failed, 18 passed, 73 deselected in 17.22s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_an_unmounted_volume_gets_no_new_key_and_the_alarm_stays
+ 9 CAUGHT 1222: recorded destruction still missed
+     1 failed, 18 passed, 73 deselected in 15.85s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_an_unmounted_volume_gets_no_new_key_and_the_alarm_stays
+10 CAUGHT 1222: overdue keys not counted while the store has a fault
+     2 failed, 17 passed, 73 deselected in 15.97s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_bad_file_that_a_living_title_needs_stays_and_is_named[short]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_bad_file_that_a_living_title_needs_stays_and_is_named[open to others]
+11 CAUGHT 1225: no period, no destruction
+     1 failed, 18 passed, 73 deselected in 15.27s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_database_from_before_the_first_use_still_destroys_the_keys_when_due
+12 CAUGHT 1225: no period, destroyed at once
+     1 failed, 18 passed, 73 deselected in 16.59s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_database_from_before_the_first_use_still_destroys_the_keys_when_due
+13 CAUGHT 1225: keys not watched without a period
+     1 failed, 18 passed, 73 deselected in 15.05s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_database_from_before_the_first_use_still_destroys_the_keys_when_due
+14 CAUGHT 1225: a server without the assistant is a fault
+     2 failed, 17 passed, 73 deselected in 14.64s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_database_from_before_the_first_use_still_destroys_the_keys_when_due
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_monitoring_names_both_faults
+15 CAUGHT lost: a good key can be declared lost
+     1 failed, 18 passed, 73 deselected in 16.62s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_key_that_is_lost_for_good_is_declared_and_the_work_goes_on
+16 CAUGHT lost: a wrong mode counts as damaged
+     1 failed, 18 passed, 73 deselected in 14.53s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_key_that_is_lost_for_good_is_declared_and_the_work_goes_on
+17 CAUGHT lost: any month can be declared
+     1 failed, 18 passed, 73 deselected in 15.79s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_key_that_is_lost_for_good_is_declared_and_the_work_goes_on
+18 CAUGHT lost: no reason needed
+     1 failed, 18 passed, 73 deselected in 15.40s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_key_that_is_lost_for_good_is_declared_and_the_work_goes_on
+19 CAUGHT lost: recorded twice
+     2 failed, 17 passed, 73 deselected in 15.36s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_key_that_is_lost_for_good_is_declared_and_the_work_goes_on
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_damaged_key_without_a_good_copy_can_be_declared_lost
+20 CAUGHT lost: reason not in the audit
+     1 failed, 18 passed, 73 deselected in 17.50s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_key_that_is_lost_for_good_is_declared_and_the_work_goes_on
+21 CAUGHT 1226: only *.key files are copied
+     1 failed, 18 passed, 73 deselected in 18.25s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_copy_procedure_of_the_runbook[files1-True-True]
+22 CAUGHT 1226: an empty directory is copied
+     2 failed, 17 passed, 73 deselected in 20.13s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_copy_procedure_of_the_runbook[files3-True-False]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_copy_procedure_of_the_runbook[files4-True-False]
+23 CAUGHT 1226: mount not asked
+     1 failed, 18 passed, 73 deselected in 19.67s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_the_copy_procedure_of_the_runbook[files5-False-False]
+control at the end: 19 passed, 73 deselected in 18.17s
+faults 23, caught 23, missed 0
+# ---- exit code: 0
+# finished (UTC): 2026-12-24T10:00:53Z

@@ -1,0 +1,35 @@
+# command: python /tmp/s10/faults.py
+# cwd: /tmp/s10
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_p11a
+# started (UTC): 2026-12-30 13:31:31
+# ---- output
+control: ([], '136 passed in 212.69s (0:03:32)') ([], 'Tests  34 passed (34)')
+1 CAUGHT retry does not demand a fresh MFA itself | 1 failed, 43 passed in 180.51s (0:03:00)
+     FAILED platform_core/tests/test_api_phase11_flows.py::test_rev1272_old_mfa_is_refused_without_the_flag[/admin/jobs/{job_id}/retry-platform.ops.job.retry]
+2 CAUGHT replay and discard do not demand a fresh MFA themselves | 2 failed, 42 passed in 155.62s (0:02:35)
+     FAILED platform_core/tests/test_api_phase11_flows.py::test_rev1272_old_mfa_is_refused_without_the_flag[/admin/dead-letters/{event_id}/replay-platform.outbox.replay]
+     FAILED platform_core/tests/test_api_phase11_flows.py::test_rev1272_old_mfa_is_refused_without_the_flag[/admin/dead-letters/{event_id}/discard-platform.outbox.discard]
+3 NOT CAUGHT a session that never had an MFA passes | 44 passed in 139.05s (0:02:19)
+4 CAUGHT an old MFA passes | 9 failed, 35 passed in 143.80s (0:02:23)
+     FAILED platform_core/tests/test_api_phase11_flows.py::test_a_rule_from_draft_to_publication_by_two_people
+     FAILED platform_core/tests/test_api_phase11_flows.py::test_a_retirement_over_http
+     FAILED platform_core/tests/test_api_phase11_flows.py::test_dec139_role_mfa_double_click_and_audit[/admin/jobs/{job_id}/retry-platform.ops.job.retry]
+     FAILED platform_core/tests/test_api_phase11_flows.py::test_dec139_role_mfa_double_click_and_audit[/admin/dead-letters/{event_id}/replay-platform.outbox.replay]
+5 CAUGHT retry does not ask for the role | 1 failed, 43 passed in 154.48s (0:02:34)
+     FAILED platform_core/tests/test_api_phase11_flows.py::test_dec139_role_mfa_double_click_and_audit[/admin/jobs/{job_id}/retry-platform.ops.job.retry]
+6 CAUGHT IT may discard | 1 failed, 43 passed in 154.77s (0:02:34)
+     FAILED platform_core/tests/test_api_phase11_flows.py::test_dec139_role_mfa_double_click_and_audit[/admin/dead-letters/{event_id}/discard-platform.outbox.discard]
+7 CAUGHT DEC-139 is labelled as a default | 3 failed, 89 passed in 92.03s (0:01:32)
+     FAILED platform_core/tests/test_phase11_rules.py::test_the_numbers_of_the_proposals_are_those_of_the_decision_log
+     FAILED platform_core/tests/test_api_contract_planned_phase11.py::test_decision_markers_are_the_gates_of_the_engine
+     FAILED platform_core/tests/test_engine_rules_state.py::test_no_business_rule_approved_in_phase_00
+8 CAUGHT the contract calls retryJob a default | 2 failed, 90 passed in 88.00s (0:01:27)
+     FAILED platform_core/tests/test_api_contract_planned_phase11.py::test_blocked_operations_are_refused_and_decided_ones_are_logged
+     FAILED platform_core/tests/test_api_contract_planned_phase11.py::test_decision_markers_are_the_gates_of_the_engine
+9 CAUGHT page 36 calls it temporary at the list | Tests  1 failed | 33 passed (34)
+     FAIL  src/phase11.test.tsx > page 36: health and jobs (11.5) > says who repeats and who discards (DEC-139), without calling it temporary; if the server closes it again, that it waits
+10 CAUGHT page 36 calls it temporary in the dialog | Tests  1 failed | 33 passed (34)
+     FAIL  src/phase11.test.tsx > page 36: health and jobs (11.5) > says who repeats and who discards (DEC-139), without calling it temporary; if the server closes it again, that it waits
+9 of 10 caught
+# exit code: 0
+# finished (UTC): 2026-12-30 13:54:09

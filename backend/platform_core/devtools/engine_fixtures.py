@@ -202,6 +202,11 @@ def ensure_catalogue() -> None:
     from .phase06_factories import ensure_phase06_catalogue
 
     ensure_phase06_catalogue()
+    # PHASE_11 / 11.2: the AI gateway row (OFF) of 1103
+    with connection.cursor() as cur:
+        cur.execute(
+            "INSERT INTO platform_ai_gateway (id, state) VALUES (1, 'OFF') ON CONFLICT (id) DO NOTHING"
+        )
 
 
 # 04.7: the data seeds of migrations 0003 / 0006 / 0026 that ``ensure_catalogue`` does not cover; re-run with

@@ -1,0 +1,6 @@
+# command: mypy .
+# cwd: /home/user/aleekhan-erp/backend
+# started (UTC): 2026-12-24T09:41:38Z
+Success: no issues found in 612 source files
+# exit code: 0
+# finished (UTC): 2026-12-24T09:41:40Z

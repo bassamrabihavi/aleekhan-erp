@@ -1,0 +1,18 @@
+Runs of the orchestrator on 5eec71a2 (014bb14b differs only in tests/test_schema.py), 2026-12-30
+--- part a
+FAILED platform_core/tests/test_schema.py::test_only_platform_tables_no_business_or_django_auth_tables
+FAILED platform_core/tests/test_phase11_rules.py::test_the_numbers_of_the_proposals_are_those_of_the_decision_log
+2 failed, 138 passed in 453.20s (0:07:33)
+--- part b
+FAILED platform_core/tests/test_api_contract_planned_phase11.py::test_blocked_operations_are_refused_and_decided_ones_are_logged
+1 failed, 273 passed in 356.65s (0:05:56)
+--- part d
+22 passed in 1146.19s (0:19:06)
+--- part e
+9 passed in 1451.13s (0:24:11)
+--- part f
+5 passed in 915.60s (0:15:15)
+--- part g
+5 passed in 740.99s (0:12:20)
+--- test_schema.py rerun on 014bb14b: 5 passed in 63.41s
+--- vitest: 24 files, 315 passed; mypy: clean, 620 files

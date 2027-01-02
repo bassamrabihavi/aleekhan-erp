@@ -1,0 +1,20 @@
+# command: npx vitest run --no-color
+# cwd: /home/user/aleekhan-erp/frontend
+# env: ALEEKHAN_ENV=test db=
+# started (UTC): 2027-01-02T09:41:58Z
+# ---- output
+
+ RUN  v5.0.5 /home/user/aleekhan-erp/frontend
+
+Not implemented: navigation to another Document
+
+ Test Files  26 passed (26)
+      Tests  324 passed (324)
+   Start at  09:41:59
+   Duration  15.79s (tests 53%, environment 23%, transform 12%, import 8%, setup 3%)
+
+    Isolate  26 workers spawned · ~482ms startup each (spawn + environment, per file)
+             at least ~3.70s faster with isolate: false — reuses workers across files instead of one per file
+
+# exit code: 0
+# finished (UTC): 2027-01-02T09:42:15Z

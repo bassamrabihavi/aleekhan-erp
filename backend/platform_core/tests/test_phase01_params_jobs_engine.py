@@ -127,9 +127,10 @@ def test_protected_jobs_are_never_cancelled() -> None:
     run = jobs.enqueue(SYS, job_type="db_backup", task_key="syn-backup-1")
     with pytest.raises(JobProtected):
         jobs.request_cancel(owner, run.pk, reason="stop the backup")
-    with pytest.raises(RuleNotApproved) as exc:
+    with pytest.raises(AccessDenied):  # nobody holds the planned permission; the attempt is audited (11.3)
         jobs.force_kill(owner, run.pk, reason="kill")
-    assert exc.value.decision_id == "DEC-024"
+    row = AuditEvent.objects.get(action="platform.ops.job.force_cancel", resource_id=str(run.pk))
+    assert row.outcome == "DENIED" and row.after and row.after["protected"] is True
 
 
 def test_safe_cancel_queued_running_checkpoint_and_too_late() -> None:

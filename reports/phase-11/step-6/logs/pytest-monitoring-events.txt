@@ -1,0 +1,4 @@
+$ pytest test_phase11_monitoring.py test_phase11_events.py test_ops_monitoring.py
+..........................................                               [100%]
+42 passed in 75.14s (0:01:15)
+exit=0

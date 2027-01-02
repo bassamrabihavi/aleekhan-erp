@@ -1,0 +1,3 @@
+$ python -c import json,jsonschema;jsonschema.validate(json.load(open('reports/phase-11/step-4/REPORT.json')),json.load(open('handoff/04_AGENT_WORKFLOW/REPORT_SCHEMA.json')));print('valid')
+valid
+exit 0

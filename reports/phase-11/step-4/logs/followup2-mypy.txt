@@ -1,0 +1,3 @@
+$ sh -c cd backend && mypy .
+Success: no issues found in 588 source files
+exit 0

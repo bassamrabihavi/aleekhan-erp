@@ -1,0 +1,7 @@
+# command: npx eslint src e2e
+# cwd: /home/user/aleekhan-erp/frontend
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=
+# started (UTC): 2026-12-24 15:55:01
+# ---- output
+# exit code: 0
+# finished (UTC): 2026-12-24 15:56:54

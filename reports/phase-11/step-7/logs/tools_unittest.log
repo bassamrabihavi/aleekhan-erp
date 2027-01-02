@@ -1,0 +1,18 @@
+# command: /tmp/p11venv/v/bin/python -m unittest discover -s tools/tests
+# cwd: ~/aleekhan-erp
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T03:54:15Z
+# ---- output
+.....lock_runtime: requirements.lock matches the venv (26 packages for this platform)
+...................................EOL_ONLY        t.csv
+summary: EOL_ONLY=1 | failures=0
+EOL_ONLY        t.csv
+summary: EOL_ONLY=1 | failures=1 (strict)
+............
+----------------------------------------------------------------------
+Ran 52 tests in 0.906s
+
+OK
+# exit code: 0
+# finished (UTC): 2026-12-24T03:54:17Z

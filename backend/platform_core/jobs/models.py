@@ -5,6 +5,7 @@
 * ``JobRun``         one row per run; ``task_key`` unique (idempotent enqueue). Trigger
   ``trg_job_run_cancel_guard`` refuses CANCEL_REQUESTED/CANCELLED for protected or non-cancellable types
   (DB side of 409 JOB_PROTECTED, Gate-1 "Job kill under permission and reason"); terminal runs are immutable.
+  ``retry_of`` (PHASE_11): the finished run this one repeats; one retry per run, never of a protected type.
 * ``AuditIntegrityRun``  append-only result of an audit hash-chain verification (engine 01.3 computes it).
 """
 
@@ -110,6 +111,9 @@ class JobRun(models.Model):
     cancel_reason = models.CharField(max_length=500, blank=True, default="")
     cancel_too_late = models.BooleanField(db_default=False)
     error_code = models.CharField(max_length=64, blank=True, default="")  # code only, never exception text
+    retry_of = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="+", db_index=False
+    )
     updated_at = models.DateTimeField(db_default=Now())
     row_version = models.BigIntegerField(db_default=1)
 
@@ -117,6 +121,8 @@ class JobRun(models.Model):
         db_table = "platform_job_run"
         constraints = [
             UniqueConstraint(fields=["task_key"], name="uq_job_run_task_key"),
+            UniqueConstraint(fields=["retry_of"], name="uq_job_run_retry_of"),
+            CheckConstraint(condition=~Q(retry_of=F("id")), name="ck_job_run_not_own_retry"),
             UniqueConstraint(
                 fields=["worker_task_id"], condition=~Q(worker_task_id=""), name="uq_job_run_worker_task_id"
             ),

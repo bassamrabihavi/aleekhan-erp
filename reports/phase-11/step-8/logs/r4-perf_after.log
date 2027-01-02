@@ -1,0 +1,9 @@
+# command: python -m pytest -q -p no:cacheprovider --create-db -m perf platform_core/tests/test_perf_phase11.py --tb=line
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_p11perf
+# started (UTC): 2026-12-24 16:09:35
+# ---- output
+....                                                                     [100%]
+4 passed in 247.90s (0:04:07)
+# exit code: 0
+# finished (UTC): 2026-12-24 16:13:45

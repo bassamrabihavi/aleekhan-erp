@@ -1,0 +1,15 @@
+# Deliberate faults in ai/runner.py (put back afterwards); pytest test_phase11_ai_review_r2.py -k "1152 or 1153"
+== rights of results not asked again
+FAILED platform_core/tests/test_phase11_ai_review_r2.py::test_rev1152_only_the_right_of_a_section_is_lost
+1 failed, 7 passed, 415 deselected in 90.97s (0:01:30)
+== tool permission not asked again
+FAILED platform_core/tests/test_phase11_ai_review_r2.py::test_rev1152_only_the_tool_permission_is_revoked
+1 failed, 7 passed, 415 deselected in 81.33s (0:01:21)
+== impossible report ignored
+FAILED platform_core/tests/test_phase11_ai_review_r2.py::test_rev1153_an_impossible_report_stops_the_gateway[usage0]
+FAILED platform_core/tests/test_phase11_ai_review_r2.py::test_rev1153_an_impossible_report_stops_the_gateway[usage1]
+FAILED platform_core/tests/test_phase11_ai_review_r2.py::test_rev1153_an_impossible_report_stops_the_gateway[usage2]
+FAILED platform_core/tests/test_phase11_ai_review_r2.py::test_rev1153_an_impossible_report_stops_the_gateway[usage3]
+FAILED platform_core/tests/test_phase11_ai_review_r2.py::test_rev1153_an_impossible_report_stops_the_gateway[usage4]
+FAILED platform_core/tests/test_phase11_ai_review_r2.py::test_rev1153_also_when_the_question_was_cancelled
+6 failed, 2 passed, 415 deselected in 80.44s (0:01:20)

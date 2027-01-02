@@ -1,0 +1,4 @@
+$ pytest platform_core/tests/test_api_phase11_contract.py platform_core/tests/test_api_phase11_flows.py
+................................................................         [100%]
+64 passed in 206.74s (0:03:26)
+exit 0

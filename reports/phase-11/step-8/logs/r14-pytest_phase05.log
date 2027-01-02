@@ -1,0 +1,13 @@
+# command: python -m pytest -q --create-db platform_core/tests/test_api_phase05_contract.py platform_core/tests/test_api_phase05_flows.py platform_core/tests/test_perf_phase05.py platform_core/tests/test_phase05_db_races.py platform_core/tests/test_phase05_engine_pure.py platform_core/tests/test_phase05_engine_races.py platform_core/tests/test_phase05_engine_services.py platform_core/tests/test_phase05_integration.py platform_core/tests/test_phase05_line_scope_races.py platform_core/tests/test_phase05_migrations.py platform_core/tests/test_phase05_schema.py platform_core/tests/test_phase05_step7_ops.py platform_core/tests/test_phase05_step7_pii.py platform_core/tests/test_phase05_step7_privacy.py
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_ENV=test db=test_p11a
+# started (UTC): 2027-01-02T09:30:25Z
+# ---- output
+........................................................................ [ 21%]
+........................................................................ [ 42%]
+........................................................................ [ 63%]
+........................................................................ [ 84%]
+.....................................................                    [100%]
+341 passed, 3 deselected in 622.09s (0:10:22)
+# exit code: 0
+# finished (UTC): 2027-01-02T09:40:49Z

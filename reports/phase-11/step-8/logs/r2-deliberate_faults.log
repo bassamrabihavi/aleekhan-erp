@@ -1,0 +1,155 @@
+# Run 1: python faults.py (35 faults, each in a copy of the tree, own database test_s9f)
+control:
+    (0, '18 passed, 77 deselected in 94.28s (0:01:34)')
+    (0, '18 passed in 0.20s')
+    (0, '2 passed, 29 deselected in 85.02s (0:01:25)')
+    (0, '1 passed, 42 deselected in 3.13s')
+ 1 CAUGHT 1231: a key that is only missing leaves the copy
+     2 failed, 16 passed in 0.20s
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_key_that_is_lost_or_damaged_here_stays_in_the_copy[missing]
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_directory_that_is_being_filled_again_loses_nothing
+ 2 CAUGHT 1231: a missing key is no fault
+     2 failed, 16 passed in 0.14s
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_key_that_is_lost_or_damaged_here_stays_in_the_copy[missing]
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_directory_that_is_being_filled_again_loses_nothing
+ 3 CAUGHT 1231: a short file is a key
+     3 failed, 15 passed in 0.17s
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_key_that_is_lost_or_damaged_here_stays_in_the_copy[short]
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_key_that_is_lost_or_damaged_here_stays_in_the_copy[long]
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_neither_a_destroyed_key_nor_another_one_is_copied
+ 4 CAUGHT 1231: a long file is cut to a key
+     1 failed, 17 passed in 0.15s
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_key_that_is_lost_or_damaged_here_stays_in_the_copy[long]
+ 5 CAUGHT 1231: a good key in the copy is replaced
+     1 failed, 17 passed in 0.18s
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_neither_a_destroyed_key_nor_another_one_is_copied
+ 6 CAUGHT 1231: a destroyed name gets a key again
+     1 failed, 17 passed in 0.17s
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_neither_a_destroyed_key_nor_another_one_is_copied
+ 7 CAUGHT 1231: key beside its marker is copied
+     1 failed, 17 passed in 0.15s
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_neither_a_destroyed_key_nor_another_one_is_copied
+ 8 CAUGHT 1231: no mount is asked
+     2 failed, 16 passed in 0.17s
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_nothing_changes_without_two_right_volumes[here]
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_nothing_changes_without_two_right_volumes[copy]
+ 9 CAUGHT 1231: open directory accepted
+     2 failed, 16 passed in 0.18s
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_nothing_changes_without_two_right_volumes[open here]
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_nothing_changes_without_two_right_volumes[open copy]
+10 CAUGHT 1231: empty directory accepted
+     2 failed, 16 passed in 0.20s
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_nothing_changes_without_two_right_volumes[empty]
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_nothing_changes_without_two_right_volumes[other files]
+11 CAUGHT 1226: markers alone are an empty directory
+     1 failed, 17 passed in 0.20s
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_keys_and_destructions_reach_the_copy
+12 CAUGHT 1231: both directories the same
+     1 failed, 17 passed in 0.19s
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_nothing_changes_without_two_right_volumes[same]
+13 CAUGHT 1231: a fault of one month ends the run
+     1 failed, 17 passed in 0.17s
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_write_that_breaks_leaves_the_old_state
+14 CAUGHT 1231: exit code 0 with a fault
+     9 failed, 9 passed in 0.21s
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_key_that_is_lost_or_damaged_here_stays_in_the_copy[missing]
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_key_that_is_lost_or_damaged_here_stays_in_the_copy[short]
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_key_that_is_lost_or_damaged_here_stays_in_the_copy[long]
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_key_that_is_lost_or_damaged_here_stays_in_the_copy[folder]
+15 CAUGHT 1231: rest of a crashed copy stays
+     1 failed, 17 passed in 0.20s
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_keys_and_destructions_reach_the_copy
+16 CAUGHT 1231: links are followed
+     1 failed, 17 passed in 0.23s
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_key_that_is_lost_or_damaged_here_stays_in_the_copy[link]
+17 CAUGHT 1231: runbook, mount not in one chain
+     1 failed, 17 passed in 0.17s
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_the_runbook_and_the_unit_use_this_script
+18 CAUGHT 1231: runbook, timers not stopped before a repair
+     1 failed, 17 passed in 0.21s
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_the_runbook_and_the_unit_use_this_script
+19 CAUGHT 1232: recorded months are not asked for
+     3 failed, 15 passed, 77 deselected in 21.75s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_an_unmounted_volume_gets_no_new_key_and_the_alarm_stays
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_an_unmounted_volume_is_seen_when_every_month_is_destroyed
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_marker_that_is_lost_can_be_declared_too
+20 MISSED 1232: only the rows are asked for
+     18 passed, 77 deselected in 22.25s
+21 CAUGHT 1233: recorded loss does not end the absence (no marker is made)
+     5 failed, 13 passed, 77 deselected in 21.75s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_marker_that_is_lost_can_be_declared_too
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_key_that_is_lost_for_good_is_declared_and_the_work_goes_on
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_damaged_key_without_a_good_copy_can_be_declared_lost
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_loss_declared_on_the_wrong_directory_can_be_declared_again
+22 CAUGHT 1233 a: the record decides, not the marker
+     1 failed, 17 passed, 77 deselected in 21.01s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_loss_declared_on_the_wrong_directory_can_be_declared_again
+23 CAUGHT 1233 b: a marker without a record counts as done
+     2 failed, 16 passed, 77 deselected in 24.55s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_key_that_is_lost_for_good_is_declared_and_the_work_goes_on
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_loss_is_recorded_after_a_crash_also_when_the_texts_are_gone
+24 CAUGHT 1233 b: rest of the files stays after a crash
+     1 failed, 17 passed, 77 deselected in 22.33s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_loss_is_recorded_after_a_crash_also_when_the_texts_are_gone
+25 CAUGHT 1233: a key that can be read is given up
+     2 failed, 16 passed, 77 deselected in 20.86s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_key_that_is_lost_for_good_is_declared_and_the_work_goes_on
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_loss_declared_on_the_wrong_directory_can_be_declared_again
+26 CAUGHT 1233: a month nobody misses is declared
+     2 failed, 16 passed, 77 deselected in 19.81s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_marker_that_is_lost_can_be_declared_too
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_key_that_is_lost_for_good_is_declared_and_the_work_goes_on
+27 CAUGHT 1234: anybody with a name may do it
+     1 failed, 17 passed, 77 deselected in 18.97s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_loss_is_declared_by_a_named_person[security_auditor-over2-False]
+28 MISSED 1234: a disabled account may do it
+     18 passed, 77 deselected in 20.53s
+29 CAUGHT 1234: the owner may not do it
+     1 failed, 17 passed, 77 deselected in 19.71s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_loss_is_declared_by_a_named_person[owner_admin-over1-True]
+30 CAUGHT 1234: the record names no person
+     2 failed, 16 passed, 77 deselected in 22.17s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_loss_is_declared_by_a_named_person[it_ops-over0-True]
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_loss_is_declared_by_a_named_person[owner_admin-over1-True]
+31 CAUGHT 1235: a damaged key stops the list
+     1 failed, 17 passed, 77 deselected in 21.29s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_damaged_key_closes_its_own_texts_only
+32 CAUGHT B2: simulations of every revision
+     1 failed, 1 passed, 29 deselected in 6.07s
+     FAILED platform_core/tests/test_api_phase11_flows.py::test_the_simulations_of_a_revision_are_listed_newest_first
+33 CAUGHT B2: rule in the address not asked
+     1 failed, 1 passed, 29 deselected in 7.39s
+     FAILED platform_core/tests/test_api_phase11_flows.py::test_the_simulations_of_a_revision_are_listed_newest_first
+34 MISSED B2: no permission asked
+     2 passed, 29 deselected in 6.71s
+35 CAUGHT B9: ids are not allowed in the log
+     1 failed, 42 deselected in 3.57s
+     FAILED platform_core/tests/test_phase11_monitoring.py::test_an_error_in_one_simulation_does_not_stop_the_next
+35 faults, 3 missed
+
+# After run 1: number 20 was a real gap, a test was added. 28 and 34 are held by a second layer; run 2 takes both layers away.
+# Run 2: python faults2.py
+control:
+    (0, '19 passed, 77 deselected in 101.76s (0:01:41)')
+    (0, '18 passed in 0.14s')
+    (0, '2 passed, 29 deselected in 77.75s (0:01:17)')
+    (0, '1 passed, 42 deselected in 3.19s')
+ 1 CAUGHT 1232: only the rows are asked for (new test)
+     1 failed, 18 passed, 77 deselected in 22.81s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_month_that_only_the_audit_knows_is_missed_too
+ 2 CAUGHT 1234: a disabled account may do it (both layers: the name and the role)
+     1 failed, 18 passed, 77 deselected in 21.95s
+     FAILED platform_core/tests/test_phase11_text_keys.py::test_a_loss_is_declared_by_a_named_person[it_ops-over3-False]
+ 3 CAUGHT B2: no permission asked (both layers: page and service)
+     1 failed, 1 passed, 29 deselected in 5.15s
+     FAILED platform_core/tests/test_api_phase11_flows.py::test_the_simulations_of_a_revision_are_listed_newest_first
+3 faults, 0 missed
+
+# Number 3 of run 2 used a permission nobody has, so it could fail for the wrong reason. The test got a reader with platform.rule.read only; run 3 weakens both layers to that permission.
+# Run 3: python faults3.py
+control:
+    (0, '2 passed, 29 deselected in 87.84s (0:01:27)')
+ 1 CAUGHT B2: no permission asked (both layers: page and service)
+     1 failed, 1 passed, 29 deselected in 81.00s (0:01:21)
+     FAILED platform_core/tests/test_api_phase11_flows.py::test_the_simulations_of_a_revision_are_listed_newest_first
+1 faults, 0 missed

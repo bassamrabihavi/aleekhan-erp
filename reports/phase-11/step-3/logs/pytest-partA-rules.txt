@@ -1,0 +1,5 @@
+$ python -m pytest -q --create-db platform_core/tests/test_phase11_rules.py platform_core/tests/test_phase11_expression.py platform_core/tests/test_phase11_fields.py
+........................................................................ [ 62%]
+...........................................                              [100%]
+115 passed in 94.22s (0:01:34)
+exit code: 0

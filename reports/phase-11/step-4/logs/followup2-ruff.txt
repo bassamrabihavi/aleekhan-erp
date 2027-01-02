@@ -1,0 +1,4 @@
+$ sh -c cd backend && ruff check . && ruff format --check .
+All checks passed!
+588 files already formatted
+exit 0

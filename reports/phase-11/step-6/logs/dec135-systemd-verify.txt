@@ -1,0 +1,2 @@
+$ systemd-analyze verify (copy with /bin/true as interpreter) aleekhan-dxf-extractions
+exit 0

@@ -1,0 +1,36 @@
+# tests of the second review round on 812c701, before the fix
+FFFF..FFF                                                                [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert {'b1547f6b-c8...fd2a5bbcbd56'} == {'2f8fc1b2-1b...fd2a5bbcbd56'}
+      
+      Extra items in the right set:
+      '2f8fc1b2-1bdd-4594-b89d-d66381b4a112'
+      Use -v to get more diff
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_review_r1.py:300: AssertionError: assert {'b1547f6b-c8...fd2a5bbcbd56'} == {'2f8fc1b2-1b...fd2a5bbcbd56'}
+E   AssertionError: assert {'28c33809-ca...922d0211ed73'} == {'28c33809-ca...c7afd5b2828d'}
+      
+      Extra items in the right set:
+      'e88c156c-5d6a-4596-896d-c7afd5b2828d'
+      Use -v to get more diff
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_review_r1.py:300: AssertionError: assert {'28c33809-ca...922d0211ed73'} == {'28c33809-ca...c7afd5b2828d'}
+E   Failed: DID NOT RAISE IntegrityError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_schema.py:60: Failed: DID NOT RAISE IntegrityError
+E   Failed: DID NOT RAISE IntegrityError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_schema.py:60: Failed: DID NOT RAISE IntegrityError
+E   Failed: DID NOT RAISE IntegrityError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_schema.py:60: Failed: DID NOT RAISE IntegrityError
+E   Failed: DID NOT RAISE IntegrityError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_schema.py:60: Failed: DID NOT RAISE IntegrityError
+E   Failed: DID NOT RAISE IntegrityError
+~/aleekhan-erp/backend/platform_core/tests/test_phase11_schema.py:60: Failed: DID NOT RAISE IntegrityError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase11_review_r1.py::test_an_editor_named_when_the_draft_is_created_is_an_author[rule_draft]
+FAILED platform_core/tests/test_phase11_review_r1.py::test_an_editor_named_when_the_draft_is_created_is_an_author[layout_draft]
+FAILED platform_core/tests/test_phase11_review_r1.py::test_an_editor_named_when_the_golden_case_is_created_is_an_author
+FAILED platform_core/tests/test_phase11_review_r1.py::test_an_editor_named_when_a_restored_revision_goes_to_review_is_an_author
+FAILED platform_core/tests/test_phase11_review_r1.py::test_a_question_does_not_start_on_a_row_in_another_currency
+FAILED platform_core/tests/test_phase11_review_r1.py::test_a_simulation_time_is_a_real_time
+FAILED platform_core/tests/test_phase11_review_r1.py::test_a_model_name_is_not_a_host_with_a_port
+PASSED platform_core/tests/test_phase11_review_r1.py::test_an_editor_named_when_a_draft_field_is_created_cannot_publish_it[True]
+PASSED platform_core/tests/test_phase11_review_r1.py::test_an_editor_named_when_a_draft_field_is_created_cannot_publish_it[False]
+7 failed, 2 passed, 19 deselected in 1.40s

@@ -26,6 +26,11 @@ ALLOWED_EXTRA_KEYS: tuple[str, ...] = (
     "error_code",
     "exc_type",
     "component",
+    # which record a runner was working on: ids and a fixed word, no text (PHASE_11)
+    "ai_request_id",
+    "simulation_id",
+    "run_kind",
+    "run_id",
 )
 MAX_FRAMES = 30
 

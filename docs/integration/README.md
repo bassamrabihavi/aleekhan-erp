@@ -235,13 +235,13 @@ consumer; the pipeline is tested with synthetic consumers only.
 | Freshness | `ops.monitoring.integration_health`: `lag_seconds` (oldest undelivered event), `stale` (> 900 s, TECHNICAL DEFAULT), `blocked_aggregates`, `held_events`, `open_conflicts`, `compensation_open`, `last_acked_at`; in `GET /admin/health` (`integration`, contract 0.6.2-draft), page 36 and `manage.py outbox_status` (reasons `DELIVERY_STALE`, `ORDERING_BLOCKED`) | `test_lag_and_stale_flag`, `test_health_endpoint_exposes_integration_freshness`, vitest page 36 |
 
 Contract items (not invented here; need a contract change in a later step / phase):
-- **Dead-letter replay / discard over HTTP**: the contract has no operation. Since 01.7 (REV-0129) both exist on
-  the server console only, reason required, audited: `manage.py outbox_dead_letter replay|discard`. Roles
+- **Dead-letter replay / discard over HTTP**: the main contract has no operation. Since 01.7 (REV-0129) both exist on
+  the server console, reason required, audited: `manage.py outbox_dead_letter replay|discard`. Roles
   (employer decision 2026-11-10, REV-0133): `replay` - ACTIVE `owner_admin` or `it_ops`; `discard` - ACTIVE
   `owner_admin` only
   (`ops.dead_letters`; engine `outbox.replay_dead_letter` / `outbox.discard_dead_letter`). DISCARDED is a new
   terminal delivery state (migration 0018) that no longer holds later events of its aggregate back
-  (`outbox.SETTLED`). An HTTP operation remains a contract item. Counts on page 36 and through `outbox_status`.
+  (`outbox.SETTLED`). The HTTP operations of page 36 are built in PHASE_11 (`docs/api/planned/phase-11.yaml`, DEC-139; not merged into the main contract, no permission granted). Counts on page 36 and through `outbox_status`.
 - **Compensation resolution**: `MANUAL_REQUIRED` records have no "resolved" state; resolution belongs to the
   consuming module's phase.
 - **Worker process**: still no Celery/worker (unchanged since 00.6); `dispatch_once` / `recover_stale` /

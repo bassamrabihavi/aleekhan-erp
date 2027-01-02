@@ -322,9 +322,9 @@ describe("structure crop coordinates of a horizontally overflowing RTL page (RTL
 describe("baseline header (REV-0481)", () => {
   it("names every measured phase (02-06) with the page count and records the measured tree and runtime", () => {
     const md = renderMarkdown([], { commit: "abc123def456", date: "2026-12-18", channel: "chromium", tree: "clean", env: "node v24.0.0, browser 1.0" });
-    expect(md.split("\n")[0]).toBe("# UI fidelity baseline (DEC-061) — PHASE_02/03/04/05/06 pages (0 pages)");
+    expect(md.split("\n")[0]).toBe("# UI fidelity baseline (DEC-061) — PHASE_02/03/04/05/06/11 pages (0 pages)");
     expect(md).not.toContain("PHASE_02/03/04 pages");
-    expect(baselineHeading(30)).toBe("# UI fidelity baseline (DEC-061) — PHASE_02/03/04/05/06 pages (30 pages)");
+    expect(baselineHeading(30)).toBe("# UI fidelity baseline (DEC-061) — PHASE_02/03/04/05/06/11 pages (30 pages)");
     expect(md).toContain("Commit `abc123def456`");
     expect(md).toContain("Working tree: clean.");
     expect(md).toContain("Environment: node v24.0.0, browser 1.0.");

@@ -1,0 +1,13 @@
+# Once a day at night, server time (TECHNICAL DEFAULT; no success for 26 h = HOUSEKEEPING_OVERDUE in job_status).
+[Unit]
+Description=Aleekhan daily housekeeping (run_housekeeping --all) timer
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+RandomizedDelaySec=5min
+AccuracySec=10s
+Persistent=true
+Unit=aleekhan-housekeeping.service
+
+[Install]
+WantedBy=timers.target

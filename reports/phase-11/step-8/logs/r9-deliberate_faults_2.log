@@ -1,0 +1,14 @@
+# command: python faults.py 13 14 19
+# cwd: /tmp/r9
+# env: ALEEKHAN_TEST_DB_NAME=test_p11ft PGPORT=5433
+# started (UTC): 2026-12-30T15:43:50Z
+# ---- output
+13 CAUGHT  tools: the class of the permission ignored
+     by platform_core/tests/test_phase11_statements.py::test_the_tools_of_a_person: E       AssertionError: assert ({'order_looku...GRANTED', ...} == {'order_looku...GRANTED', ...}
+14 CAUGHT  tools: permissions of every role count
+     by platform_core/tests/test_phase11_statements.py::test_the_tools_of_a_person: E           AssertionError: assert {'order_looku...s': None, ...} == {'order_looku...GRANTED', ...}
+19 CAUGHT  page 42: no publisher
+     by UI: Error: expect(element).toHaveTextContent()
+3 of 3 caught
+# exit code: 0
+# finished (UTC): 2026-12-30T15:44:09Z

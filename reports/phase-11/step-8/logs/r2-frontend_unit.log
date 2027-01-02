@@ -1,0 +1,107 @@
+# command: npx vitest run --reporter=default
+# cwd: /home/user/aleekhan-erp/frontend
+# env: ALEEKHAN_TEST_DB_NAME= PGPORT=5433
+# started (UTC): 2026-12-24T12:33:32Z
+# ---- output
+
+ RUN  v5.0.5 /home/user/aleekhan-erp/frontend
+
+ ✓ src/phase04.test.tsx (17 tests) 2829ms
+   ✓ page 15 BOM editor (8)
+     ✓ shows loading, then lines with honest unknowns, server problems, real KPIs and the closed DEC-031 actions 422ms
+     ✓ error with retry, then stale after a failed refresh 342ms
+   ✓ production sheet (pages 5 / 6) (1)
+     ✓ print is disabled with the honest «no PDF» reason; a serial without a released package cannot be issued 367ms
+ ✓ src/phase06.wiring.test.tsx (18 tests) 3187ms
+   ✓ 06.8 page 49: return and opening balance follow matrix v6.1 (3)
+     ✓ a warehouse role with warehouse.issue.post posts a real return (Idempotency-Key, no WITHHELD text) 705ms
+     ✓ warehouse.opening.post: the unlotted opening from the ACCOUNTED snapshot at a warehouse-level location 324ms
+   ✓ 06.8 page 18: the issue is a real call against active reservations; reserving is a real call (4)
+     ✓ issue.post holder with an active reservation: posts items with If-Match 371ms
+   ✓ 06.8 final wiring page 49: the physical receipt follows matrix v6.2 (DEC-017 (b)) (3)
+     ✓ warehouse.receipt.post holder: one line in the stock unit, Idempotency-Key, no gate note 328ms
+ ✓ src/phase02.test.tsx (26 tests) 3971ms
+   ✓ pages 1/2 serial control center (DEC-027 P-A) (5)
+     ✓ summary: header from PHASE_02 data, codes as LTR text, later-phase sections without any number 325ms
+     ✓ order tab: the serial and the order reference panels have distinct titles (REV-0252) 318ms
+   ✓ page 29 orders (4)
+     ✓ wizard step 1 sends ISO dates from Jalali input and keeps the Idempotency-Key across a retry 873ms
+Not implemented: navigation to another Document
+ ✓ src/phase03.paging.test.tsx (4 tests) 3130ms
+   ✓ REV-0344: lists and pickers reach the last row (more rows than one page) (4)
+     ✓ page 8 die bank: 120 dies at 50 per page -> the pager reaches SYN-DIE-120; the export reads every page 905ms
+     ✓ page 11 cliche bank: 150 cliches at 100 per page -> the pager reaches SYN-CL-150 603ms
+     ✓ product picker (new package dialog): 130 products -> «موارد بیشتر» reaches product 9130; `q` searches on the server 1058ms
+     ✓ package-item picker (افزودن نسخه): 130 ACTIVE dies -> «موارد بیشتر» reaches SYN-DIE-130 and it can be chosen 559ms
+ ✓ src/phase11.test.tsx (30 tests) 7065ms
+   ✓ page 47: rules and master data (18)
+     ✓ lists registry and module rules; a family without a rule is empty and shows no sample value 421ms
+     ✓ the author cannot approve his own revision; a second person sends reason, If-Match and a key 433ms
+     ✓ putting a version back asks for a second person (DEC-135) 374ms
+     ✓ who put a version back does not decide on it, the owner included 343ms
+     ✓ a new DRAFT is sent as structured content with text figures; it cannot be sent before it is complete 769ms
+     ✓ the newest simulation is read back after a reload; an unread list is not «never simulated» 470ms
+     ✓ a rule for one UNIT names it; without the choice nothing is sent 448ms
+     ✓ a rule for one LINE names it; without the choice nothing is sent 384ms
+     ✓ a rule for one PRODUCT names it; without the choice nothing is sent 416ms
+     ✓ a rule for one STYLE names it; without the choice nothing is sent 641ms
+ ✓ src/phase01.test.tsx (21 tests) 2445ms
+   ✓ shell and login (4)
+     ✓ no session -> login form; a failed login shows the server message with code and request id 495ms
+   ✓ MFA step-up (2)
+     ✓ 401 MFA_REQUIRED opens the step-up dialog, then the action is re-sent once with a new key 353ms
+   ✓ page 46: one-time password (1)
+     ✓ is shown once after create and the dialog closes only after acknowledgement 351ms
+ ✓ src/phase11b.test.tsx (30 tests) 6594ms
+   ✓ page 42: form layouts and fields (17)
+     ✓ a moved field is saved as a whole list with If-Match; nothing is sent before 1075ms
+     ✓ whoever wrote on the revision neither approves nor publishes it, the owner included (DEC-136) 409ms
+     ✓ going back to a layout asks for a second person (DEC-135) 362ms
+     ✓ a field is retired by a request and a second person; the asker takes it back only 473ms
+     ✓ the second person approves the retirement of a field 307ms
+     ✓ problems of the server are named; trial values go to the preview only when asked 306ms
+     ✓ a REFERENCE field names the form its records come from 400ms
+     ✓ a field that is mandatory on a condition: complete before it is taken over, saved as an expression 329ms
+   ✓ page 45: assistant (10)
+     ✓ a daily ceiling carries no calendar of months 304ms
+stderr | src/App.test.tsx > System status page > refresh button is a real button reachable by keyboard
+The current testing environment is not configured to support act(...)
+
+ ✓ src/App.test.tsx (9 tests) 1347ms
+   ✓ System status page (8)
+     ✓ shows loading first, then real-shaped data with Persian labels and digits 579ms
+ ✓ src/phase06.paging.test.tsx (8 tests) 2356ms
+   ✓ REV-0651: PHASE_06 KPIs, tables and pickers read past the first page (4)
+     ✓ page 24 QA: KPIs count every page of lots and holds; the lot table pages to the last lot 628ms
+     ✓ page 19 GAP: the list pages to the last GAP; the KPIs count all 70 514ms
+     ✓ page 49 count: the Lot picker of a count line lists lots from every page 602ms
+ ✓ src/phase04.rework.test.tsx (14 tests) 2444ms
+   ✓ issued production sheet: versioned order facts, live values marked (REV-0805) (1)
+     ✓ brand and order date come from the snapshot's order version; live values carry «مقدار فعلی» outside the snapshot group 534ms
+   ✓ sheet values that do not fit (REV-0807) (2)
+     ✓ a cut value has its full text as title and a «نمایش کامل» button that opens and closes it 585ms
+     ✓ REV-0811: one ResizeObserver and one MutationObserver per value, created once, not on every render 355ms
+ ✓ src/components/Dialog.test.tsx (3 tests) 337ms
+ ✓ src/phase05.test.tsx (18 tests) 632ms
+   ✓ accessible Gantt (3)
+     ✓ is a keyboard-reachable region; arrows, Home and End move between bars; Enter selects 420ms
+ ✓ e2e/fidelity/score.vitest.ts (25 tests) 174ms
+ ✓ src/phase06.gating.test.ts (9 tests) 53ms
+ ✓ src/phase06.test.tsx (13 tests) 93ms
+ ✓ src/api/client.test.ts (6 tests) 18ms
+ ✓ src/lib/paging.test.ts (5 tests) 26ms
+ ✓ src/phase03.test.ts (13 tests) 13ms
+ ✓ src/lib/jalali.test.ts (8 tests) 9ms
+ ✓ src/lib/format.test.ts (8 tests) 6ms
+
+ Test Files  20 passed (20)
+      Tests  285 passed (285)
+   Start at  12:33:34
+   Duration  22.53s (tests 58%, environment 26%, import 8%, transform 4%, setup 3%)
+
+Environment  jsdom was created 20 times · 16.52s total, 26% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+# exit code: 0
+# finished (UTC): 2026-12-24T12:33:56Z

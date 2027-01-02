@@ -1,0 +1,129 @@
+# command: python /tmp/s9/faults.py
+# cwd: /tmp/s9
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_p11new
+# started (UTC): 2026-12-24 15:55:51
+# ---- output
+control:
+   19 passed, 29 deselected in 120.02s (0:02:00)
+   32 passed in 0.44s
+ 1
+     CAUGHT
+     compares with the same scope only again
+     
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_counts_a_result_that_disappears
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_compares_with_the_version_that_applies[STYLE]
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_compares_with_the_version_that_applies[PRODUCT]
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_while_two_fitting_scopes_have_no_result
+ 2
+     CAUGHT
+     the draft is judged also where a narrower version decides
+     
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_leaves_out_what_a_narrower_version_decides[STYLE]
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_leaves_out_what_a_narrower_version_decides[PRODUCT]
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_while_two_fitting_scopes_have_no_result
+ 3
+     CAUGHT
+     the draft is only added, its scope keeps the old version
+     
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_against_the_rule_in_force
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_leaves_out_what_a_narrower_version_decides[STYLE]
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_leaves_out_what_a_narrower_version_decides[PRODUCT]
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_of_a_released_version
+ 4
+     CAUGHT
+     a lost result is not counted
+     
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_counts_a_result_that_disappears
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_while_two_fitting_scopes_have_no_result
+ 5
+     CAUGHT
+     a first result is not counted
+     
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_counts_orders_and_is_repeatable
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_counts_a_result_that_is_new
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_never_guesses
+ 6
+     CAUGHT
+     two scopes without DEC-144: the first one is taken as the result
+     
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_while_two_fitting_scopes_have_no_result
+ 7
+     CAUGHT
+     two scopes without DEC-144: the run fails
+     
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_while_two_fitting_scopes_have_no_result
+ 8 NOT CAUGHT versions that do not differ are judged all the same 19 passed, 29 deselected in 19.02s
+ 9 NOT CAUGHT one lookup per style 19 passed, 29 deselected in 19.69s
+10 NOT CAUGHT the used rule is read again for each place 19 passed, 29 deselected in 19.58s
+11
+     CAUGHT
+     of one scope the oldest version is taken
+     
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_of_a_released_version
+12
+     CAUGHT
+     a version counts before its start
+     
+     FAILED platform_core/tests/test_phase11_rules.py::test_a_more_specific_scope_wins_from_its_own_start_only
+13
+     CAUGHT
+     two scopes no longer stop at the gate
+     
+     FAILED platform_core/tests/test_phase11_rules.py::test_two_fitting_scopes_stop_without_the_decision
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_while_two_fitting_scopes_have_no_result
+14
+     CAUGHT
+     the order is turned round
+     
+     FAILED platform_core/tests/test_phase11_rules.py::test_the_most_specific_of_all_fitting_scopes_wins
+     FAILED platform_core/tests/test_phase11_rules.py::test_a_style_brings_its_product_and_a_line_its_unit[PRODUCT]
+     FAILED platform_core/tests/test_phase11_rules.py::test_a_style_brings_its_product_and_a_line_its_unit[UNIT]
+     FAILED platform_core/tests/test_phase11_rules.py::test_a_more_specific_scope_wins_from_its_own_start_only
+15
+     CAUGHT
+     a style without its product is accepted
+     
+     FAILED platform_core/tests/test_phase11_rules.py::test_the_most_specific_of_all_fitting_scopes_wins
+     FAILED platform_core/tests/test_phase11_rules.py::test_a_style_brings_its_product_and_a_line_its_unit[PRODUCT]
+16
+     CAUGHT
+     a line without its unit is accepted
+     
+     FAILED platform_core/tests/test_phase11_rules.py::test_the_most_specific_of_all_fitting_scopes_wins
+     FAILED platform_core/tests/test_phase11_rules.py::test_a_style_brings_its_product_and_a_line_its_unit[UNIT]
+17
+     CAUGHT
+     an unknown style is accepted
+     
+     FAILED platform_core/tests/test_phase11_rules.py::test_the_most_specific_of_all_fitting_scopes_wins
+18
+     CAUGHT
+     copy: another machine is accepted
+     
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_test_server_with_the_real_keys_changes_nothing
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_new_server_takes_the_copy_over_by_hand
+19
+     CAUGHT
+     copy: a missing name of the server is accepted
+     
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_test_server_with_the_real_keys_changes_nothing
+20
+     CAUGHT
+     copy: the first run does not write the server
+     
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_the_first_run_connects_both_once
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_new_server_takes_the_copy_over_by_hand
+21 NOT CAUGHT copy: the first run takes a copy with another copy-id 32 passed in 0.20s
+22
+     CAUGHT
+     copy: a new server can never take over
+     
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_new_server_takes_the_copy_over_by_hand
+23
+     CAUGHT
+     copy: the plain hash of the machine id is stored
+     
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_new_server_takes_the_copy_over_by_hand
+19 of 23 caught
+# exit code: 0
+# finished (UTC): 2026-12-24 16:05:29

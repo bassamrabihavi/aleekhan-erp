@@ -1,0 +1,13 @@
+# Every 5 minutes (TECHNICAL DEFAULT; the shortest window of a runner is 15 min).
+[Unit]
+Description=Aleekhan monitoring (outbox_status) timer
+
+[Timer]
+OnBootSec=10min
+OnUnitInactiveSec=5min
+AccuracySec=10s
+Persistent=true
+Unit=aleekhan-outbox-status.service
+
+[Install]
+WantedBy=timers.target

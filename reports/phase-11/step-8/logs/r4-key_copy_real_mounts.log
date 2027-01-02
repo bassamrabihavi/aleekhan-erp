@@ -1,0 +1,24 @@
+# command: unshare -m /tmp/s9/mounts.sh
+# cwd: /tmp
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=
+# started (UTC): 2026-12-24 16:09:35
+# ---- output
+1 first run
+{"copied": 1, "faults": {}, "removed": 0, "unchanged": 0}
+   rc 0
+2 hourly
+{"copied": 0, "faults": {}, "removed": 0, "unchanged": 1}
+   rc 0
+3 the same directories on another machine; there the key is destroyed
+NOT copied: this is the copy of another server (a new server that takes over: --first-run)
+   rc 1
+ai-2026-12.key
+copy-id
+copy-machine
+4 a new server takes over by hand
+{"copied": 0, "faults": {}, "removed": 0, "unchanged": 1}
+   rc 0
+{"copied": 0, "faults": {}, "removed": 0, "unchanged": 1}
+   rc 0
+# exit code: 0
+# finished (UTC): 2026-12-24 16:09:35

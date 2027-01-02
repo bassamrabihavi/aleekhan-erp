@@ -1,0 +1,32 @@
+# command: python -m pytest -q -p no:cacheprovider --create-db platform_core/tests/test_api_contract_planned_phase11.py platform_core/tests/test_phase11_ai.py platform_core/tests/test_phase11_ai_filter.py platform_core/tests/test_phase11_ai_races.py platform_core/tests/test_phase11_ai_review_r1.py platform_core/tests/test_phase11_ai_review_r2.py platform_core/tests/test_phase11_ai_static.py platform_core/tests/test_phase11_ai_system_ids.py platform_core/tests/test_phase11_db_races.py platform_core/tests/test_phase11_engine_races.py platform_core/tests/test_phase11_expression.py platform_core/tests/test_phase11_fake_server_guard.py platform_core/tests/test_phase11_fields.py platform_core/tests/test_phase11_review_r1.py platform_core/tests/test_phase11_rules.py platform_core/tests/test_phase11_schema.py platform_core/tests/test_phase11_text_keys.py platform_core/tests/test_schema.py platform_core/tests/test_settings_env.py platform_core/tests/test_engine_rules_state.py platform_core/tests/test_integration_events.py platform_core/tests/test_phase01_identity.py platform_core/tests/test_phase01_auth_engine.py platform_core/tests/test_phase01_documents_engine.py platform_core/tests/test_api_contract_planned.py
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_TEST_DB_NAME=test_ai_keys_2 PGPORT=5433
+# started (UTC): 2026-12-24T09:51:47Z
+# ---- output
+........................................................................ [  4%]
+........................................................................ [  9%]
+........................................................................ [ 13%]
+........................................................................ [ 18%]
+........................................................................ [ 22%]
+........................................................................ [ 27%]
+........................................................................ [ 32%]
+........................................................................ [ 36%]
+........................................................................ [ 41%]
+........................................................................ [ 45%]
+........................................................................ [ 50%]
+........................................................................ [ 55%]
+........................................................................ [ 59%]
+........................................................................ [ 64%]
+........................................................................ [ 68%]
+........................................................................ [ 73%]
+........................................................................ [ 78%]
+........................................................................ [ 82%]
+........................................................................ [ 87%]
+........................................................................ [ 91%]
+........................................................................ [ 96%]
+..........................................s.............                 [100%]
+=========================== short test summary info ============================
+SKIPPED [1] platform_core/tests/test_phase01_documents_engine.py:276: clamd not configured/reachable (ALEEKHAN_CLAMD_HOST); real-scanner contract test skipped
+1567 passed, 1 skipped in 625.82s (0:10:25)
+# ---- exit code: 0
+# finished (UTC): 2026-12-24T10:02:16Z

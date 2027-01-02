@@ -55,6 +55,7 @@ UNAVAILABLE: Final = (
     {"section": "wip_progress", "phase": "PHASE_07", "decision_id": None},
     {"section": "swu", "phase": "PHASE_07", "decision_id": "DEC-012"},
 )
+MAX_LINES: Final = 50
 
 
 def _minutes(a: dt.datetime, b: dt.datetime) -> Decimal:
@@ -192,14 +193,15 @@ def _sum_days(rows: list[dict[str, Any]]) -> Decimal | None:
     return sum(known, Decimal(0)) if known else None
 
 
-def _line_load(v: ScheduleVersion) -> list[dict[str, Any]]:
+def _line_load(v: ScheduleVersion, limit: int = MAX_LINES) -> tuple[list[dict[str, Any]], bool]:
+    """The first ``limit`` active lines by code, and whether there are more."""
     first = cw.local_day(max(v.horizon_from, db_now()))
     last = min(
         cw.local_day(v.horizon_to - dt.timedelta(microseconds=1)),
         first + dt.timedelta(days=MAX_SPAN_DAYS - 1),
     )
     if last < first:
-        return []
+        return [], False
     lo = dt.datetime.combine(first, dt.time(0), tzinfo=cw.TEHRAN)
     hi = dt.datetime.combine(last + dt.timedelta(days=1), dt.time(0), tzinfo=cw.TEHRAN)
     demand = {
@@ -212,7 +214,8 @@ def _line_load(v: ScheduleVersion) -> list[dict[str, Any]]:
     }
     cap = compute_available(first_day=first, last_day=last)
     out = []
-    for ln in LineInstance.objects.filter(status=LineStatus.ACTIVE).order_by("code")[:50]:
+    lines = list(LineInstance.objects.filter(status=LineStatus.ACTIVE).order_by("code")[: limit + 1])
+    for ln in lines[:limit]:
         lid = str(ln.pk)
         persons = [p for p in cap["persons"] if p["line_id"] == lid]
         machines = [m for m in cap["machines"] if m["line_id"] == lid]
@@ -233,7 +236,7 @@ def _line_load(v: ScheduleVersion) -> list[dict[str, Any]]:
                 "available_machine_min": str(machine_avail) if machine_avail is not None else None,
             }
         )
-    return out
+    return out, len(lines) > limit
 
 
 def _pending() -> list[dict[str, Any]]:
@@ -269,12 +272,16 @@ def _pending() -> list[dict[str, Any]]:
     return [{"kind": k, "ref_id": str(pk), "since": since} for since, k, pk in items[:50]]
 
 
-def control_tower() -> dict[str, Any]:
+def control_tower(*, max_lines: int | None = None) -> dict[str, Any]:
+    """``max_lines``: for the assistant, which also has to say when the list of lines was cut (``truncated``).
+    The page of PHASE_05 reads without it and keeps its contract."""
     v = ScheduleVersion.objects.filter(status=ScheduleStatus.COMMITTED).first()
     current = Commitment.objects.exclude(status=CommitmentStatus.SUPERSEDED)
     by_status = {row["status"]: row["n"] for row in current.values("status").annotate(n=Count("id"))}
     tentative = current.filter(firmness=Firmness.TENTATIVE).count()
+    load, more = _line_load(v, max_lines or MAX_LINES) if v else ([], False)
     return {
+        **({} if max_lines is None else {"truncated": more}),
         "as_of": db_now(),
         "schedule_version_id": str(v.pk) if v else None,
         "active_serial_count": _released_serials(),
@@ -284,7 +291,7 @@ def control_tower() -> dict[str, Any]:
             "late": int(by_status.get(CommitmentStatus.LATE, 0)),
             "tentative": tentative,
         },
-        "line_load": _line_load(v) if v else [],
+        "line_load": load,
         "bottlenecks": bottlenecks(ScenarioRun.objects.get(pk=v.source_run_id), limit=20) if v else [],
         "decisions_pending": _pending(),
         "unavailable": [dict(x) for x in UNAVAILABLE],

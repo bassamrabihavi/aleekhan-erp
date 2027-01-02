@@ -7,6 +7,7 @@ import { PERM3 } from "../api/phase03";
 import { PERM4 } from "../api/phase04";
 import { PERM5 } from "../api/phase05";
 import { PERM6 } from "../api/phase06";
+import { AI_ANY, PERM11 } from "../api/phase11";
 import type { IconName } from "../components/Icon";
 import { fetchVersion } from "../api/platform";
 
@@ -81,7 +82,10 @@ export const NAV: readonly NavItem[] = [
       "platform.identity.assignment.read",
     ],
   },
-  { path: "/parameters", label: "پارامترها", icon: "parameters", page: 42, anyOf: ["platform.config.parameter.read"] },
+  { path: "/parameters", label: "پارامترها", icon: "parameters", page: 42, anyOf: [PERM11.parameterRead, PERM11.layoutRead, PERM11.fieldRead] },
+  // the owner and IT see the item while the assistant is off, so the page can say what it waits for
+  { path: "/assistant", label: "دستیار هوشمند", icon: "help", page: 45, anyOf: [...AI_ANY, PERM11.healthRead] },
+  { path: "/rules", label: "داده‌های پایه و قوانین", icon: "parameters", page: 47, anyOf: [PERM11.ruleRead] },
   {
     path: "/ops",
     label: "سلامت سامانه و Job",
@@ -92,6 +96,10 @@ export const NAV: readonly NavItem[] = [
   { path: "/me/sessions", label: "جلسه‌های من", icon: "sessions" },
   { path: "/status", label: "وضعیت زیرساخت", icon: "status" },
 ];
+
+/** Pages a note of the assistant may point to (DEC-138): every numbered page of the menu but the assistant itself and
+ * the form of a new order. The server has the same list (backend ai/pages.py; `notePages.test.ts` compares them). */
+export const NOTE_PAGES = NAV.filter((n): n is NavItem & { page: number; anyOf: readonly string[] } => n.page !== undefined && n.anyOf !== undefined && n.path !== "/assistant" && n.path !== "/orders/new");
 
 export function useVersion() {
   return useQuery({ queryKey: ["platform", "version"], queryFn: ({ signal }) => fetchVersion(signal), staleTime: 300_000 });

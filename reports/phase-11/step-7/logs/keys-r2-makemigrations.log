@@ -1,0 +1,8 @@
+# command: python manage.py makemigrations --check --dry-run
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_TEST_DB_NAME= PGPORT=5433
+# started (UTC): 2026-12-24T10:05:52Z
+# ---- output
+No changes detected
+# ---- exit code: 0
+# finished (UTC): 2026-12-24T10:05:55Z

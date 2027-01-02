@@ -1,0 +1,125 @@
+{
+  "phase": "PHASE_11",
+  "step": "11.5",
+  "commit_sha": "f0c1a8c",
+  "status": "PARTIAL",
+  "scope": [
+    "Written afterwards (11.8) from step-5/REPORT.md; no new claim, no new run",
+    "PREPARATORY work: PHASE_11 is not formally started. No step status, PASS or Gate is claimed",
+    "UI of pages 36, 42, 45 and 47. Part A dc909ca (36, 47), part B and rework 5f153b9 (42, 45), second rework f0c1a8c",
+    "PARTIAL: as delivered nobody holds the permissions (DEC-134); the assistant is OFF (DEC-140); no form of a module reads a layout"
+  ],
+  "changes": [
+    "NEW page 47 (#/rules); page 36 (#/ops) with the layout of the mockup; layouts and fields on page 42; page 45 (#/assistant)",
+    "Contract: listRuleGoldenCases, Rule.in_review_count (0.6.0-unmerged); listFormLayoutFields, author_ids, state of the assistant in listMyAiTools (0.8.0-unmerged)",
+    "REV-1171 to REV-1177 and REV-1181 to REV-1184 answered (REPORT.md sections 11 and 16); REV-1176 (a) not fixed on purpose",
+    "NEW e2e/phase11_fake_server.py: test-only server with a scripted provider"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "frontend unit tests, six groups (105 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-5/logs/vitest.txt"
+    },
+    {
+      "command": "Playwright, pages 42 and 45 after the second rework (4 passed, 1 with the backend stopped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-5/logs/e2e-pages-42-45.txt"
+    },
+    {
+      "command": "Playwright, all four pages, before the second rework (11 passed, 1 with the backend stopped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-5/logs/e2e-phase11.txt"
+    },
+    {
+      "command": "Playwright, PHASE_01 (10 passed, 1 with the backend stopped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-5/logs/e2e-phase01.txt"
+    },
+    {
+      "command": "pytest: refusals of the test server (16 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-5/logs/pytest-fake-server-guard.txt"
+    },
+    {
+      "command": "pytest: PHASE_11 HTTP and planned contract (109 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-5/logs/pytest-api-phase11.txt"
+    },
+    {
+      "command": "pytest: fields, rules, review, schema, races (235 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-5/logs/pytest-engine.txt"
+    },
+    {
+      "command": "pytest: assistant (1005 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-5/logs/pytest-assistant.txt"
+    },
+    {
+      "command": "pytest: contracts and route parity (5190 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-5/logs/pytest-contracts.txt"
+    },
+    {
+      "command": "fidelity of all 34 pages, enforced, modified tree",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-5/logs/fidelity.txt"
+    },
+    {
+      "command": "fidelity of pages 42 and 45 after the second rework, enforced, modified tree",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-5/logs/fidelity-42-45.txt"
+    },
+    {
+      "command": "type check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-5/logs/typecheck.txt"
+    },
+    {
+      "command": "eslint",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-5/logs/eslint.txt"
+    },
+    {
+      "command": "ruff",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-5/logs/ruff.txt"
+    },
+    {
+      "command": "mypy",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-5/logs/mypy.txt"
+    },
+    {
+      "command": "secret scan, files only",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-5/logs/secret-scan.txt"
+    },
+    {
+      "command": "full CI (DEC-083), migrations up/down (none changed), tests with private sources",
+      "outcome": "SKIPPED"
+    }
+  ],
+  "security_evidence": [
+    "reports/phase-11/step-5/logs/pytest-fake-server-guard.txt",
+    "reports/phase-11/step-5/logs/secret-scan.txt"
+  ],
+  "decisions": [
+    "Open then: DEC-134, DEC-135, DEC-138, DEC-139, DEC-140, DEC-142, DEC-024. DEC-135 was answered later (step 11.6)"
+  ],
+  "risks": [
+    "Pages 36, 42 and 47 reach 95 % only with height limits of long lists (REPORT.md section 13)",
+    "Fidelity was measured on a modified tree",
+    "Gaps: REPORT.md sections 6 and 15; what was closed since: step-8/OPEN_ITEMS.md part f"
+  ],
+  "evidence_paths": [
+    "reports/phase-11/step-5/REPORT.md",
+    "reports/phase-11/step-5/screenshots",
+    "reports/phase-11/step-5/fidelity/BASELINE.md",
+    "reports/phase-11/step-5/fidelity-rework/BASELINE.md"
+  ],
+  "rollback": "REPORT.md section 9",
+  "review_request": "PASS"
+}

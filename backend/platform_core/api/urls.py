@@ -39,4 +39,5 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("", include("platform_core.api.phase04.urls")),
     path("", include("platform_core.api.phase05.urls")),
     path("", include("platform_core.api.phase06.urls")),
+    path("", include("platform_core.api.phase11.urls")),  # 11.4: contract docs/api/planned/phase-11.yaml
 ]

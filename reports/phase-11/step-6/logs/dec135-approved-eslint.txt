@@ -1,0 +1,5 @@
+# command: npx eslint src/api/phase11.ts src/pages src/phase11.test.tsx src/phase11b.test.tsx e2e/phase11-helpers.ts e2e/phase11b.spec.ts
+# cwd: /home/user/aleekhan-erp/frontend
+# started (UTC): 2026-12-24T09:27:29Z
+# exit code: 0
+# finished (UTC): 2026-12-24T09:28:39Z

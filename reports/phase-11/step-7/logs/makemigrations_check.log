@@ -1,0 +1,17 @@
+# command: /tmp/p11venv/v/bin/python manage.py makemigrations --check --dry-run
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5433
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T03:23:53Z
+# ---- output
+/tmp/p11venv/v/lib/python3.12/site-packages/django/core/management/commands/makemigrations.py:161: RuntimeWarning: Got an error checking a consistent migration history performed for database connection 'default': connection failed: connection to server at "127.0.0.1", port 5433 failed: FATAL:  database "aleekhan_dev" does not exist
+  warnings.warn(
+No changes detected
+# exit code: 0
+# finished (UTC): 2026-12-24T03:23:55Z

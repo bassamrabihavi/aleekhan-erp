@@ -23,8 +23,10 @@ from rest_framework.response import Response
 
 from platform_core.authz.policy import Caller
 from platform_core.engine.context import Actor, RequestContext
+from platform_core.engine.errors import NotFound
 from platform_core.engine.idempotency import StoredResponse, parse_idempotency_key, run_idempotent
 from platform_core.engine.uow import UnitOfWork
+from platform_core.models import IdempotencyRecord
 
 from .permissions import require_principal
 from .request_id import request_id_of
@@ -33,6 +35,7 @@ REPLAY_HEADER = "Idempotent-Replayed"
 
 
 _UNSET: Any = object()
+_MAX_ENDPOINT = IdempotencyRecord._meta.get_field("endpoint").max_length or 0
 
 
 def idempotent_response(
@@ -49,6 +52,8 @@ def idempotent_response(
     if request.method is None:  # pragma: no cover - DRF always sets the method
         raise ValueError("request without method")
     key = parse_idempotency_key(request.headers.get("Idempotency-Key"))
+    if "\x00" in endpoint or len(endpoint) > _MAX_ENDPOINT:
+        raise NotFound()  # a key in the path that no record can have
     caller = getattr(principal, "caller", None)
     if isinstance(caller, Caller) and caller.user_id == principal.actor_id:
         ctx = caller.context(request_id_of(request))  # session handle + network zone in audit rows

@@ -1,0 +1,16 @@
+# command: /tmp/p11venv/v/bin/python -m pytest -q --create-db -p no:cacheprovider platform_core/tests/test_phase11_migrations.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5433
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_p11_migrations
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T04:39:44Z
+# ---- output
+.........                                                                [100%]
+9 passed in 214.34s (0:03:34)
+# exit code: 0
+# finished (UTC): 2026-12-24T04:43:19Z

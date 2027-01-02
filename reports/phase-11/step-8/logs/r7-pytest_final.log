@@ -1,0 +1,19 @@
+# command: python -m pytest -q -p no:cacheprovider --create-db --tb=line platform_core/tests/test_engine_rules_state.py platform_core/tests/test_api_contract_planned_phase11.py platform_core/tests/test_phase11_step7_permissions.py platform_core/tests/test_phase11_monitoring.py
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_p11a
+# started (UTC): 2026-12-30 13:57:34
+# ---- output
+................................................................F....... [ 85%]
+............                                                             [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert {'APPROVED', 'PROVISIONAL'} == {'APPROVED'}
+      
+      Extra items in the left set:
+      'PROVISIONAL'
+      Use -v to get more diff
+/home/user/aleekhan-erp/backend/platform_core/tests/test_api_contract_planned_phase11.py:384: AssertionError: assert {'APPROVED', 'PROVISIONAL'} == {'APPROVED'}
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_contract_planned_phase11.py::test_blocked_operations_are_refused_and_decided_ones_are_logged
+1 failed, 83 passed in 141.33s (0:02:21)
+# exit code: 1
+# finished (UTC): 2026-12-30 13:59:57

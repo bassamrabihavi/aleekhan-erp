@@ -65,6 +65,7 @@ from platform_core.params.values import effective_bool, effective_minutes
 SENSITIVITY_RANK: Final = {"S0": 0, "S1": 1, "S2": 2, "S3": 3}
 DECIDE_GENERIC: Final = "platform.workflow.approval.decide"
 OWNER_ROLE: Final = "owner_admin"
+IT_OPS_ROLE: Final = "it_ops"
 # DEC-056 (matrix v1.1 + v1.2 extension 2026-11-10) + DEC-057 (matrix v2.0, 2026-11-12) + DEC-062 (matrix
 # v3.0, 2026-12-07) + DEC-074 (matrix v4.0 APPROVED, 2026-12-17) + DEC-084 (v5.0) + DEC-094 (v6.0 APPROVED,
 # 2026-12-22) + DEC-015 (v6.1, 2026-12-23): business-approval permissions the owner holds directly (= the 32
@@ -388,8 +389,13 @@ def require_record(caller: Caller, action: str, record: RecordScope) -> Decision
 
 def require_step_up(caller: Caller, action: str) -> None:
     """401 ``MFA_REQUIRED`` unless a fresh MFA verification exists (permission flagged ``mfa_step_up``)."""
-    if not permission_flags(action).mfa_step_up:
-        return
+    if permission_flags(action).mfa_step_up:
+        require_fresh_mfa(caller)
+
+
+def require_fresh_mfa(caller: Caller) -> None:
+    """The same check for an action whose code demands it, also if the flag of the permission is missing.
+    ``mfa_step_up_inside_network`` (DEC-049 item 5) counts here too."""
     if caller.network_zone == "INTERNAL" and not effective_bool("mfa_step_up_inside_network"):
         return
     window = effective_minutes("mfa_step_up_window_minutes")
@@ -411,6 +417,14 @@ def _assignments_of_role(user_id: uuid.UUID, role_code: str) -> models.QuerySet[
         status=AssignmentStatus.ACTIVE,
         valid_from__lte=now,
     ).filter(Q(valid_to__isnull=True) | Q(valid_to__gt=now))
+
+
+def console_user(username: str, roles: tuple[str, ...], what: str) -> User:
+    """The person named on the server console: an active user with one of these roles (REV-0133)."""
+    user = User.objects.filter(username=username, status=UserStatus.ACTIVE).first()
+    if user is None or not any(holds_role(user.pk, r) for r in roles):
+        raise AccessDenied(f"{what} needs an active role in: {', '.join(roles)}")
+    return user
 
 
 def require_owner_admin(caller: Caller) -> None:

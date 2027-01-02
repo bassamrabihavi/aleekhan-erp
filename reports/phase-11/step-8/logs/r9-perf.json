@@ -1,0 +1,609 @@
+{
+  "reads": {
+    "machine": "unknown",
+    "python": "3.12.3",
+    "postgres_server_version": 160016,
+    "budget_basis": "none: the project has no target; times are only recorded",
+    "volume": {
+      "platform_rule_definition": 300,
+      "revisions_of_one_rule": 40,
+      "platform_form_layout_revision": 40,
+      "fields_of_the_layout": 60,
+      "platform_dynamic_field_value": 50000,
+      "platform_ai_conversation": 5000,
+      "platform_ai_request": 25000,
+      "platform_ai_tool_call": 50000,
+      "platform_ai_source_reference": 50000,
+      "conversations_of_the_person": 300,
+      "questions_of_one_conversation": 200,
+      "platform_outbox_event": 50000,
+      "dead_letters": 2000,
+      "platform_health_sample": 50000,
+      "open_order_lines": 3000
+    },
+    "statements_per_further_row_of_a_page": {},
+    "results": {
+      "listRules": {
+        "n": 15.0,
+        "p50_ms": 46.2,
+        "p95_ms": 52.4,
+        "max_ms": 56.5,
+        "rows": 50,
+        "statements": {
+          "page_10": 40,
+          "page_50": 40
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "getRule": {
+        "n": 15.0,
+        "p50_ms": 38.0,
+        "p95_ms": 39.8,
+        "max_ms": 40.2,
+        "rows": null,
+        "statements": 38,
+        "sequential_scans_of_large_tables": []
+      },
+      "getEffectiveRule": {
+        "n": 15.0,
+        "p50_ms": 34.9,
+        "p95_ms": 38.6,
+        "max_ms": 39.2,
+        "rows": null,
+        "statements": 37,
+        "sequential_scans_of_large_tables": []
+      },
+      "listRuleRevisions": {
+        "n": 15.0,
+        "p50_ms": 64.2,
+        "p95_ms": 77.3,
+        "max_ms": 160.4,
+        "rows": 41,
+        "statements": {
+          "page_10": 45,
+          "page_50": 45
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "getRuleRevision": {
+        "n": 15.0,
+        "p50_ms": 40.0,
+        "p95_ms": 47.2,
+        "max_ms": 49.0,
+        "rows": null,
+        "statements": 44,
+        "sequential_scans_of_large_tables": []
+      },
+      "getRuleRevisionDiff": {
+        "n": 15.0,
+        "p50_ms": 24.9,
+        "p95_ms": 35.0,
+        "max_ms": 37.6,
+        "rows": null,
+        "statements": 37,
+        "sequential_scans_of_large_tables": []
+      },
+      "listRuleGoldenCases": {
+        "n": 15.0,
+        "p50_ms": 35.7,
+        "p95_ms": 42.4,
+        "max_ms": 51.8,
+        "rows": 10,
+        "statements": {
+          "page_10": 36,
+          "page_50": 36
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "listRuleSimulations": {
+        "n": 15.0,
+        "p50_ms": 36.6,
+        "p95_ms": 40.0,
+        "max_ms": 42.2,
+        "rows": 1,
+        "statements": {
+          "page_10": 37,
+          "page_50": 37
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "getRuleSimulation": {
+        "n": 15.0,
+        "p50_ms": 31.4,
+        "p95_ms": 37.1,
+        "max_ms": 38.8,
+        "rows": null,
+        "statements": 35,
+        "sequential_scans_of_large_tables": []
+      },
+      "getSubsystemHealth": {
+        "n": 15.0,
+        "p50_ms": 235.2,
+        "p95_ms": 258.4,
+        "max_ms": 262.8,
+        "rows": null,
+        "statements": 168,
+        "sequential_scans_of_large_tables": [
+          {
+            "table": "platform_outbox_event",
+            "filter": "",
+            "rows": 52047
+          },
+          {
+            "table": "platform_outbox_event",
+            "filter": "((delivery_status)::text = 'DISCARDED'::text)",
+            "rows": 52047
+          },
+          {
+            "table": "platform_ai_conversation",
+            "filter": "",
+            "rows": 5302
+          },
+          {
+            "table": "platform_ai_request",
+            "filter": "",
+            "rows": 25201
+          },
+          {
+            "table": "platform_ai_request",
+            "filter": "((question_ciphertext IS NOT NULL) OR (outbound_question_ciphertext IS NOT NULL) OR (references_ciphertext IS NOT NULL) OR (answer_ciphertext IS NOT NULL))",
+            "rows": 25201
+          },
+          {
+            "table": "platform_ai_conversation",
+            "filter": "(title_ciphertext IS NOT NULL)",
+            "rows": 5302
+          },
+          {
+            "table": "platform_ai_conversation",
+            "filter": "((text_deleted_at IS NULL) AND (created_at < '2026-10-01 12:46:09.006952+00'::timestamp with time zone))",
+            "rows": 5302
+          },
+          {
+            "table": "platform_ai_request",
+            "filter": "((finished_at IS NOT NULL) AND ((state)::text = 'ANSWERED'::text))",
+            "rows": 25201
+          },
+          {
+            "table": "platform_ai_request",
+            "filter": "(finished_at IS NOT NULL)",
+            "rows": 25201
+          }
+        ]
+      },
+      "listHealthSamples": {
+        "n": 15.0,
+        "p50_ms": 35.7,
+        "p95_ms": 42.8,
+        "max_ms": 44.1,
+        "rows": 50,
+        "statements": {
+          "page_10": 35,
+          "page_50": 35
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "listQueues": {
+        "n": 15.0,
+        "p50_ms": 95.3,
+        "p95_ms": 105.1,
+        "max_ms": 118.2,
+        "rows": null,
+        "statements": 69,
+        "sequential_scans_of_large_tables": [
+          {
+            "table": "platform_outbox_event",
+            "filter": "",
+            "rows": 52047
+          },
+          {
+            "table": "platform_outbox_event",
+            "filter": "((delivery_status)::text = 'DISCARDED'::text)",
+            "rows": 52047
+          }
+        ]
+      },
+      "getQueue": {
+        "n": 15.0,
+        "p50_ms": 70.2,
+        "p95_ms": 77.8,
+        "max_ms": 80.9,
+        "rows": null,
+        "statements": 44,
+        "sequential_scans_of_large_tables": [
+          {
+            "table": "platform_outbox_event",
+            "filter": "",
+            "rows": 52047
+          }
+        ]
+      },
+      "listDeadLetters": {
+        "n": 15.0,
+        "p50_ms": 34.2,
+        "p95_ms": 39.2,
+        "max_ms": 41.9,
+        "rows": 50,
+        "statements": {
+          "page_10": 36,
+          "page_50": 36
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "getDynamicFieldOptions": {
+        "n": 15.0,
+        "p50_ms": 31.9,
+        "p95_ms": 42.3,
+        "max_ms": 43.1,
+        "rows": null,
+        "statements": 35,
+        "sequential_scans_of_large_tables": []
+      },
+      "listDynamicFieldRetirements": {
+        "n": 15.0,
+        "p50_ms": 31.4,
+        "p95_ms": 36.0,
+        "max_ms": 37.3,
+        "rows": 0,
+        "statements": {
+          "page_10": 36,
+          "page_50": 36
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "listFormLayouts": {
+        "n": 15.0,
+        "p50_ms": 37.3,
+        "p95_ms": 40.3,
+        "max_ms": 41.1,
+        "rows": 1,
+        "statements": {
+          "page_10": 36,
+          "page_50": 36
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "getFormLayout": {
+        "n": 15.0,
+        "p50_ms": 36.9,
+        "p95_ms": 39.5,
+        "max_ms": 39.6,
+        "rows": null,
+        "statements": 36,
+        "sequential_scans_of_large_tables": []
+      },
+      "listFormLayoutFields": {
+        "n": 15.0,
+        "p50_ms": 36.9,
+        "p95_ms": 41.0,
+        "max_ms": 41.4,
+        "rows": 50,
+        "statements": {
+          "page_10": 36,
+          "page_50": 36
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "listFormLayoutRevisions": {
+        "n": 15.0,
+        "p50_ms": 67.1,
+        "p95_ms": 70.9,
+        "max_ms": 76.9,
+        "rows": 41,
+        "statements": {
+          "page_10": 44,
+          "page_50": 44
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "getFormLayoutRevision": {
+        "n": 15.0,
+        "p50_ms": 42.8,
+        "p95_ms": 49.6,
+        "max_ms": 54.2,
+        "rows": null,
+        "statements": 43,
+        "sequential_scans_of_large_tables": []
+      },
+      "getFormLayoutRevisionDiff": {
+        "n": 15.0,
+        "p50_ms": 39.2,
+        "p95_ms": 56.5,
+        "max_ms": 60.1,
+        "rows": null,
+        "statements": 37,
+        "sequential_scans_of_large_tables": []
+      },
+      "getFormLayoutValidation": {
+        "n": 15.0,
+        "p50_ms": 34.3,
+        "p95_ms": 37.3,
+        "max_ms": 157.7,
+        "rows": null,
+        "statements": 37,
+        "sequential_scans_of_large_tables": []
+      },
+      "getEffectiveFormLayout": {
+        "n": 15.0,
+        "p50_ms": 78.1,
+        "p95_ms": 85.8,
+        "max_ms": 88.4,
+        "rows": null,
+        "statements": 74,
+        "sequential_scans_of_large_tables": []
+      },
+      "getDynamicFieldValues": {
+        "n": 15.0,
+        "p50_ms": 55.3,
+        "p95_ms": 61.6,
+        "max_ms": 63.1,
+        "rows": null,
+        "statements": 53,
+        "sequential_scans_of_large_tables": []
+      },
+      "listAiConversations": {
+        "n": 15.0,
+        "p50_ms": 36.4,
+        "p95_ms": 44.6,
+        "max_ms": 44.7,
+        "rows": 50,
+        "statements": {
+          "page_10": 35,
+          "page_50": 35
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "getAiConversation": {
+        "n": 15.0,
+        "p50_ms": 32.6,
+        "p95_ms": 34.5,
+        "max_ms": 38.8,
+        "rows": null,
+        "statements": 35,
+        "sequential_scans_of_large_tables": []
+      },
+      "listAiRequests": {
+        "n": 15.0,
+        "p50_ms": 64.6,
+        "p95_ms": 75.1,
+        "max_ms": 79.8,
+        "rows": 50,
+        "statements": {
+          "page_10": 52,
+          "page_50": 52
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "getAiRequest": {
+        "n": 15.0,
+        "p50_ms": 54.3,
+        "p95_ms": 58.6,
+        "max_ms": 60.1,
+        "rows": null,
+        "statements": 51,
+        "sequential_scans_of_large_tables": []
+      },
+      "getAiTrace": {
+        "n": 15.0,
+        "p50_ms": 35.9,
+        "p95_ms": 37.8,
+        "max_ms": 38.3,
+        "rows": null,
+        "statements": 36,
+        "sequential_scans_of_large_tables": []
+      },
+      "listMyAiTools": {
+        "n": 15.0,
+        "p50_ms": 74.0,
+        "p95_ms": 83.0,
+        "max_ms": 131.3,
+        "rows": null,
+        "statements": 72,
+        "sequential_scans_of_large_tables": []
+      },
+      "listAiActionProposals": {
+        "n": 15.0,
+        "p50_ms": 29.4,
+        "p95_ms": 34.8,
+        "max_ms": 35.4,
+        "rows": 1,
+        "statements": {
+          "page_10": 35,
+          "page_50": 35
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "getAiGateway": {
+        "n": 15.0,
+        "p50_ms": 35.8,
+        "p95_ms": 40.3,
+        "max_ms": 41.0,
+        "rows": null,
+        "statements": 37,
+        "sequential_scans_of_large_tables": []
+      },
+      "listAiToolCatalogue": {
+        "n": 15.0,
+        "p50_ms": 30.5,
+        "p95_ms": 35.0,
+        "max_ms": 35.6,
+        "rows": null,
+        "statements": 34,
+        "sequential_scans_of_large_tables": []
+      },
+      "listAiToolPermissions": {
+        "n": 15.0,
+        "p50_ms": 34.3,
+        "p95_ms": 39.2,
+        "max_ms": 42.3,
+        "rows": 18,
+        "statements": {
+          "page_10": 35,
+          "page_50": 35
+        },
+        "sequential_scans_of_large_tables": []
+      },
+      "getAiToolPermission": {
+        "n": 15.0,
+        "p50_ms": 27.2,
+        "p95_ms": 31.1,
+        "max_ms": 35.9,
+        "rows": null,
+        "statements": 35,
+        "sequential_scans_of_large_tables": []
+      },
+      "getAiBudget": {
+        "n": 15.0,
+        "p50_ms": 36.7,
+        "p95_ms": 44.1,
+        "max_ms": 79.0,
+        "rows": null,
+        "statements": 39,
+        "sequential_scans_of_large_tables": []
+      },
+      "listAiUsage": {
+        "n": 15.0,
+        "p50_ms": 47.1,
+        "p95_ms": 56.0,
+        "max_ms": 60.8,
+        "rows": 1,
+        "statements": {
+          "page_10": 36,
+          "page_50": 36
+        },
+        "sequential_scans_of_large_tables": [
+          {
+            "table": "platform_ai_request",
+            "filter": "((charged_amount = reserved_amount) AND (usage_id = '1739e7ee-88ed-4b30-9923-e5d7d6b06caf'::uuid) AND (((error_code)::text = 'COST_REPORT_ABOVE_BOUND'::text) OR",
+            "rows": 25201
+          }
+        ]
+      },
+      "listAiRequestAudit": {
+        "n": 15.0,
+        "p50_ms": 35.3,
+        "p95_ms": 42.6,
+        "max_ms": 53.7,
+        "rows": 50,
+        "statements": {
+          "page_10": 36,
+          "page_50": 36
+        },
+        "sequential_scans_of_large_tables": []
+      }
+    }
+  },
+  "rules_and_forms": {
+    "machine": "unknown",
+    "python": "3.12.3",
+    "postgres_server_version": 160016,
+    "budget_basis": "none: the project has no target; times are only recorded",
+    "evaluate_rule": {
+      "n": 200.0,
+      "p50_ms": 4.9,
+      "p95_ms": 6.1,
+      "max_ms": 7.8,
+      "statements": 4
+    },
+    "evaluate_rule_plan": [],
+    "effective_layout": {
+      "n": 15.0,
+      "p50_ms": 58.4,
+      "p95_ms": 68.9,
+      "max_ms": 71.4,
+      "statements": 55
+    },
+    "simulation": {
+      "orders": 3001,
+      "seconds": 0.28,
+      "statements": 51,
+      "sequential_scans_of_large_tables": []
+    }
+  },
+  "retention": {
+    "machine": "unknown",
+    "python": "3.12.3",
+    "postgres_server_version": 160016,
+    "budget_basis": "none: the project has no target; times are only recorded",
+    "questions": 25201,
+    "conversations": 5302,
+    "batch_size": 500,
+    "one_batch": {
+      "seconds": 2.113,
+      "statements": 2121
+    },
+    "the_rest": {
+      "seconds": 42.61,
+      "questions_per_s": 580
+    },
+    "nothing_left": {
+      "n": 15.0,
+      "p50_ms": 56.3,
+      "p95_ms": 59.7,
+      "max_ms": 68.0
+    },
+    "overdue_plan": [
+      {
+        "table": "platform_ai_request",
+        "filter": "((text_deleted_at IS NULL) AND (created_at < '2027-04-19 12:47:04.226208+00'::timestamp with time zone))",
+        "rows": 25201
+      },
+      {
+        "table": "platform_ai_request",
+        "filter": "(text_deleted_at IS NULL)",
+        "rows": 25201
+      },
+      {
+        "table": "platform_ai_conversation",
+        "filter": "((text_deleted_at IS NULL) AND (created_at < '2027-04-19 12:47:04.226208+00'::timestamp with time zone))",
+        "rows": 5302
+      }
+    ],
+    "batch_plan": [
+      {
+        "table": "platform_ai_request",
+        "filter": "((text_deleted_at IS NULL) AND (created_at < '2027-04-19 15:47:04.226208+00'::timestamp with time zone) AND ((state)::text = ANY ('{ANSWERED,REFUSED,FAILED,CANC",
+        "rows": 25201
+      },
+      {
+        "table": "platform_ai_conversation",
+        "filter": "((text_deleted_at IS NULL) AND (created_at < '2027-04-19 15:47:04.226208+00'::timestamp with time zone))",
+        "rows": 5302
+      }
+    ],
+    "nothing_left_plan": [
+      {
+        "table": "platform_ai_request",
+        "filter": "((charged_amount IS NULL) AND (usage_id IS NOT NULL) AND (finished_at < '2026-12-30 15:37:51.186954+00'::timestamp with time zone))",
+        "rows": 25201
+      },
+      {
+        "table": "platform_ai_request",
+        "filter": "((text_deleted_at IS NULL) AND (created_at < '2027-04-19 15:47:04.226208+00'::timestamp with time zone) AND ((state)::text = ANY ('{ANSWERED,REFUSED,FAILED,CANC",
+        "rows": 25201
+      },
+      {
+        "table": "platform_ai_conversation",
+        "filter": "((text_deleted_at IS NULL) AND (created_at < '2027-04-19 15:47:04.226208+00'::timestamp with time zone))",
+        "rows": 5302
+      }
+    ]
+  },
+  "a_question": {
+    "machine": "unknown",
+    "python": "3.12.3",
+    "postgres_server_version": 160016,
+    "budget_basis": "none: the project has no target; times are only recorded",
+    "ms": [
+      443.0,
+      435.6,
+      452.2,
+      450.7,
+      424.0
+    ],
+    "statements": 399,
+    "tool_calls": 2,
+    "note": "scripted provider: no network, no time of a model",
+    "sequential_scans_of_large_tables": []
+  }
+}

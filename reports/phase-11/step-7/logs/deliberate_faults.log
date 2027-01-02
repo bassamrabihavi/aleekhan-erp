@@ -1,0 +1,67 @@
+# command: /tmp/p11venv/v/bin/python /tmp/p117/faults.py
+# cwd: /tmp/p117/fault
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5433
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T03:22:27Z
+# ---- output
+Deliberate faults in a COPY of the program: each must make the named tests fail. The repository is not touched.
+ 1 CAUGHT  the text of an error goes to the log  [platform_core/ai/runner.py]
+      1 failed, 6 deselected in 9.13s
+      failed: test_no_text_of_a_person_is_readable_outside_its_place
+ 2 CAUGHT  the texts are stored without encryption  [platform_core/identity/crypto.py]
+      1 failed, 6 deselected in 5.39s
+      failed: test_no_text_of_a_person_is_readable_outside_its_place
+ 3 CAUGHT  the last check of a value before it is sent is switched off  [platform_core/ai/tools.py]
+      1 failed, 6 deselected in 8.41s
+      failed: test_hostile_text_in_any_column_never_leaves
+ 4 CAUGHT  a tool sends one field more than the approved list  [platform_core/ai/tools.py]
+      1 failed, 6 deselected in 5.89s
+      failed: test_every_tool_sends_only_fields_of_the_approved_list
+ 5 CAUGHT  arguments of the model are not checked  [platform_core/ai/tools.py]
+      3 failed, 4 deselected in 12.23s
+      failed: test_no_argument_of_the_model_opens_anything[0], test_no_argument_of_the_model_opens_anything[1], test_no_argument_of_the_model_opens_anything[2]
+ 6 HELD BY THE SECOND LAYER  a tool does not ask for the person's right (EXPECTED to be held by the read behind it)  [platform_core/ai/tools.py]
+      2 passed, 4 deselected in 27.14s
+      failed: -
+ 7 CAUGHT  neither the tool nor the read of the plan asks for it  [platform_core/ai/tools.py]
+      2 failed, 4 deselected in 18.16s
+      failed: test_a_tool_never_gives_more_than_the_page_of_the_same_data, test_a_right_for_one_unit_opens_no_tool
+ 8 CAUGHT  a page and its service ask for the wrong permission  [platform_core/ops/dead_letters.py]
+      1 failed, 1 passed, 4 deselected in 27.76s
+      failed: test_as_delivered_no_role_reaches_a_new_operation
+ 9 CAUGHT  a layout opens a field the person may only read  [platform_core/params/layouts.py]
+      1 failed, 5 deselected in 2.68s
+      failed: test_a_random_layout_only_narrows
+10 CAUGHT  the answers about rights outlive the form  [platform_core/params/layouts.py]
+      1 failed, 5 deselected in 1.86s
+      failed: test_the_rights_of_a_form_are_asked_once_per_class
+11 HELD BY THE SECOND LAYER  an author may publish his own rule in the program (EXPECTED to be held by the database)  [platform_core/rules/lifecycle.py]
+      7 passed, 28 deselected in 4.85s
+      failed: -
+12 CAUGHT  one person puts a rule back alone  [platform_core/rules/lifecycle.py]
+      2 failed, 1 passed, 32 deselected in 3.28s
+      failed: test_rollback_is_a_new_revision_from_now_on, test_rule_is_put_back_by_two_people
+13 CAUGHT  the attempt to stop a protected job by force is not recorded  [platform_core/jobs/service.py]
+      3 failed, 1 passed, 31 deselected in 2.20s
+      failed: test_sec02_a_protected_job_is_never_stopped_and_the_attempt_is_audited[QUEUED], test_sec02_a_protected_job_is_never_stopped_and_the_attempt_is_audited[RUNNING], test_sec02_no_job_at_all_is_stopped_by_force
+14 CAUGHT  payroll questions are let through  [platform_core/ai/outbound.py]
+      3 failed, 9 passed, 58 deselected in 20.40s
+      failed: test_ai01_payroll_in_the_question_is_refused_and_recorded, test_ai01_an_answer_with_excluded_content_is_thrown_away[\u062d\u0642\u0648\u0642, test_ai01_an_answer_with_excluded_content_is_thrown_away[price
+faults not caught: 0
+# exit code: 0
+# finished (UTC): 2026-12-24T03:25:19Z
+
+# ---- fault 15, a separate run (ops/db/roles_check.sh in the same copy)
+15 CAUGHT  the database role misses UPDATE on platform_ai_request  [ops/db/grants.sql]
+FAIL app: PHASE_11 rows as the app role  (django.db.utils.ProgrammingError: permission denied for table platform_ai_request)
+FAIL app: PHASE_11 runtime as the app role  (django.db.utils.ProgrammingError: permission denied for table platform_ai_request)
+FAIL app: the texts open for the program  (drill_phase11: unexpected {"closed": 0, "deleted": 1, "open": 2})
+FAIL app: run_ai_retention as the app role  (django.db.utils.ProgrammingError: permission denied for table platform_ai_request)
+FAIL app: manage.py run_ai_retention (11.7)  (django.db.utils.ProgrammingError: permission denied for table platform_ai_request)
+== roles check: passed=327 failed=5
+faults 1-15: 13 caught, 2 (6 and 11) held by the second layer as expected

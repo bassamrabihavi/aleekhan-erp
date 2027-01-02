@@ -16,6 +16,7 @@ production").
 | PostgreSQL database (all platform tables, audit, outbox, integration staging) | `pg_dump -Fc` (logical, custom format) | one consistent snapshot per dump (MVCC); restore with `pg_restore --single-transaction --exit-on-error` |
 | Point-in-time recovery for RPO 1 h | WAL archiving (`archive_mode=on`, `archive_command` to the backup volume) + a nightly base backup (`pg_basebackup`) | TECHNICAL DEFAULT design for staging/prod; not configured in PHASE_00 (no server yet) |
 | Uploaded source files (later phases) | object storage / volume snapshot | not stored in PHASE_00 (only hashes, docs/integration/README.md) |
+| Keys of the assistant's texts (`ALEEKHAN_AI_KEY_DIR`, PHASE_11) | **not here.** One copy on another machine, without history | never with the dumps, snapshots or server backup (section 12) |
 | Configuration | deployment repo + secret store | secrets are never in backups of the repository |
 
 ## 2. Schedule and retention (TECHNICAL DEFAULT, to confirm with IT)
@@ -199,3 +200,183 @@ archiving above and is not demonstrated by one dump. Repeat on staging with prod
 - Extra checks: migrations `0051`-`0059` recorded; `job_status` reads the `warehouse_inputs` block after the restore
   (no lost input, no import failure).
 - Rollback rehearsal of the PHASE_06 migrations: docs/ops/ROLLBACK.md section 3f.
+
+## 12. PHASE_11 / 11.7 (preparatory; the phase is not formally started)
+
+### What the drill adds
+
+- The seed also writes one PHASE_11 life through the engine (`ops/backup/drill_phase11.py`, `DRILL_PHASE11=1`; synthetic
+  only): a rule and a form layout published and put back by a second person, a field retired by two people, field values of class S1 and S2, a
+  simulation and a question of the assistant run by their own commands (scripted test provider, nothing is sent), a note, a secret of the second factor.
+  Open decisions are opened in the process of that script only, never in the program.
+- `ops/backup/drill_verify_phase11.py` runs before the dump and after the restore (read-only, counts and booleans only):
+  every publication by a person who is no author, one publication per scope, golden cases, every text sealed with a named
+  key, a deleted text leaves nothing, an answer has a source, spending within the ceiling, the switch ON only with its
+  decisions, a field retired and a tool allowed by two people, and every guard of `ops/backup/phase11_guards.txt` present and
+  enabled. A missing guard is named under `broken_guards` and the drill fails. After a change of the PHASE_11 migrations the list is
+  written again (`drill_verify_phase11.py --guards`); a test compares it with the migrated database.
+- Migrations `1101`-`1104` are recorded, row counts are identical.
+- The plain text of the dump holds **no text of the assistant, no data key and no key of a month** (searched as text, hex, base64 and base64url, with and without padding; the scan first proves that it finds each spelling).
+- The key of the month is destroyed by `run_ai_retention` with the clock ahead, and **the same dump is restored a second time**: no text opens,
+  every list names them, the second factor still opens with the data key, and the retention deletes the closed texts.
+
+### Three things that never lie together: the dump, the data keys, the key directory
+
+| What | Opens | Where | Copy |
+|---|---|---|---|
+| dump | nothing alone | backup volume | 48 hourly, 30 daily, 12 monthly (section 2) |
+| data keys (`ALEEKHAN_DATA_KEYS`) | MFA secrets, stored files | secret store of the server | in another place; an old key stays as long as a dump that uses it |
+| **key directory** (`ALEEKHAN_AI_KEY_DIR`), one key per month | the texts of the assistant (title, question, sent question, references, answer, note) | its own directory on the server, mode 0700, user of the program | **exactly one, always the present state, no history** (below) |
+
+The database knows only the **name** of a key (`ai-2026-12`). The drill proves each side: without the directory, or with other keys of
+the same names, the restored texts stay closed; with it they open. The data keys do not open them, and the key
+directory does not open MFA secrets or files. Whoever loses one of the two loses what it seals, also with a perfect dump.
+
+- **Not sealed**, so readable in every dump: values of dynamic fields (S1 **and S2**), customer data, orders, reasons typed by
+  people. For them only the encryption of the backup file itself helps (section 3). It is not set up yet (CARRIED OPEN).
+
+### After a restore, before people work again
+
+A restored database has the state of the moment of the backup. For PHASE_11 that means:
+
+1. Turn the assistant off (`disableAiGateway`; the owner). The backup may be from a time when it was on.
+2. Run `manage.py run_ai_retention`: texts whose 90 days ended since the backup are back. The drill measures exactly this.
+3. Compare the tool permissions and the roles with the list the owner keeps: a permission that was revoked **after** the backup is
+   active again.
+4. The cost counter is the old one too. What was spent after the backup is known only to the provider: compare with its account
+   before the owner turns the assistant on again.
+5. Rules and layouts published after the backup are gone: publish them again, by two people.
+
+### Texts older than 90 days in older backups: a key per month, destroyed (option B)
+
+**Decided by the employer, 2026-12-24 04:37 UTC (extension of DEC-137): «بله، با کلید جداگانه».** Every month has its own key; once it is
+destroyed, the old texts in backups cannot be read either. Built in 11.7. The other options (A accept and say so, C leave the assistant
+out of the monthly dumps, D keep no dump longer than 90 days) were not chosen and are not built.
+
+**How long exactly.** A month is a calendar month **in UTC**. Its key is destroyed 90 days after the month has ended, because its last text
+may be from the last day. Example: the key of December goes on 31 March. In the running system a text is deleted after 90 days; **in an
+old backup it can be opened until its key is gone, so up to 31 days longer** (a text of 1 December: deleted on 1 March, closed for good on
+31 March).
+
+**What the program does.** The key is made with the first text of the month. `run_ai_retention` (hourly) deletes the texts, then destroys
+a key only if all of this is true: the month is over, 90 days have passed since its end, no row in the database has a text under
+it, and this pass could delete every text it had to. The destruction is in the audit (`platform.ai_retention.destroy_key`), with the
+name of the key only. An empty file `ai-YYYY-MM.destroyed` stays, so the name never gets a new key. It holds nothing secret; leave it.
+
+**A long conversation.** A title lives as long as a question of its conversation, which can be longer than the key of its month. When that
+key is due, the same pass first seals every title that is still in use again, with the key of today; then the old key goes. The title stays
+readable in the program, the old copy of it in a backup does not. The audit notes how many titles, never which text
+(`platform.ai_retention.reseal_titles`). The database allows this one change of a stored title only: title and key name together, to a later
+month, nothing else (`phase11_ai_title_guard`, migration 1102). A title that does not open (damaged) is left as it is and stops no other
+one, but **its key stays**, and with it every text of that month in old backups: `titles_closed` and `keys_in_use` in the output of the
+command, `AI_KEYS_OVERDUE` in the monitoring. It ends when the last question of that
+conversation has expired: archive it, so nobody asks a new one.
+
+#### The key directory: what IT does
+
+1. An own small **encrypted** volume (LUKS). **Not** in: snapshots of the volume or of the virtual machine, the backup of the
+   whole server, the backup volume of the dumps, a versioned or synchronised cloud folder. One forgotten copy opens the old texts
+   again; the drill shows that on purpose.
+2. The mount point must be **useless while the volume is not mounted**, and the volume gets its owner **after** mounting:
+
+   ```bash
+   # one chain on purpose: if the mount fails, the bare mount point must not become usable (REV-1232)
+   install -d -m 0000 -o root -g root /var/lib/aleekhan/ai-keys &&
+     mount /var/lib/aleekhan/ai-keys &&
+     chown aleekhan:aleekhan /var/lib/aleekhan/ai-keys &&
+     chmod 0700 /var/lib/aleekhan/ai-keys
+   ```
+
+   Then `ALEEKHAN_AI_KEY_DIR=/var/lib/aleekhan/ai-keys` in `/etc/aleekhan/app.env`. Web and all timers run as the same user. The program
+   refuses a directory that is missing, a link, open to others, not writable, or inside the stored files; then no text is stored and the
+   assistant cannot be turned on. Second barrier: while a month that the database knows is not in the directory, the
+   program makes **no new key** and reports `AI_KEY_STORE_UNUSABLE`. That holds for destroyed months too: their `.destroyed` files must be there. Only on a server that never stored a text is an empty directory right,
+   so check the mount before the first use.
+3. **One copy on another machine**, not the one with the dumps. Without a copy, a dead disk closes all texts of the last months.
+   The copy is a directory of that machine, mounted here (NFS or sshfs over an encrypted connection), mode 0700, on an encrypted volume of its own,
+   without history, snapshot or backup. **Once, by hand, with both volumes mounted and looked at**, connect the two:
+   `copy_ai_keys.py --first-run <key directory> <copy>`, with the paths of the command below. It writes the same `copy-id` file (a random word, no secret) into both, and into the copy also `copy-machine`,
+   a hash of the machine id of this server. Then every hour, after
+   `run_ai_retention`:
+
+   ```bash
+   # as root of the server; template ops/systemd/aleekhan-ai-key-copy.{service,timer}
+   python3 /opt/aleekhan/ops/backup/copy_ai_keys.py /var/lib/aleekhan/ai-keys /mnt/aleekhan-ai-key-copy
+   ```
+
+   **Do not use `rsync --delete` or another mirror instead** (REV-1231): it would delete the good copy of a key that has just been lost here, or
+   replace it by a damaged one. The script deletes a key in the copy only when its `.destroyed` file is here, copies only whole keys (32 bytes),
+   and never replaces a good key by another one. It changes **nothing** while one of the two is not mounted, or while the two do not carry the same
+   `copy-id` (REV-1243): then it is the directory of another server, or an empty one after a loss. `--first-run` is refused for a
+   copy that is connected already, and for one that holds keys of which none is the same here. Exit code 1 means: read its line, then the table below.
+
+   **A test server, staging or any other machine that was filled from the real key directory or its copy: delete the file `copy-id` there first, and
+   never mount the real copy on it** (REV-1253). It carries the same `copy-id`, so that file does not tell it from the real server. The script also
+   refuses because of `copy-machine`, but a cloned machine that kept its machine id (`/etc/machine-id`) passes, and `--first-run` by hand
+   would connect it: then a key that is destroyed on the test server later is deleted from the real copy. `--first-run` stops only if a key would leave the copy
+   at once, because it is already destroyed here (REV-1262).
+
+   | In `faults` | Meaning |
+   |---|---|
+   | `DAMAGED_ON_THE_SERVER` | the file here is no whole key; a good one in the copy was kept |
+   | `MISSING_ON_THE_SERVER` | the copy has a key or a `.destroyed` file that is not here; it was kept |
+   | `DESTROYED_IN_THE_COPY` | an old copy brought a destroyed key back here; it was not copied |
+   | `ANOTHER_KEY_IN_THE_COPY` | two different keys of one month. The run stopped before it copied or removed anything, for all months. Change nothing; find out which one opens the texts |
+   | `UNREADABLE_IN_THE_COPY` | the file in the copy cannot be opened (rights, disk, no plain file). It may be a good key, so it was not replaced. Repair the volume of the copy, never the file here |
+   | `NOT_WRITTEN` | the copy could not be written |
+
+   Watch the exit code: a copy that is one day behind keeps destroyed keys one day longer. The program does not watch it. Run the
+   script once by hand before real data. It was tested with real directories, but not with a real mount of another machine.
+4. **Never** delete, rename or make a key by hand. The two repairs below are the only exceptions.
+
+#### A key that is damaged or lost
+
+The months go on independently: one bad file does not stop the destruction of the others, and a bad file that no text needs is destroyed
+when it is due, like a good one. Look at the directory **as the user of the program**, the mount first.
+
+**Every repair starts by stopping the two timers**, and ends by starting them again after `run_ai_retention` ended with exit code 0:
+
+```bash
+systemctl stop aleekhan-ai-key-copy.timer aleekhan-ai-retention.timer
+```
+
+| Found | Do |
+|---|---|
+| volume not mounted, wrong directory | mount it. Nothing else; no text and no key is lost |
+| a file is open to others or has another owner | `chown aleekhan:aleekhan` and `chmod 0600` for this file. Find out who could read it |
+| a `.destroyed` file is missing | bring it back from the copy; it is empty. No copy: the last line |
+| the script says that the key directory has no `copy-id` | is it the right volume, with its keys? Then bring the file `copy-id` back from the copy. If it is empty: the last lines of "After a restore" |
+| this server is new and takes over (the script speaks of another server) | first be sure that it is not a test server. The old one is off for good; bring the key directory back, then once `--first-run`, before `run_ai_retention` runs |
+| `--first-run` says that a key of the copy is destroyed in this directory | on a test server: unmount the copy. On the real server, only if that month was really destroyed (audit `platform.ai_retention.destroy_key`): put an empty file `ai-YYYY-MM.destroyed` into the copy by hand, then `--first-run` again |
+| the copy is lost or on a new disk | mount the new empty volume, then once `--first-run`; it takes over the `copy-id` of the server |
+| a file is damaged (not 32 bytes), or missing without a `.destroyed` file | bring **this file** back from the copy, same name, owner `aleekhan`, 0600 |
+| the same, and there is **no good copy** | `manage.py run_ai_retention --key-lost ai-YYYY-MM --user <username> --reason "..."` for each month |
+
+`--key-lost` is final, so it is done by a person: `--user` is an active user with the role `owner_admin` or `it_ops`, and the audit names him. If the month
+is not missed, the refusal names the months that are. It writes the `.destroyed` file and an audit record (`platform.ai_retention.declare_key_lost`, with the reason), removes a
+damaged file, and lets the program make new keys again. The texts of that month stay closed; their rows are deleted after their 90 days. The
+program refuses it for a key that can be read, for a wrong owner or mode, and for a month it does not miss. It cannot know whether the volume is
+only not mounted: check that first. If it was said by mistake while the volume was away, nothing is lost: after mounting, the key opens its texts, and
+if the file is really damaged later, the command works again. If it was the key of the **running** month, new texts can be stored from the next month (UTC) on.
+
+**What «destroyed» does not mean.** The program removes the file. It does not overwrite the blocks on the disk, and it could not promise
+that: an SSD writes to other cells, and some file systems and storage systems keep old blocks. Somebody with the raw disk
+could find the 32 bytes. That is why the volume must be encrypted, must have no snapshot, and should pass deleted blocks on to the disk
+(`fstrim.timer`). When a disk leaves the company, its LUKS header is wiped (`cryptsetup erase`) or the disk is destroyed. The same
+holds for the machine with the copy.
+
+**What the backup scripts do.** Only `copy_ai_keys.py` copies the key directory, and only to the place named to it: `drill.sh` dumps the database only, and
+there is no production backup job yet. Whoever writes that job must keep step 2.
+
+#### After a restore
+
+| Situation | What happens | What to do |
+|---|---|---|
+| older dump beside the present key directory | texts whose key is gone do not open. Lists work: a title or note says «متن باز نمی‌شود: کلید آن دیگر وجود ندارد» (a damaged key file, which may come back from the copy: «متن فعلاً باز نمی‌شود: فایل کلید آن خراب است»), a question looks like a deleted one. Its sources are hidden, it cannot be confirmed, and the runner never sends it (`AI_TEXT_KEY_MISSING`). `AI_TEXTS_OVERDUE` can show until the next line is done | `manage.py run_ai_retention`: deletes these rows' texts and records the destruction again, as `late` |
+| the dump is from before the assistant was first turned on | no period is entered in it. The approved 90 days count: keys are destroyed when due, not earlier, and `AI_KEYS_OVERDUE` works | nothing |
+| the dump lacks the newest rows | nothing is destroyed early: the time decides first, not the rows | nothing |
+| key directory lost too | stop both timers, then bring back the whole copy, the `.destroyed` files and `copy-id` too (owner, 0700, files 0600) | without a copy: new directory, `--first-run` with an empty copy, then `--key-lost` for each month the program misses (above). Texts stay closed, no new text can be stored **in the same month** (a lost key is never replaced by another one of its name) |
+| an old copy brought a destroyed key back | not used where its `.destroyed` file is there; the next pass destroys it again and records it | check why an old copy existed |
+| a row names a data key of the server (from before 11.7) | does not open, is deleted after 90 days | there are no real ones; the assistant was never on |
+
+With this, the texts of the last three to four months are in the backups and can be opened; that is what a backup is for.

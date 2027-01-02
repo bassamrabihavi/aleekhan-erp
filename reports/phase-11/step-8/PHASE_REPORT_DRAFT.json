@@ -1,0 +1,657 @@
+{
+  "phase": "PHASE_11",
+  "step": "11.8",
+  "commit_sha": "909a3713",
+  "status": "PARTIAL",
+  "scope": [
+    "DRAFT. PHASE_11 is not formally started. No phase status, step status, PASS or Gate is claimed",
+    "First needed: PHASE_06 and PHASE_07 accepted, formal start, renumbered migrations, full CI on one commit, golden tests with private sources, fidelity of all pages from a clean committed tree",
+    "Preparatory work 11.1 to 11.7: rules, dynamic fields and layouts, operations, read-only assistant (OFF)"
+  ],
+  "changes": [
+    "NEW reports/phase-11/step-8: PHASE_REPORT_DRAFT, TRACE_MAP, OPEN_ITEMS, UAT_HOWTO_FA, screenshots of pages 42 and 47, logs (2ea06ab1)",
+    "c6cb96e0: REV-1231 to REV-1235 (NEW ops/backup/copy_ai_keys.py; ai/text_keys, ai/retention, ai/texts, authz/policy, run_ai_retention --user)",
+    "c6cb96e0: listRuleSimulations (phase-11.yaml 0.12.0-unmerged, 84 operations on 70 paths), last simulation and Jalali times on page 47, Jalali times and parameter cards on page 42",
+    "c6cb96e0: templates for job_status, outbox_status and the key copy; ids in two log lines; missing browser and unit tests; step-5/REPORT.json",
+    "abce904d: REV-1242 to REV-1245 (ops/backup/copy_ai_keys.py --first-run and copy-id; ai/texts, ai/conversations, ai/proposals; page 45)",
+    "abce904d: older versions of rules and layouts, up to 100 protected runs of each kind (pages 36, 42, 47); part of DEC-134 recorded, no grant",
+    "f170ef1c: DEC-144 (a) as PROVISIONAL (engine/rules.py, rules/effective.py), phase-11.yaml 0.13.0-unmerged, notes on page 47",
+    "6ebbb524: REV-1252 (rules/simulation.py, rules/effective.py: comparison over all scopes), REV-1253 (copy_ai_keys.py: copy-machine), REV-1254, REV-1255; no migration, no contract version",
+    "45951b3d: REV-1261 (texts), REV-1262 (copy_ai_keys.py: a first run that would remove a key stops), REV-1263 (reports, time of the DEC-144 default)",
+    "6f6c5cd2: DEC-144 APPROVED (marks and texts only); DEC-139 (a) PROVISIONAL (engine/rules.py; jobs/retry.py asks for the role too; notes on page 36); phase-11.yaml 0.14.0-unmerged; no migration, no grant",
+    "4cb9f688: DEC-139 (a) APPROVED (marks and texts; page 36 no longer says temporary); REV-1272 (authz/policy.py, jobs/retry.py, ops/dead_letters.py ask for a fresh MFA without the flag); REV-1271, REV-1273 (texts); phase-11.yaml 0.15.0-unmerged; no migration, no grant",
+    "c595281d: names of people on pages 42 and 47 for readers of the user directory (api/phase11/common.py), published_by of a layout revision; fewer statements in four lists, the tool list, health and queues (rules/registry.py, rules/golden.py, ops/dead_letters.py, ops/health.py, ops/monitoring.py, ai/conversations.py, ai/placeholders.py, ai/tools.py); phase-11.yaml 0.16.0-unmerged; no migration, no grant",
+    "7dd18a10: DEC-138 (a) APPROVED (NEW ai/pages.py; ai/proposals.py, engine/rules.py, page 45: a note with a link to a page of a closed list); DEC-024 (a) APPROVED (jobs/service.py, rules/refusals.py, page 36: force stop refuses for good); phase-11.yaml 0.17.0-unmerged; no migration, no grant",
+    "e58ba500: notes kept as written, the filter of the questions no longer applies to them (ai/proposals.py, dialog of page 45, NEW tests in test_phase11_notes.py that a note is never sent); REV-1285 (texts); REV-1286 (NEW tests/test_phase11_stale_texts.py); phase-11.yaml 0.18.0-unmerged; no migration, no grant",
+    "58e1044c: REV-1287 to REV-1289 (a note is sealed with the key of its question)",
+    "09bee24b: previewFormLayout and getEffectiveFormLayout give label, type and the options of a status (params/form_fields.py, params/layouts.py, page 42); NEW getMyAiLimits, GET /ai/limits (ai/my_limits.py, page 45); phase-11.yaml 0.19.0-unmerged, 85 operations on 71 paths; no migration, no grant",
+    "2b39a323: REV-1290 (ai/runner.py: age checked when a question starts), REV-1291 (ai/tools.py, planning/read_models.py, page 45: limit per list, cut lists marked), REV-1292 (ai/proposals.py, ai/text_keys.py: 409 for a key that is gone for good), REV-1293 (params/layouts.py: one read); part of DEC-134 recorded (viewing managers, page 36); extension of DEC-139 (jobs/recovery.py: three repeats, four runs); phase-11.yaml 0.20.0-unmerged; no migration, no grant",
+    "Last round, not reviewed yet: REV-1294 (api/phase01/ops_views.py, page 36: lines per housekeeping job only for readers of platform.ops.job.read, others get the number of alerts; our stricter reading of the card), REV-1295 (test: a repeat by a person counts towards the three), REV-1296 (wording); no migration, no grant"
+  ],
+  "migrations": [
+    "1101_phase11_schema (temporary number, not merged)",
+    "1102_phase11_db_guards (temporary number, not merged)",
+    "1103_phase11_seed_rollback_guard (temporary number, not merged)",
+    "1104_phase11_two_people (temporary number, not merged)"
+  ],
+  "test_evidence": [
+    {
+      "command": "Last round, Permissions, privacy, housekeeping, monitoring, events, contracts and API flows of PHASE_11 (239 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r15-pytest_phase11.log"
+    },
+    {
+      "command": "Last round, PHASE_01 (without its performance test), route parity, events between modules, monitoring (5884 passed, 1 skipped (no virus scanner here))",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r15-pytest_phase01.log"
+    },
+    {
+      "command": "Last round, Frontend unit tests (325 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r15-frontend_unit.log"
+    },
+    {
+      "command": "Last round, Playwright: PHASE_11 pages 36 and 47, PHASE_01 (20 passed, and 1 with the backend stopped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r15-playwright.log"
+    },
+    {
+      "command": "Last round, ruff, format, mypy, makemigrations, tsc, eslint (clean)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r15-mypy.log"
+    },
+    {
+      "command": "Last round, deliberate faults: 13 of 13 caught",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r15-deliberate_faults.log"
+    },
+    {
+      "command": "2b39a323, Assistant, notes, limits, monthly keys, statements, stale texts, schema (1270 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r14-pytest_assistant.log"
+    },
+    {
+      "command": "2b39a323, Rights, privacy, fields, rules, contracts, API flows, monitoring, housekeeping (379 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r14-pytest_api_rules.log"
+    },
+    {
+      "command": "2b39a323, Rights once more, after a change of one import in the test (8 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r14-pytest_permissions.log"
+    },
+    {
+      "command": "2b39a323, PHASE_05 (planning/read_models.py) (341 passed, 3 deselected)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r14-pytest_phase05.log"
+    },
+    {
+      "command": "2b39a323, Answer of the PHASE_05 page, old and new code on the same rows (temporary test, not in the repository) (1 passed, same bytes)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r14-phase05_page_before_after.log"
+    },
+    {
+      "command": "2b39a323, Frontend unit tests (324 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r14-frontend_unit.log"
+    },
+    {
+      "command": "2b39a323, Playwright page 45, before the change of the repeats (backend only) (4 passed, and 1 with the backend stopped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r14-playwright.log"
+    },
+    {
+      "command": "2b39a323, ruff, format, mypy, makemigrations, tsc, eslint (clean)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r14-mypy.log"
+    },
+    {
+      "command": "2b39a323, deliberate faults: 21 of 21 caught",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r14-deliberate_faults.log"
+    },
+    {
+      "command": "09bee24b, Limits of a user, notes, planned contract, HTTP flows, registry, races, rules, fields, authorization engine (339 passed. The first run had 2 failures: a mistake in a new test, and the limits imported the module of the notes, which the test of the notes forbids; both corrected)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r13-pytest_rules_flows.log"
+    },
+    {
+      "command": "09bee24b, HTTP, events, integration, monitoring, drill checks, permissions, privacy, contracts, route parity (5488 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r13-pytest_api.log"
+    },
+    {
+      "command": "09bee24b, Limits, notes, both contract tests, fields again, after the last change in the program (161 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r13-pytest_limits_notes_contract.log"
+    },
+    {
+      "command": "09bee24b, Assistant, filter, keys, schema, statements (1224 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r13-pytest_assistant.log"
+    },
+    {
+      "command": "09bee24b, Browser tests of the four pages (13 passed, 1 with the server stopped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r13-playwright.log"
+    },
+    {
+      "command": "09bee24b, Frontend unit tests (323 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r13-frontend_unit.log"
+    },
+    {
+      "command": "09bee24b, Fidelity of pages 42 and 45, enforced, modified tree (lowest 96.1 %)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r13-fidelity.md"
+    },
+    {
+      "command": "09bee24b, deliberate faults: 22 of 22 caught",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r13-deliberate_faults.log"
+    },
+    {
+      "command": "e58ba500, pytest: notes, stale texts, assistant, filter, keys (1141 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r11-pytest_assistant.log"
+    },
+    {
+      "command": "e58ba500, pytest: contract, HTTP flows, hardening, privacy, permissions, events, schema, statements, rules, registry, drill checks (332 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r11-pytest_contract_api.log"
+    },
+    {
+      "command": "e58ba500, Playwright page 45 (2 passed, 1 with the server stopped; the first run had 1 failure, a race in the test, corrected)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r11-playwright.log"
+    },
+    {
+      "command": "e58ba500, frontend unit tests (319 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r11-frontend_unit.log"
+    },
+    {
+      "command": "e58ba500, fidelity of page 45, enforced, modified tree (lowest 98.2 %)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r11-fidelity-45.md"
+    },
+    {
+      "command": "e58ba500, deliberate faults: 13 of 13 caught; number 5 (notes sent by a call that no search for words finds) is caught by the test that runs the questions",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r11-deliberate_faults.log"
+    },
+    {
+      "command": "7dd18a10, pytest: notes, rules, fields, planned contract, registry, HTTP flows, races, authorization engine (311 passed, 3 failed: two wait for the APPROVED rows of DEC-138 and DEC-024 in DECISION_LOG.csv, one list of the registry, corrected)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-11/step-8/logs/r10-pytest_rules_flows.log"
+    },
+    {
+      "command": "7dd18a10, pytest: registry and notes after the correction (34 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r10-pytest_registry.log"
+    },
+    {
+      "command": "7dd18a10, pytest: the two red tests with their files in a copy that has both rows (93 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r10-pytest_with_log_rows.log"
+    },
+    {
+      "command": "7dd18a10, pytest: HTTP, events, integration, monitoring, drill, permissions, privacy, contracts, route parity (5478 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r10-pytest_api.log"
+    },
+    {
+      "command": "7dd18a10, pytest: assistant, keys, schema, statements, jobs, outbox, operations (1281 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r10-pytest_assistant_ops.log"
+    },
+    {
+      "command": "7dd18a10, Playwright phase11, phase11b (13 passed, 1 with the server stopped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r10-playwright.log"
+    },
+    {
+      "command": "7dd18a10, frontend unit tests (319 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r10-frontend_unit.log"
+    },
+    {
+      "command": "7dd18a10, fidelity of pages 36 and 45, enforced, modified tree (lowest 97.1 %)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r10-fidelity.md"
+    },
+    {
+      "command": "7dd18a10, deliberate faults: 18 of 18 caught. The first run caught 16: number 8 (names read per note) was a real gap in the test, closed; number 18 was not run because of a mistake in the script. Both were run again (`r10-deliberate_faults_2.log`)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r10-deliberate_faults.log"
+    },
+    {
+      "command": "7dd18a10, ops/backup/drill.sh (55 checks)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r10-drill.log"
+    },
+    {
+      "command": "c595281d, pytest: statements, equal answers, names for both kinds of reader (9 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r9-pytest_statements_names.log"
+    },
+    {
+      "command": "c595281d, pytest: rules, fields, planned contract, registry, HTTP flows, races, authorization engine (255 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r9-pytest_rules_flows.log"
+    },
+    {
+      "command": "c595281d, pytest: HTTP, events, integration, monitoring, drill, permissions, privacy, contracts, route parity (5478 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r9-pytest_api.log"
+    },
+    {
+      "command": "c595281d, pytest: contract, hardening, permissions, privacy, monitoring after the last change (130 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r9-pytest_api_final.log"
+    },
+    {
+      "command": "c595281d, pytest: assistant, keys, PHASE_06 contract and engine services, jobs, outbox (1318 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r9-pytest_assistant_ops.log"
+    },
+    {
+      "command": "c595281d, old and new code on the same data: answers equal, fewer statements",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r9-before-after.log"
+    },
+    {
+      "command": "c595281d, performance (4 passed; no target exists)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r9-perf.log"
+    },
+    {
+      "command": "c595281d, Playwright phase11, phase11b (13 passed, 1 with the server stopped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r9-playwright.log"
+    },
+    {
+      "command": "c595281d, frontend unit tests (317 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r9-frontend_unit.log"
+    },
+    {
+      "command": "c595281d, fidelity of pages 42 and 47, enforced, modified tree",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r9-fidelity.md"
+    },
+    {
+      "command": "c595281d, deliberate faults 13, 14 and 19 again (3 of 3 caught); first run of all 19: r9-deliberate_faults.log",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r9-deliberate_faults_2.log"
+    },
+    {
+      "command": "4cb9f688, pytest: rules, planned contract, registry, HTTP flows, races, authorization engine (199 passed, 2 failed: they wait for the APPROVED row of DEC-139 in DECISION_LOG.csv)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-11/step-8/logs/r7-pytest_rules.log"
+    },
+    {
+      "command": "4cb9f688, the same two and their files in a copy that has the row (112 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r7-pytest_with_log_row.log"
+    },
+    {
+      "command": "4cb9f688, pytest: HTTP, events, integration, monitoring, permissions, contracts, route parity (5418 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r7-pytest_api.log"
+    },
+    {
+      "command": "4cb9f688, pytest: PHASE_06 contract and engine services, monitoring, jobs, outbox (209 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r7-pytest_phase01_06.log"
+    },
+    {
+      "command": "4cb9f688, Playwright phase11, phase11b (13 passed, 1 with the server stopped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r7-playwright.log"
+    },
+    {
+      "command": "4cb9f688, frontend unit tests (311 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r7-frontend_unit.log"
+    },
+    {
+      "command": "4cb9f688, fidelity of page 36, enforced, modified tree",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r7-fidelity-36.md"
+    },
+    {
+      "command": "4cb9f688, deliberate faults: 10 of 10 caught; the test for a session that never had an MFA was not in the first selection and was run after it (`r7-deliberate_faults_2.log`)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r7-deliberate_faults.log"
+    },
+    {
+      "command": "6f6c5cd2, pytest: rules, expression, planned contract, registry, HTTP flows, races, copy of the keys (267 passed, 2 failed: they wait for the rows of DEC-139 and DEC-144 in DECISION_LOG.csv)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-11/step-8/logs/r6-pytest_rules.log"
+    },
+    {
+      "command": "6f6c5cd2, the same two and their files in a copy that has both rows (112 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r6-pytest_with_log_rows.log"
+    },
+    {
+      "command": "6f6c5cd2, pytest: HTTP, events, integration, permissions, contracts, route parity (5417 passed, 1 failed: an old count of closed operations, corrected)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-11/step-8/logs/r6-pytest_api.log"
+    },
+    {
+      "command": "6f6c5cd2, that file again (42 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r6-pytest_contract_final.log"
+    },
+    {
+      "command": "6f6c5cd2, pytest: PHASE_06 contract and engine services, monitoring, jobs, outbox (209 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r6-pytest_phase06.log"
+    },
+    {
+      "command": "6f6c5cd2, Playwright phase11, phase11b (13 passed, 1 with the server stopped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r6-playwright.log"
+    },
+    {
+      "command": "6f6c5cd2, frontend unit tests (311 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r6-frontend_unit.log"
+    },
+    {
+      "command": "6f6c5cd2, fidelity of pages 36 and 47, enforced, modified tree (lowest 96.1 %)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r6-fidelity.md"
+    },
+    {
+      "command": "6f6c5cd2, ops/db/roles_check.sh (337 passed, 0 failed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r6-roles_check.log"
+    },
+    {
+      "command": "6f6c5cd2, 18 deliberate faults: 16 counted as caught; the script misread the two frontend cases",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r6-deliberate_faults.log"
+    },
+    {
+      "command": "6f6c5cd2, those two again: caught",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r6-deliberate_faults_ui.log"
+    },
+    {
+      "command": "45951b3d, pytest: copy of the keys, rules, registry, planned contract, permissions (131 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r5-pytest.log"
+    },
+    {
+      "command": "45951b3d, 4 deliberate faults, all caught",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r5-deliberate_faults.log"
+    },
+    {
+      "command": "45951b3d, frontend unit tests (294 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r5-frontend_unit.log"
+    },
+    {
+      "command": "45951b3d, fidelity of page 47, enforced, modified tree (lowest 96.1 %)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r5-fidelity-47.md"
+    },
+    {
+      "command": "6ebbb524, pytest: rules, expression, planned contract, registry, HTTP flows, copy of the keys, races (253 passed, 2 failed: they waited for the row of DEC-144 in DECISION_LOG.csv)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-11/step-8/logs/r4-pytest_rules.log"
+    },
+    {
+      "command": "6ebbb524, rules and copy of the keys after the last test cases (80 passed, 1 failed: one of the same two)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-11/step-8/logs/r4-pytest_rules_final.log"
+    },
+    {
+      "command": "6ebbb524, pytest: HTTP, events, integration, monitoring, drill, permissions, privacy, contracts, route parity (5406 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r4-pytest_api.log"
+    },
+    {
+      "command": "6ebbb524, 23 deliberate faults: 19 caught in the first run; the other four were gaps in the tests, closed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r4-deliberate_faults.log"
+    },
+    {
+      "command": "6ebbb524, those four again: caught",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r4-deliberate_faults_2.log"
+    },
+    {
+      "command": "6ebbb524, pytest -m perf (4 passed; no target exists)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r4-perf_after.log"
+    },
+    {
+      "command": "6ebbb524, queries of a simulation with 1 and 5 styles: before 86 and 98, now 83 and 83",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r4-queries_after.log"
+    },
+    {
+      "command": "6ebbb524, copy_ai_keys.py on real tmpfs mounts with a second machine id",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r4-key_copy_real_mounts.log"
+    },
+    {
+      "command": "6ebbb524, ops/backup/drill.sh (55 checks)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r4-drill.log"
+    },
+    {
+      "command": "6ebbb524, Playwright phase11, phase11b (13 passed, 1 with the server stopped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r4-playwright.log"
+    },
+    {
+      "command": "6ebbb524, frontend unit tests (290 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r4-frontend_unit.log"
+    },
+    {
+      "command": "6ebbb524, fidelity of page 47, enforced, modified tree (lowest 96.1 %)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r4-fidelity-47.md"
+    },
+    {
+      "command": "DEC-144, pytest: rules, expression, planned contract, registry, HTTP flows (193 passed, 2 failed: they waited for the row of DEC-144 in DECISION_LOG.csv)",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-11/step-8/logs/dec144-pytest_rules.log"
+    },
+    {
+      "command": "DEC-144, the same two tests and the registry in a copy that has the row (44 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/dec144-pytest_with_log_row.log"
+    },
+    {
+      "command": "DEC-144, pytest: HTTP, events, integration, drill, permissions, privacy, contracts, route parity (5371 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/dec144-pytest_api.log"
+    },
+    {
+      "command": "DEC-144, 18 deliberate faults",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/dec144-deliberate_faults.log"
+    },
+    {
+      "command": "DEC-144, ops/backup/drill.sh (55 checks)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/dec144-drill.log"
+    },
+    {
+      "command": "DEC-144, Playwright phase11, phase11b (13 passed, 1 with the server stopped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/dec144-playwright.log"
+    },
+    {
+      "command": "DEC-144, frontend unit tests (290 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/dec144-frontend_unit.log"
+    },
+    {
+      "command": "DEC-144, fidelity of page 47, enforced, modified tree (lowest 96.1 %)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/dec144-fidelity-47.md"
+    },
+    {
+      "command": "pytest: assistant, keys, copy of the keys, schema (1255 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r3-pytest_assistant_keys.log"
+    },
+    {
+      "command": "copy_ai_keys.py on real tmpfs mounts of one machine, 9 cases",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r3-key_copy_real_mounts.log"
+    },
+    {
+      "command": "pytest: rules, fields, races, planned contract, related tests of other phases (398 passed, 1 skipped: no virus scanner); run in c6cb96e0, not repeated",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r2-pytest_engine.log"
+    },
+    {
+      "command": "pytest: HTTP, events, integration, monitoring, drill, permissions, privacy (177 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r3-pytest_api.log"
+    },
+    {
+      "command": "pytest: contracts, route parity, rules, fields (5374 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r3-pytest_contracts_rules.log"
+    },
+    {
+      "command": "25 deliberate faults: 21 caught in the first run; two real gaps, closed by new test cases; one caught by a test that the first run had not selected; one held by a second layer",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r3-deliberate_faults.log"
+    },
+    {
+      "command": "ops/backup/drill.sh (55 checks)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r3-drill.log"
+    },
+    {
+      "command": "ops/db/roles_check.sh (335 passed, 0 failed); run in c6cb96e0, not repeated",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r2-roles_check.log"
+    },
+    {
+      "command": "frontend unit tests (289 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r3-frontend_unit.log"
+    },
+    {
+      "command": "Playwright phase11.spec.ts, phase11b.spec.ts (13 passed, 1 with the server stopped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r3-playwright.log"
+    },
+    {
+      "command": "fidelity of pages 36, 42, 45, 47, enforced, modified tree (lowest 96.1 %)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r3-fidelity.md"
+    },
+    {
+      "command": "ruff check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r3-ruff_check.log"
+    },
+    {
+      "command": "mypy",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r3-mypy.log"
+    },
+    {
+      "command": "makemigrations --check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r3-makemigrations.log"
+    },
+    {
+      "command": "frontend type check",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r3-frontend_typecheck.log"
+    },
+    {
+      "command": "eslint src e2e",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r3-frontend_eslint.log"
+    },
+    {
+      "command": "pytest -m perf (4 passed; measured, no target exists); not repeated in the last round",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/keys-r2-perf.log"
+    },
+    {
+      "command": "ops/backup/rollback_rehearsal.sh A to M (105 checks, 0 failed); not repeated in the last round",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-7/logs/keys-r2-rollback_rehearsal.log"
+    },
+    {
+      "command": "npm audit of build and test tools: 11 findings (2 critical, 1 high, 8 moderate), not shipped",
+      "outcome": "FAIL",
+      "log_path": "reports/phase-11/step-7/logs/dependency_and_secret_scan.log"
+    },
+    {
+      "command": "full CI on one commit (DEC-083): not run",
+      "outcome": "SKIPPED"
+    },
+    {
+      "command": "golden tests with private sources: not run, none defined yet",
+      "outcome": "SKIPPED"
+    },
+    {
+      "command": "check of TRACE_MAP.md names and paths",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/trace_check.log"
+    }
+  ],
+  "security_evidence": [
+    "docs/security/PHASE_11_SECURITY_CHECKLIST.md (unsigned)",
+    "reports/phase-11/step-7/logs/deliberate_faults.log",
+    "reports/phase-11/step-8/logs/r3-deliberate_faults.log",
+    "reports/phase-11/step-7/logs/dependency_and_secret_scan.log",
+    "reports/phase-11/step-8/logs/r5-secret_scan.log",
+    "reports/phase-11/step-8/logs/r4-deliberate_faults.log",
+    "reports/phase-11/step-8/logs/r5-deliberate_faults.log",
+    "reports/phase-11/step-8/logs/r6-deliberate_faults.log",
+    "reports/phase-11/step-8/logs/r6-secret_scan.log",
+    "reports/phase-11/step-8/logs/r7-deliberate_faults.log",
+    "reports/phase-11/step-8/logs/r7-secret_scan.log",
+    "reports/phase-11/step-8/logs/r9-deliberate_faults.log",
+    "reports/phase-11/step-8/logs/r9-secret_scan.log",
+    "reports/phase-11/step-8/logs/r10-deliberate_faults.log",
+    "reports/phase-11/step-8/logs/r10-secret_scan.log",
+    "reports/phase-11/step-8/logs/r11-deliberate_faults.log",
+    "reports/phase-11/step-8/logs/r11-secret_scan.log",
+    "reports/phase-11/step-8/logs/r13-deliberate_faults.log",
+    "reports/phase-11/step-8/logs/r13-secret_scan.log",
+    "reports/phase-11/step-8/logs/r14-deliberate_faults.log",
+    "reports/phase-11/step-8/logs/r14-secret_scan.log",
+    "reports/phase-11/step-8/logs/r15-deliberate_faults.log",
+    "reports/phase-11/step-8/logs/r15-secret_scan.log"
+  ],
+  "decisions": [
+    "Answered: DEC-023 in part, DEC-110, DEC-111, DEC-133, DEC-135, DEC-136, DEC-137 with the monthly keys, DEC-144 (a) (2026-12-27 05:09 UTC); the switch of the assistant for the owner only and the approval of layouts by a second person or the owner (parts of DEC-134); DEC-139 (a) (2026-12-30 13:17 UTC), with it the view of page 36 for the owner and IT (part of DEC-134); DEC-138 (a) (2026-12-30 16:14 UTC) and DEC-024 (a) (16:15 UTC); the viewing managers keep the summary of page 36 (2027-01-02 07:20 UTC, part of DEC-134); the system repeats a dead housekeeping run at most three times (07:25 UTC, extension of DEC-139)",
+    "Open: DEC-134 (rest), DEC-140, DEC-141, DEC-142, the limits of two older services (no number), the first real rule and its values"
+  ],
+  "risks": [
+    "The last round (REV-1294 to REV-1296) is not reviewed yet",
+    "The copy script for the keys never ran on a mount of another machine",
+    "The assistant was never tried with a real provider",
+    "No form of a module reads a layout yet",
+    "See OPEN_ITEMS.md parts c, d and e"
+  ],
+  "evidence_paths": [
+    "reports/phase-11/step-8/TRACE_MAP.md",
+    "reports/phase-11/step-8/OPEN_ITEMS.md",
+    "reports/phase-11/step-8/UAT_HOWTO_FA.md",
+    "reports/phase-11/step-8/screenshots",
+    "reports/phase-11/step-5/screenshots"
+  ],
+  "rollback": "Documents only: revert the commit. For the phase: docs/ops/ROLLBACK.md section 3g",
+  "review_request": "PASS"
+}

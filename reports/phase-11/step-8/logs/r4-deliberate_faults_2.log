@@ -1,0 +1,19 @@
+# command: python /tmp/s9/faults.py 8 9 10 21
+# cwd: /tmp/s9
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_p11new
+# started (UTC): 2026-12-24 16:07:45
+# ---- output
+control:
+   20 passed, 29 deselected in 18.21s
+   32 passed in 0.29s
+ 1 CAUGHT versions that do not differ are judged all the same
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_does_not_ask_for_the_input_of_a_version_that_stays
+ 2 CAUGHT one lookup per style
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_reads_no_version_per_style
+ 3 CAUGHT the used rule is read again for each place
+     FAILED platform_core/tests/test_phase11_rules.py::test_simulation_reads_no_version_per_style
+ 4 CAUGHT copy: the first run takes a copy with another copy-id
+     FAILED platform_core/tests/test_phase11_key_copy.py::test_a_new_server_takes_the_copy_over_by_hand
+4 of 4 caught
+# exit code: 0
+# finished (UTC): 2026-12-24 16:09:05

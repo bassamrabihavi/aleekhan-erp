@@ -1,0 +1,7 @@
+# command: npx eslint .
+# cwd: /home/user/aleekhan-erp/frontend
+# env: ALEEKHAN_TEST_DB_NAME=test_p11a PGPORT=5433
+# started (UTC): 2026-12-30T15:45:18Z
+# ---- output
+# exit code: 0
+# finished (UTC): 2026-12-30T15:46:31Z

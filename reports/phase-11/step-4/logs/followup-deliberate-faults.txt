@@ -1,0 +1,80 @@
+$ deliberate faults, each in its own temporary copy of the backend; expected: the named test fails
+== values_hash: platform_core/api/phase11/layout_views.py
+FAILED platform_core/tests/test_api_phase11_flows.py::test_values_of_a_record_of_somebody_else_do_not_exist
+1 failed, 22 deselected in 77.71s (0:01:17)
+== oversized: platform_core/api/phase11/ops_views.py
+FAILED platform_core/tests/test_api_phase11_hardening.py::test_rev1161_an_oversized_force_stop_attempt_is_recorded
+1 failed, 11 deselected in 81.25s (0:01:21)
+== switch_audit: platform_core/ai/gateway.py
+FAILED platform_core/tests/test_api_phase11_hardening.py::test_only_the_owner_moves_the_switch_and_a_refusal_is_audited[enable]
+FAILED platform_core/tests/test_api_phase11_hardening.py::test_only_the_owner_moves_the_switch_and_a_refusal_is_audited[disable]
+2 failed, 10 deselected in 79.84s (0:01:19)
+== note_hash: platform_core/api/phase11/ai_views.py
+FAILED platform_core/tests/test_api_phase11_flows.py::test_the_assistant_answers_with_a_source_and_leaves_no_text_behind
+1 failed, 22 deselected in 81.33s (0:01:21)
+== owner_role: platform_core/ai/gateway.py
+FAILED platform_core/tests/test_api_phase11_hardening.py::test_only_the_owner_moves_the_switch_and_a_refusal_is_audited[enable]
+FAILED platform_core/tests/test_api_phase11_hardening.py::test_only_the_owner_moves_the_switch_and_a_refusal_is_audited[disable]
+FAILED platform_core/tests/test_api_phase11_hardening.py::test_after_the_automatic_stop_only_the_owner_turns_it_on_again
+3 failed, 9 deselected in 81.90s (0:01:21)
+== path_key: platform_core/api/idempotent.py
+FAILED platform_core/tests/test_api_phase11_hardening.py::test_rev1163_a_key_in_the_path_that_no_record_can_have[syn%00x]
+FAILED platform_core/tests/test_api_phase11_hardening.py::test_rev1163_a_key_in_the_path_that_no_record_can_have[%00]
+FAILED platform_core/tests/test_api_phase11_hardening.py::test_rev1163_a_key_in_the_path_that_no_record_can_have[aaaaaaaaaaaaaaaaaaaaaaaaaaa
+FAILED platform_core/tests/test_api_phase11_hardening.py::test_rev1163_a_key_in_the_path_that_no_record_can_have[aaaaaaaaaaaaaaaaaaaaaaaaaaa
+4 failed, 3 passed, 5 deselected in 90.94s (0:01:30)
+== dismiss: platform_core/ai/proposals.py
+FAILED platform_core/tests/test_api_phase11_flows.py::test_a_note_of_another_person_does_not_exist
+1 failed, 22 deselected in 81.70s (0:01:21)
+== id_question: platform_core/ai/runner.py
+FAILED platform_core/tests/test_phase11_ai.py::test_the_stock_tool_behind_its_condition[39fee67e-0000-4000-8000-000000000001]
+FAILED platform_core/tests/test_phase11_ai.py::test_the_stock_tool_behind_its_condition[10000000-0000-4000-8000-00000000f6ee]
+FAILED platform_core/tests/test_phase11_ai.py::test_the_stock_tool_behind_its_condition[1000000f-ee00-4000-8000-000000000001]
+3 failed, 1 passed, 66 deselected in 79.81s (0:01:19)
+== page_size: platform_core/api/pagination.py
+FAILED platform_core/tests/test_api_phase11_hardening.py::test_rev1163_page_size_and_cursor
+1 failed, 11 deselected in 75.87s (0:01:15)
+== id_answer: platform_core/ai/outbound.py
+FAILED platform_core/tests/test_phase11_ai.py::test_the_stock_tool_behind_its_condition[39fee67e-0000-4000-8000-000000000001]
+FAILED platform_core/tests/test_phase11_ai.py::test_the_stock_tool_behind_its_condition[10000000-0000-4000-8000-00000000f6ee]
+FAILED platform_core/tests/test_phase11_ai.py::test_the_stock_tool_behind_its_condition[1000000f-ee00-4000-8000-000000000001]
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[\u0645\u0627\u062f\u0647 {} \u0622\u0645\u0627\u0
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[\u0645\u0627\u062f\u0647 {} \u0622\u0645\u0627\u0
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[\u0645\u0627\u062f\u0647 {} \u0622\u0645\u0627\u0
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[\u0645\u0627\u062f\u0647 {} \u0622\u0645\u0627\u0
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[\u0645\u0627\u062f\u0647:{}-39fee67e-0000-4000-80
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[\u0645\u0627\u062f\u0647:{}-10000000-0000-4000-80
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[\u0645\u0627\u062f\u0647:{}-1000000f-ee00-4000-80
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[\u0645\u0627\u062f\u0647:{}-fee00000-fee0-4fee-8f
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[\u0645\u0627\u062f\u0647{}\u0627\u0633\u062a-39fe
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[\u0645\u0627\u062f\u0647{}\u0627\u0633\u062a-1000
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[\u0645\u0627\u062f\u0647{}\u0627\u0633\u062a-1000
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[\u0645\u0627\u062f\u0647{}\u0627\u0633\u062a-fee0
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[({})-39fee67e-0000-4000-8000-000000000001]
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[({})-10000000-0000-4000-8000-00000000f6ee]
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[({})-1000000f-ee00-4000-8000-000000000001]
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[({})-fee00000-fee0-4fee-8fee-fee000000fee]
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[{}\u060c {}-39fee67e-0000-4000-8000-000000000001]
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[{}\u060c {}-10000000-0000-4000-8000-00000000f6ee]
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[{}\u060c {}-1000000f-ee00-4000-8000-000000000001]
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[{}\u060c {}-fee00000-fee0-4fee-8fee-fee000000fee]
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[\u0645\u0627\u062f\u0647 {}.-39fee67e-0000-4000-8
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[\u0645\u0627\u062f\u0647 {}.-10000000-0000-4000-8
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[\u0645\u0627\u062f\u0647 {}.-1000000f-ee00-4000-8
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[\u0645\u0627\u062f\u0647 {}.-fee00000-fee0-4fee-8
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[\u0634\u0646\u0627\u0633\u0647 \xab{}\xbb-39fee67
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[\u0634\u0646\u0627\u0633\u0647 \xab{}\xbb-1000000
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[\u0634\u0646\u0627\u0633\u0647 \xab{}\xbb-1000000
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_known_id_is_no_money_word[\u0634\u0646\u0627\u0633\u0647 \xab{}\xbb-fee0000
+31 failed, 1 passed, 128 deselected in 80.28s (0:01:20)
+== any_id: platform_core/ai/outbound.py
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_an_id_that_the_question_does_not_know_stays_judged[39fee67e-0000-4000-8000-00
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_an_id_that_the_question_does_not_know_stays_judged[10000000-0000-4000-8000-00
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_an_id_that_the_question_does_not_know_stays_judged[1000000f-ee00-4000-8000-00
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_an_id_that_the_question_does_not_know_stays_judged[fee00000-fee0-4fee-8fee-fe
+FAILED platform_core/tests/test_phase11_ai_system_ids.py::test_a_note_may_copy_ids_and_placeholders_of_its_question_only
+5 failed, 85 deselected in 0.47s
+== surrogate: platform_core/engine/idempotency.py
+FAILED platform_core/tests/test_api_phase11_hardening.py::test_rev1163_a_body_that_json_cannot_carry_is_400_everywhere
+1 failed, 11 deselected in 60.45s (0:01:00)
+12 faults, 12 caught

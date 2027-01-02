@@ -1,0 +1,38 @@
+$ python faults.py   # each fault alone in a temporary copy; expected: tests fail
+== liveness_ignored platform_core/ops/liveness.py
+FAILED platform_core/tests/test_phase11_integration.py::test_a_slow_housekeeping_run_is_left_alone_and_ends_well
+FAILED platform_core/tests/test_phase11_integration.py::test_a_killed_housekeeping_run_is_closed_and_repeated_once
+FAILED platform_core/tests/test_phase11_integration.py::test_a_simulation_slow_or_killed[False]
+FAILED platform_core/tests/test_phase11_integration.py::test_a_simulation_slow_or_killed[True]
+FAILED platform_core/tests/test_phase11_integration.py::test_a_killed_question_is_ended_paid_once_and_never_sent_again
+FAILED platform_core/tests/test_phase11_integration.py::test_a_slow_question_ends_by_itself
+6 failed, 18 passed in 107.10s (0:01:47)
+== repeats_unbounded platform_core/jobs/recovery.py
+FAILED platform_core/tests/test_phase11_integration.py::test_repeats_are_bounded_and_wait_longer_each_time
+1 failed, 23 passed in 53.84s
+== later_run_ignored platform_core/jobs/recovery.py
+FAILED platform_core/tests/test_phase11_integration.py::test_a_killed_housekeeping_run_is_closed_and_repeated_once
+FAILED platform_core/tests/test_phase11_integration.py::test_repeats_are_bounded_and_wait_longer_each_time
+FAILED platform_core/tests/test_phase11_integration.py::test_a_later_run_of_the_type_makes_the_repeat_needless
+3 failed, 21 passed in 49.15s
+== state_not_checked_again platform_core/jobs/recovery.py
+FAILED platform_core/tests/test_phase11_integration.py::test_a_killed_housekeeping_run_is_closed_and_repeated_once
+1 failed, 23 passed in 57.26s
+== refused_question_without_event platform_core/ai/gateway.py
+FAILED platform_core/tests/test_phase11_events.py::test_every_event_is_written_once_with_its_effect
+1 failed, 2 passed in 13.98s
+== archive_without_event platform_core/ai/retention.py
+3 passed in 12.80s
+== cost_stop_silent platform_core/ops/assistant_health.py
+FAILED platform_core/tests/test_phase11_monitoring.py::test_the_commands_warn_only_about_a_stop_by_the_system[False]
+1 failed, 34 passed in 13.02s
+== dead_question_sent_again platform_core/ai/runner.py
+FAILED platform_core/tests/test_phase11_integration.py::test_a_killed_question_is_ended_paid_once_and_never_sent_again
+1 failed, 23 passed in 54.34s
+$ second round, after the event test was extended   # each fault alone in a temporary copy; expected: tests fail
+== archive_without_event platform_core/ai/retention.py
+FAILED platform_core/tests/test_phase11_events.py::test_every_event_is_written_once_with_its_effect
+1 failed, 2 passed in 10.13s
+== unconfirmed_without_event platform_core/ai/retention.py
+FAILED platform_core/tests/test_phase11_events.py::test_every_event_is_written_once_with_its_effect
+1 failed, 2 passed in 9.81s

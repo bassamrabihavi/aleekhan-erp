@@ -1,0 +1,4 @@
+$ timeout 580 python -m pytest -q --create-db platform_core/tests/test_phase11_migrations.py
+.........                                                                [100%]
+9 passed in 171.77s (0:02:51)
+exit code: 0

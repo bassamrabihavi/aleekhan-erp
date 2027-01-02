@@ -1,0 +1,18 @@
+# command: python -m pytest -q -p no:cacheprovider --create-db platform_core/tests/test_phase11_rules.py platform_core/tests/test_phase11_key_copy.py --tb=line
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_p11a
+# started (UTC): 2026-12-24 16:07:45
+# ---- output
+................................................F....................... [ 88%]
+.........                                                                [100%]
+=================================== FAILURES ===================================
+E   AssertionError: ('N11-12', 'DEC-144')
+    assert True is (None is not None)
+     +  where True = <function is_open at 0x7fb552913420>('N11-12')
+     +    where <function is_open at 0x7fb552913420> = gates.is_open
+/home/user/aleekhan-erp/backend/platform_core/tests/test_phase11_rules.py:961: AssertionError: ('N11-12', 'DEC-144')
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase11_rules.py::test_the_numbers_of_the_proposals_are_those_of_the_decision_log
+1 failed, 80 passed in 97.21s (0:01:37)
+# exit code: 1
+# finished (UTC): 2026-12-24 16:09:23

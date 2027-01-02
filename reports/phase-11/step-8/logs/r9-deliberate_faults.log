@@ -1,0 +1,59 @@
+# command: python faults.py
+# cwd: /tmp/r9
+# env: ALEEKHAN_TEST_DB_NAME=test_p11ft PGPORT=5433
+# started (UTC): 2026-12-30T15:39:55Z
+# ---- output
+ 1 CAUGHT  names for everybody (no check of the right)
+     by platform_core/tests/test_phase11_statements.py::test_names_only_for_a_reader_of_the_user_directory: E               AssertionError: /admin/rules/{rule_id}/revisions
+ 2 CAUGHT  the right in one unit is enough
+     by platform_core/tests/test_phase11_statements.py::test_names_only_for_a_reader_of_the_user_directory: E               AssertionError: /admin/rules/{rule_id}/revisions
+ 3 CAUGHT  the answer of a write holds a name
+     by platform_core/tests/test_phase11_statements.py::test_the_answer_of_a_write_never_holds_a_name: E       AssertionError: assert ('7d69f4c4-cf9...-2f8b40fae47f' == '7d69f4c4-cf9...-2f8b40fae47f'
+ 4 CAUGHT  a layout has no publisher
+     by platform_core/tests/test_phase11_statements.py::test_names_only_for_a_reader_of_the_user_directory: E       KeyError: None
+ 5 CAUGHT  rules: a scoped version hides the factory one
+     by platform_core/tests/test_phase11_statements.py::test_the_list_of_rules: E           AssertionError: {'rule_id': '03c34473-cb0e-45d7-8353-1d72ee186349', 'rule_key': 'syn_rule_205047a9', 'group': 'PLATFORM', 'label_fa': 'قاعده ساختگی', ...}
+ 6 CAUGHT  rules: read one by one
+     by platform_core/tests/test_phase11_statements.py::test_the_list_of_rules: E       AssertionError: assert (13 == 13 and 54 <= ((14 + 18) - 13))
+ 7 CAUGHT  versions: cases of a restored version not followed
+     by platform_core/tests/test_phase11_statements.py::test_the_versions_of_a_rule: E           assert 0 == 1
+ 8 CAUGHT  versions: cases read one by one
+     by platform_core/tests/test_phase11_statements.py::test_the_versions_of_a_rule: E       assert (3 <= 2)
+ 9 CAUGHT  dead letters: other dead letters counted as waiting
+     by platform_core/tests/test_phase11_statements.py::test_the_list_of_dead_letters: E       assert [1, 2, 3, 4, 5] == [0, 1, 2, 3, 4]
+10 CAUGHT  dead letters: counted one by one
+     by platform_core/tests/test_phase11_statements.py::test_the_list_of_dead_letters: E       assert (23 == 15)
+11 CAUGHT  questions: sources of the page mixed up
+     by platform_core/tests/test_phase11_statements.py::test_the_questions_of_a_conversation: E               AssertionError: assert {'request_id'...F5F2Z 1', ...} == {'request_id'...F5F2Z 1', ...}
+12 CAUGHT  questions: names read per question
+     by platform_core/tests/test_phase11_statements.py::test_the_questions_of_a_conversation: E           assert ((2, 9) == (2, 9)
+13 MISSED  tools: the class of the permission ignored
+     by platform_core/tests/test_phase11_statements.py::test_the_tools_of_a_person: .                                                                        [100%]
+1 passed in 5.38s
+
+14 CAUGHT  tools: permissions of every role count
+     by platform_core/tests/test_phase11_statements.py::test_the_tools_of_a_person: E           AssertionError: assert {'order_looku...s': None, ...} == {'order_looku...GRANTED', ...}
+15 CAUGHT  health: the assistant read twice
+     by platform_core/tests/test_phase11_statements.py::test_health_and_queues_read_each_figure_once: E       AssertionError: assert 2 == 1
+16 CAUGHT  one queue reads all queues
+     by platform_core/tests/test_phase11_statements.py::test_health_and_queues_read_each_figure_once: E           assert 58 < (46 / 2)
+17 CAUGHT  page: the name is not shown
+     by UI: AssertionError: expected [ 'aaaaaaaa', 'شما', 'aaaaaaaa' ] to deeply equal [ 'نویسنده ساختگی aaaaaaaa', …(2) ]
+18 CAUGHT  page 47: the publisher under the name of the approver
+     by UI: AssertionError: expected [ 'نویسنده ساختگی aaaaaaaa', …(2) ] to deeply equal [ 'نویسنده ساختگی aaaaaaaa', …(2) ]
+19 MISSED  page 42: no publisher
+     by UI: n…
+    206|     expect(await screen.findByTestId("retirement-people")).toHaveTextC…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 67 passed (68)
+   Start at  15:42:58
+   Duration  6.29s (tests 76%, environment 10%, transform 6%, import 5%, setup 2%)
+
+
+17 of 19 caught
+# exit code: 1
+# finished (UTC): 2026-12-30T15:43:05Z

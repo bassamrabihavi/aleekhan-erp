@@ -1,0 +1,41 @@
+# command: /tmp/p11venv/v/bin/python /tmp/p11faults.py
+# cwd: /tmp/p11copy/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5433
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_p11_faults
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T04:46:20Z
+# ---- output
+control, without a fault:
+      13 passed, 202 deselected in 71.70s (0:01:11)
+CAUGHT  REV-1211 the hidden-field check of a read is removed
+      1 failed, 53 deselected in 65.88s (0:01:05)
+      failed: test_a_hidden_value_is_in_no_read_and_in_no_answer_of_a_change
+CAUGHT  REV-1201 the program does not look for uses (the database still refuses; the answer no longer names the layout)
+      1 failed, 53 deselected in 1.25s
+      failed: test_a_field_read_by_a_condition_in_use_is_not_retired
+CAUGHT  REV-1212 the drill does not search base64url
+      1 failed, 6 deselected in 0.08s
+      failed: test_the_scan_of_the_dump_finds_a_key_in_every_spelling
+CAUGHT  REV-1212 the test of the tables does not search base64url
+      1 failed, 7 deselected in 0.37s
+      failed: test_the_search_finds_a_key_in_every_spelling
+CAUGHT  REV-1213 missing guards are not reported
+      4 failed, 3 deselected in 0.76s
+      failed: test_a_missing_or_disabled_guard_fails_the_check_by_name[DROP
+      failed: test_a_missing_or_disabled_guard_fails_the_check_by_name[ALTER
+      failed: test_a_missing_or_disabled_guard_fails_the_check_by_name[ALTER
+      failed: test_a_missing_or_disabled_guard_fails_the_check_by_name[DROP
+CAUGHT  REV-1201 the database guard is removed
+      2 failed, 1 passed, 37 deselected in 71.73s (0:01:11)
+      failed: test_a_mandatory_field_of_a_layout_in_use_cannot_be_retired
+      failed: test_a_field_in_a_condition_and_its_layout_do_not_pass_each_other[False]
+CAUGHT  REV-1202 the check at commit is removed
+      1 failed, 105 deselected in 66.42s (0:01:06)
+      failed: test_an_approved_request_retires_its_field_in_the_same_transaction
+# exit code: 0
+# finished (UTC): 2026-12-24T04:51:09Z

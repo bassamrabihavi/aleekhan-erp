@@ -6,8 +6,9 @@ State machine (docs/discovery/STATE_TRANSITIONS.md 1.1)::
     PENDING | DISPATCHED -> FAILED (attempt counted, next_attempt_at = now + backoff) -> PENDING
     FAILED -> DEAD_LETTER (attempts >= max_attempts; visible to Admin)
     DEAD_LETTER -> PENDING (authorised admin replay only, audited)
-    DEAD_LETTER -> DISCARDED (terminal; the owner only, from the server console, reason required, audited -
-                              PHASE_01 / 01.7, REV-0129: a poison head no longer blocks its aggregate forever)
+    DEAD_LETTER -> DISCARDED (terminal; the owner only, on the server console or page 36 (PHASE_11), audited -
+                              with a reason; PHASE_01 / 01.7, REV-0129: a poison head no longer blocks its
+                              aggregate forever)
 
 Composite moves are validated step by step against the machine and written in one UPDATE: a retry claim
 is ``FAILED -> PENDING -> DISPATCHED``; a final failure is ``DISPATCHED -> FAILED -> DEAD_LETTER``.
@@ -489,8 +490,9 @@ def discard_dead_letter(
     """DEAD_LETTER -> DISCARDED (terminal), audited with the reason (PHASE_01 / 01.7, REV-0129).
 
     The event is never delivered; later events of the same aggregate are released (``SETTLED``). Who may do
-    this (the owner only, from the server console) is enforced by the caller layer in the same transaction
-    (``platform_core.ops.dead_letters``); there is no HTTP operation for it in the contract. A compensation
+    this (the owner only) is enforced by the caller layer in the same transaction
+    (``platform_core.ops.dead_letters``): the server console, or the planned HTTP operation of PHASE_11
+    (``docs/api/planned/phase-11.yaml``), not in the main contract yet. A compensation
     record of the dead letter (if any) is left as it is: a human still owns the business consequence.
     """
     if ctx.actor.actor_type != ActorType.USER:

@@ -97,6 +97,17 @@ def request_hash(method: str, endpoint: str, body: Any) -> str:
     return hashlib.sha256(canonical_request(method, endpoint, body)).hexdigest()
 
 
+def checked_request_hash(method: str, endpoint: str, body: Any) -> str:
+    """:func:`request_hash`; a body without a canonical form (NaN/Infinity, half of a surrogate pair, nested
+    too deep) is a wrong request (400) and no server error."""
+    try:
+        return request_hash(method, endpoint, body)
+    except (ValueError, RecursionError):  # ValueError includes UnicodeEncodeError
+        raise ValidationFailed(
+            "request body cannot be stored as JSON", errors=[FieldError(field="body", code="INVALID")]
+        ) from None
+
+
 @dataclass(frozen=True)
 class StoredResponse:
     """A response to return and to store for replay.
@@ -291,7 +302,7 @@ def run_idempotent(
         key=key,
         method=method,
         endpoint=endpoint,
-        req_hash=request_hash(method, endpoint, body),
+        req_hash=checked_request_hash(method, endpoint, body),
         ttl=ttl,
         lease=lease,
         using=using,

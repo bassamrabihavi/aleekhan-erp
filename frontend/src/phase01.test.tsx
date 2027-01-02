@@ -339,7 +339,8 @@ describe("page 36: Farsi wording and housekeeping jobs (01.7, REV-0131)", () => 
     expect(within(panel).getByTestId("integration-stale")).toHaveTextContent("جریان متوقف پشت رویداد شکست‌خورده نهایی");
   });
   it("lists every housekeeping job with on time / failed / never run from the server flags", async () => {
-    stub(signedIn(["platform.ops.health.read"], { "GET /admin/health": () => ok(HEALTH) }));
+    // the lines need the right to read jobs (PHASE_11, REV-1294)
+    stub(signedIn(["platform.ops.health.read", "platform.ops.job.read"], { "GET /admin/health": () => ok(HEALTH) }));
     renderAt("#/ops");
     const block = await screen.findByTestId("housekeeping-health");
     expect(within(block).getByTestId("housekeeping-alerts")).toHaveTextContent("۲ مورد نیازمند بررسی");

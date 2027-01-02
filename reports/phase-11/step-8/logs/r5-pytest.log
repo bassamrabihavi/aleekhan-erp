@@ -1,0 +1,10 @@
+# command: python -m pytest -q -p no:cacheprovider --create-db platform_core/tests/test_phase11_key_copy.py platform_core/tests/test_phase11_rules.py platform_core/tests/test_engine_rules_state.py platform_core/tests/test_api_contract_planned_phase11.py platform_core/tests/test_phase11_step7_permissions.py --tb=short
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_p11a
+# started (UTC): 2026-12-24 16:36:52
+# ---- output
+........................................................................ [ 54%]
+...........................................................              [100%]
+131 passed in 179.58s (0:02:59)
+# exit code: 0
+# finished (UTC): 2026-12-24 16:39:53

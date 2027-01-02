@@ -1,0 +1,13 @@
+# Every hour (TECHNICAL DEFAULT), some minutes after the retention.
+[Unit]
+Description=Aleekhan copy of the key directory of the assistant timer
+
+[Timer]
+OnBootSec=20min
+OnUnitInactiveSec=1h
+AccuracySec=10s
+Persistent=true
+Unit=aleekhan-ai-key-copy.service
+
+[Install]
+WantedBy=timers.target

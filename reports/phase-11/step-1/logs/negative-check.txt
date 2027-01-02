@@ -1,0 +1,34 @@
+$ python reports/phase-11/step-1/negative_check.py
+caught      force cancel gets a 200 -> test_force_cancel_has_no_success_response_before_dec_024
+caught      AI writes the stock ledger -> test_ai_operations_never_write_business_data
+caught      AI tool on a POST operation -> test_ai_tools_are_existing_read_operations_with_their_own_permission
+caught      answer schema gets a salary -> test_ai_has_no_confidential_domain_field_or_free_query
+caught      no Idempotency-Key on publish -> test_mutations_require_idempotency_and_if_match
+caught      operation without security -> test_every_operation_needs_session_and_a_permission
+caught      operationId clash -> test_no_clash_with_the_main_contract_except_declared_extensions
+caught      N11-9 removed from askAiQuestion -> test_no_ai_call_can_succeed_while_its_blockers_are_open
+caught      all blockers removed from enableAiGateway -> test_no_ai_call_can_succeed_while_its_blockers_are_open
+caught      all blockers removed from confirmAiQuestion -> test_no_ai_call_can_succeed_while_its_blockers_are_open
+caught      downtime added to the outbound tools -> test_outbound_allow_list_is_exactly_the_approved_one
+caught      GAP moved out of the not-approved list -> test_outbound_allow_list_is_exactly_the_approved_one
+caught      new outbound category -> test_outbound_allow_list_is_exactly_the_approved_one
+caught      customer_id sent as it is -> test_no_unapproved_category_or_customer_name_is_sendable
+caught      representative name sent -> test_no_unapproved_category_or_customer_name_is_sendable
+caught      person id of a bottleneck sent -> test_no_unapproved_category_or_customer_name_is_sendable
+caught      outgoing text hidden from the user -> test_only_filtered_data_may_leave_the_company
+caught      REV-1101 names shown to everyone -> test_names_are_shown_only_to_readers_of_the_customer
+caught      REV-1102 history sent -> test_a_question_is_sent_without_history
+caught      REV-1102 client attaches a history -> test_a_question_is_sent_without_history
+caught      REV-1103 resolver without its permission -> test_typed_codes_are_resolved_locally_with_the_users_permission
+caught      REV-1103 resolver matches the customer order number -> test_typed_codes_are_resolved_locally_with_the_users_permission
+caught      REV-1103 out-of-scope record told apart -> test_typed_codes_are_resolved_locally_with_the_users_permission
+caught      REV-1104 ceiling without MFA -> test_cost_ceiling_is_set_by_the_owner_and_stops_the_gateway
+caught      REV-1104 ceiling only warns -> test_cost_ceiling_is_set_by_the_owner_and_stops_the_gateway
+caught      REV-1104 a price outside the provider tariff -> test_ai_has_no_confidential_domain_field_or_free_query
+caught      REV-1105 AiToolCall.returned_values -> test_trace_and_audit_rows_carry_no_returned_values
+caught      REV-1105 AiAuditRow.note -> test_trace_and_audit_rows_carry_no_returned_values
+caught      REV-1105 names are sent -> test_only_filtered_data_may_leave_the_company
+caught      REV-1107 unlisted function -> test_tools_call_only_the_listed_read_functions
+caught      REV-1107 no READ ONLY transaction -> test_tools_call_only_the_listed_read_functions
+31 mutations, 0 not caught
+exit=0

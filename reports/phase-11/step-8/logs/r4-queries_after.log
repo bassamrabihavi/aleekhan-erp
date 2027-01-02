@@ -1,0 +1,10 @@
+# command: python -m pytest -q -s -p no:cacheprovider --reuse-db platform_core/tests/test_phase11_rules.py -k reads_no_version_per_style --tb=line
+# cwd: /tmp/s9/new/backend
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_p11new
+# started (UTC): 2026-12-24 16:07:31
+# ---- output
+STATEMENTS factory draft, style draft with 1 style; the same with 5 styles: [83, 83, 83, 83]
+.
+1 passed, 48 deselected in 3.03s
+# exit code: 0
+# finished (UTC): 2026-12-24 16:07:35

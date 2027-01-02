@@ -1,0 +1,8 @@
+# command: mypy .
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_TEST_DB_NAME= PGPORT=5433
+# started (UTC): 2026-12-24T08:18:38Z
+# ---- output
+Success: no issues found in 612 source files
+# ---- exit code: 0
+# finished (UTC): 2026-12-24T08:18:40Z

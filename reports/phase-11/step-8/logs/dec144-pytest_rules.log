@@ -1,0 +1,68 @@
+# command: python -m pytest -q -p no:cacheprovider --create-db platform_core/tests/test_phase11_rules.py platform_core/tests/test_phase11_expression.py platform_core/tests/test_phase11_review_r1.py platform_core/tests/test_api_contract_planned_phase11.py platform_core/tests/test_engine_rules_state.py platform_core/tests/test_api_phase11_flows.py platform_core/tests/test_phase11_ai_static.py
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_d1 PGPORT=5433
+# started (UTC): 2026-12-24T14:54:15Z
+# ---- output
+....................................F................................... [ 36%]
+.......................................................................F [ 73%]
+...................................................                      [100%]
+=================================== FAILURES ===================================
+_______ test_the_numbers_of_the_proposals_are_those_of_the_decision_log ________
+
+    def test_the_numbers_of_the_proposals_are_those_of_the_decision_log() -> None:
+        import csv
+    
+        folder = Path(__file__).resolve().parents[3] / "control/decisions"
+        with (folder / "DECISIONS_ADDENDUM.csv").open(encoding="utf-8", newline="") as fh:
+            topic = {row[0]: " ".join(row) for row in csv.reader(fh) if row}
+        with (folder / "DECISION_LOG.csv").open(encoding="utf-8", newline="") as fh:
+            logged = {row[0]: row[1] for row in csv.reader(fh) if len(row) > 1}  # the last row of a decision wins
+        numbers = {k: v for k, v in gates.PROPOSAL_DECISION.items() if v is not None}
+        assert set(gates.PROPOSAL_DECISION) - set(numbers) == {"PHASE_06_GATE"}
+        for proposal, number in numbers.items():
+            assert re.search(rf"{proposal}(?![0-9])", topic[number]), (proposal, number)
+            # open and labelled as the log says: APPROVED by the employer, or PROVISIONAL (DEC-068 default)
+            state = logged.get(number) if logged.get(number) in ("APPROVED", "PROVISIONAL") else None
+>           assert gates.is_open(proposal) is (state is not None), (proposal, number)
+E           AssertionError: ('N11-12', 'DEC-144')
+E           assert True is (None is not None)
+E            +  where True = <function is_open at 0x7f34b7326ca0>('N11-12')
+E            +    where <function is_open at 0x7f34b7326ca0> = gates.is_open
+
+platform_core/tests/test_phase11_rules.py:776: AssertionError
+_______ test_blocked_operations_are_refused_and_decided_ones_are_logged ________
+
+    def test_blocked_operations_are_refused_and_decided_ones_are_logged() -> None:
+        registered, status = _decisions()
+        blocked, decided = _marks("x-aleekhan-blocked-by"), _marks("x-aleekhan-decided-by")
+        part = _marks("x-aleekhan-blocked-in-part-by")
+        assert blocked == REQUIRED_BLOCKS == {k: set(v) for k, v in _conv()["blocked_by_decisions"].items()}
+        assert part == IN_PART == {k: set(v) for k, v in _conv()["blocked_in_part_by_decisions"].items()}
+        assert decided == DECIDED
+        applied = _marks("x-aleekhan-provisional-by")
+        assert applied == PROVISIONAL == {k: set(v) for k, v in _conv()["provisional_by_decisions"].items()}
+        for op_id, numbers in applied.items():
+            assert all(f"{d} PROVISIONAL" in " ".join(_ops()[op_id]["description"].split()) for d in numbers), (
+                op_id
+            )
+        for op_id in blocked.keys() | part.keys():
+            op = _ops()[op_id]
+            assert "409" in op["responses"] and "RULE_NOT_APPROVED" in op["description"], op_id
+            for decision in blocked.get(op_id, set()) | part.get(op_id, set()):
+                assert decision in op["description"], (op_id, decision)
+        for decision in set().union(*blocked.values(), *part.values()):
+            assert decision in registered and status.get(decision) != "APPROVED", decision
+        assert {status.get(d) for v in decided.values() for d in v} == {"APPROVED"}
+>       assert {status.get(d) for v in applied.values() for d in v} <= {"PROVISIONAL"}
+E       AssertionError: assert {None} <= {'PROVISIONAL'}
+E         
+E         Extra items in the left set:
+E         None
+
+platform_core/tests/test_api_contract_planned_phase11.py:383: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase11_rules.py::test_the_numbers_of_the_proposals_are_those_of_the_decision_log
+FAILED platform_core/tests/test_api_contract_planned_phase11.py::test_blocked_operations_are_refused_and_decided_ones_are_logged
+2 failed, 193 passed in 189.27s (0:03:09)
+# exit code: 1
+# finished (UTC): 2026-12-24T14:57:27Z

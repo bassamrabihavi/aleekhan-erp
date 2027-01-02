@@ -1,0 +1,31 @@
+........................................................................ [ 30%]
+........................................................................ [ 61%]
+............................................F........................... [ 91%]
+....................                                                     [100%]
+=================================== FAILURES ===================================
+_______ test_the_numbers_of_the_proposals_are_those_of_the_decision_log ________
+
+    def test_the_numbers_of_the_proposals_are_those_of_the_decision_log() -> None:
+        import csv
+    
+        folder = Path(__file__).resolve().parents[3] / "control/decisions"
+        with (folder / "DECISIONS_ADDENDUM.csv").open(encoding="utf-8", newline="") as fh:
+            topic = {row[0]: " ".join(row) for row in csv.reader(fh) if row}
+        with (folder / "DECISION_LOG.csv").open(encoding="utf-8", newline="") as fh:
+            logged = {row[0]: row[1] for row in csv.reader(fh) if len(row) > 1}  # the last row of a decision wins
+        numbers = {k: v for k, v in gates.PROPOSAL_DECISION.items() if v is not None}
+        assert set(gates.PROPOSAL_DECISION) - set(numbers) == {"PHASE_06_GATE"}
+        for proposal, number in numbers.items():
+            assert re.search(rf"{proposal}(?![0-9])", topic[number]), (proposal, number)
+            # open and labelled as the log says: APPROVED by the employer, or PROVISIONAL (DEC-068 default)
+            state = logged.get(number) if logged.get(number) in ("APPROVED", "PROVISIONAL") else None
+>           assert gates.is_open(proposal) is (state is not None), (proposal, number)
+E           AssertionError: ('N11-3', 'DEC-135')
+E           assert True is (None is not None)
+E            +  where True = <function is_open at 0x7f96e5df7f60>('N11-3')
+E            +    where <function is_open at 0x7f96e5df7f60> = gates.is_open
+
+platform_core/tests/test_phase11_rules.py:721: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase11_rules.py::test_the_numbers_of_the_proposals_are_those_of_the_decision_log
+1 failed, 235 passed in 108.56s (0:01:48)

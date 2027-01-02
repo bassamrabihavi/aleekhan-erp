@@ -30,6 +30,7 @@ class Command(BaseCommand):
         from django.db.models import Count
 
         from platform_core.engine.context import db_now
+        from platform_core.ops.heartbeat import heartbeat
         from platform_core.planning import runs
         from platform_core.planning.models import RunState, ScenarioRun
 
@@ -41,10 +42,13 @@ class Command(BaseCommand):
             self.stdout.write(json.dumps({"runs_by_state": counts}, sort_keys=True))
             return
         if opts["stale_only"]:
-            self.stdout.write(json.dumps({"stale_failed": runs.fail_stale_runs(), "picked": 0}))
+            with heartbeat("run_capacity_solves"):
+                stale = runs.fail_stale_runs()
+            self.stdout.write(json.dumps({"stale_failed": stale, "picked": 0}))
             return
         started = db_now()
-        stats = runs.run_queued()
+        with heartbeat("run_capacity_solves"):
+            stats = runs.run_queued()
         failed = ScenarioRun.objects.filter(state=RunState.FAILED, finished_at__gte=started).count()
         self.stdout.write(json.dumps({**stats, "failed": failed}, sort_keys=True))
         if failed:

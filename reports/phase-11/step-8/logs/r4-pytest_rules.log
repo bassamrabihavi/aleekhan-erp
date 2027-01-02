@@ -1,0 +1,30 @@
+# command: python -m pytest -q -p no:cacheprovider --create-db platform_core/tests/test_phase11_rules.py platform_core/tests/test_phase11_expression.py platform_core/tests/test_phase11_review_r1.py platform_core/tests/test_api_contract_planned_phase11.py platform_core/tests/test_engine_rules_state.py platform_core/tests/test_api_phase11_flows.py platform_core/tests/test_phase11_ai_static.py platform_core/tests/test_phase11_key_copy.py platform_core/tests/test_phase11_engine_races.py --tb=short
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_p11a
+# started (UTC): 2026-12-24 15:54:33
+# ---- output
+...............................................F........................ [ 28%]
+........................................................................ [ 56%]
+...........................F............................................ [ 84%]
+.......................................                                  [100%]
+=================================== FAILURES ===================================
+_______ test_the_numbers_of_the_proposals_are_those_of_the_decision_log ________
+platform_core/tests/test_phase11_rules.py:959: in test_the_numbers_of_the_proposals_are_those_of_the_decision_log
+    assert gates.is_open(proposal) is (state is not None), (proposal, number)
+E   AssertionError: ('N11-12', 'DEC-144')
+E   assert True is (None is not None)
+E    +  where True = <function is_open at 0x7f7bbb25af20>('N11-12')
+E    +    where <function is_open at 0x7f7bbb25af20> = gates.is_open
+_______ test_blocked_operations_are_refused_and_decided_ones_are_logged ________
+platform_core/tests/test_api_contract_planned_phase11.py:383: in test_blocked_operations_are_refused_and_decided_ones_are_logged
+    assert {status.get(d) for v in applied.values() for d in v} <= {"PROVISIONAL"}
+E   AssertionError: assert {None} <= {'PROVISIONAL'}
+E     
+E     Extra items in the left set:
+E     None
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase11_rules.py::test_the_numbers_of_the_proposals_are_those_of_the_decision_log
+FAILED platform_core/tests/test_api_contract_planned_phase11.py::test_blocked_operations_are_refused_and_decided_ones_are_logged
+2 failed, 253 passed in 276.31s (0:04:36)
+# exit code: 1
+# finished (UTC): 2026-12-24 15:59:11

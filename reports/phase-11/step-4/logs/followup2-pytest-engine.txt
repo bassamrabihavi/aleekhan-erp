@@ -1,0 +1,32 @@
+$ pytest platform_core/tests/test_phase11_fields.py platform_core/tests/test_phase11_monitoring.py platform_core/tests/test_phase11_review_r1.py platform_core/tests/test_phase11_rules.py platform_core/tests/test_phase11_expression.py platform_core/tests/test_phase11_ai_races.py platform_core/tests/test_phase11_engine_races.py platform_core/tests/test_phase11_schema.py platform_core/tests/test_phase01_params_jobs_engine.py
+........................................................................ [ 23%]
+...............................................................F........ [ 46%]
+........................................................................ [ 69%]
+........................................................................ [ 92%]
+........................                                                 [100%]
+=================================== FAILURES ===================================
+_______ test_the_numbers_of_the_proposals_are_those_of_the_decision_log ________
+
+    def test_the_numbers_of_the_proposals_are_those_of_the_decision_log() -> None:
+        import csv
+    
+        folder = Path(__file__).resolve().parents[3] / "control/decisions"
+        with (folder / "DECISIONS_ADDENDUM.csv").open(encoding="utf-8", newline="") as fh:
+            topic = {row[0]: " ".join(row) for row in csv.reader(fh) if row}
+        with (folder / "DECISION_LOG.csv").open(encoding="utf-8", newline="") as fh:
+            approved = {row[0] for row in csv.reader(fh) if len(row) > 1 and row[1] == "APPROVED"}
+        numbers = {k: v for k, v in gates.PROPOSAL_DECISION.items() if v is not None}
+        assert set(gates.PROPOSAL_DECISION) - set(numbers) == {"PHASE_06_GATE"}
+        for proposal, number in numbers.items():
+            assert re.search(rf"{proposal}(?![0-9])", topic[number]), (proposal, number)
+>           assert gates.is_open(proposal) is (number in approved), (proposal, number)
+E           AssertionError: ('N11-4', 'DEC-136')
+E           assert True is ('DEC-136' in {'DEC-001', 'DEC-002', 'DEC-003', 'DEC-004', 'DEC-005', 'DEC-006', ...})
+E            +  where True = <function is_open at 0x7fdea643f6a0>('N11-4')
+E            +    where <function is_open at 0x7fdea643f6a0> = gates.is_open
+
+platform_core/tests/test_phase11_rules.py:727: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase11_rules.py::test_the_numbers_of_the_proposals_are_those_of_the_decision_log
+1 failed, 311 passed in 190.92s (0:03:10)
+exit 1

@@ -1,0 +1,4 @@
+$ ruff check . && ruff format --check .
+All checks passed!
+562 files already formatted
+exit code: 0

@@ -24,11 +24,13 @@ class Command(BaseCommand):
 
     def handle(self, *args: Any, **opts: Any) -> None:
         from platform_core.engineering import dxf_jobs
+        from platform_core.ops.heartbeat import heartbeat
 
         if opts["status"]:
             self.stdout.write(json.dumps(dxf_jobs.queue_health()))
             return
-        stats = dxf_jobs.run_queued()
+        with heartbeat("run_dxf_extractions"):
+            stats = dxf_jobs.run_queued()
         self.stdout.write(json.dumps(asdict(stats)))
         if stats.failed:
             raise CommandError(f"failed runs: {stats.failed}", returncode=1)

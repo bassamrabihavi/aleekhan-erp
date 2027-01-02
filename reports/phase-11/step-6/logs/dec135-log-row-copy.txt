@@ -1,0 +1,3 @@
+$ in a temporary copy of the tree, with a MADE-UP log row DEC-135,PROVISIONAL: the two tests that fail here until the decision is logged
+..                                                                       [100%]
+2 passed, 58 deselected in 64.62s (0:01:04)

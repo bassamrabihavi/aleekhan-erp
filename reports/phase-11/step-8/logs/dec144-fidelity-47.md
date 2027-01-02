@@ -1,0 +1,48 @@
+# UI fidelity baseline (DEC-061) — PHASE_02/03/04/05/06/11 pages (1 pages)
+
+Measured by `frontend/e2e/fidelity/fidelity.spec.ts` (method: `frontend/e2e/fidelity/README.md`).
+Commit `62d72dac5bc0` · 2026-12-24 · browser channel chromium · threshold 95.0% at every width.
+Working tree: modified (backend/platform_core/engine/rules.py, backend/platform_core/rules/effective.py, backend/platform_core/rules/gates.py, backend/platform_core/rules/models.py, backend/platform_core/tests/test_api_contract_planned_phase11.py, backend/platform_core/tests/test_api_phase11_flows.py, backend/platform_core/tests/test_engine_rules_state.py, backend/platform_core/tests/test_phase11_rules.py, docs/api/PHASE_11_RUNTIME.md, docs/api/planned/phase-11.yaml, docs/db/PHASE_11_ERD.md, docs/discovery/PHASE_11_DECISION_INPUTS.md, docs/discovery/PHASE_11_DECISION_PACKET_DRAFT.md, docs/discovery/PHASE_11_DISCOVERY.md, docs/engine/PHASE_11_ENGINE.md, docs/security/PHASE_11_SECURITY_CHECKLIST.md, frontend/src/api/phase11.ts, frontend/src/pages/RuleDossier.tsx, frontend/src/pages/RuleEditor.tsx, frontend/src/pages/RulesPage.tsx, frontend/src/pages/phase11Shared.tsx, frontend/src/phase11.test.tsx, ops/backup/drill_phase11.py).
+Environment: node v24.24.0, browser 159.0.8154.112, reduced motion, Vazirmatn loaded.
+
+Score per width = 0.3 × presence + 0.25 × layout (IoU ≥ 0.5) + 0.2 × form checks + 0.1 × structure (blurred SSIM) + 0.15 × style. Colours are checked against the approved brand tokens, not the mockup colours.
+Each extra (non-mockup) section above or between the mockup regions (`extra_above`) removes 5.0% of the total from the layout part (DEC-061 amendment).
+
+| Page | 1440 | 1180 | 768 | 390 | min | ≥ 95%? |
+|---|---|---|---|---|---|---|
+| 47 داده‌های پایه و موتور قوانین | 98.2% | 96.1% | 96.4% | 96.5% | 96.1% | yes |
+
+## Page 47 — داده‌های پایه و موتور قوانین
+
+| Width | score | presence | layout | in place | extra_above | form checks | structure | style |
+|---|---|---|---|---|---|---|---|---|
+| 1440 | 98.2% | 100.0% | 100.0% | 100.0% | 0 | 100.0% | 81.7% | 100.0% |
+| 1180 | 96.1% | 100.0% | 90.0% | 90.0% | 0 | 100.0% | 86.0% | 100.0% |
+| 768 | 96.4% | 100.0% | 90.0% | 90.0% | 0 | 100.0% | 88.8% | 100.0% |
+| 390 | 96.5% | 100.0% | 90.0% | 90.0% | 0 | 100.0% | 89.6% | 100.0% |
+
+To-do for the restyle (regions at 1440; widths where a region differs are listed after it):
+
+| Region | state | IoU | missing labels / note |
+|---|---|---|---|
+| side-menu (منوی کناری (آیکون‌دار)) | ok | 0.97 |  |
+| topbar (نوار بالا) | ok | 0.97 |  |
+| topbar-search (جستجوی سراسری) | ok | 0.73 |  |
+| topbar-date (تاریخ امروز) | ok | 0.75 |  |
+| topbar-user (کاربر) | ok | 0.94 |  |
+| page-header (سربرگ و عنوان صفحه) | ok | 0.82 |  |
+| header-actions (دکمه‌های اقدام صفحه) | ok | 0.82 |  |
+| kpis (کارت‌های شاخص (KPI)) | ok | 0.80 |  |
+| rules (فهرست قوانین نسخه‌دار) | ok | 0.82 |  |
+| master-data (داده‌های پایه و صحت کدها) | ok | 0.82 |  |
+| config-gate (گیت تغییر پیکربندی) | ok | 0.51 | 1180: misplaced, 768: misplaced, 390: misplaced |
+
+Form failures per width (region: failed checks; ssim when below full):
+
+- 1440: side-menu: form ok; ssim 0.59 · topbar: form ok; ssim 0.53 · topbar-date: form ok; ssim 0.13 · kpis: form ok; ssim 0.26 · master-data: form ok; ssim 0.28
+- 1180: topbar: form ok; ssim 0.58 · kpis: form ok; ssim 0.24 · master-data: form ok; ssim 0.14
+- 768: topbar: form ok; ssim 0.59 · kpis: form ok; ssim 0.47 · master-data: form ok; ssim 0.07
+- 390: topbar: form ok; ssim 0.59 · kpis: form ok; ssim 0.39 · master-data: form ok; ssim 0.40 · config-gate: form ok; ssim 0.39
+
+Style checks at 1440: side-menu-icons ok (menu visible, 43 icons); panel-radius ok (built 13px vs mockup 13px (±4)); panel-border ok (4/4 built panels with border or shadow); font-family ok (Vazirmatn (approved token)); heading-size ok (built 23px vs mockup 23px (±25%)); content-padding ok (built 20px vs mockup 20px (±8)); brand-colours ok (page bg = --color-bg, primary button = --color-primary)
+

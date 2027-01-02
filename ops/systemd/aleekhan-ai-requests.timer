@@ -1,0 +1,13 @@
+# Every minute (TECHNICAL DEFAULT; silent for 15 min = RUNNER_SILENT in job_status).
+[Unit]
+Description=Aleekhan assistant question pass (run_ai_requests) timer
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=1min
+AccuracySec=10s
+Persistent=true
+Unit=aleekhan-ai-requests.service
+
+[Install]
+WantedBy=timers.target

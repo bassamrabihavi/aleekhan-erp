@@ -1,0 +1,11 @@
+# command: python -m pytest -q --create-db platform_core/tests/test_phase11_my_limits.py platform_core/tests/test_phase11_notes.py platform_core/tests/test_api_contract_planned_phase11.py platform_core/tests/test_api_phase11_contract.py platform_core/tests/test_phase11_fields.py
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_ENV=test db=test_p11b
+# started (UTC): 2027-01-02T06:49:42Z
+# ---- output
+........................................................................ [ 44%]
+........................................................................ [ 89%]
+.................                                                        [100%]
+161 passed in 185.64s (0:03:05)
+# exit code: 0
+# finished (UTC): 2027-01-02T06:52:50Z

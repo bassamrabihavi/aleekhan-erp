@@ -1,0 +1,92 @@
+{
+  "phase": "PHASE_11",
+  "step": "11.1",
+  "commit_sha": "c02459e",
+  "status": "COMPLETE",
+  "scope": [
+    "PREPARATORY work: PHASE_11 is not formally started; it depends on PHASE_06 (in progress) and PHASE_07 (not started). COMPLETE refers to the preparatory documents only; no step status, PASS or Gate is claimed",
+    "Discovery, planned contract and contract test for pages 36, 42, 45, 47",
+    "Acceptance designed for: AI-01, AI-02, SEC-02"
+  ],
+  "changes": [
+    "NEW docs/discovery/PHASE_11_DISCOVERY.md",
+    "NEW docs/discovery/PHASE_11_DECISION_INPUTS.md",
+    "NEW docs/discovery/PHASE_11_DECISION_PACKET_DRAFT.md",
+    "NEW docs/api/planned/phase-11.yaml (0.4.0-planned; 72 planned operations on 62 paths, not routed)",
+    "NEW backend/platform_core/tests/test_api_contract_planned_phase11.py (26 test cases)",
+    "NEW reports/phase-11/step-1/negative_check.py (31 mutations)",
+    "REWORK of 075ce5d after REVIEW.md: REV-1101 names only for readers of the customer; REV-1102 no history; REV-1103 local lookup of typed codes; REV-1104 owner-set cost ceiling; REV-1105 closed trace and audit fields; REV-1106 exact card texts (log entry at integration); REV-1107 closed list of read functions in READ ONLY transactions",
+    "No existing file changed"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "ruff check . && ruff format --check .",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-1/logs/ruff.txt"
+    },
+    {
+      "command": "mypy . (backend)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-1/logs/mypy.txt"
+    },
+    {
+      "command": "pytest platform_core/tests/test_api_contract_planned_phase11.py (26 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-1/logs/pytest-planned-phase11.txt"
+    },
+    {
+      "command": "pytest existing contract tests -m \"not django_db and not perf\" (86 passed, 1111 deselected)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-1/logs/pytest-contract-static-existing.txt"
+    },
+    {
+      "command": "OpenAPI validation of the new and the main file",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-1/logs/openapi-validate.txt"
+    },
+    {
+      "command": "python reports/phase-11/step-1/negative_check.py (31 deliberate contract violations, each caught)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-1/logs/negative-check.txt"
+    },
+    {
+      "command": "python tools/secret_scan.py",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-1/logs/secret_scan.txt"
+    },
+    {
+      "command": "database-backed tests, Playwright, migrations, golden tests (no database server, no UI, no migration, no private sources)",
+      "outcome": "SKIPPED"
+    }
+  ],
+  "security_evidence": [
+    "Every operation needs a session and a permission; nothing is seeded",
+    "AI operations write only platform_ai_* tables; tools are existing GET operations",
+    "No AI tool or field for payroll, price or contact data",
+    "Force cancel has no success answer while DEC-024 is open",
+    "Gateway installed OFF; every AI call stays refused by N11-6 or N11-9, before and after DEC-023 is recorded as APPROVED",
+    "Outbound allow-list pinned field by field: orders, serials, plan, stock; no customer name, contact or free text; capacity, downtime, GAP and production not approved",
+    "Outbound design: one server address, field allow-list, customer placeholders, no factory free text, filtered question shown to the user"
+  ],
+  "decisions": [
+    "DEC-023 answered by the employer 2026-12-22 16:46 UTC: (b) external cloud service, provider kind only; decision log entry follows at integration",
+    "DEC-024 PROPOSED, recommendation (a) no force stop",
+    "N11-5 answered by the employer 2026-12-22 16:47 UTC: option 1, orders, serials, plan and stock without customer names; read narrowly",
+    "N11-1 ... N11-4, N11-6 ... N11-8 proposals, recommendation (a) each",
+    "N11-10 further data for the cloud: later question, recommendation (a) not for now, no default",
+    "N11-9 provider, account, cost ceiling: employer input, no default"
+  ],
+  "risks": [
+    "P11-R-01 ... P11-R-23 in docs/discovery/PHASE_11_DISCOVERY.md",
+    "Must be re-checked at the formal start: PHASE_06 and PHASE_07 may change the facts"
+  ],
+  "evidence_paths": [
+    "reports/phase-11/step-1/REPORT.md",
+    "reports/phase-11/step-1/logs/",
+    "docs/discovery/PHASE_11_DISCOVERY.md",
+    "docs/api/planned/phase-11.yaml"
+  ],
+  "rollback": "Revert the commit (documents, contract, one test).",
+  "review_request": "PASS"
+}

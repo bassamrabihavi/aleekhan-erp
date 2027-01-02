@@ -1,0 +1,3 @@
+$ cd /home/user/aleekhan-erp/backend && mypy .
+Success: no issues found in 591 source files
+exit 0

@@ -1,0 +1,5 @@
+# command: npx tsc --noEmit -p .
+# cwd: /home/user/aleekhan-erp/frontend
+# started (UTC): 2026-12-24T09:41:40Z
+# exit code: 0
+# finished (UTC): 2026-12-24T09:41:57Z

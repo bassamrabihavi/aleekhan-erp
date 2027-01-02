@@ -163,10 +163,12 @@ def main() -> int:
     with warehouse_consumer(os.environ.get("DRILL_WAREHOUSE_CONSUMER", "1") != "0"):
         phase05 = {} if os.environ.get("DRILL_SKIP_PHASE05", "") == "1" else seed_phase05()
     phase06 = {} if os.environ.get("DRILL_SKIP_PHASE06", "") == "1" else seed_phase06()
+    phase11 = {} if os.environ.get("DRILL_PHASE11", "") != "1" else seed_phase11()
     print(
         f"drill_seed: seeded n={n} source={source.code} phase01_rows={phase01} phase02_rows={phase02} "
         f"phase03_runs={phase03} phase04={json.dumps(phase04, sort_keys=True)} "
-        f"phase05={json.dumps(phase05, sort_keys=True)} phase06={json.dumps(phase06, sort_keys=True)}"
+        f"phase05={json.dumps(phase05, sort_keys=True)} phase06={json.dumps(phase06, sort_keys=True)} "
+        f"phase11={json.dumps(phase11, sort_keys=True)}"
     )
     return 0
 
@@ -427,6 +429,24 @@ def seed_phase06() -> dict[str, int]:
         signals=os.environ.get("DRILL_SKIP_PHASE06_SIGNALS", "") != "1",
         v60_roles=os.environ.get("DRILL_SKIP_PHASE06_V60_ROLES", "") != "1",
     )
+
+
+def seed_phase11() -> dict[str, Any]:
+    """One labelled PHASE_11 life through the engine, in processes of its own (``drill_phase11.py``: the gates
+    it opens end with it). Needs a data key in the environment. Off unless ``DRILL_PHASE11=1``."""
+    import subprocess
+
+    script = str(Path(__file__).with_name("drill_phase11.py"))
+    out = ""
+    for action in ("prepare", "seed"):
+        run = subprocess.run(  # noqa: S603 - fixed arguments
+            [sys.executable, script, action], capture_output=True, text=True, check=False
+        )
+        if run.returncode != 0:
+            raise SystemExit(f"drill_phase11 {action} failed: {run.stderr.strip().splitlines()[-1:]}")
+        out = run.stdout
+    done: dict[str, Any] = json.loads(out.partition(": ")[2])
+    return done
 
 
 @contextlib.contextmanager

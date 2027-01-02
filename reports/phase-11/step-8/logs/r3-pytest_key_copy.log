@@ -1,0 +1,9 @@
+# command: python -m pytest -q -p no:cacheprovider --create-db platform_core/tests/test_phase11_key_copy.py
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME=test_t3 PGPORT=5433
+# started (UTC): 2026-12-24T13:40:06Z
+# ---- output
+..............................                                           [100%]
+30 passed in 0.24s
+# exit code: 0
+# finished (UTC): 2026-12-24T13:40:08Z

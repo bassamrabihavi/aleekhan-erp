@@ -1,0 +1,15 @@
+$ 13 deliberate faults, one at a time, in a copy of backend/ (PHASE_11 / 11.3 part B)
+CAUGHT: tool right not checked (ai/tools.py) -> 2 failed, 64 deselected in 62.63s (0:01:02)
+CAUGHT: tool transaction not READ ONLY (ai/tools.py) -> 1 failed, 65 deselected in 2.06s
+CAUGHT: tool value sent without check (ai/tools.py) -> 1 failed, 65 deselected in 2.11s
+CAUGHT: model may name any code (ai/tools.py) -> 1 failed, 65 deselected in 2.47s
+CAUGHT: answer not checked (ai/runner.py) -> 5 failed, 1 passed, 60 deselected in 9.20s
+CAUGHT: invented source accepted (ai/runner.py) -> 3 failed, 3 passed, 60 deselected in 8.87s
+CAUGHT: stop not checked during the question (ai/runner.py) -> 1 failed, 65 deselected in 2.76s
+CAUGHT: names not replaced (ai/outbound.py) -> 1 failed, 65 deselected in 2.93s
+CAUGHT: person without the right gets the word sent (ai/outbound.py) -> 1 failed, 163 deselected in 0.14s
+CAUGHT: force stop not audited (jobs/service.py) -> 3 failed, 1 passed, 24 deselected in 3.41s
+CAUGHT: discard open to IT (ops/dead_letters.py) -> 1 failed, 5 passed, 22 deselected in 2.82s
+CAUGHT: dead simulation not closed (rules/simulation.py) -> 1 failed, 27 deselected in 1.65s
+CAUGHT: upper bound of a question far too small (ai/budget.py) -> 1 failed, 66 deselected in 1.87s
+Note: the first run did not catch 'upper bound of a question far too small'; test_the_reservation_bounds_what_a_question_can_cost was added and catches it.

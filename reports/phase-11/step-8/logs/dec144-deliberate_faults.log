@@ -1,0 +1,84 @@
+# command: python /tmp/s9/faults.py
+# cwd: /tmp/s9
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME= PGPORT=5433
+# started (UTC): 2026-12-24T15:01:36Z
+# ---- output
+control:
+   (0, ['5 passed, 63 deselected in 93.79s (0:01:33)'])
+   (1, ['1 failed, 42 passed in 5.91s', 'FAILED platform_core/tests/test_api_contract_planned_phase11.py::test_blocked_operations_are_refused_and_decided_ones_are_logged'])
+   (0, ['Tests  33 passed (33)'])
+ 1 CAUGHT the most general wins
+     FAILED platform_core/tests/test_api_phase11_flows.py::test_the_more_specific_scope_is_answered
+     FAILED platform_core/tests/test_phase11_rules.py::test_a_more_specific_scope_wins_from_its_own_start_only
+     FAILED platform_core/tests/test_phase11_rules.py::test_the_most_specific_of_all_fitting_scopes_wins
+     FAILED platform_core/tests/test_phase11_rules.py::test_two_fitting_scopes_stop_without_the_decision
+ 2 CAUGHT product before style
+     FAILED platform_core/tests/test_phase11_rules.py::test_the_most_specific_of_all_fitting_scopes_wins
+ 3 CAUGHT line before product
+     FAILED platform_core/tests/test_phase11_rules.py::test_the_most_specific_of_all_fitting_scopes_wins
+ 4 CAUGHT unit before line
+     FAILED platform_core/tests/test_phase11_rules.py::test_the_most_specific_of_all_fitting_scopes_wins
+ 5 CAUGHT factory before unit
+     FAILED platform_core/tests/test_api_phase11_flows.py::test_the_more_specific_scope_is_answered
+     FAILED platform_core/tests/test_phase11_rules.py::test_a_more_specific_scope_wins_from_its_own_start_only
+     FAILED platform_core/tests/test_phase11_rules.py::test_the_most_specific_of_all_fitting_scopes_wins
+ 6 CAUGHT the newest wins
+     FAILED platform_core/tests/test_phase11_rules.py::test_the_most_specific_of_all_fitting_scopes_wins
+ 7 CAUGHT a version counts before its start
+     FAILED platform_core/tests/test_phase11_rules.py::test_a_more_specific_scope_wins_from_its_own_start_only
+ 8 CAUGHT a style does not bring its product
+     FAILED platform_core/tests/test_phase11_rules.py::test_the_most_specific_of_all_fitting_scopes_wins
+ 9 CAUGHT a line does not count as a line
+     FAILED platform_core/tests/test_phase11_rules.py::test_the_most_specific_of_all_fitting_scopes_wins
+10 CAUGHT without the decision it does not stop (b)
+     FAILED platform_core/tests/test_api_phase11_flows.py::test_the_more_specific_scope_is_answered
+     FAILED platform_core/tests/test_phase11_rules.py::test_two_fitting_scopes_stop_without_the_decision
+11 CAUGHT the registry line is missing
+     FAILED platform_core/tests/test_api_contract_planned_phase11.py::test_decision_markers_are_the_gates_of_the_engine
+     FAILED platform_core/tests/test_engine_rules_state.py::test_no_business_rule_approved_in_phase_00
+12 CAUGHT the default is called an answer
+     FAILED platform_core/tests/test_api_contract_planned_phase11.py::test_decision_markers_are_the_gates_of_the_engine
+     FAILED platform_core/tests/test_engine_rules_state.py::test_no_business_rule_approved_in_phase_00
+13 MISSED the contract hides that it is a default
+14 CAUGHT no note in the file of a version
+     FAIL  src/phase11.test.tsx > page 47: rules and master data > says that the order of the scopes is a temporary default, where a scope is chosen or read (DEC-144)
+15 CAUGHT no note where a scope is chosen
+     FAIL  src/phase11.test.tsx > page 47: rules and master data > says that the order of the scopes is a temporary default, where a scope is chosen or read (DEC-144)
+16 CAUGHT the note does not say temporary
+     FAIL  src/phase11.test.tsx > page 47: rules and master data > says that the order of the scopes is a temporary default, where a scope is chosen or read (DEC-144)
+17 CAUGHT the list does not say temporary
+     FAIL  src/phase11.test.tsx > page 47: rules and master data > says that the order of the scopes is a temporary default, where a scope is chosen or read (DEC-144)
+18 CAUGHT the simulation hides its limit
+     FAIL  src/phase11.test.tsx > page 47: rules and master data > says that the order of the scopes is a temporary default, where a scope is chosen or read (DEC-144)
+18 faults, 1 missed (the test that is red until the log has its row is not counted)
+# exit code: 0
+# finished (UTC): 2026-12-24T15:07:35Z
+
+# Fault 13 again, in the copy that has the row of DEC-144 in the log:
+E           AssertionError: getEffectiveRule
+E           assert False
+E            +  where False = all(<generator object test_blocked_operations_are_refused_and_decided_ones_are_logged.<locals>.<genexpr> at 0x7fefd1b973d0>)
+FAILED platform_core/tests/test_api_contract_planned_phase11.py::test_blocked_operations_are_refused_and_decided_ones_are_logged
+1 failed, 24 passed in 4.64s
+
+# Run 2: the page faults (14 to 18) again after the hint of the list was shortened
+# command: python /tmp/s9/faults2.py
+# cwd: /tmp/s9
+# env: ALEEKHAN_ENV=test ALEEKHAN_TEST_DB_NAME= PGPORT=5433
+# started (UTC): 2026-12-24T15:15:59Z
+# ---- output
+control:
+   (0, ['Tests  33 passed (33)'])
+ 1 CAUGHT no note in the file of a version
+     FAIL  src/phase11.test.tsx > page 47: rules and master data > says that the order of the scopes is a temporary default, where a scope is chosen or read (DEC-144)
+ 2 CAUGHT no note where a scope is chosen
+     FAIL  src/phase11.test.tsx > page 47: rules and master data > says that the order of the scopes is a temporary default, where a scope is chosen or read (DEC-144)
+ 3 CAUGHT the note does not say temporary
+     FAIL  src/phase11.test.tsx > page 47: rules and master data > says that the order of the scopes is a temporary default, where a scope is chosen or read (DEC-144)
+ 4 CAUGHT the list does not say temporary
+     FAIL  src/phase11.test.tsx > page 47: rules and master data > says that the order of the scopes is a temporary default, where a scope is chosen or read (DEC-144)
+ 5 CAUGHT the simulation hides its limit
+     FAIL  src/phase11.test.tsx > page 47: rules and master data > says that the order of the scopes is a temporary default, where a scope is chosen or read (DEC-144)
+5 faults, 0 missed (the test that is red until the log has its row is not counted)
+# exit code: 0
+# finished (UTC): 2026-12-24T15:16:44Z

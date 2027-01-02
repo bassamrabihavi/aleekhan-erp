@@ -1,0 +1,4 @@
+$ python -c import json,jsonschema
+jsonschema.validate(json.load(open("reports/phase-11/step-1/REPORT.json",encoding="utf-8")),json.load(open("handoff/04_AGENT_WORKFLOW/REPORT_SCHEMA.json",encoding="utf-8"))); print("REPORT.json valid")
+REPORT.json valid
+exit=0
