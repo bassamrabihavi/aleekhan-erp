@@ -48,6 +48,7 @@ export const REASON7: Readonly<Record<string, string>> = {
   WORK_ORDER_EXISTS: "برای این سریال دستور کار باز وجود دارد.",
   WORK_ORDER_ON_HOLD: "دستور کار متوقف است.",
   MATERIAL_NOT_ACCEPTED: "تحویل مواد این دسته به تولید ثبت نشده است.",
+  MATERIAL_NOT_MEASURED: "این ماده در فهرست مواد اندازه‌گیری نیست؛ مصرف آن از روی BOM حساب می‌شود.",
   TRANSFER_NOT_RECEIVED: "خط هنوز این دسته را تحویل نگرفته است.",
   MACHINE_DOWN: "ماشین متوقف است.",
   TOOL_NOT_READY: "ابزار این عملیات آماده نیست.",
