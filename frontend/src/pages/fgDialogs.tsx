@@ -179,7 +179,7 @@ export function IssueBlockedDialog({ command, onClose }: { command: Command9; on
     <Dialog title="تحویل کالای مسدود به دوباره‌کاری یا ضایعات" onClose={onClose} testId="issue-dialog">
       <form className="form" onSubmit={submit}>
         <p className="lead">فقط با تصمیم ثبت‌شده QC و حداکثر به مقدار همان تصمیم. این خروج، ارسال به مشتری نیست.</p>
-        <Field label="شناسه تصمیم QC" hint="فهرست این تصمیم‌ها هنوز در سامانه دیده نمی‌شود؛ شناسه کامل را از QC بگیرید.">{(id, hint) => <input id={id} aria-describedby={hint} className="input" dir="ltr" maxLength={36} autoComplete="off" value={decision} aria-invalid={decision !== "" && !ok} onChange={(e) => { setDecision(e.target.value); }} data-testid="issue-decision" />}</Field>
+        <Field label="شناسه تصمیم QC" hint="تصمیم‌ها در صفحه ۲۵ برای هر ترخیص دیده می‌شود، ولی شناسه کامل هنوز در هیچ صفحه‌ای نوشته نمی‌شود؛ از QC بپرسید.">{(id, hint) => <input id={id} aria-describedby={hint} className="input" dir="ltr" maxLength={36} autoComplete="off" value={decision} aria-invalid={decision !== "" && !ok} onChange={(e) => { setDecision(e.target.value); }} data-testid="issue-decision" />}</Field>
         <div className="p9pair">
           <Field label="تعداد">{(id) => <QtyInput id={id} value={qty} onChange={setQty} testId="issue-qty" />}</Field>
           <Field label="از محل">{(id) => <PlaceSelect id={id} value={place} onChange={setPlace} testId="issue-place" />}</Field>

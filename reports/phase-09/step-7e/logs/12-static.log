@@ -1,0 +1,17 @@
+# command: bash -c ruff\ check\ .\ \&\&\ ruff\ format\ --check\ .\ \&\&\ mypy\ .\ \&\&\ python\ manage.py\ makemigrations\ --check\ --dry-run\ platform_core\ 2\>/dev/null\ \&\&\ bash\ -n\ ../ops/backup/rollback_rehearsal.sh
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2027-01-02T16:50:40Z
+# ---- output
+All checks passed!
+793 files already formatted
+Success: no issues found in 793 source files
+No changes detected in app 'platform_core'
+# exit code: 0
+# finished (UTC): 2027-01-02T16:50:46Z

@@ -1,0 +1,62 @@
+# command: python -m pytest --reuse-db -p no:cacheprovider -q --tb=short --show-capture=no platform_core/tests/test_phase09_delivery_engine.py platform_core/tests/test_phase09_engine_services.py platform_core/tests/test_phase09_delivery_status.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_p09_mc3
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2027-01-02T16:15:45Z
+# ---- output
+.....................................................F.................. [ 32%]
+........................................................................ [ 64%]
+........................................................................ [ 96%]
+.......                                                                  [100%]
+=================================== FAILURES ===================================
+_____________ test_a_wrong_grade_is_counted_while_quality_holds_it _____________
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/utils.py:105: in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   psycopg.errors.CheckViolation: ck_quality_product_hold_graded_return_open: GRADED_RETURN_STILL_OPEN, the hold stays until the return for a wrong grade is decided
+E   CONTEXT:  PL/pgSQL function public.phase08_product_hold_guard() line 31 at RAISE
+
+The above exception was the direct cause of the following exception:
+platform_core/tests/test_phase09_delivery_engine.py:972: in test_a_wrong_grade_is_counted_while_quality_holds_it
+    p8.lift(held)
+platform_core/devtools/phase08_product_factories.py:560: in lift
+    f8.step(h, by, "RELEASED", released_by=by, released_at=Now(), release_note=NOTE)
+platform_core/devtools/phase08_factories.py:99: in step
+    model.objects.filter(pk=obj.pk).update(**{col: state, "updated_by": by, **cols})
+/tmp/v2/lib/python3.12/site-packages/django/db/models/query.py:1263: in update
+    rows = query.get_compiler(self.db).execute_sql(ROW_COUNT)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/db/models/sql/compiler.py:2060: in execute_sql
+    row_count = super().execute_sql(result_type)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/db/models/sql/compiler.py:1623: in execute_sql
+    cursor.execute(sql, params)
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+/tmp/v2/lib/python3.12/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/utils.py:105: in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   django.db.utils.IntegrityError: ck_quality_product_hold_graded_return_open: GRADED_RETURN_STILL_OPEN, the hold stays until the return for a wrong grade is decided
+E   CONTEXT:  PL/pgSQL function public.phase08_product_hold_guard() line 31 at RAISE
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase09_delivery_engine.py::test_a_wrong_grade_is_counted_while_quality_holds_it
+1 failed, 222 passed in 300.83s (0:05:00)
+# exit code: 1
+# finished (UTC): 2027-01-02T16:20:48Z

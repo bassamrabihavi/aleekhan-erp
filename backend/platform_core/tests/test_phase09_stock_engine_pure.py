@@ -213,6 +213,8 @@ def test_every_reason_of_quality_inside_our_commands_is_one_of_ours() -> None:
     found |= {r.value for rule, r in QUALITY_RULES if rule[2:].startswith(behind)}
     assert {"RETURN_QUANTITY_EXCEEDED", "RETURN_REQUEST_CONTENT_DIFFERS"} <= found  # the search is not blind
     assert found - set(THEIRS) <= {r.value for r in R9}
+    # refusals of Quality's own commands that ask the store; a command of ours never meets them
+    assert not found & {"BLOCKED_GOODS_STILL_IN_STORE", "GRADED_RETURN_STILL_OPEN"}
 
 
 @pytest.mark.parametrize("package", ["production", "quality"])

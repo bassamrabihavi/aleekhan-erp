@@ -1,7 +1,7 @@
 """PHASE_08 / 08.4f (WORK-AHEAD): two requests of PHASE_09 (its notes, section 36). Quality asks the store
 before it decides on blocked goods and before it ends such a decision, and a hold stays while goods are
-back for a wrong grade. PHASE_09 is not on this branch: ``Store`` of the product world answers for it.
-Synthetic data."""
+back for a wrong grade. ``Store`` of the product world answers here; the real store is asked in
+``test_phase09_store_port.py``. Synthetic data."""
 
 from __future__ import annotations
 

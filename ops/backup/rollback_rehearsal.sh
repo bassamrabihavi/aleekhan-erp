@@ -72,11 +72,11 @@
 #   again) and the stock invariants of drill_verify_phase06.py pass (VERIFY_SCOPE=stock).
 # PHASE_09 / 09.7 - rollback of the PHASE_09 migrations 0900-0911. Scenarios A-L seed no PHASE_09 rows
 # (DRILL_SKIP_PHASE09=1), so they pass through 0911-0900 on their way down.
-# Scenario M - all PHASE_09 rows, with serials and orders in a delivery state: rollback to 0809 is refused BY
+# Scenario M - all PHASE_09 rows, with serials and orders in a delivery state: rollback to 0811 is refused BY
 #   DESIGN after 0911 and 0910, which hold nothing here (PHASE09_ROLLBACK_REFUSED of 0909); the DB stays at 0909, rows
 #   kept, forward clean (schema == fresh head) and ops/backup/drill_verify_phase09.py passes.
 # Scenario N - documents and stock, but nothing picked and nothing gone (DRILL_SKIP_PHASE09_DELIVERY=1): rollback
-#   to 0809 reverses 0911-0906 and stops BY DESIGN at 0905 (PHASE09_ROLLBACK_REFUSED: receipts and ledger entries
+#   to 0811 reverses 0911-0906 and stops BY DESIGN at 0905 (PHASE09_ROLLBACK_REFUSED: receipts and ledger entries
 #   exist); schema == fresh 0905; forward to head is clean and the stock invariants pass (VERIFY_SCOPE=stock).
 #
 # Database names must start with test_ (throw-away only; the seed additionally refuses anything that is not
@@ -110,7 +110,7 @@ T48="0048_phase05_seed_catalogue"
 T50="0050_phase05_integration"
 T53="0053_phase06_rollback_guard"
 T58="0058_phase06_integration"
-T809="0809_phase08_count_raises_released_lot"
+T811="0811_phase08_matrix_v82"
 T905="0905_phase09_fg_stock_rollback_guard"
 case "$PREFIX" in test_aleekhan_drill*) ;; *) echo "REHEARSAL_PREFIX must start with test_aleekhan_drill" >&2; exit 2 ;; esac
 case "$PREFIX$ROWS" in *[!a-z0-9_]*) echo "REHEARSAL_PREFIX/REHEARSAL_ROWS: [a-z0-9_] only" >&2; exit 2 ;; esac
@@ -621,7 +621,7 @@ echo "== [M] PHASE_09 data with deliveries: the 0909 reverse must refuse, DB sta
 fresh "$M" && seed "$M" 0 1 1 0 1 0 0 1 0 0 1 0 0 0 0 || { echo "FAIL: scenario M seed" >&2; exit 1; }
 M_BEFORE="$(counts09 "$M") $(counts09m "$M")"
 echo "M before: $M_BEFORE"
-if manage "$M" migrate platform_core "$T809" --noinput > "$OUT/rollback_M.log" 2>&1; then
+if manage "$M" migrate platform_core "$T811" --noinput > "$OUT/rollback_M.log" 2>&1; then
   check "M: rollback of 0909 is refused while serials are in a delivery state" FAIL "it was not refused"
 elif grep -q "PHASE09_ROLLBACK_REFUSED: delivery states exist" "$OUT/rollback_M.log"; then
   check "M: rollback of 0909 is refused while serials are in a delivery state (PHASE09_ROLLBACK_REFUSED, by design)" PASS
@@ -645,7 +645,7 @@ echo "== [N] PHASE_09 documents and stock without deliveries: 0911-0906 reverse,
 fresh "$N" && seed "$N" 0 1 1 0 1 0 0 1 0 0 1 0 0 0 1 || { echo "FAIL: scenario N seed" >&2; exit 1; }
 N_BEFORE="$(counts09 "$N")"
 echo "N before: $N_BEFORE"
-if manage "$N" migrate platform_core "$T809" --noinput > "$OUT/rollback_N.log" 2>&1; then
+if manage "$N" migrate platform_core "$T811" --noinput > "$OUT/rollback_N.log" 2>&1; then
   check "N: rollback below 0905 is refused while stock rows exist" FAIL "it was not refused"
 elif grep -q "PHASE09_ROLLBACK_REFUSED: stock rows exist" "$OUT/rollback_N.log"; then
   check "N: rollback below 0905 is refused while stock rows exist (PHASE09_ROLLBACK_REFUSED, by design)" PASS
@@ -677,7 +677,7 @@ fi
 FINISHED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
 {
-  printf '{\n  "rehearsal": "rollback-to-0010 (PHASE_01), 0028-0027-0018 (PHASE_02), 0038-0037-0036 (PHASE_03), 0045-0038 / 0045-0041 (PHASE_04), 0050-0045 (PHASE_05), 0059-0050 (PHASE_06), 0911-0809 (PHASE_09)",\n  "status": "%s",\n  "started_at": "%s",\n  "finished_at": "%s",\n' "$STATUS" "$STARTED" "$FINISHED"
+  printf '{\n  "rehearsal": "rollback-to-0010 (PHASE_01), 0028-0027-0018 (PHASE_02), 0038-0037-0036 (PHASE_03), 0045-0038 / 0045-0041 (PHASE_04), 0050-0045 (PHASE_05), 0059-0050 (PHASE_06), 0911-0900 (PHASE_09, target 0811)",\n  "status": "%s",\n  "started_at": "%s",\n  "finished_at": "%s",\n' "$STATUS" "$STARTED" "$FINISHED"
   printf '  "machine": "%s",\n  "commit": "%s",\n  "server_version": "%s",\n  "synthetic_rows": %s,\n' "${ALEEKHAN_MACHINE:-unnamed}" "$COMMIT" "$SERVER" "$ROWS"
   printf '  "scenario_a_counts": "%s",\n  "scenario_b_counts": "%s",\n' "$A_BEFORE" "$B_BEFORE"
   printf '  "scenario_c_counts": "%s",\n  "scenario_d_counts": "%s",\n' "$C_BEFORE" "$D_BEFORE"

@@ -1,0 +1,15 @@
+# commands: npm run lint; npm run typecheck; npx vitest run (last lines)
+> aleekhan-frontend@0.0.0 lint
+> eslint --max-warnings=0 .
+lint exit=0
+> aleekhan-frontend@0.0.0 typecheck
+> tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json
+typecheck exit=0
+ RUN  v5.0.5 <repo>/frontend
+Not implemented: navigation to another Document
+ Test Files  34 passed (34)
+      Tests  542 passed (542)
+   Start at  16:18:26
+   Duration  74.21s (tests 66%, environment 20%, import 8%, setup 3%, transform 2%)
+    Isolate  34 workers spawned · ~1.53s startup each (spawn + environment, per file)
+             at least ~15.81s faster with isolate: false — reuses workers across files instead of one per file

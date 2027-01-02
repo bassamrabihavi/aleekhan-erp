@@ -2,7 +2,7 @@
 (``PlatformCoreConfig.ready``), like Quality at Production; Quality never imports ``dispatch``.
 
 Both questions are asked while the caller holds the lock of the release record, so the answer stays true until
-his transaction ends. **Not connected** (this branch: PHASE_09 is not merged):
+his transaction ends. **Not connected** (a branch without PHASE_09, or a test):
 
 * :func:`blocked_pieces_gone` refuses (``UPSTREAM_PHASE_NOT_AVAILABLE``). Without the store nobody knows that
   pieces left, and nothing can have left it; the end of the decision would free pieces that still lie there.

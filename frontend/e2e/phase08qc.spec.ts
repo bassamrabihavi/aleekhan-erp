@@ -4,7 +4,7 @@
 //   QC-02 a grade below the order is marked and needs the approved permit
 //   QC-03 a critical defect: nothing is released, the case is compulsory; the inspector opens it
 //   QC-04 a release is put on hold and lifted by another manager, then withdrawn; a decision is reversed only with a file
-//   QC-05 returned goods are inspected and decided; rework and scrap of them wait for PHASE_09
+//   QC-05 returned goods are inspected and decided; rework and scrap of a return that the store does not know are refused
 //   QC-06 tools of the page, keyboard, a role that reads nothing here
 import path from "node:path";
 
@@ -265,9 +265,9 @@ test("QC-05: returned goods are inspected and decided", async ({ browser }) => {
   await e.getByTestId("decision-scrap").check();
   await shots(qm, "product-return");
   await decide(qm, e);
-  // rework and scrap of returned goods go through the store of finished goods (PHASE_09), which is not connected yet: the
-  // server refuses and the page says so in Persian. Goods that are good again are released
-  await expect(e.getByTestId("action-error")).toContainText("بخش مربوط هنوز وصل نشده است");
+  // rework and scrap of returned goods go through the store of finished goods (PHASE_09). The return of this seed exists in
+  // Quality only, the store does not know it: the server refuses. Goods that are good again are released
+  await expect(e.getByTestId("action-error")).toContainText("نامعتبر است");
   await part(e, "ضایعات").fill("");
   await part(e, "سالم، گرید A+").fill("2");
   await decide(qm, e);

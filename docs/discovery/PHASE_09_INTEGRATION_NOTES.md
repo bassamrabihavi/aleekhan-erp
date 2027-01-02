@@ -12,7 +12,7 @@ Five tables (`fg_location`, `dispatch_sales_document`, `dispatch_sales_document_
 1. Rename `0900_phase09_dispatch_core`, `0901_phase09_dispatch_core_guards` and `0902_phase09_dispatch_core_rollback_guard` in
    `backend/platform_core/migrations/` to the next free numbers. Keep the form `NNNN_name`:
    `ck_outbox_event_schema_migration_fmt` refuses an outbox row that names a head in another form.
-2. `dependencies`: 0900 → the head at that time (now `0808_phase08_matrix_v81`), 0901 → 0900, 0902 → 0901.
+2. `dependencies`: 0900 → the head at that time (now `0811_phase08_matrix_v82`), 0901 → 0900, 0902 → 0901.
    If another branch (PHASE_07, PHASE_08) also adds a migration after 0059, Django reports two leaves until 0900 is re-pointed.
 3. `backend/platform_core/tests/phase09_names.py`: `CORE`, `GUARDS`, `ROLLBACK_GUARD` (`BEFORE` follows from the dependency). All tests read these.
 4. `backend/platform_core/engine/events.py` `SCHEMA_MIGRATION_HEAD` and `tests/golden/event_catalogue.golden.json`: the new name of 0902,
@@ -908,10 +908,10 @@ Order of the migrations: … 0062, 0063, 0700 – 0703, 0800 – 0809, 0900 – 
 | `ActionError.tsx` | Both: `says` (a whole sentence of the page, theirs) goes first, then `reasons` and `title` (ours) |
 | `errorLabels.ts` | Both: `REASON8` before `REASON9` |
 
-0909 replaces no function that 0062, 0063 or 0809 define. `rollback_rehearsal.sh` goes back to 0809 now.
+0909 replaces no function that 0062, 0063 or 0809 define. `rollback_rehearsal.sh` went back to 0809 then; since §44 it goes back to 0811.
 
 **Not merged:** PHASE_07 fc901adc (PHASE_06 up to 0064, matrix v6.4, their 0700 – 0703 behind it). Their review of the pages (07.5) asked for rework, and the branch has moved on since. After their PASS: 0700 depends on 0064, all databases again.
-PHASE_08 after beea2c7c brings `quality/ports.py`: connect `free_in_store` and `blocked_pieces_gone` in `PlatformCoreConfig.ready`; `BLOCKED_GOODS_STILL_IN_STORE` and `GRADED_RETURN_STILL_OPEN` need an entry in our test that reads their refusals. We confirmed that an open notice without a receipt is always a wrong grade.
+**Done in §44.** PHASE_08 after beea2c7c brings `quality/ports.py`: connect `free_in_store` and `blocked_pieces_gone` in `PlatformCoreConfig.ready`; `BLOCKED_GOODS_STILL_IN_STORE` and `GRADED_RETURN_STILL_OPEN` need an entry in our test that reads their refusals. We confirmed that an open notice without a receipt is always a wrong grade.
 
 ## 41. Started work that stopped the plan of everybody: REV-1951 and REV-1952 (2027-01-02)
 New migration `0910_phase09_frozen_allocations` (temporary number, depends on 0909, one leaf). No table, permission or contract change. Files of PHASE_05 changed: `planning/solver.py`, `apply.py`, `read_models.py`, `test_phase05_engine_pure.py`; two guard functions of 0047 are replaced by 0910.
@@ -1019,3 +1019,34 @@ Recommended answer to §42, question 2. The card of the employer is open; anothe
 **Not run with 0911:** `drill.sh` and `rollback_rehearsal.sh`; their expected numbers and texts are adapted (12 rows; scenario M goes back over 0911 and 0910).
 
 **For the registers at the integration.** `docs/api/API_RUNTIME.md`: 52 operations. `STATE_TRANSITIONS.md`, count of finished goods: "OPEN → CANCELLED, by its starter, no line, reason (0911)". The permission text of `fg.count.manage` in the matrix: "start, count, submit, and cancel one's own count before the first line".
+
+## 44. Seventh merge, and Quality asks the store: 09.7e (2027-01-02)
+PHASE_08 at 56c992fe (merge 53943732): page 25, `0810_phase08_remnants_stop_with_the_lot`, `0811_phase08_matrix_v82`. **0900 depends on 0811**; earlier migrations changed in place, so every database is created again.
+
+**Connected.** `dispatch/quality_port.py` answers `quality.ports.StorePort`, connected once in `PlatformCoreConfig.ready`. Quality still imports nothing of `dispatch`.
+
+| Question | Answer | Asked by |
+|---|---|---|
+| `free_in_store` | pieces in every place, without picked ones and without those in a decision | `decideBlockedGoods`; fewer than asked: `BLOCKED_GOODS_QUANTITY_EXCEEDED` |
+| `blocked_pieces_gone` | True when no piece of the release lies anywhere, also none picked | `endBlockedGoodsDisposition`; otherwise `BLOCKED_GOODS_STILL_IN_STORE` |
+
+**Locks.** The port locks nothing. Quality holds order, batches, release and hold when it asks. Every pick, move, count, issue and departure of ours takes the same release record before its balance (0904, 0907), so none of them can change the answer until Quality commits, and neither side waits for the other in a circle. Tested on two connections with and without the lock of the audit chain.
+
+**What follows from the rules, and a person will meet.**
+- Pieces cannot be told apart. A picked piece keeps a decision open, although it is not part of it. The pick is given back (cancel, or back to draft), the piece is issued under the decision, and then the rest ends.
+- A pick and a decision never compete directly: a decision needs a hold, and a hold stops the pick. They meet at the hold.
+- Missing pieces are taken out by an approved count first; then the decision ends.
+
+**New refusals.** `BLOCKED_GOODS_STILL_IN_STORE` and `GRADED_RETURN_STILL_OPEN` belong to commands of Quality only. No command of pages 26 and 27 can meet them, so they are not in `partners.THEIRS` and have no second text in `labels09.ts`; page 25 has both texts (`labels08.ts`). `test_every_reason_of_quality_inside_our_commands_is_one_of_ours` fails when one of them enters a function that we call. An open notice without a receipt is always a wrong grade: tested through the commands, from our return to the decision of QC.
+
+**Already connected before, now proven:** a deviation permit shows what has left (`dispatched_quantity`) after a departure, and less after a departure that was recorded by mistake.
+
+**Tests of PHASE_08.** None had to change its expectations; those that need a store bring their own double. Only the first comment of `test_phase08_store_port.py`, one sentence in `quality/ports.py` and the E2E QC-05 (`phase08qc.spec.ts`) changed: its seed has a return that the store does not know, so the refusal reads "نامعتبر است" and no longer "not connected". Take these over in PHASE_08 or keep ours at the next merge.
+
+**One test of ours changed.** `test_a_wrong_grade_is_counted_while_quality_holds_it` lifted a hold between our return and the count. That was the gap we reported; 0805 refuses it now. The test expects that and checks our own refusal behind it with the trigger of Quality switched off.
+
+**Open**
+1. **Nobody can read the id of a decision on blocked goods.** Page 26 asks for it, page 25 lists the decisions without it. The hint on page 26 says so now. Needed: the id on page 25, or better a list on page 26 (a read that the store may use, so it touches the matrix). Without one of them blocked goods cannot be issued from the pages.
+2. The text "نامعتبر است" for a return that the store does not know tells nobody what to do. With real data it does not occur, because QC gets its returns from the store.
+
+`rollback_rehearsal.sh` (scenarios M and N) and `ROLLBACK.md` go back to 0811 now; not run here.

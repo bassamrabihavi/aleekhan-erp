@@ -8,7 +8,7 @@ BRANCH/PR: claude/project-thread-3syo2e (PR only after Gate acceptance)
 STATUS: PARTIAL — built ahead of the formal start, which is PENDING; every review verdict is advisory. Not ready for the Gate (section 7)
 TIME OF REPORT (UTC): 2027-01-02, draft of step 09.8
 IMPLEMENTER: Claude Code (aleekhan-implementer); verification and step reports by the orchestrator; machine cloud-vm (ALEEKHAN_PRIVATE_DIR not set)
-SOURCE BASELINE: handoff v1.0; no private source read in PHASE_09; merged: PHASE_08 at beea2c7c (with PHASE_07 612dd5e9 and PHASE_06 up to 0063)
+SOURCE BASELINE: handoff v1.0; no private source read in PHASE_09; merged: PHASE_08 at beea2c7c (with PHASE_07 612dd5e9 and PHASE_06 up to 0063). After this draft: PHASE_08 at 56c992fe in 53943732 (0810, 0811; notes §44)
 ```
 
 The word PENDING marks every place that is written again after: the formal start, the merges of newer PHASE_07 and PHASE_08, step 09.7d (cancel of a count), the
@@ -26,7 +26,7 @@ Acceptance (`TRACE_MAP.md` §3): FG-01 and FG-02 (both P0) are DONE in tests. Th
 (`step-8/logs/gate_sentence.log`). The general Gate conditions are **not** met: DEC-019 (P0) is open, no permission matrix exists, no full CI ran, PHASE_07 and PHASE_08 are not accepted.
 
 ## 2. Actual changes (whole phase)
-- **DB:** migrations 0900–0910, temporary numbers (PENDING renumbering); 0900 depends on `0809_phase08_count_raises_released_lot` (PENDING: changes with the merges). 16 tables.
+- **DB:** migrations 0900–0910, temporary numbers (PENDING renumbering); 0900 depends on `0811_phase08_matrix_v82` since 53943732, on 0809 in the state described here (PENDING: changes with the merges). 16 tables.
   - `0900_phase09_dispatch_core`, `0901_phase09_dispatch_core_guards`, `0902_phase09_dispatch_core_rollback_guard`: locations, sales documents, shipments (5 tables).
   - `0903_phase09_fg_stock`, `0904_phase09_fg_stock_guards`, `0905_phase09_fg_stock_rollback_guard`: receipts, discrepancies, ledger, balances, counts (6 tables).
   - `0906_phase09_delivery`, `0907_phase09_delivery_guards`, `0908_phase09_delivery_rollback_guard`: picks, proofs, returns, closeout (5 tables).
@@ -94,7 +94,8 @@ Newest run per group. They ran on different states (`TRACE_MAP.md`, Evidence set
 | Perf of phases 05 and 09 | 4 passed | `step-7c/logs/35-orch-perf.log` |
 
 **Caveats (honest):**
-- Failed runs are kept in git and explained in the step reports: stale expectations, a fixture, a changed tree, time limits. Each was repeated green; none is open.
+- Failed runs are kept in git and explained in the step reports: stale expectations, a fixture, a changed tree, time limits.
+- On the state this draft describes (`f0f48e49`) three tests were **red**, as they had been since `cef90330` (also on `a60e8af9`): they compare the views of the engine with the contract and did not know `hidden_by_count`. They are in `test_phase09_stock_engine.py`, `test_phase09_delivery_engine.py` and `test_phase09_engine_services.py` (`step-7d/REPORT.md`). Only the tests were wrong. The 388 passed above is older than that change. They are green since `afc5c925`: `step-7d/logs/30-orch-all-a.log` (366 passed, 1 failed: the third one, before its correction), `31-orch-all-b.log` (317 passed), `32-orch-races.log` (172 passed), `33-orch-rerun.log` (1 passed).
 - `step-6c/logs/08_static_final.log` ends with exit=1: a mypy error in a file of step 09.7 that was being written in the same tree. The later static runs are clean (`step-6d/logs/09_static.log`, `step-7c/logs/09_ruff_mypy.log`).
 - The mutation runs are of 09.2 to 09.4; 0909, 0910, the blind count and the planning changes had none.
 - The fixes of REV-1901, 1905, 1906, 1911 … 1915, 1921 … 1923, 1925 … 1932, 1965 and 1966 were checked by the orchestrator, not by a second independent review.
@@ -124,13 +125,13 @@ PENDING. No log shows a complete run of `bash tools/ci_local.sh` on a PHASE_09 s
 - **Open findings:** REV-1902 (P2), REV-1961 (P2), REV-1904 (P3; P2 as F-3), REV-1903 (P3), REV-1955 (P3, shared helper), REV-0978 (b) (P3). No P0 or P1.
 - **Known limits:**
   - Events of a departure do not ask planning for a new schedule; a stored run is refused as stale.
-  - No list of decisions on blocked goods: the id is typed by hand. Quality does not yet ask our ports `free_in_store` and `blocked_pieces_gone` (notes §40), PENDING merge.
+  - No list of decisions on blocked goods: the id is typed by hand, and no page shows it. Quality asks `free_in_store` and `blocked_pieces_gone` since 09.7e (notes §44).
   - A document in conflict, an old pick and an open return are reported to nobody; no scheduled comparison of ledger and balance (F-9).
   - `getFgSummary`, `listReceivableReleases` and `listFgCounts` cost more with more releases or counts; measure with real numbers before the pilot (F-7).
   - Orders that were half delivered before the go-live are entered with the remaining quantity (DEC-109): add it to the pilot checklist.
 
 ## 8. Rollback
-- **Before PHASE_09 data:** `python manage.py migrate platform_core 0809_phase08_count_raises_released_lot`, then revert the commits. Round trips: `test_phase09_migrations.py`, rehearsal (failures: 0). PENDING: the target changes with the merges.
+- **Before PHASE_09 data:** `python manage.py migrate platform_core 0811_phase08_matrix_v82`, then revert the commits. Round trips: `test_phase09_migrations.py`, rehearsal (failures: 0). PENDING: the target changes with the merges.
 - **Refusals by design:** 0902, 0905 and 0908 while their rows exist, 0909 while a serial or order is in a delivery state; all say `PHASE09_ROLLBACK_REFUSED`. Then the way back is a restore (`docs/ops/ROLLBACK.md` §3g, `docs/ops/BACKUP_RESTORE.md` §12).
 - **0910 is never refused;** after its reverse new planning runs fail while a retired machine has planned past work.
 - **Without a revert:** `FG_COUNT_HIDES_STOCK = False` ends DEC-188. While no permission is seeded, nobody can write PHASE_09 data.

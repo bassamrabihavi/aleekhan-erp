@@ -162,7 +162,7 @@ All five refusals say `PHASE09_ROLLBACK_REFUSED` and name the tables. On a runni
 is a restore from backup (section 3 step 4) or a code-only rollback. No permission is seeded by these migrations.
 
 Rehearsal: `ops/backup/rollback_rehearsal.sh` scenarios M and N. M (everything, with deliveries): `migrate platform_core
-0809` reverses 0911 and 0910 and is refused at 0909, the DB stays there, every row is kept, forward is clean and
+0811` reverses 0911 and 0910 and is refused at 0909, the DB stays there, every row is kept, forward is clean and
 `ops/backup/drill_verify_phase09.py` passes. N (documents and stock, nothing picked or gone): 0911-0906 are reversed and
 0905 refuses; the schema equals a fresh 0905; forward to head has an empty schema diff and the stock invariants pass.
 Scenarios A-L seed no PHASE_09 rows and pass through 0911-0900 on their way down. No scenario has a cancelled count:

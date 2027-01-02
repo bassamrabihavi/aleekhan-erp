@@ -10,6 +10,7 @@ class PlatformCoreConfig(AppConfig):
     def ready(self) -> None:
         from platform_core.dispatch import commercial_port  # needs the loaded models
         from platform_core.dispatch import production_port as finished_goods
+        from platform_core.dispatch import quality_port as store
         from platform_core.quality import production_port
         from platform_core.quality.services.lots import HoldGuard
         from platform_core.warehouse import ports as warehouse
@@ -17,4 +18,5 @@ class PlatformCoreConfig(AppConfig):
         production_port.connect()
         finished_goods.connect()
         commercial_port.connect()
+        store.connect()
         warehouse.connect(HoldGuard())

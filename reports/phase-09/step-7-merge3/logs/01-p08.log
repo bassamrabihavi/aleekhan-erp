@@ -1,0 +1,25 @@
+# orchestrator, tree on 53943732, 2027-01-02T15:55:21Z: platform_core/tests/test_api_contract_planned_phase08.py platform_core/tests/test_api_phase08_contract.py platform_core/tests/test_api_phase08_flows.py platform_core/tests/test_api_phase08_products.py platform_core/tests/test_api_phase08_uploads.py platform_core/tests/test_phase08_count_raises_lot.py platform_core/tests/test_phase08_db_races.py platform_core/tests/test_phase08_engine_pure.py platform_core/tests/test_phase08_engine_races.py platform_core/tests/test_phase08_engine_services.py platform_core/tests/test_phase08_lot_inspection.py platform_core/tests/test_phase08_lot_inspection_races.py platform_core/tests/test_phase08_matrix.py platform_core/tests/test_phase08_ncr_required.py platform_core/tests/test_phase08_product_engine.py platform_core/tests/test_phase08_product_engine_conservation.py platform_core/tests/test_phase08_product_engine_races.py platform_core/tests/test_phase08_product_engine_returns.py platform_core/tests/test_phase08_product_engine_review.py platform_core/tests/test_phase08_product_engine_review2.py platform_core/tests/test_phase08_product_races.py platform_core/tests/test_phase08_product_rework.py platform_core/tests/test_phase08_product_schema.py platform_core/tests/test_phase08_remnants_stop.py platform_core/tests/test_phase08_schema.py platform_core/tests/test_phase08_store_port.py
+........................................................................ [ 11%]
+........................................................................ [ 22%]
+........................................................................ [ 34%]
+........................................................................ [ 45%]
+........................................................................ [ 57%]
+........................................................................ [ 68%]
+...................................................F.................... [ 80%]
+........................................................................ [ 91%]
+....................................................                     [100%]
+=================================== FAILURES ===================================
+_______ test_v82_has_two_independent_blocks_and_its_reverse_restores_v81 _______
+platform_core/tests/test_phase08_matrix.py:658: in test_v82_has_two_independent_blocks_and_its_reverse_restores_v81
+    assert _snapshot() == schema
+E   AssertionError: assert {'columns': [...'), ...], ...} == {'columns': [...'), ...], ...}
+E     
+E     Differing items:
+E     {'triggers': [('commercial_cliche_artwork_approval', 'trg_commercial_cliche_artwork_approval_append_only', 'CREATE TRI...RE INSERT OR UPDATE ON public.commercial_customer_order FOR EACH ROW EXECUTE FUNCTION commercial_order_guard()'), ...]} != {'triggers': [('commercial_cliche_artwork_approval', 'trg_commercial_cliche_artwork_approval_append_only', 'CREATE TRI...RE INSERT OR UPDATE ON public.commercial_customer_order FOR EACH ROW EXECUTE FUNCTION commercial_order_guard()'), ...]}
+E     {'indexes': [('commercial_cliche_artwork_approval', 'commercial_cliche_artwo...
+E     
+E     ...Full output truncated (5 lines hidden), use '-vv' to show
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase08_matrix.py::test_v82_has_two_independent_blocks_and_its_reverse_restores_v81
+1 failed, 627 passed in 2814.70s (0:46:54)
+exit=1

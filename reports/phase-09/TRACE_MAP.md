@@ -2,7 +2,7 @@
 
 **This is a draft.** PHASE_09 is built ahead of its formal start (`control/PROJECT_STATUS.json`: `NOT_STARTED`). Every place that has to be written
 again carries the word PENDING. Outstanding at the time of writing (2027-01-02, state `f0f48e49`): PENDING formal start, PENDING merges of newer PHASE_07
-and PHASE_08, PENDING step 09.7d (cancel of a count), PENDING full CI on one commit, PENDING permission matrix with DEC-019.
+and PHASE_08 (PHASE_08 at 56c992fe is merged since, 53943732), PENDING step 09.7d (cancel of a count), PENDING full CI on one commit, PENDING permission matrix with DEC-019.
 
 **Scope sources**
 - `handoff/03_PHASE_PLAN/PHASE_09.md`: data, backend / API / UI, engine rules, steps 09.1–09.8, cross-cutting requirements, Gate, forbidden area, mandatory outputs.
@@ -147,7 +147,7 @@ One test per clause, all in `step-8/logs/gate_sentence.log` (GS: 5 passed).
 | G-c «سریال تا تحویل کامل باز» | `test_phase09_delivery_status.py::test_three_of_ten_then_seven_of_ten` | after 3: PARTIALLY_DELIVERED and PARTIAL_FULFILLED, 7 owed; CLOSED and FULFILLED only after 7 | DONE, PENDING repeat |
 | G-d «QA hold قابل ارسال نیست» | `test_phase09_delivery_schema.py::test_a_fact_that_is_gone_stops_the_pick_and_the_departure` (case "release held") | the database refuses pick and departure under a hold; without it the goods leave | DONE, PENDING repeat |
 | General: no known Critical / P0 open | no P0 / P1 finding is open (§9) | **DEC-019 (P0) is OPEN** in `control/PROJECT_STATUS.json` | **NOT MET** |
-| General: no mandatory test failed or skipped without reason | the newest run of every group is green (evidence sets) | PENDING full CI on one commit | PENDING |
+| General: no mandatory test failed or skipped without reason | **not true for `f0f48e49`**: three tests of view shapes were red from `cef90330` on (`test_phase09_stock_engine.py`, `test_phase09_delivery_engine.py`, `test_phase09_engine_services.py`); S1 is older than that. Green since `afc5c925`: `step-7d/logs/30-orch-all-a.log` to `33-orch-rerun.log` (366 passed and 1 failed, 317, 172, and the failed one alone: 1 passed) | PENDING full CI on one commit | PENDING |
 | General: migrations reversible or with an approved plan | S2b, S13; refusals by design `PHASE09_ROLLBACK_REFUSED` | DONE, PENDING repeat after renumbering and merges | DONE |
 | General: permission matrix approved | the matrix has no PHASE_09 section; `test_api_phase09_contract.py::test_in_the_product_every_operation_is_403` | nobody can use the phase | **NOT MET** (EMPLOYER) |
 | General: CI report linked to a commit | none for PHASE_09 | PENDING | **NOT MET** |
@@ -170,7 +170,7 @@ One test per clause, all in `step-8/logs/gate_sentence.log` (GS: 5 passed).
 | 09 no price, contact or receiver in events and logs | `test_phase09_step7_privacy.py::test_the_receiver_is_nowhere_but_masked_in_his_proof`; `test_api_phase09_flows.py::test_the_log_has_no_content` | S5, S6 | DONE |
 | 10 returned goods leave quarantine only by the close | `test_phase09_delivery_schema.py::test_goods_of_a_return_are_outside_counts_and_moves`; `test_phase09_stock_engine.py::test_goods_of_a_return_are_not_received` | S1, S4 | DONE |
 | 11 permit booked with the departure | `test_phase09_delivery_schema.py::test_the_permit_is_booked_with_the_departure` | S4 | DONE |
-| 12 blocked goods leave only on a decision of QC | `test_phase09_stock_engine.py::test_blocked_goods_leave_in_parts_and_production_gets_exactly_them` | S1 | PARTIAL: Quality does not ask our `blocked_pieces_gone` yet (notes §36, §40), PENDING merge |
+| 12 blocked goods leave only on a decision of QC | `test_phase09_stock_engine.py::test_blocked_goods_leave_in_parts_and_production_gets_exactly_them` | S1 | DONE in tests since 09.7e: Quality asks the store before a decision and before its end, `test_phase09_store_port.py`, `test_phase09_store_port_races.py` (notes §44) |
 | 13 a wrong receipt goes back whole and is booked again | `test_phase09_delivery_engine.py::test_a_wrong_receipt_goes_through_quarantine_and_comes_in_again` (6 good, 1 rework, 1 scrap) | S1 | DONE; the text in `docs/discovery/PHASE_09_DISCOVERY.md` still says "not built yet" |
 | 14 wrongly graded stock | `test_phase09_delivery_engine.py::test_wrongly_graded_goods_are_graded_again`; `test_phase09_delivery_schema.py::test_a_wrong_grade_takes_all_goods_of_the_held_release` | S1, S4 | PARTIAL: REV-0978 (b) |
 

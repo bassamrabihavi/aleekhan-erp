@@ -1,0 +1,16 @@
+# command: python -m pytest --reuse-db -p no:cacheprovider -q --tb=short --show-capture=no platform_core/tests/test_phase09_migrations.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_p09_mc3
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2027-01-02T16:31:05Z
+# ---- output
+...............                                                          [100%]
+15 passed in 886.71s (0:14:46)
+# exit code: 0
+# finished (UTC): 2027-01-02T16:45:55Z

@@ -966,9 +966,14 @@ def test_what_quality_refuses_at_the_count_is_said_in_our_words(w: Depot) -> Non
 
 
 def test_a_wrong_grade_is_counted_while_quality_holds_it(w: Depot) -> None:
+    """The database of Quality keeps the hold until the decision (0805); behind it we refuse the count."""
     held = p8.hold(w.rec)
     out = w.call(returns.return_wrongly_graded_stock, w.wm, qc_release_id=w.rec.pk, reason=NOTE)
     r = DispatchReturn.objects.get(pk=out.id)
+    with pytest.raises(IntegrityError, match="GRADED_RETURN_STILL_OPEN"):
+        p8.lift(held)
+    held = type(held).objects.get(pk=held.pk)
+    _triggers_off("quality_product_hold")
     p8.lift(held)
     refused(lambda: w.count_in(r, 10), R9.STATE_NOT_ALLOWED)
 

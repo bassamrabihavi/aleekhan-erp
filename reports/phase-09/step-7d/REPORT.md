@@ -22,7 +22,7 @@ Who started a finished-goods count may cancel it while it is OPEN and has no lin
 | vitest | 410 passed | 07 |
 | lint, typecheck, ruff, mypy, makemigrations --check | clean | 05, 06, 13 |
 
-**Correction of 09.7b and 09.7c.** Three tests compared the engine's views with the contract and did not know the field `hidden_by_count`, which the API adds: in `test_phase09_stock_engine_services`, `test_phase09_delivery_engine` and `test_phase09_engine_services`. They were red on cef90330, a60e8af9 and f0f48e49. Those steps had not run these files, and their reports did not say so. Product code was not affected.
+**Correction of 09.7b and 09.7c.** Three tests compared the engine's views with the contract and did not know the field `hidden_by_count`, which the API adds: in `test_phase09_stock_engine`, `test_phase09_delivery_engine` and `test_phase09_engine_services`. They were red on cef90330, a60e8af9 and f0f48e49. Those steps had not run these files, and their reports did not say so. Product code was not affected.
 
 ## Outstanding
 `drill.sh` (now expects 12 rows) and `rollback_rehearsal.sh` were changed and not run. They run after the merge of PHASE_08, which changes the migrations again.
