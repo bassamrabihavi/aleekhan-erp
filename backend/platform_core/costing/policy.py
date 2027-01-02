@@ -28,6 +28,11 @@ RULE_VERSION: Final = "p10-standard-cost-4"
 # It is also the number of persons below which a combination of visible rates is hidden (hr/disclosure.py).
 SMALL_GROUP_BELOW: int | None = 3
 
+# DEC-176 second question (REV-1084), PROVISIONAL (DEC-068 default, 2027-01-02): how often an offer that is
+# still valid may be prolonged on figures from before it. 1 = once; None = without limit; 0 = never. It
+# changes no calculated estimate, so RULE_VERSION stays.
+RENEWALS_WITHOUT_FRESH_ESTIMATE: int | None = 1
+
 
 # The one approved overhead driver. The minutes of set-up labour count too (our own choice, packet DEC-021).
 OVERHEAD_DRIVER: Final = "LABOUR_MINUTE"

@@ -229,8 +229,8 @@ def test_a_conversion_that_no_price_needs_does_not_block_an_order(
 
 @db
 def test_the_life_of_an_offer_at_the_end_of_its_validity(http: None, monkeypatch: pytest.MonkeyPatch) -> None:
-    """REV-1084: on its last valid day an offer is renewed on the same estimate, as documented (P10-D10 is
-    open). Withdrawing an ended one answers EXPIRED."""
+    """REV-1084: on its last valid day an offer is renewed once on the same estimate (DEC-176, PROVISIONAL).
+    Withdrawing an ended one answers EXPIRED."""
     w.close_policy(monkeypatch)
     one, two = Session.of(w.holder(*w.COSTING)), Session.of(w.holder(*w.COSTING))
     est = engine.reviewed(one.who, two.who, w.world(labour=False))

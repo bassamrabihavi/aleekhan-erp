@@ -7,10 +7,10 @@ author neither reviews nor issues. Issuing needs a REVIEWED estimate and a last 
 it closes the revision issued before, and an older revision never replaces a newer one. Nothing is extended in
 place, and fresh prices are needed after a validity has ended (:func:`_fresh_prices`). Draft, review and issue
 also need an ACTIVE customer and an estimate that is still up to date (``outdated``, P10-D13). Both can change
-in between, so issue asks again under the lock of the unit of work. A valid offer is therefore renewed on the
-same estimate only while nothing in it has changed. An issued offer is never touched by any of this; it
-becomes EXPIRED by :func:`quote_sweep` after its last valid day (Tehran); a draft or reviewed one has no such
-state and cannot be issued with a past day.
+in between, so issue asks again under the lock of the unit of work. A valid offer is therefore renewed on
+the same estimate only while nothing in it has changed, and only once (:func:`_renewal`, DEC-176). An issued
+offer is never touched by any of this; it becomes EXPIRED by :func:`quote_sweep` after its last valid day
+(Tehran); a draft or reviewed one has no such state and cannot be issued with a past day.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from platform_core.jobs.sweeps import PAGE, Sweep
 from platform_core.product_identity.jalali import TEHRAN
 from platform_core.product_identity.models import Customer, PartyStatus
 
-from . import machines
+from . import machines, policy
 from .models import (
     QUOTE_ISSUED,
     Completeness,
@@ -86,7 +86,7 @@ def _touch(quote_id: uuid.UUID, by: uuid.UUID | None) -> None:
 def _fresh_prices(customer_id: uuid.UUID, estimate: Estimate, on: dt.date) -> None:
     """After the validity of an offer has ended, the same customer gets the same style revision only with an
     estimate that is later in both its date and the day it was calculated. This holds over all quotes of the
-    customer: our strict choice until P10-D10 is answered. A withdrawn offer counts once its last valid day is
+    customer: DEC-176, first question. A withdrawn offer counts once its last valid day is
     over. An estimate of a future day is not usable yet."""
     if estimate.as_of > on:
         refuse(R10.INVALID, field="estimate_id", detail="the estimate is of a future day")
@@ -105,14 +105,48 @@ def _fresh_prices(customer_id: uuid.UUID, estimate: Estimate, on: dt.date) -> No
         )
 
 
-def _usable(customer_id: uuid.UUID, estimate: Estimate) -> None:
-    """The customer is ACTIVE, as for orders (``commercial/orders``), and a new offer may be based on the
-    estimate today."""
+def _renewal(customer_id: uuid.UUID, estimate: Estimate, last_day: dt.date | None) -> None:
+    """DEC-176, second question (REV-1084), PROVISIONAL: a valid offer is renewed once on old figures.
+
+    An offer is a RENEWAL when it gives the customer, for the same style revision, a later last valid day
+    than every offer issued since its own estimate was calculated. So it is none on an estimate calculated
+    after the latest issue, and none when it prolongs nothing (a corrected price, another quantity until the
+    same day). The price does not matter. After ``policy.RENEWALS_WITHOUT_FRESH_ESTIMATE`` of them the next
+    one needs an estimate calculated after the last renewal was issued. Like :func:`_fresh_prices` this holds
+    over all quotes of the customer and counts withdrawn offers. Issue decides, under the lock of the unit of
+    work; a draft without a last valid day is not judged yet."""
+    limit = policy.RENEWALS_WITHOUT_FRESH_ESTIMATE
+    if limit is None or last_day is None:
+        return
+    rows = QuoteRevision.objects.filter(
+        quote__customer_id=customer_id,
+        estimate__style_revision_id=estimate.style_revision_id,
+        status__in=QUOTE_ISSUED,
+    ).values_list("estimate__created_at", "issued_at", "valid_until")
+    issued = [(made, at, until) for made, at, until in rows if at is not None and until is not None]
+
+    def prolongs(until: dt.date, calculated: dt.datetime, before: dt.datetime | None = None) -> bool:
+        known = [d for _, at, d in issued if at >= calculated and (before is None or at < before)]
+        return bool(known) and until > max(known)
+
+    used = sum(at >= estimate.created_at and prolongs(until, made, at) for made, at, until in issued)
+    if used >= limit and prolongs(last_day, estimate.created_at):
+        refuse(
+            R10.QUOTE_RENEWAL_USED,
+            field="estimate_id",
+            detail="a longer validity needs an estimate calculated after the last renewal of the offer",
+        )
+
+
+def _usable(customer_id: uuid.UUID, estimate: Estimate, last_day: dt.date | None) -> None:
+    """The customer is ACTIVE, as for orders (``commercial/orders``), and a new offer until ``last_day``
+    may be based on the estimate today."""
     if not Customer.objects.filter(pk=customer_id, status=PartyStatus.ACTIVE).exists():
         refuse(R10.MASTER_NOT_ACTIVE, field="customer_id")
     on = today()
     _fresh_prices(customer_id, estimate, on)
     require_current(estimate, on)
+    _renewal(customer_id, estimate, last_day)
 
 
 def _margin(price: Decimal, estimate: Estimate) -> Decimal | None:
@@ -140,7 +174,7 @@ def _insert(
         estimate_id,
         field="estimate_id",
     )
-    _usable(quote.customer_id, estimate)
+    _usable(quote.customer_id, estimate, last_day)
     last = QuoteRevision.objects.filter(quote=quote).aggregate(m=Max("revision_no"))["m"] or 0
     rev = QuoteRevision.objects.create(
         quote=quote,
@@ -247,7 +281,7 @@ def review_quote_revision(
         edge(machines.QUOTE, rev.status, QuoteStatus.REVIEWED)
         if rev.margin_amount_rial is None:
             refuse(R10.ESTIMATE_INCOMPLETE, field="estimate_id")
-        _usable(rev.quote.customer_id, rev.estimate)
+        _usable(rev.quote.customer_id, rev.estimate, rev.valid_until)
         QuoteRevision.objects.filter(pk=rev.pk).update(
             status=QuoteStatus.REVIEWED,
             reviewed_by_id=caller.user_id,
@@ -301,7 +335,7 @@ def issue_quote_revision(
         estimate = lock(Estimate, rev.estimate_id)
         if estimate.status != EstimateStatus.REVIEWED:
             refuse(R10.ESTIMATE_NOT_REVIEWED, field="estimate_id")
-        _usable(rev.quote.customer_id, estimate)
+        _usable(rev.quote.customer_id, estimate, last_day)
         if QuoteRevision.objects.filter(
             quote_id=rev.quote_id, revision_no__gt=rev.revision_no, status__in=QUOTE_ISSUED
         ).exists():

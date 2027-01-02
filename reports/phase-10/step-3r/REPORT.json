@@ -1,0 +1,80 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.3",
+ "status": "COMPLETE",
+ "commit_sha": "working tree on ea29efef",
+ "scope": [
+  "DEC-176 second question, REV-1084"
+ ],
+ "changes": [
+  "ADD tests/test_phase10_quote_renewal.py",
+  "MOD costing/quotes.py, policy.py, refusals.py",
+  "MOD phase10-planned.yaml 10.17.0-draft and documents"
+ ],
+ "migrations": [
+  "none"
+ ],
+ "security_evidence": [
+  "two sessions at once make one renewal, in one quote and in two"
+ ],
+ "decisions": [
+  "DEC-176 second question, PROVISIONAL (DEC-068 default)"
+ ],
+ "risks": [
+  "no guard in the database",
+  "the length of one renewal is not limited"
+ ],
+ "rollback": "revert, or set RENEWALS_WITHOUT_FRESH_ESTIMATE to None",
+ "test_evidence": [
+  {
+   "command": "ruff, ruff format, mypy, makemigrations --check (clean)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3r/logs/static.log"
+  },
+  {
+   "command": "pytest new test, first run (16 passed, 13 errors at clean-up)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3r/logs/first_run_renewal.log"
+  },
+  {
+   "command": "pytest renewal, outdated, races (64 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3r/logs/01_renewal.log"
+  },
+  {
+   "command": "pytest services, calculation, reviewer, group time, known and empty, jobs (166 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3r/logs/02_engine.log"
+  },
+  {
+   "command": "pytest contract, API, access, pay API, security, matrix (69 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3r/logs/03_api.log"
+  },
+  {
+   "command": "ops/backup/phase10_drill.sh, DATABASE_URL unset (32 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3r/logs/phase10_drill.log"
+  },
+  {
+   "command": "full suite",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "e2e",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "performance",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "general drill and rollback rehearsal",
+   "outcome": "SKIPPED"
+  }
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-3r/logs/"
+ ],
+ "review_request": "PASS"
+}

@@ -135,8 +135,10 @@ missing input). An `INCOMPLETE` estimate shows its known lines but no total.
 ### 6.3 Quote revision
 `DRAFT → REVIEWED → ISSUED → EXPIRED | REVISED | WITHDRAWN`. Issue needs a COMPLETE, REVIEWED estimate, a validity date
 and an approver other than the author. After expiry a new offer with fresh prices is needed; nothing is extended in
-place. The rule holds per customer and style revision, not per quote (P10-D10, our choice until answered): the estimate is
-dated and calculated after the last valid day. Withdrawing an offer after its last valid day makes it EXPIRED. An estimate
+place. The rule holds per customer and style revision, not per quote (P10-D10 = DEC-176, answered): the estimate is
+dated and calculated after the last valid day. Before the end an
+offer may be prolonged once on the old estimate; the next time it needs an estimate calculated after that renewal (10.3r, DEC-176, PROVISIONAL).
+Withdrawing an offer after its last valid day makes it EXPIRED. An estimate
 of a future day is not used for a quote.
 ### 6.4 Pay change request
 `DRAFT → PERFORMANCE_REVIEW → HR_REVIEW → MANAGEMENT_APPROVAL → APPROVED → EFFECTIVE`; any stage `→ REJECTED`;
@@ -179,7 +181,7 @@ show its number.
 | Reason | Top-level code |
 |---|---|
 | `REQUIRED`, `INVALID`, `RATE_PERIOD_OVERLAP`, `PRICE_PERIOD_OVERLAP`, `RATE_CLASS_MISMATCH`, `CERTIFICATE_DATES_INVALID`, `PAY_START_NOT_AFTER_LATEST`, `METRIC_DIMENSION_NOT_ALLOWED`, `METRIC_SOURCE_NOT_ALLOWED`, `LABOUR_GROUP_EMPTY`, `LABOUR_PAY_MISSING`, `LABOUR_DATA_PENDING`, `LABOUR_ASSIGNMENT_MISSING`, `LABOUR_CALENDAR_NOT_APPROVED`, `LABOUR_SHORT_DAY`, `LABOUR_NO_MINUTES` | `VALIDATION_FAILED` |
-| `STATE_NOT_ALLOWED`, `CARD_ALREADY_EXISTS`, `PERIOD_ALREADY_USED`, `ESTIMATE_INCOMPLETE`, `ESTIMATE_NOT_REVIEWED`, `ESTIMATE_OUTDATED` (10.3d), `MASTER_NOT_ACTIVE` (10.3d), `QUOTE_EXPIRED`, `QUOTE_ISSUED_IMMUTABLE`, `PAY_REQUEST_STAGE_ORDER`, `PAY_MEMBER_INACTIVE` (10.3k, P10-D12), `PAY_CANCEL_TOO_LATE` and `PAY_CANCEL_PENDING` (10.3m, P10-D11), `METRIC_NOT_PUBLISHED`, `LABOUR_RUN_BUSY` (10.3e), `LABOUR_DATA_CHANGED` (10.3e), `LABOUR_RUN_TIME_LIMIT` (10.3e) | `STATE_TRANSITION_NOT_ALLOWED` |
+| `STATE_NOT_ALLOWED`, `CARD_ALREADY_EXISTS`, `PERIOD_ALREADY_USED`, `ESTIMATE_INCOMPLETE`, `ESTIMATE_NOT_REVIEWED`, `ESTIMATE_OUTDATED` (10.3d), `MASTER_NOT_ACTIVE` (10.3d), `QUOTE_EXPIRED`, `QUOTE_RENEWAL_USED` (10.3r, DEC-176), `QUOTE_ISSUED_IMMUTABLE`, `PAY_REQUEST_STAGE_ORDER`, `PAY_MEMBER_INACTIVE` (10.3k, P10-D12), `PAY_CANCEL_TOO_LATE` and `PAY_CANCEL_PENDING` (10.3m, P10-D11), `METRIC_NOT_PUBLISHED`, `LABOUR_RUN_BUSY` (10.3e), `LABOUR_DATA_CHANGED` (10.3e), `LABOUR_RUN_TIME_LIMIT` (10.3e) | `STATE_TRANSITION_NOT_ALLOWED` |
 | `ESTIMATE_REVIEW_BY_OWNER`, `ESTIMATE_REVIEW_BY_FINANCE` (10.3h, P10-D16): the caller may review, but not this estimate; no reason is given | `ACCESS_DENIED` |
 | `COSTING_METHOD_NOT_APPROVED`, `SKILL_LEVEL_NOT_APPROVED`, `METRIC_DIMENSION_NOT_LISTED`, `METRIC_SOURCE_NOT_LISTED`; later, with PHASE_07: `SWU_SCALE_NOT_APPROVED` | `RULE_NOT_APPROVED` |
 | `APPROVER_IS_MAKER`, `PAY_STAGE_ALREADY_DECIDED`, `OWN_RECORD` | `SELF_APPROVAL_FORBIDDEN` |
