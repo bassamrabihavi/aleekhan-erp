@@ -264,8 +264,9 @@ def usable_standard(serial: Serial) -> QualitySpecRevision:
 
 
 # ------------------------------------------------------------------------------------------- NCR / CAPA
-def a_serial() -> Serial:
-    lines, _style = f5.confirmed_lines(1)
+def a_serial(required: str | None = None) -> Serial:
+    """``required``: the text of the grade that its order asks for."""
+    lines, _style = f5.confirmed_lines(1, required_quality_requirement=required)
     ser: Serial = lines[0].serial
     return ser
 
@@ -415,7 +416,7 @@ def permit(
     }
     data.update(over)
     if "serial" not in data:
-        data["serial"] = a_serial()
+        data["serial"] = a_serial(required.code if required else None)
     if required and "customer_consent_document_revision" not in data:
         data["customer_consent_document_revision"] = clean_file(data["created_by"])
     if "spec_revision" not in data and "technical_package" not in data:

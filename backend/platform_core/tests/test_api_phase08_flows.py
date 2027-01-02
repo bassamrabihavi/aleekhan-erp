@@ -414,7 +414,7 @@ def test_a_case_from_report_to_closure(w: World) -> None:
 
 # ------------------------------------------------------------------------------------------- permits
 def _permit_data(w: World, g: dict[str, Any], **over: Any) -> dict[str, Any]:
-    ser = f8.a_serial()
+    ser = f8.a_serial("A")
     now = db_now()
     return {
         "kind": "GRADE_DIFFERENCE",

@@ -1022,7 +1022,7 @@ Route `/qa/nonconformity`, `frontend/src/pages/NonconformityPage.tsx`; mockup: `
   - `commercial_manager` has no `quality.ncr.read` and no `quality.spec.read`: he sees no cases, and not which standard a permit names. He can open the consent and approve.
   - `qc_inspector` has no `production.batch.read` and no `warehouse.stock.read`: no lots. He sees the numbers of serials since 08.5f (§68). `qa_inspector` has no `quality.deviation.read`: no permits.
 - Who contained and who analysed a case is in the read since 08.5e (§67), and the page warns before sending. **Still only the server knows who edited a case.**
-- The page reads whole lists (limit 5000, above it "—") and shows the newest 50. Serials to choose come from the submissions of Production, newest first; all of them since 08.5e, the names of the newest 200. The list of standards shows all customers, as on page 25.
+- The page reads whole lists (limit 5000, above it "—") for its figures; the two tables are paged by the server (§70). Serials to choose come from the submissions of Production, newest first, all of them with their numbers (§68). The list of standards shows all customers, as on page 25.
 - A permit shows pieces as dispatched only when PHASE_09 is connected.
 - The list of requests and permits is not in the mockup and stands below it.
 
@@ -1068,8 +1068,8 @@ Two blocks in `BLOCKS`; delete one line before the merge to remove a block. Pinn
 **The two fields (08.5f; DEC-189, PROVISIONAL).** No grant and no migration.
 - **Who sees them:** who inspects products (`quality.actual_grade.propose`, held by QCI alone), and who may read every batch in Production anyway (QAI, QM). For everybody else, today `owner_admin`, both are `null`. One function decides: `quality/services/product_reads.py` `sees_numbers`.
 - **What is not there:** customer, order, work order, board. The doors of Production and Identity stay shut for QCI (403); tests pin both.
-- **Pages 25 and 50** take every number from this one read: lists, releases, holds, returns, cases, permits, choices and titles. The page no longer asks Production for each batch.
-- **A short id stays** where a serial was never handed over to quality control (a case or permit written for it through the API), and for releases, returns, cases and permits when the list of hand-overs cannot be read or passes 5000. The manager saw the numbers of releases in that last case before; now he does not.
+- **Pages 25 and 50** take every number from this one read: lists, releases, holds, returns, cases, permits, choices and titles. The page asks Production for single batches only when the list of hand-overs cannot be read (08.5g).
+- **A short id stays** where a serial was never handed over to quality control (a case or permit written for it through the API), and for releases, returns, cases and permits when the list of hand-overs cannot be read or passes 5000. The numbers of releases stay for who may read batches: then page 25 asks Production for each batch shown (08.5g).
 - **No file of PHASE_07 is changed.** The list asks for a factory-wide right already, so a check per line was not needed.
 - **To take it back:** let `sees_numbers` ask only for `production.batch.read`; the pages then show short ids to the inspector again.
 
@@ -1079,3 +1079,23 @@ Two blocks in `BLOCKS`; delete one line before the merge to remove a block. Pinn
 - `docs/ops/ROLLBACK.md`: "0811 is reversible at any time (four cells); the three roles go back to matrix 8.1."
 - `CHANGELOG.md`: "08.5e a count that raises a lot and its remnant can be approved again; the quality pages say when something could not be read; names of materials and instruments for the quality roles; who contained and analysed a case is visible."
 - `CHANGELOG.md`: "08.5f the product inspector sees the numbers of batch and serial on pages 25 and 50 (DEC-189)."
+
+# PHASE_08 / 08.5g (review points REV-1420 to 1424 of page 50) — integration notes
+
+## 70. What changed
+| Point | How |
+|---|---|
+| REV-1420 | `GET /quality/ncrs` and `GET /quality/deviation-permits` take `open_only` and `q` (planned contract). Page 50 pages both tables on the server, 50 rows each; the permit table starts with what waits (DRAFT, SUBMITTED). Figures are counted over whole lists, not over the page in sight |
+| REV-1421 | `quality/services/permits.py`, when a permit is sent and at **each** approval: the grade of the permit equals the grade that the order asks for now (DEC-019 Q1); one consent, compared by content, is never used on permits of two customers (DEC-019 Q6), also refused when a draft is written. A rejected permit frees its file. Page 50 says in the draft and in the approval that the order has changed |
+| REV-1422 | Three whole rows at 1440; count and the way to further rows in the head of the panel; on the phone also that columns follow to the side |
+| REV-1423 | §65 and §68 here, report of 08.5e |
+| REV-1424 | Rule unchanged. The help names exactly who is shut out: who opened, edited, contained or analysed the case, and the owner or doer of an action. The warning in a case names the same people except the editor, whom only the server knows. Who only planned an action for a colleague may check its effect |
+
+- **What a search finds:** the number of the record for everybody; the serial number only for who may see it (`reads.NUMBER_RIGHTS` or `identity.serial.read`); the lot number only with `warehouse.stock.read`. So a search tells nobody which goods a case is about. `NUMBER_RIGHTS` is the one list for this and for the two fields of §68.
+- **An order without a known grade:** its permit cannot be sent or approved (`REQUIRED_GRADE_NOT_MAPPED`), as the release refuses already.
+- No migration, no grant, no file of another phase.
+
+## 71. Texts
+- `docs/api/ERROR_CODES.md`: reasons of `STATE_TRANSITION_NOT_ALLOWED` (409): `DEVIATION_ORDER_GRADE_CHANGED`, `DEVIATION_CONSENT_OF_OTHER_CUSTOMER`.
+- **PHASE_09:** a test there that reads the list of `quality/refusals.py` has to know these two reasons.
+- `CHANGELOG.md`: "08.5g page 50 reaches every case and permit by paging and search; a deviation permit is compared with the order when it is sent and approved; one customer's consent is not used for another."

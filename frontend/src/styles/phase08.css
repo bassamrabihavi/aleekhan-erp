@@ -505,3 +505,73 @@
     padding-block: 3px;
   }
 }
+/* REV-1420, REV-1422: search and filter in the head, and under the table how to reach what is not in sight */
+.p50tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.p50search {
+  inline-size: 210px;
+  min-block-size: 26px;
+  padding-block: 2px;
+  font-size: var(--font-size-xs);
+}
+.p50more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin-block: 4px;
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+}
+.p50more .p6pager {
+  margin: 0;
+}
+.p50more__side {
+  display: none;
+}
+[data-testid="permits-list"] .p50more__down {
+  display: none;
+}
+.p50defect {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.5;
+  white-space: normal;
+}
+@media (min-width: 641px) {
+  .p6fit--p50 [data-fid="cases"] .p3tablewrap {
+    min-height: 186px;
+  }
+  .p6fit--p50 [data-fid="cases"] .table th,
+  .p6fit--p50 [data-fid="cases"] .table td {
+    padding-block: 3px;
+  }
+  .p6fit--p50 [data-fid="cases"] .cell-sub {
+    line-height: 1.4;
+  }
+}
+@media (max-width: 640px) {
+  .p50more__side {
+    display: inline;
+  }
+  .p50search {
+    min-block-size: 44px;
+  }
+  .p50defect {
+    inline-size: 84px;
+    margin-inline: auto;
+  }
+}
+@media (min-width: 641px) and (max-width: 1390px) {
+  .p50defect {
+    max-inline-size: 170px;
+    margin-inline: auto;
+  }
+}

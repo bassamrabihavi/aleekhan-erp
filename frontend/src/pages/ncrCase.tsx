@@ -87,7 +87,7 @@ function CaseBody({ n, name }: { n: Ncr; name: ReactNode }) {
           {next.work && !caseWork && !next.why ? <p>از فهرست اقدام‌ها، همان اقدام را انتخاب کنید.</p> : null}
         </div>
       ) : null}
-      {own && next?.why !== OWN_WORK ? <p className="notice notice--info" role="status" data-testid="case-own">شما روی این پرونده یا اقدام‌های آن کار کرده‌اید؛ بررسی اثر، راستی‌آزمایی و بستن آن با مدیر کیفیت دیگری است.</p> : null}
+      {own && next?.why !== OWN_WORK ? <p className="notice notice--info" role="status" data-testid="case-own">شما این پرونده را باز، مهار یا ریشه‌یابی کرده‌اید، یا مسئول یا انجام‌دهنده اقدام آن بوده‌اید؛ بررسی اثر، راستی‌آزمایی و بستن آن با مدیر کیفیت دیگری است.</p> : null}
       <dl className="p8facts" data-testid="ncr-facts">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {n.state === "OPEN" && can(PERM8.ncrManage) ? <div className="form__actions"><button type="button" className="btn btn--outline btn--small" onClick={() => { setOpen({ what: "edit" }); }} data-testid="case-edit">ویرایش پرونده</button></div> : null}
       <Actions n={n} q={actions} self={self} who={who} onOpen={setOpen} />

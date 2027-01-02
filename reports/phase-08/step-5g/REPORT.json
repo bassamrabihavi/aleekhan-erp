@@ -1,0 +1,66 @@
+{
+ "phase": "PHASE_08",
+ "step": "08.5",
+ "commit_sha": "PENDING",
+ "status": "COMPLETE",
+ "scope": [
+  "WORK-AHEAD: PHASE_08 not formally started",
+  "08.5g: REV-1420 to REV-1424 of page 50; uncommitted",
+  "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+ ],
+ "changes": [
+  "backend: quality/refusals.py, quality/services/permits.py, reads.py, product_reads.py, api/phase08/case_views.py, devtools, tests (new test_phase08_page50.py)",
+  "frontend: NonconformityPage.tsx, permitParts.tsx, ncrCase.tsx, ProductQcPage.tsx, lib/useSettled.ts (new), lib/queries08.ts, caseFlow.ts, labels08.ts, phase08.css, tests",
+  "docs/api/planned/phase-08.yaml; docs/discovery/PHASE_08_INTEGRATION_NOTES.md sections 65, 68, 70, 71; report of 08.5e corrected"
+ ],
+ "migrations": [
+  "None"
+ ],
+ "test_evidence": [
+  {
+   "command": "ruff, mypy, makemigrations --check, secret scan",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5g/logs/01_static.log"
+  },
+  {
+   "command": "related backend tests: 158 + 177 + 9 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5g/logs/02_backend.log"
+  },
+  {
+   "command": "tsc, eslint, build, unit tests: 492 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5g/logs/03_frontend.log"
+  },
+  {
+   "command": "Playwright phase08ncr, phase08qc: 11 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5g/logs/04_playwright.log"
+  },
+  {
+   "command": "fidelity pages 25 and 50, enforced: minimum 95.1%",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5g/logs/05_fidelity.log"
+  }
+ ],
+ "security_evidence": [
+  "No grant",
+  "Serial and lot numbers are searched only for who may see them",
+  "Synthetic data only; logs redacted"
+ ],
+ "decisions": [
+  "DEC-019 Q1 and Q6, DEC-143, DEC-147 applied; no new rule",
+  "DEC-187, DEC-189 PROVISIONAL; N8-8, DEC-162 open"
+ ],
+ "risks": [
+  "Fidelity margin of 0.1 points on page 50 at 1180 and 0.2 on page 25",
+  "A test of PHASE_09 that pins the refusal reasons needs the two new ones"
+ ],
+ "evidence_paths": [
+  "reports/phase-08/step-5g/logs/",
+  "reports/phase-08/step-5g/screenshots/",
+  "reports/phase-08/step-5g/fidelity/"
+ ],
+ "rollback": "revert the files; no migration, no data change",
+ "review_request": "PASS"
+}

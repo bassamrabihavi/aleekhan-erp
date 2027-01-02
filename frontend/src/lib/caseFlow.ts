@@ -19,7 +19,8 @@ export interface Next {
 
 const INSPECTOR = "بازرس کیفیت";
 const MANAGER = "مدیر کیفیت";
-export const OWN_WORK = "شما روی این پرونده یا اقدام‌های آن کار کرده‌اید؛ مدیر کیفیت دیگری باید این قدم را انجام دهد.";
+export const OWN_WORK = "شما این پرونده را باز، مهار یا ریشه‌یابی کرده‌اید، یا مسئول یا انجام‌دهنده اقدام آن بوده‌اید؛ مدیر کیفیت دیگری باید این قدم را انجام دهد.";
+const OWN_PLAN = "شما این پرونده یا اقدام برنامه‌ریزی‌شده آن را ثبت کرده‌اید یا مسئول آن اقدام هستید؛ مدیر کیفیت دیگری باید برنامه را تأیید کند.";
 
 /** A NOT_EFFECTIVE action without a live answer. */
 export const unanswered = (actions: readonly CapaAction[]): CapaAction[] => actions.filter((a) => a.state === "NOT_EFFECTIVE" && !a.superseded_by_action_id);
@@ -36,8 +37,8 @@ export function mayPlan(n: Ncr, actions: readonly CapaAction[]): boolean {
 }
 
 export function nextStep(n: Ncr, actions: readonly CapaAction[], me: string, can: (p: string) => boolean): Next {
-  const of = (at: number, work: Work, text: string, who: string, right: string, own = false): Next => ({
-    at, work, text, who, why: !can(right) ? `این قدم با ${who} است.` : own ? OWN_WORK : null,
+  const of = (at: number, work: Work, text: string, who: string, right: string, own = false, mine = OWN_WORK): Next => ({
+    at, work, text, who, why: !can(right) ? `این قدم با ${who} است.` : own ? mine : null,
   });
   switch (n.state) {
     case "OPEN":
@@ -48,7 +49,7 @@ export function nextStep(n: Ncr, actions: readonly CapaAction[], me: string, can
       const planned = actions.filter((a) => a.state === "PLANNED");
       if (planned.length === 0 || !canStillWork(actions)) return of(3, "plan", "ثبت دست‌کم یک اقدام اصلاحی با مسئول آن.", INSPECTOR, PERM8.capaManage);
       const author = n.created_by === me || planned.some((a) => a.owner_user_id === me || a.created_by === me);
-      return of(3, "approve", "تأیید برنامه اقدام.", MANAGER, PERM8.ncrApprove, author);
+      return of(3, "approve", "تأیید برنامه اقدام.", MANAGER, PERM8.ncrApprove, author, OWN_PLAN);
     }
     case "ACTION_APPROVED": {
       const waiting = actions.filter((a) => a.state === "APPROVED");

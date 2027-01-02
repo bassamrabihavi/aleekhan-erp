@@ -41,12 +41,14 @@ export function PermitForm({ serialId, serialName, quantity = "", initial, onClo
   const [from, setFrom] = useState<string | null>(dayOf(initial?.valid_from) ?? todayTehranIso());
   const [to, setTo] = useState<string | null>(dayOf(initial?.valid_to));
   const [why, setWhy] = useState(initial?.justification_fa ?? "");
-  const wanted = initial?.required_grade_id ?? required?.grade_id ?? null;
+  // always the grade that the order asks for now: the server takes no other (REV-1421)
+  const wanted = required?.grade_id ?? null;
+  const changed = !!initial && !!required && required.grade_id !== initial.required_grade_id;
   const top = grades.of(wanted)?.rank;
   const lower = top == null ? [] : grades.ranked.filter((g) => (g.rank ?? 0) > top);
   const usable = (specs.data?.items ?? []).filter((s) => s.approved_revision_id);
   const n = whole(qty);
-  const ready = n !== null && !!wanted && grade !== "" && spec !== "" && !!from && !!to && from <= to && why.trim().length >= 3;
+  const ready = n !== null && !!wanted && lower.some((g) => g.grade_id === grade) && spec !== "" && !!from && !!to && from <= to && why.trim().length >= 3;
   return (
     <Dialog title={initial ? `ویرایش درخواست ${initial.permit_no}` : "درخواست مجوز انحراف"} onClose={onClose} testId="permit-form">
       <form
@@ -63,17 +65,18 @@ export function PermitForm({ serialId, serialName, quantity = "", initial, onClo
         <dl className="p8facts p8form__wide">
           <div><dt>سریال</dt><dd>{serialName}</dd></div>
           <div><dt>نوع</dt><dd>{PERMIT_KIND.GRADE_DIFFERENCE}</dd></div>
-          <div><dt>گرید سفارش</dt><dd data-testid="permit-required">{initial ? <bdi dir="ltr">{grades.code(wanted)}</bdi> : <RequiredGradeText r={required} />}</dd></div>
+          <div><dt>گرید سفارش</dt><dd data-testid="permit-required"><RequiredGradeText r={required} /></dd></div>
         </dl>
         <div className="p8form__wide">
-          {initial ? null : <NotRead of={[asked]} what="گرید سفارش" then="درخواست ثبت نمی‌شود" />}
+          <NotRead of={[asked]} what="گرید سفارش" then="درخواست ثبت نمی‌شود" />
           {grades.failed ? <p className="notice notice--error" role="alert">فهرست گریدها دریافت نشد؛ درخواست ثبت نمی‌شود.</p> : null}
           <NotRead of={[specs]} what="استانداردهای مشتری" then="درخواست ثبت نمی‌شود" />
         </div>
-        {!initial && required && !required.grade_id ? <p className="notice notice--warning p8form__wide" data-testid="permit-no-grade">گرید سفارش این سریال جزو گریدهای مصوب نیست؛ برای آن مجوز گرید پایین‌تر ثبت نمی‌شود.</p> : null}
+        {changed && required.grade_id ? <p className="notice notice--warning p8form__wide" role="status" data-testid="permit-form-changed">گرید سفارش از <bdi dir="ltr">{grades.code(initial.required_grade_id)}</bdi> به <bdi dir="ltr">{grades.code(required.grade_id)}</bdi> عوض شده است. گرید مجاز را دوباره ببینید و تغییر را ثبت کنید.</p> : null}
+        {required && !required.grade_id ? <p className="notice notice--warning p8form__wide" data-testid="permit-no-grade">گرید سفارش این سریال جزو گریدهای مصوب نیست؛ برای آن مجوز گرید پایین‌تر ثبت نمی‌شود.</p> : null}
         <Field label="گرید مجاز (پایین‌تر از سفارش)" {...(wanted && grades.ready && lower.length === 0 ? { hint: "گرید پایین‌تری وجود ندارد." } : {})}>
           {(id) => (
-            <select id={id} className="input" value={grade} onChange={(e) => { setGrade(e.target.value); }} data-testid="permit-grade">
+            <select id={id} className="input" value={lower.some((g) => g.grade_id === grade) ? grade : ""} onChange={(e) => { setGrade(e.target.value); }} data-testid="permit-grade">
               <option value="">انتخاب کنید</option>
               {lower.map((g) => <option key={g.grade_id} value={g.grade_id}>{g.code}</option>)}
             </select>
@@ -126,6 +129,11 @@ function PermitBody({ p, name, now }: { p: DeviationPermit; name: ReactNode; now
   const at = `/quality/deviation-permits/${p.deviation_permit_id}`;
   const writes = p.state === "DRAFT" && can(PERM8.deviationRequest);
   const over = Date.parse(p.valid_to) <= now;
+  // while nobody has decided, the order may have changed (REV-1421)
+  const pending = p.kind === "GRADE_DIFFERENCE" && (p.state === "DRAFT" || p.state === "SUBMITTED");
+  const asked = useRequiredGradeNow(pending ? p.serial_id : null);
+  const ordered = pending ? asked.data?.required_grade : undefined;
+  const changed = !!ordered && ordered.grade_id !== p.required_grade_id;
   const rows: [string, ReactNode][] = [
     ["وضعیت", <StatusChip key="s" {...permitState(p, now)} testId="permit-state" />],
     ["نوع", PERMIT_KIND[p.kind] ?? "نامعلوم"],
@@ -143,6 +151,12 @@ function PermitBody({ p, name, now }: { p: DeviationPermit; name: ReactNode; now
   return (
     <>
       <dl className="p8facts" data-testid="permit-facts">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      {changed ? (
+        <p className="notice notice--warning" role="status" data-testid="permit-grade-changed">
+          گرید سفارش بعد از نوشتن این درخواست عوض شده است؛ سفارش اکنون: <RequiredGradeText r={ordered} />. {p.state === "DRAFT" ? "قبل از ارسال، درخواست باید ویرایش شود." : "این درخواست تأیید نمی‌شود و باید رد شود."}
+        </p>
+      ) : null}
+      {pending ? <NotRead of={[asked]} what="گرید فعلی سفارش" then="سامانه هنگام ارسال و تأیید آن را بررسی می‌کند" /> : null}
       {writes ? <div className="form__actions"><button type="button" className="btn btn--outline btn--small" onClick={() => { setEdit(true); }} data-testid="permit-edit">ویرایش درخواست</button></div> : null}
       <Consent p={p} writes={writes} />
       <section className="p8part" aria-label="تأییدها" data-testid="permit-approvals">
@@ -153,8 +167,8 @@ function PermitBody({ p, name, now }: { p: DeviationPermit; name: ReactNode; now
         </ul>
         {p.approvals.length + p.missing_capacities.length === 0 ? <p className="field__hint">تأییدی ثبت نشده است.</p> : null}
       </section>
-      {p.state === "DRAFT" ? <SendPart p={p} writes={writes} /> : null}
-      {p.state === "SUBMITTED" ? <Approve p={p} self={self} over={over} onReject={() => { action.reset(); setEnd("reject"); }} /> : null}
+      {p.state === "DRAFT" ? <SendPart p={p} writes={writes} changed={changed} /> : null}
+      {p.state === "SUBMITTED" ? <Approve p={p} self={self} over={over} changed={changed} onReject={() => { action.reset(); setEnd("reject"); }} /> : null}
       {p.state === "APPROVED" || p.reserved_quantity > 0 || p.dispatched_quantity > 0 ? <Uses p={p} /> : null}
       {p.state === "APPROVED" && can(PERM8.deviationRevoke) ? (
         p.created_by === self ? <p className="field__hint">لغو مجوز با کسی غیر از درخواست‌کننده است.</p>
@@ -211,7 +225,7 @@ function Consent({ p, writes }: { p: DeviationPermit; writes: boolean }) {
   );
 }
 
-function SendPart({ p, writes }: { p: DeviationPermit; writes: boolean }) {
+function SendPart({ p, writes, changed }: { p: DeviationPermit; writes: boolean; changed: boolean }) {
   const action = useAction();
   const [note, setNote] = useState("");
   if (!writes) return <p className="notice notice--info" role="status">درخواست هنوز فرستاده نشده است؛ فرستادن آن با بازرس محصول است.</p>;
@@ -220,12 +234,12 @@ function SendPart({ p, writes }: { p: DeviationPermit; writes: boolean }) {
     <form className="form p8part" data-testid="permit-send" onSubmit={(e) => { e.preventDefault(); void action.run((key) => send8(`/quality/deviation-permits/${p.deviation_permit_id}/submit`, g8.permit, { note: note.trim() }, key, p.row_version), AFTER); }}>
       <Field label="یادداشت ارسال (لازم)" hint={consent ? "بعد از ارسال، درخواست و فایل آن تغییر نمی‌کند." : "اول رضایت مشتری را ثبت کنید؛ بعد از ارسال نمی‌توان آن را اضافه کرد."}>{(id, hint) => <input id={id} aria-describedby={hint} className="input" maxLength={500} value={note} onChange={(e) => { setNote(e.target.value); }} data-testid="permit-send-note" />}</Field>
       <ActionError error={action.error} fields={FIELDS50} plain />
-      <div className="form__actions"><button type="submit" className="btn btn--primary" disabled={!consent || note.trim().length < 3 || action.pending} data-testid="permit-submit">ارسال برای تأیید</button></div>
+      <div className="form__actions"><button type="submit" className="btn btn--primary" disabled={!consent || changed || note.trim().length < 3 || action.pending} data-testid="permit-submit">ارسال برای تأیید</button></div>
     </form>
   );
 }
 
-function Approve({ p, self, over, onReject }: { p: DeviationPermit; self: string; over: boolean; onReject: () => void }) {
+function Approve({ p, self, over, changed, onReject }: { p: DeviationPermit; self: string; over: boolean; changed: boolean; onReject: () => void }) {
   const { can, rolesFor } = useAuth();
   const action = useAction();
   const [note, setNote] = useState("");
@@ -245,7 +259,7 @@ function Approve({ p, self, over, onReject }: { p: DeviationPermit; self: string
       <Field label="یادداشت تأیید (لازم)">{(id) => <textarea id={id} className="input" rows={2} maxLength={500} value={note} onChange={(e) => { setNote(e.target.value); }} data-testid="permit-note" />}</Field>
       <ActionError error={action.error} fields={FIELDS50} plain />
       <div className="form__actions">
-        <button type="submit" className="btn btn--primary" disabled={!p.customer_consent_document_revision_id || note.trim().length < 3 || action.pending} data-testid="permit-approve-submit">تأیید</button>
+        <button type="submit" className="btn btn--primary" disabled={!p.customer_consent_document_revision_id || changed || note.trim().length < 3 || action.pending} data-testid="permit-approve-submit">تأیید</button>
         {reject}
       </div>
     </form>

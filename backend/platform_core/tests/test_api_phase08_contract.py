@@ -111,7 +111,10 @@ def test_lists_read_exactly_the_query_parameters_of_the_contract() -> None:
         if method == "get":
             named = {p["name"] for p in op["parameters"] if "name" in p and p["in"] == "query"}
             source = inspect.getsource(routed[path].get)
-            read = set(re.findall(r'query_(?:choice|uuid|bool)\(request, "([a-z_]+)"', source))
+            if "_asked(" in source:  # the search of page 50
+                source += inspect.getsource(case_views._asked)
+            read = set(re.findall(r'query_(?:choice|uuid|bool)\((?:view\.)?request, "([a-z_]+)"', source))
+            read |= {"q"} if "apply_search(" in source else set()
             assert read == named, op["operationId"]
 
 

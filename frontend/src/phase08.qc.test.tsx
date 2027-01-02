@@ -126,6 +126,11 @@ describe("page 25: what the page says", () => {
     expect(calls.filter((c) => /^\/(production|identity|commercial)\//.test(c.path))).toEqual([]);
   });
 
+  it("keeps the numbers of releases for who may read batches when the list of hand-overs fails", async () => {
+    start(MANAGER, { "GET /quality/qc-submissions": broken, "GET /quality/release-records": page([record]), [`GET /production/batches/${BATCH}`]: () => json({ work_batch_id: BATCH, batch_no: "SYN-WB-7", serial_id: SER, serial_number: "90007", status: "RELEASED", row_version: 1 }) });
+    await waitFor(() => { expect(screen.getByTestId("release-row")).toHaveTextContent("90007"); });
+  });
+
   it("a read that failed or is not allowed is «—», never a zero", async () => {
     start(READ.filter((x) => x !== "quality.release_status.read"), { "GET /quality/inspections": broken });
     await screen.findByTestId("qc-row");

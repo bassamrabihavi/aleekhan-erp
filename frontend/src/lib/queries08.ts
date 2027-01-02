@@ -3,6 +3,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 
 import { g, get, PERM } from "../api/phase02";
 import { g6, get6, PERM6, type QualityHold } from "../api/phase06";
+import { g7, get7, K7, PERM7 } from "../api/phase07";
 import { g8, get8, K8, PERM8, send8, type Grade, type Inspection, type QcSubmission, type RequiredGrade } from "../api/phase08";
 import { useAuth } from "../auth/context";
 import { fetchAllOptions } from "./paging";
@@ -123,10 +124,26 @@ export interface Names {
   serial: (serialId: string) => string | null;
 }
 /** From the hand-overs of Production: the server writes the two numbers there for who may see them. */
-export function goodsNames(subs: readonly QcSubmission[]): Names {
+export function goodsNames(subs: readonly Pick<QcSubmission, "work_batch_id" | "batch_no" | "serial_id" | "serial_number">[]): Names {
   const batches = new Map(subs.map((s) => [s.work_batch_id, s.batch_no]));
   const serials = new Map(subs.map((s) => [s.serial_id, s.serial_number] as const).filter(([, no]) => no));
   return { batch: (id) => batches.get(id) ?? null, serial: (id) => serials.get(id) ?? null };
+}
+
+/** When the list of hand-overs cannot be read: the numbers of these batches from Production itself, for who may read batches. */
+export function useBatchNames(rows: readonly { work_batch_id: string; serial_id: string }[], enabled: boolean): Names {
+  const { can } = useAuth();
+  const ids = enabled && can(PERM7.batchRead) ? [...new Set(rows.map((r) => r.work_batch_id))] : [];
+  const found = useQueries({
+    queries: ids.map((id) => ({
+      queryKey: [...K7.all, "batch-name", id],
+      staleTime: 300_000,
+      queryFn: async ({ signal }: { signal: AbortSignal }) => (await get7(`/production/batches/${id}`, g7.batch, undefined, signal)).data,
+    })),
+  });
+  const byId = new Map(found.flatMap((q) => (q.data ? [[q.data.work_batch_id, q.data] as const] : [])));
+  const bySerial = new Map(rows.map((r) => [r.serial_id, byId.get(r.work_batch_id)?.serial_number ?? null]));
+  return { batch: (id) => byId.get(id)?.batch_no ?? null, serial: (id) => bySerial.get(id) ?? null };
 }
 
 /** The grade that the order of each serial asks for now. */

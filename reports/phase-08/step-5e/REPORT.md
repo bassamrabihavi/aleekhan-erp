@@ -28,12 +28,12 @@ For a lot the upload is slightly stricter than the decision: who found a critica
 ## 2. Rights (0811, two separate blocks; notes §68)
 | Block | Given | State |
 |---|---|---|
-| `material_names` | material master, read: material inspector, product inspector, quality manager | PROVISIONAL, DEC number follows |
-| `instruments` | measuring instruments, read: product inspector | **employer card open: confirm or delete the line `instruments` and its tests** |
+| `material_names` | material master, read: material inspector, product inspector, quality manager | DEC-187, PROVISIONAL (DEC-068 default) |
+| `instruments` | measuring instruments, read: product inspector | DEC-189, PROVISIONAL (DEC-068 default) |
 
 - **Not given:** snapshot, batch and serial read. They open all movements in Rahkaran, the production boards, or customer and order.
 - **Freshness of stock** needs no right: pages take it from the availability read, which the material inspector and the manager have.
-- **Proposal:** serial number and batch number as two fields of the submission read. Until then the product inspector sees short ids.
+- **Serial number and batch number** as two fields of the submission read: DEC-189, PROVISIONAL, built in 08.5f.
 - Side effect: the three roles see the menu entry "materials and units".
 
 ## 3. Who worked on a case
@@ -70,6 +70,7 @@ The headers of four logs in `02_backend_first_runs.log` may say "08.5c working t
 Not run: full suite (DEC-083), the other pages of the fidelity set, a real virus scanner.
 
 ## 6. Questions to the employer
-1. May the product inspector read the measuring instruments? Proposal: yes. Without it he cannot send an inspection whose standard asks for one.
-2. May he see serial and batch numbers, as two fields without customer or order? Proposal: yes.
-3. Open from before: N8-8, DEC-162, names of colleagues for an action (08.5d).
+1. Instruments, serial and batch numbers for the product inspector: decided provisionally (DEC-189); a later answer of the employer wins.
+2. Open from before: N8-8, DEC-162, names of colleagues for an action (08.5d).
+
+Sections 2 and 6 were corrected in 08.5g (REV-1423).

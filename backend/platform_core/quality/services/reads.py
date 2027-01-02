@@ -48,6 +48,10 @@ from ..product_models import (
 from ..refusals import R8, refuse
 
 MAX_LIMIT: Final = 100
+PRODUCT_INSPECTOR: Final = "quality.actual_grade.propose"  # the right that only who inspects products has
+BATCH_READ: Final = "production.batch.read"
+# who sees the numbers of batches and serials of the goods (DEC-189, ``product_reads.sees_numbers``)
+NUMBER_RIGHTS: Final = (PRODUCT_INSPECTOR, BATCH_READ)
 
 
 @dataclass(frozen=True)
@@ -125,6 +129,27 @@ def visible(caller: Caller, kind: str) -> models.QuerySet[Any]:
     if read.owner and can(caller, read.permission, RecordScope(owners=frozenset({caller.user_id}))):
         return rows.filter(**{read.owner: caller.user_id})
     return rows.none()
+
+
+# the states that still wait for somebody
+WAITING: Final[dict[str, Collection[str]]] = {
+    "ncr": tuple(s for s in NcrState.values if s != NcrState.CLOSED),
+    "deviation_permit": (DeviationState.DRAFT, DeviationState.SUBMITTED),
+}
+SERIAL_READ: Final = "identity.serial.read"
+STOCK_READ: Final = "warehouse.stock.read"
+
+
+def searched_fields(caller: Caller, kind: str) -> tuple[str, ...]:
+    """Where a search looks: the number of the record for everybody; the number of its serial or lot only for
+    who may see that number, so that a search tells nobody which goods a case is about."""
+    number = {"ncr": "ncr_no", "deviation_permit": "permit_no"}[kind]
+    fields = [number]
+    if any(can(caller, right, RecordScope()) for right in (*NUMBER_RIGHTS, SERIAL_READ)):
+        fields.append("serial__serial_number")
+    if kind == "ncr" and can(caller, STOCK_READ, RecordScope()):
+        fields.append("material_lot__lot_no")
+    return tuple(fields)
 
 
 def list_records(

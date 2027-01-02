@@ -102,7 +102,7 @@ def _attempts(w: World, who: Who) -> dict[str, Callable[[], Any]]:
     f8.complete(done)
     running.refresh_from_db()
     g = f8.product_grades()
-    ser = f8.a_serial()
+    ser = f8.a_serial("A")
     standard = _standard_of(ser.customer, g["A"])
     low = f8.submit(
         f8.permit(g["A"], g["B"], serial=ser, spec_revision=standard, valid_to=db_now() + DAY,
@@ -974,7 +974,7 @@ def _standard_of(customer: Any, g: QualityGrade) -> QualitySpecRevision:
 def _permit(
     w: World, g: dict[str, QualityGrade], *, serial: Any = None, **over: Any
 ) -> QualityDeviationPermit:
-    serial = serial or f8.a_serial()
+    serial = serial or f8.a_serial("A")
     data: dict[str, Any] = {
         "kind": "GRADE_DIFFERENCE",
         "serial_id": serial.pk,
@@ -1086,7 +1086,7 @@ def test_permit_content(w: World) -> None:
 def test_rev1222_a_permit_is_not_approved_on_a_standard_that_ended(opened: World) -> None:
     w = opened
     g = f8.product_grades()
-    serial = f8.a_serial()
+    serial = f8.a_serial("A")
     rev = _standard_of(serial.customer, g["A"])
     p = _permit(w, g, serial=serial, spec_revision_id=rev.pk)
     w.do(permits.submit_permit, w.m, p, note=NOTE)
@@ -1098,7 +1098,7 @@ def test_rev1222_a_permit_is_not_approved_on_a_standard_that_ended(opened: World
 def test_rev1240_a_permit_fits_the_product_type_and_the_period_of_its_standard(opened: World) -> None:
     w = opened
     g = f8.product_grades()
-    serial = f8.a_serial()
+    serial = f8.a_serial("A")
     own = serial.style_revision.style.product.product_type
 
     def standard(kind: Any, **window: Any) -> QualitySpecRevision:

@@ -41,12 +41,10 @@ from ..product_models import (
 from ..pure import GoodsFacts, GradeAnswer, compare_grades, permit_refusal, remaining_quantity
 from ..refusals import R8
 from . import goods, inspections
-from .reads import get_record, visible
+from .reads import NUMBER_RIGHTS, get_record, visible
 
 INSPECTION_READ = "quality.inspection.read"
 RELEASE_READ = "quality.release_status.read"
-PRODUCT_INSPECTOR = "quality.actual_grade.propose"  # the right that only who inspects products has
-BATCH_READ = "production.batch.read"
 INCOMING = "INCOMING"  # the kind of an inspection of a lot; a product has PRODUCT or RETURN
 
 
@@ -186,7 +184,7 @@ def sees_numbers(caller: Caller) -> bool:
     """Whether the submissions show this caller the number of their batch and serial: who inspects products
     (DEC-189, PROVISIONAL), and who may read every batch in Production anyway. Nobody else learns a number
     here. Both rights count factory-wide only, as the list itself asks."""
-    return any(can(caller, right, GLOBAL_RECORD) for right in (PRODUCT_INSPECTOR, BATCH_READ))
+    return any(can(caller, right, GLOBAL_RECORD) for right in NUMBER_RIGHTS)
 
 
 def inspections_of(

@@ -22,11 +22,19 @@ const id = (n: number) => `f5000000-0000-4000-8000-${String(n).padStart(12, "0")
 const [NCR, ACT, SER, LOT, GA1, GA, SPEC, PERMIT, FILE, DEF, HOLD, INS, SUB] = Array.from({ length: 13 }, (_, n) => id(n + 1)) as [string, string, string, string, string, string, string, string, string, string, string, string, string];
 
 interface Call { method: string; path: string; body: Record<string, unknown> | null; headers: Record<string, string> }
-type Handler = () => Response;
+type Handler = (q: URLSearchParams) => Response;
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": status >= 400 ? "application/problem+json" : "application/json", "X-Request-ID": RID } });
 }
 const page = (items: unknown[]) => () => json({ items, page: { page_size: 50, next_cursor: null } });
+const allPermits = async (user: ReturnType<typeof userEvent.setup>) => { await user.click(within(await screen.findByTestId("permit-filter")).getByRole("button", { name: "همه" })); };
+/** A list as the server filters, searches and pages it: newest first. */
+const list = (items: (Record<string, unknown> & { state: string })[]): Handler => (q) => {
+  const waits = (x: { state: string }) => !["CLOSED", "APPROVED", "REJECTED", "REVOKED", "EXPIRED"].includes(x.state);
+  const found = items.filter((x) => (q.get("open_only") !== "true" || waits(x)) && (!q.get("state") || x.state === q.get("state")) && (!q.get("q") || [x.ncr_no, x.permit_no].some((no) => typeof no === "string" && no.includes(q.get("q") ?? ""))));
+  const from = Number(q.get("cursor") ?? 0), size = Number(q.get("page_size") ?? 50);
+  return json({ items: found.slice(from, from + size), page: { page_size: size, next_cursor: from + size < found.length ? String(from + size) : null } });
+};
 const refuse = (status: number, code: string, field: string) => () => json({ type: "about:blank", title: "x", status, code: "VALIDATION_FAILED", message_fa: "درخواست پذیرفته نشد", request_id: RID, errors: [{ field, code, message: "x" }] }, status);
 const broken = () => json({ type: "about:blank", title: "x", status: 500, code: "INTERNAL", message_fa: "خطا", request_id: RID }, 500);
 
@@ -75,7 +83,7 @@ function start(actions: string[], extra: Record<string, Handler> = {}, hash = "#
     const path = (url.split("?")[0] ?? url).replace("/api/v1", "");
     const method = init?.method ?? "GET";
     calls.push({ method, path, body: typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : null, headers: Object.fromEntries(new Headers(init?.headers).entries()) });
-    const r = routes[`${method} ${path}`]?.() ?? (method === "GET" ? page([])() : null);
+    const r = routes[`${method} ${path}`]?.(new URLSearchParams(url.split("?")[1] ?? "")) ?? (method === "GET" ? page([])() : null);
     return r ? Promise.resolve(r) : Promise.reject(new TypeError(`unrouted ${method} ${path}`));
   }));
   window.location.hash = hash;
@@ -84,9 +92,9 @@ function start(actions: string[], extra: Record<string, Handler> = {}, hash = "#
 }
 const writes = (calls: Call[]) => calls.filter((c) => c.method !== "GET");
 const oneCase = (n: Partial<Ncr>, actions: CapaAction[] = []): Record<string, Handler> => ({
-  "GET /quality/ncrs": page([{ ...ncr, ...n }]), [`GET /quality/ncrs/${NCR}`]: () => json({ ...ncr, ...n }), "GET /quality/capa-actions": page(actions),
+  "GET /quality/ncrs": list([{ ...ncr, ...n }]), [`GET /quality/ncrs/${NCR}`]: () => json({ ...ncr, ...n }), "GET /quality/capa-actions": page(actions),
 });
-const onePermit = (p: Record<string, unknown> = {}): Record<string, Handler> => ({ "GET /quality/deviation-permits": page([{ ...permit, ...p }]), [`GET /quality/deviation-permits/${PERMIT}`]: () => json({ ...permit, ...p }) });
+const onePermit = (p: Record<string, unknown> = {}): Record<string, Handler> => ({ "GET /quality/deviation-permits": list([{ ...permit, state: "SUBMITTED", ...p }]), [`GET /quality/deviation-permits/${PERMIT}`]: () => json({ ...permit, ...p }) });
 type User = ReturnType<typeof userEvent.setup>;
 async function openCase(user: User): Promise<HTMLElement> {
   await user.click(await screen.findByTestId("ncr-open"));
@@ -177,16 +185,19 @@ describe("links, days and states", () => {
 
 describe("page 50: what it says", () => {
   it("counts open matters only and names goods, defect and who is next", async () => {
-    start(MANAGER, { "GET /quality/ncrs": page([ncr, { ...ncr, ncr_id: id(60), ncr_no: "SYN-NCR-2", state: "CLOSED" }]), "GET /quality/capa-actions": page([{ ...act, state: "DONE" }]), ...onePermit({ state: "APPROVED", missing_capacities: [] }) });
+    start(MANAGER, { "GET /quality/ncrs": list([ncr, { ...ncr, ncr_id: id(60), ncr_no: "SYN-NCR-2", state: "CLOSED" }]), "GET /quality/capa-actions": page([{ ...act, state: "DONE" }]), ...onePermit({ state: "APPROVED", missing_capacities: [] }) });
     const row = await screen.findByTestId("ncr-row");
     expect(row).toHaveTextContent(SER.slice(0, 8));
     await waitFor(() => { expect(row).toHaveTextContent("عیب ساختگی"); });
     expect(row).toHaveTextContent("A+");
     expect(within(row).getByTestId("ncr-next")).toHaveTextContent("در انتظار بازرس کیفیت");
     for (const [k, v] of [["kpi-ncr-open", "۱"], ["kpi-ncr-critical", "۱"], ["kpi-capa-check", "۱"], ["kpi-permits", "۱"]] as const) await waitFor(() => { expect(within(screen.getByTestId(k)).getByText(v)).toBeInTheDocument(); });
-    await userEvent.setup().click(screen.getByRole("button", { name: "همه" }));
-    expect(await screen.findAllByTestId("ncr-row")).toHaveLength(2);
-    expect(screen.getByTestId("permit-row")).toHaveTextContent("۶ عدد");
+    const user = userEvent.setup();
+    await user.click(within(screen.getByTestId("ncr-filter")).getByRole("button", { name: "همه" }));
+    await waitFor(() => { expect(screen.getAllByTestId("ncr-row")).toHaveLength(2); });
+    expect(screen.queryByTestId("permit-row")).toBeNull(); // an approved one waits for nobody
+    await user.click(within(screen.getByTestId("permit-filter")).getByRole("button", { name: "همه" }));
+    expect(await screen.findByTestId("permit-row")).toHaveTextContent("۶ عدد");
   });
 
   it("what failed or is not allowed is «—», never zero", async () => {
@@ -199,7 +210,7 @@ describe("page 50: what it says", () => {
   it("empty lists are said in words; without any right nothing is read", async () => {
     start(READ);
     expect(await screen.findByText("پرونده بازی وجود ندارد.")).toBeInTheDocument();
-    expect(await screen.findByText("هنوز درخواستی ثبت نشده است.")).toBeInTheDocument();
+    expect(await screen.findByText("درخواستی در انتظار ارسال یا تأیید نیست.")).toBeInTheDocument();
   });
   it("no right: no list is asked for", async () => {
     const calls = start(["platform.document.read"]);
@@ -231,6 +242,97 @@ describe("page 50: what it says", () => {
   });
 });
 
+describe("page 50: nothing is out of reach (REV-1420)", () => {
+  const many = <T,>(n: number, make: (k: number) => T): T[] => Array.from({ length: n }, (_, k) => make(n - k)); // newest first
+  const cases = many(51, (k) => ({ ...ncr, ncr_id: id(1000 + k), ncr_no: `SYN-NCR-${String(k).padStart(4, "0")}` }));
+  const permits = [...many(50, (k) => ({ ...permit, state: "REJECTED", deviation_permit_id: id(3001 + k), permit_no: `SYN-DP-${String(k + 1).padStart(4, "0")}` })), { ...permit, permit_no: "SYN-DP-0001" }] as (typeof permit & { state: string })[];
+  const world = () => ({
+    "GET /quality/ncrs": list(cases), [`GET /quality/ncrs/${id(1001)}`]: () => json({ ...ncr, ncr_id: id(1001), ncr_no: "SYN-NCR-0001" }),
+    "GET /quality/deviation-permits": list(permits), [`GET /quality/deviation-permits/${PERMIT}`]: () => json({ ...permit, permit_no: "SYN-DP-0001" }),
+  });
+
+  it("51 open cases: the figures count all, the oldest is on the next page and is found by its number", async () => {
+    start(MANAGER, world());
+    const user = userEvent.setup();
+    await waitFor(() => { expect(screen.getAllByTestId("ncr-row")).toHaveLength(50); });
+    await waitFor(() => { expect(screen.getByTestId("kpi-ncr-open")).toHaveTextContent("۵۱"); });
+    expect(screen.getByTestId("ncr-count")).toHaveTextContent("۵۱ پرونده باز");
+    expect(screen.queryByText("SYN-NCR-0001")).toBeNull();
+    await user.click(within(screen.getByTestId("cases-panel")).getByRole("button", { name: /بعد/ }));
+    expect(await screen.findByText("SYN-NCR-0001")).toBeInTheDocument();
+    expect(screen.getByTestId("ncr-count")).toHaveTextContent("۵۱ پرونده باز");
+    await user.type(screen.getByTestId("ncr-search"), "۰۰۰۲");
+    await waitFor(() => { expect(screen.getAllByTestId("ncr-row").map((x) => x.textContent).join()).toContain("SYN-NCR-0002"); });
+    await user.clear(screen.getByTestId("ncr-search"));
+    await user.type(screen.getByTestId("ncr-search"), "0001");
+    await waitFor(() => { expect(screen.getAllByTestId("ncr-row")).toHaveLength(1); });
+    await waitFor(() => { expect(screen.getByTestId("ncr-row")).toHaveTextContent("SYN-NCR-0001"); });
+    await openCase(user);
+    await user.keyboard("{Escape}");
+    await user.clear(screen.getByTestId("ncr-search"));
+    await user.type(screen.getByTestId("ncr-search"), "9999");
+    expect(await screen.findByText("موردی با این شماره پیدا نشد.")).toBeInTheDocument();
+    expect(screen.getByTestId("kpi-ncr-open")).toHaveTextContent("۵۱");
+  });
+
+  it("the one permit that waits stands above 50 finished ones, and every finished one can be reached", async () => {
+    start(MANAGER, world());
+    const user = userEvent.setup();
+    await waitFor(() => { expect(screen.getAllByTestId("permit-row")).toHaveLength(1); });
+    expect(screen.getByTestId("permit-row")).toHaveTextContent("SYN-DP-0001");
+    await waitFor(() => { expect(screen.getByTestId("permit-count")).toHaveTextContent("۱ درخواست در انتظار"); });
+    await openPermit(user);
+    await user.keyboard("{Escape}");
+    await user.click(within(screen.getByTestId("permit-filter")).getByRole("button", { name: "همه" }));
+    await waitFor(() => { expect(screen.getAllByTestId("permit-row")).toHaveLength(50); });
+    await user.click(within(screen.getByTestId("permits-list")).getByRole("button", { name: /بعد/ }));
+    await waitFor(() => { expect(screen.getAllByTestId("permit-row").map((x) => x.textContent).join()).toContain("SYN-DP-0001"); });
+  });
+});
+
+describe("page 50: the order changed while a permit waits (REV-1421)", () => {
+  const nowB = { "GET /quality/grades": page([grade(GA1, "A+", 1), grade(GA, "A", 2), grade(id(70), "B", 3)]), "GET /quality/release-status": () => json({ serial_id: SER, required_grade: { required_grade_text: "A", grade_id: GA, mapping: "EXACT_CODE" } }) };
+  it("a draft says so, is not sent, and its form takes the grade of now", async () => {
+    const calls = start(INSPECTOR, { ...onePermit({ state: "DRAFT" }), ...nowB, [`PATCH /quality/deviation-permits/${PERMIT}`]: () => json({ ...permit, state: "DRAFT", required_grade_id: GA, accepted_grade_id: id(70) }) });
+    const user = userEvent.setup();
+    const d = await openPermit(user);
+    expect(await within(d).findByTestId("permit-grade-changed")).toHaveTextContent("ویرایش شود");
+    await user.type(within(d).getByTestId("permit-send-note"), "یادداشت");
+    expect(within(d).getByTestId("permit-submit")).toBeDisabled();
+    await user.click(within(d).getByTestId("permit-edit"));
+    const f = await screen.findByTestId("permit-form");
+    await waitFor(() => { expect(within(f).getByTestId("permit-form-changed")).toHaveTextContent("از A+ به A عوض شده است"); });
+    expect(within(f).getByTestId("permit-grade")).toHaveValue(""); // the accepted grade is not lower any more
+    expect(within(f).getByTestId("permit-save")).toBeDisabled();
+    await user.selectOptions(within(f).getByTestId("permit-grade"), id(70));
+    await user.click(within(f).getByTestId("permit-save"));
+    await waitFor(() => { expect(writes(calls)).toHaveLength(1); });
+    expect(writes(calls)[0]?.body).toMatchObject({ required_grade_id: GA, accepted_grade_id: id(70) });
+  });
+  it("an approver is told and cannot approve, only reject", async () => {
+    start(MANAGER, { ...onePermit(), ...nowB }, "#/qa/nonconformity", "quality_manager");
+    const user = userEvent.setup();
+    const d = await openPermit(user);
+    expect(await within(d).findByTestId("permit-grade-changed")).toHaveTextContent("باید رد شود");
+    await user.type(within(d).getByTestId("permit-note"), "یادداشت");
+    expect(within(d).getByTestId("permit-approve-submit")).toBeDisabled();
+    expect(within(d).getByTestId("permit-reject")).toBeEnabled();
+  });
+});
+
+describe("page 50: who judges an action (REV-1424)", () => {
+  it("only planning an action for a colleague shuts nobody out, and the help says who is", async () => {
+    start(MANAGER, oneCase({ state: "ACTION_APPROVED" }, [{ ...act, state: "DONE", completed_by: OTHER, created_by: ME }]));
+    const user = userEvent.setup();
+    const d = await openCase(user);
+    expect(within(d).queryByTestId("case-own")).toBeNull();
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByTestId("page-help"));
+    expect(document.body.textContent).toContain("خودش آن را انجام نداده و مسئول آن نبوده است");
+    expect(document.body.textContent).not.toContain("کار کرده، درباره");
+  });
+});
+
 describe("page 50: numbers of serials (DEC-189)", () => {
   it("names the serial in the list, a permit, the case and both choices, from the hand-over alone", async () => {
     const calls = start(INSPECTOR, { "GET /quality/qc-submissions": page([{ ...sub, batch_no: "SYN-WB-7", serial_number: "90007" }]), "GET /quality/ncrs": page([ncr]), [`GET /quality/ncrs/${NCR}`]: () => json(ncr), ...onePermit({ state: "APPROVED" }) });
@@ -239,7 +341,8 @@ describe("page 50: numbers of serials (DEC-189)", () => {
     await waitFor(() => { expect(row).toHaveTextContent("90007"); });
     await waitFor(() => { expect(screen.getByTestId("page-nonconformity").textContent).not.toContain(SER.slice(0, 8)); });
     await within(screen.getByTestId("request-serial")).findByRole("option", { name: "90007" });
-    await user.click(screen.getByTestId("permit-open"));
+    await allPermits(user);
+    await user.click(await screen.findByTestId("permit-open"));
     await waitFor(() => { expect(screen.getByTestId("permit-dialog")).toHaveTextContent("90007"); });
     await user.keyboard("{Escape}");
     await user.click(screen.getByTestId("ncr-new"));
@@ -442,6 +545,7 @@ describe("page 50: permits", () => {
   it("is revoked with a reason; used and remaining pieces are shown", async () => {
     const calls = start(MANAGER, { ...onePermit({ state: "APPROVED", missing_capacities: [] }), [`POST /quality/deviation-permits/${PERMIT}/revoke`]: () => json({ ...permit, state: "REVOKED" }) }, "#/qa/nonconformity", "quality_manager");
     const user = userEvent.setup();
+    await allPermits(user);
     const d = await openPermit(user);
     expect(within(d).getByTestId("permit-facts")).toHaveTextContent("استفاده‌شده در ترخیص۴ عدد");
     expect(within(d).getByTestId("permit-facts")).toHaveTextContent("مانده۶ عدد");

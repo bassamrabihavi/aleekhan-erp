@@ -54,6 +54,8 @@ export const REASON8: Readonly<Record<string, string>> = {
   DEVIATION_QUANTITY_EXCEEDED: "تعداد از تعداد مجوز ارسال بیشتر است.",
   DEVIATION_APPROVAL_MISSING: "تأیید مدیر کیفیت یا مدیر بازرگانی هنوز ثبت نشده است.",
   DEVIATION_CONSENT_MISSING: "مدرک رضایت مشتری ثبت نشده است.",
+  DEVIATION_ORDER_GRADE_CHANGED: "گرید سفارش بعد از نوشتن این درخواست عوض شده است؛ درخواست با گرید فعلی سفارش هم‌خوان نیست.",
+  DEVIATION_CONSENT_OF_OTHER_CUSTOMER: "این فایل رضایت مشتری دیگری است؛ رضایت همین مشتری را ثبت کنید.",
   UPSTREAM_PHASE_NOT_AVAILABLE: "بخش مربوط هنوز وصل نشده است.",
   INSPECTION_NOT_DRAFT: "این بازرسی ثبت نهایی شده است و دیگر تغییر نمی‌کند.",
   INSPECTION_NOT_SUBMITTED: "بازرسی ثبت نهایی نشده است.",

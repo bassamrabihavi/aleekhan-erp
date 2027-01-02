@@ -10,8 +10,9 @@ contract are refused by name while they carry a value. (A decision or a hold nam
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.http import HttpResponse
 from rest_framework.parsers import MultiPartParser
 from rest_framework.request import Request
@@ -31,12 +32,21 @@ from platform_core.quality.models import (
 from platform_core.quality.services import capa, defects, ncr, permits, reads, uploads
 
 from ..phase01.common import query_choice, query_uuid
+from ..phase02.common import apply_search
 from ..phase03.common import query_bool
 from . import serializers as S
 from .common import UPLOAD, Phase08View, command, file_content, file_page, file_upload, one, page
 
 AFFECTED = {"affected_quantity_text": "affected_quantity"}  # contract field -> engine argument
 LATER_SUBJECT = ("work_batch_id", "qc_submission_id", "inspection_id")
+
+
+def _asked(view: Phase08View, kind: str) -> QuerySet[Any]:
+    """``open_only``: what still waits for somebody. ``q``: part of a number (``reads.searched_fields``)."""
+    found = reads.visible(view.caller(), kind)
+    if query_bool(view.request, "open_only"):
+        found = found.filter(state__in=reads.WAITING[kind])
+    return apply_search(view.request, found, *reads.searched_fields(view.caller(), kind))
 
 
 # ------------------------------------------------------------------------------------------- defect reports
@@ -89,7 +99,7 @@ class NcrsView(Phase08View):
             "serial_id": query_uuid(request, "serial_id"),
             "material_lot_id": query_uuid(request, "material_lot_id"),
         }
-        return page(self, reads.visible(self.caller(), "ncr"), S.ncrs, filters)
+        return page(self, _asked(self, "ncr"), S.ncrs, filters)
 
     def post(self, request: Request) -> Response:
         return command(
@@ -289,7 +299,7 @@ class PermitsView(Phase08View):
             "state": query_choice(request, "state", DeviationState.values),
             "serial_id": query_uuid(request, "serial_id"),
         }
-        return page(self, reads.visible(self.caller(), "deviation_permit"), S.permits, filters)
+        return page(self, _asked(self, "deviation_permit"), S.permits, filters)
 
     def post(self, request: Request) -> Response:
         return command(

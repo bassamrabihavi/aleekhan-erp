@@ -4199,6 +4199,20 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: open_only
+        in: query
+        required: false
+        description: 'true: only cases that are not CLOSED. Combines with the other filters.'
+        schema:
+          type: boolean
+      - name: q
+        in: query
+        required: false
+        description: 'Part of a number: that of the record; that of its serial only for who may see serial numbers (as in listSubmissionsForInspection, or identity.serial.read), that of its lot only with warehouse.stock.read. Otherwise such a number finds nothing.'
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
       responses:
         '200':
           description: Success
@@ -5221,6 +5235,20 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: open_only
+        in: query
+        required: false
+        description: 'true: only requests that wait, DRAFT and SUBMITTED. Combines with the other filters.'
+        schema:
+          type: boolean
+      - name: q
+        in: query
+        required: false
+        description: 'Part of a number: that of the record; that of its serial only for who may see serial numbers (as in listSubmissionsForInspection, or identity.serial.read). Otherwise such a number finds nothing.'
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
       responses:
         '200':
           description: Success
@@ -5526,7 +5554,10 @@ paths:
       summary: Submit a permit for approval
       description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.deviation.request`
         (N8-1 decided, matrix 8.0; a record outside the caller''s scope answers 404). If-Match = the row version (ETag) of
-        the resource (412 on a stale version).'
+        the resource (412 on a stale version). A grade permit: its required grade is the grade
+        that the order asks for now (409 DEVIATION_ORDER_GRADE_CHANGED, or REQUIRED_GRADE_NOT_MAPPED when the order names no known
+        grade). Its consent is not the consent on a permit of another customer, rejected permits aside (409
+        DEVIATION_CONSENT_OF_OTHER_CUSTOMER, also on creation and change); one customer may use a file for several permits.'
       x-aleekhan-permission: quality.deviation.request
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -5585,7 +5616,7 @@ paths:
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         A permit for a lower grade needs the quality manager (QA) and the commercial manager (COMMERCIAL), two different
         people (403 APPROVER_ALREADY_APPROVED), and the written consent of the customer (409 DEVIATION_CONSENT_MISSING); decided
-        by the employer (DEC-019 Q6). Rule gate for every other kind: 409 RULE_NOT_APPROVED until N8-8 is decided; nothing
+        by the employer (DEC-019 Q6). The order grade and the consent are checked again as in submitDeviationPermit. Rule gate for every other kind: 409 RULE_NOT_APPROVED until N8-8 is decided; nothing
         is written.'
       x-aleekhan-permission: quality.deviation.approve
       x-aleekhan-mfa-step-up: true
@@ -11301,6 +11332,8 @@ x-aleekhan-conventions:
       - GRADE_NOT_APPROVED
       - CAPA_ALREADY_ANSWERED
       - DEVIATION_CONSENT_MISSING
+      - DEVIATION_ORDER_GRADE_CHANGED
+      - DEVIATION_CONSENT_OF_OTHER_CUSTOMER
       - SPEC_REVISION_IMMUTABLE
       - NO_APPROVED_SPEC
       - SPEC_AMBIGUOUS

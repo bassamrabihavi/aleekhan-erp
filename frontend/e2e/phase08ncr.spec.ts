@@ -186,6 +186,7 @@ test("NC-03: a permit with the consent of the customer, two approvals and the re
   await expectNoAxeViolations(cm);
 
   const qm = await page50("qm", browser);
+  await qm.getByTestId("permit-filter").getByRole("button", { name: /همه/ }).click(); // approved: waits for nobody
   await qm.getByTestId("permit-row").filter({ hasText: no }).getByTestId("permit-open").click();
   const r = qm.getByTestId("permit-dialog");
   await r.getByTestId("permit-revoke").click();
@@ -219,7 +220,7 @@ test("NC-04: from a critical defect on page 25 to the case and back to the decis
 test("NC-05: the commercial manager sees permits only; the keyboard; a role without quality rights sees nothing", async ({ browser }) => {
   const cm = await page50("cm", browser);
   await expect(cm.getByTestId("cases-denied")).toBeVisible();
-  await expect(cm.getByTestId("permits-table")).toBeVisible();
+  await expect(cm.getByTestId("permits-list")).toBeVisible();
   await expect(cm.getByTestId("ncr-new-disabled")).toBeDisabled();
   await expect(cm.getByTestId("request-disabled")).toBeDisabled();
   await expectNoAxeViolations(cm);
@@ -233,5 +234,5 @@ test("NC-05: the commercial manager sees permits only; the keyboard; a role with
 
   const v = await page50("viewer", browser);
   await expect(v.getByTestId("ncr-table")).toHaveCount(0);
-  await expect(v.getByTestId("permits-table")).toHaveCount(0);
+  await expect(v.getByTestId("permits-list")).toHaveCount(0);
 });

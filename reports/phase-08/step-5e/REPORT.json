@@ -72,8 +72,8 @@
   "Synthetic data only; logs redacted"
  ],
  "decisions": [
-  "material_names PROVISIONAL (DEC-068 default), DEC number follows",
-  "instruments: employer card OPEN",
+  "DEC-187 (material_names) PROVISIONAL (DEC-068 default)",
+  "DEC-189 (instruments) PROVISIONAL (DEC-068 default)",
   "DEC-143, DEC-147, DEC-169, DEC-170 applied; DEC-162 provisional; N8-8 open"
  ],
  "risks": [

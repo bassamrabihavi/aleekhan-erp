@@ -20,6 +20,7 @@ from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller, business_grants
 from platform_core.commercial.models import CustomerOrderLine
+from platform_core.documents.models import DocumentRevision
 from platform_core.engine.context import Actor, RequestContext, db_now
 from platform_core.engine.uow import NothingToDo, unit_of_work_or_nothing
 from platform_core.engineering.models import TechnicalPackage
@@ -32,6 +33,7 @@ from ..common import SubjectKind
 from ..models import (
     DeviationCapacity,
     DeviationKind,
+    DeviationState,
     QualityDeviationPermit,
     QualityDeviationPermitApproval,
     QualityGrade,
@@ -39,6 +41,7 @@ from ..models import (
 )
 from ..pure import GradeAnswer, GradeFacts, compare_grades
 from ..refusals import R8, refuse
+from . import goods
 
 RES: Final = "quality.deviation_permit"
 UNITS: Final = ("PIECE", "PAIR")
@@ -153,6 +156,53 @@ def _check_content(kind: str, serial: Serial, values: Mapping[str, Any]) -> None
         inputs.exists(MaterialItem, values["material_id"])
 
 
+def _check_order_grade(p: QualityDeviationPermit) -> None:
+    """A grade permit is about the grade that the order asks for **now** (DEC-019 Q1; REV-1421): looked at
+    when it is sent and at each approval. The release compares once more."""
+    if p.kind != DeviationKind.GRADE_DIFFERENCE:
+        return
+    asked = goods.required_grade(p.serial_id)
+    if asked is None or asked.grade is None:
+        refuse(
+            R8.REQUIRED_GRADE_NOT_MAPPED, field="required_grade_id", detail="the order names no known grade"
+        )
+    if asked.grade.pk != p.required_grade_id:
+        refuse(
+            R8.DEVIATION_ORDER_GRADE_CHANGED,
+            field="required_grade_id",
+            detail="the order asks for another grade than the permit names",
+        )
+
+
+def _check_consent(serial: Serial, consent: DocumentRevision | None, but: uuid.UUID | None = None) -> None:
+    """The consent is that of the customer of this serial (DEC-019 Q6; REV-1421): one content is never the
+    consent on permits of two customers, rejected ones aside. Several permits of one customer may share a
+    file."""
+    if consent is None:
+        return
+    customer = CustomerOrderLine.objects.filter(serial=serial).values("order__customer_id")
+    others = QualityDeviationPermit.objects.filter(
+        customer_consent_document_revision__sha256=consent.sha256
+    ).exclude(state=DeviationState.REJECTED)
+    if but is not None:
+        others = others.exclude(pk=but)
+    of_others = CustomerOrderLine.objects.filter(serial__in=others.values("serial_id"))
+    if of_others.exclude(order__customer_id__in=customer).exists():
+        refuse(
+            R8.DEVIATION_CONSENT_OF_OTHER_CUSTOMER,
+            field="customer_consent_document_revision_id",
+            detail="this file is the consent of another customer",
+        )
+
+
+def _check_to_decide(p: QualityDeviationPermit) -> None:
+    """Everything that has to be true when a permit is sent and again when it is approved."""
+    _check_content(p.kind, p.serial, _stored(p))
+    _check_window_open(p)
+    _check_order_grade(p)
+    _check_consent(p.serial, p.customer_consent_document_revision, p.pk)
+
+
 def _stored(p: QualityDeviationPermit) -> dict[str, Any]:
     return {k: getattr(p, k) for k in _FIELDS}
 
@@ -194,7 +244,7 @@ def create_permit(
         _check_content(which, serial, values)
         consent = values["customer_consent_document_revision_id"]
         if consent is not None:
-            inputs.file_of(caller, consent, "customer_consent_document_revision_id")
+            _check_consent(serial, inputs.file_of(caller, consent, "customer_consent_document_revision_id"))
         p = c.create(
             QualityDeviationPermit,
             permit_no=inputs.document_number("DP"),
@@ -230,9 +280,10 @@ def update_permit(
         _check_content(p.kind, p.serial, {**_stored(p), **new})
         consent = new.get("customer_consent_document_revision_id")
         if consent is not None:
-            inputs.file_of(
+            named = inputs.file_of(
                 caller, consent, "customer_consent_document_revision_id", owner=(inputs.PERMIT, p.pk)
             )
+            _check_consent(p.serial, named, p.pk)
         c.update(p, **new)
         return _record(c, p, "update", "changed", changed=sorted(new))
 
@@ -255,8 +306,7 @@ def submit_permit(
         p = c.versioned(
             QualityDeviationPermit, inputs.ident(deviation_permit_id, "deviation_permit_id"), expected_version
         )
-        _check_content(p.kind, p.serial, _stored(p))
-        _check_window_open(p)
+        _check_to_decide(p)
         c.step(machines.PERMIT, p, "SUBMITTED", submitted_by_id=c.by, submitted_at=Now())
         return _record(c, p, "submit", "submitted", memo)
 
@@ -305,8 +355,7 @@ def approve_permit(
             )
         if cap in given:
             refuse(R8.STATE_NOT_ALLOWED, field="capacity", detail="already approved in this capacity")
-        _check_content(p.kind, p.serial, _stored(p))
-        _check_window_open(p)
+        _check_to_decide(p)
         if p.kind == DeviationKind.GRADE_DIFFERENCE and p.customer_consent_document_revision_id is None:
             refuse(R8.DEVIATION_CONSENT_MISSING, field="customer_consent_document_revision_id")
         with db_guard(field="capacity"):
