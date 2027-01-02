@@ -377,6 +377,7 @@ def test_contract_markers_equal_the_engine_rule_gates() -> None:
         "DEC-119",
         "DEC-120",
         "DEC-121",
+        "DEC-122",
         "DEC-124",
         "DEC-160",
         "DEC-161",

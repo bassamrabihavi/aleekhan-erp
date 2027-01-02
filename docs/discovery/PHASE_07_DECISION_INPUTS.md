@@ -123,7 +123,9 @@ PROPOSED and are not asked here.
 - **Recommendation «فقط پیشنهاد»:** (a). **Safe as PROVISIONAL:** yes for the way; the list itself no (F-3).
 - **APPROVED (a)**, 2026-12-23 10:34 UTC. Built in 07.4. The reasons of a line stop came on 2026-12-24 08:26:36 UTC
   (six, seeded by `0702`). On 2026-12-30 13:48:34 UTC (DEC-165) the employer answered that all of them except «مشکل کیفیت» lie outside the
-  operator's control. The reasons for pauses, scrap and rework stay open (F-3).
+  operator's control. The five reasons of a pause by the operator came on 2027-01-02
+  07:19:37 UTC (seeded by `0702`); whether a pause counts in his figures was not asked. The reasons for scrap, rework and material waste
+  stay open (F-3).
 
 ## 9. DEC-120 (P1) — personal figures and presence
 - **Question.** Who sees the figures of one person, and how long are they kept?
@@ -220,7 +222,7 @@ PROPOSED and are not asked here.
 | DEC-118 | P0 | APPROVED (a) | — | handover |
 | DEC-018 | P1 | offline APPROVED (a); labels, devices, limits: 07.4 | none for the open parts | WIP-04 |
 | DEC-122 | P1 | 07.4 | (a) | material trace |
-| DEC-119 | P1 | APPROVED (a) | — (six reasons of a line stop; others open) | — |
+| DEC-119 | P1 | APPROVED (a) | — (six reasons of a line stop, five of a pause; others open) | — |
 | DEC-120 | P1 | APPROVED (c); retention open | none for the retention | privacy |
 | DEC-121 | P1 | APPROVED (a), with the account of the screen | — | — |
 | DEC-123 | P1 | pilot | (a) | — |
@@ -234,7 +236,7 @@ None of these is guessed; the tables stay empty until they come.
 |---|---|---|
 | F-1 | List of stations and their operations; comparison with the old progress workbook (work machine) | stations, page 22 |
 | F-2 | Which lines exist, and is cutting a line of its own | lines, handover from cutting |
-| F-3 | Reasons for pauses, scrap, rework, material waste, and which of those are outside the operator's control (line stops: answered, 2026-12-24 and 2026-12-30, DEC-165) | DEC-119, DEC-115 |
+| F-3 | Reasons for scrap, rework, material waste, and which of those are outside the operator's control (line stops: answered, 2026-12-24 and 2026-12-30, DEC-165; pauses: the five reasons answered, 2027-01-02, but not whether a pause counts in the figures of the person) | DEC-119, DEC-115 |
 | F-4 | Tablets, printers, screens; Wi-Fi coverage; largest clock error and age accepted for an offline entry | DEC-018 |
 | F-5 | Which materials are measured when used; how offcuts are measured | DEC-122 |
 | F-6 | From Engineering: is "cut quantity" the same as the BOM quantity; are left and right shoes separate parts | input rule |

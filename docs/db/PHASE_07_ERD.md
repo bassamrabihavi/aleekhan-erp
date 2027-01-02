@@ -11,7 +11,7 @@ Source: `backend/platform_core/production/models.py` and the four migrations. Sp
 | `0700_phase07_schema` | 50 tables, CHECK, UNIQUE, indexes; on `platform_user` (PHASE_01) the kind DISPLAY and `ck_user_display_internal_only` (DEC-121), no row is rewritten | drops the tables; the earlier CHECK comes back |
 | `0701_phase07_db_guards` | trigger functions `phase07_*`, triggers, composite foreign keys, conventional names | drops them; names go back |
 | `0701` and the serial guard of 0020 | `identity_serial_guard` keeps every rule and gets one more step: ALLOCATED → IN_PRODUCTION, only when an activity exists on a batch of the serial | the exact text of 0020 comes back |
-| `0702_phase07_rollback_guard` | the six decided reasons of a line stop (F-3, DEC-119), ACTIVE, `outside_operator_control` true except for `QUALITY_PROBLEM` (DEC-165, employer 2026-12-30) | removes the six while nobody touched them; **refused** (`PHASE07_ROLLBACK_REFUSED`) while any of the 50 tables has another row |
+| `0702_phase07_rollback_guard` | the six decided reasons of a line stop (F-3, DEC-119), ACTIVE, `outside_operator_control` true except for `QUALITY_PROBLEM` (DEC-165, employer 2026-12-30); the five reasons of a pause (F-3, employer 2027-01-02), `outside_operator_control` NULL | removes the eleven while nobody touched them; **refused** (`PHASE07_ROLLBACK_REFUSED`) while any of the 50 tables has another row |
 | `0703_phase07_matrix_v70` | matrix v7.0 (DEC-112): 44 permissions, 40 of them granted, eleven roles to 7.0; new TECHNICAL role `hall_display` with one right (DEC-121) | removes them; roles back to their version; **refused** (`PHASE07_MATRIX_ROLLBACK_REFUSED`) while an account of a hall screen exists or anybody ever held its role |
 
 **The numbers are temporary.** To renumber: rename the four files, change the one dependency name in each, the first
@@ -74,7 +74,7 @@ erDiagram
 | Rework, replacement | `production_rework_order`, `..._operation`, `production_replacement_request`, `..._scrap`, `..._allowance` | progress by trigger; decision once |
 | Finished goods | `production_fg_receipt` | its reversal, once |
 | Line and shift | `production_batch_transfer`, `production_shift_instance`, `..._target_revision`, `..._presence`, `..._handover`, `..._handover_line` | decision once, an accepted count between lines is sent back once and its first figures never change; the snapshot never |
-| Master data (empty but the six decided reasons) | `production_reason_code`, `production_station`, `production_station_operation`, `production_terminal_device` | status, title |
+| Master data (empty but the eleven decided reasons) | `production_reason_code`, `production_station`, `production_station_operation`, `production_terminal_device` | status, title |
 | Stops, offline | `production_downtime`, `production_offline_event` (none), `production_offline_conflict` | status |
 | Maintenance | `maintenance_order`, `maintenance_spare_part_need`, `maintenance_instrument`, `maintenance_calibration_record` (none), `maintenance_calibration_certificate` (none), `maintenance_posting` (none: the permanent key of a command that adds one of these rows, `record_id` without a foreign key, checked by a trigger) | status |
 

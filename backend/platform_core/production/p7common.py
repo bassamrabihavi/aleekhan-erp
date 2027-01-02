@@ -192,7 +192,8 @@ def aware7(value: Any, *, field: str) -> dt.datetime:
 
 
 def active_reason(reason_code_id: Any, kind: str, *, field: str = "reason_code_id") -> ProductionReasonCode:
-    """An ACTIVE reason of this kind. The list is empty until the factory gives it (DEC-119)."""
+    """An ACTIVE reason of this kind. A kind without decided reasons is empty until the
+    factory gives them (DEC-119)."""
     wanted = uuid7(reason_code_id, field=field)
     row = ProductionReasonCode.objects.filter(pk=wanted, kind=kind).first()
     if row is None or row.status != "ACTIVE":

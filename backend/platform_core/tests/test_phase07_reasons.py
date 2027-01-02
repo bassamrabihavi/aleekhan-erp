@@ -1,5 +1,6 @@
-"""F-3 (DEC-119): the six reasons of a line stop (employer, 2026-12-24) and which of them are outside the
-control of the operator (DEC-165, employer 2026-12-30 13:48:34 UTC: all except a quality problem)."""
+"""F-3 (DEC-119): the five reasons of a pause (employer, 2027-01-02), the six of a line stop (2026-12-24) and
+which of those six are outside the control of the operator (DEC-165, employer 2026-12-30 13:48:34 UTC: all
+except a quality problem)."""
 
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.phase01_factories import user
 from platform_core.engine.context import db_now
 from platform_core.maintenance.models import Downtime
-from platform_core.production import downtimes, lists
+from platform_core.production import downtimes, floor, lists
 from platform_core.production import models as m
 from platform_core.production.refusals import R7
 
@@ -34,7 +35,7 @@ SIX = {  # the words of the employer
     "تعویض قالب یا مدل",
 }
 
-
+PAUSES = {"نرسیدن کار از مرحله قبل", "نبود مواد", "خرابی دستگاه", "کار دیگر", "کار شخصی"}
 QUALITY = "مشکل کیفیت"
 
 
@@ -44,13 +45,13 @@ def plant(doubles: Doubles) -> Plant:
     return Plant(CHAIN).running(6)
 
 
-def decided(title: str) -> m.ProductionReasonCode:
-    return m.ProductionReasonCode.objects.get(title_fa=title, decision_id="DEC-119")
+def decided(title: str, kind: str = "LINE_STOP") -> m.ProductionReasonCode:
+    return m.ProductionReasonCode.objects.get(title_fa=title, decision_id="DEC-119", kind=kind)
 
 
 def test_exactly_the_six_and_only_quality_is_the_operators_own() -> None:
     f7.ensure_phase07_catalogue()
-    rows = list(m.ProductionReasonCode.objects.all())
+    rows = list(m.ProductionReasonCode.objects.exclude(kind="PAUSE"))
     assert {r.title_fa for r in rows} == SIX and len(rows) == 6
     for r in rows:
         assert (r.kind, r.status, r.decision_id) == ("LINE_STOP", "ACTIVE", "DEC-119")
@@ -58,6 +59,37 @@ def test_exactly_the_six_and_only_quality_is_the_operators_own() -> None:
         assert (r.proposed_by_id, r.approved_by_id) == (None, None)  # a decision, not a person of the system
         assert r.approved_at is not None and r.approved_at.isoformat() == "2026-12-24T08:26:36+00:00"
     assert {r.title_fa for r in rows if r.needs_machine} == {"خرابی دستگاه"}  # P07-INV-12
+
+
+def test_exactly_the_five_of_a_pause_and_their_open_question() -> None:
+    f7.ensure_phase07_catalogue()
+    rows = list(m.ProductionReasonCode.objects.filter(kind="PAUSE"))
+    assert {r.title_fa for r in rows} == PAUSES and len(rows) == 5
+    for r in rows:
+        assert (r.status, r.decision_id, r.needs_machine) == ("ACTIVE", "DEC-119", False)
+        assert r.outside_operator_control is None  # whether a pause counts for the person was not asked
+        assert (r.proposed_by_id, r.approved_by_id) == (None, None)
+        assert r.approved_at is not None and r.approved_at.isoformat() == "2027-01-02T07:19:37+00:00"
+
+
+def test_an_operator_pauses_with_each_of_the_five(plant: Plant) -> None:
+    """His time stands still; the pause appears in no figure of his."""
+    a, s = begin(plant), open_shift(plant)
+    earlier(a, 50, 10)
+    (before,) = of(plant.sup, s)
+    for title in sorted(PAUSES):
+        why = decided(title, "PAUSE")
+        a = floor.pause_activity(plant.operator, a.pk, reason_code_id=why.pk, expected_version=a.row_version)
+        a.refresh_from_db()
+        assert (a.state, a.pause_reason_code_id) == ("PAUSED", why.pk)
+        a = floor.resume_activity(plant.operator, a.pk, expected_version=a.row_version)
+        a.refresh_from_db()
+    (r,) = of(plant.sup, s)
+    assert not any((before.excluded_min, before.undecided_min, r.excluded_min, r.undecided_min))
+    with refuses(R7.REASON_CODE_NOT_ACTIVE):  # the list of the line stops is another one
+        floor.pause_activity(
+            plant.operator, a.pk, reason_code_id=decided("قطع برق").pk, expected_version=a.row_version
+        )
 
 
 def test_nobody_enters_a_decision_or_leaves_the_question_open_in_the_application() -> None:

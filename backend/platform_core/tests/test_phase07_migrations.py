@@ -131,7 +131,7 @@ def test_a_screen_in_use_and_a_changed_reason_are_not_dropped() -> None:
             )
         with pytest.raises(RuntimeError, match=r"PHASE07_ROLLBACK_REFUSED: .*production_reason_code"):
             _migrate(BEFORE)
-        assert ROLLBACK in _applied() and _rows("SELECT count(*) FROM production_reason_code") == [(6,)]
+        assert ROLLBACK in _applied() and _rows("SELECT count(*) FROM production_reason_code") == [(11,)]
         with as_owner(), connection.cursor() as cur:
             cur.execute("DELETE FROM production_reason_code WHERE row_version = 2")
     finally:

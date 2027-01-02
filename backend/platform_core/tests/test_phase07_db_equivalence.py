@@ -247,15 +247,13 @@ def test_the_lifecycles_are_the_machines_of_the_engine() -> None:
     guards = f7.migration("phase07_db_guards")
     mine = {t: set(edges) for (t, _), edges in guards.LIFECYCLES.items()}
     for name, edges in machines.EDGES.items():
-        if name == "production_material_receipt":  # part B
-            assert name not in mine
-            continue
         assert mine[name] == set(edges), name
     assert set(mine) - set(machines.EDGES) == {
         "production_bundle",
         "production_station",
         "production_terminal_device",
         "maintenance_instrument",
+        "production_measured_material",
     }
 
 

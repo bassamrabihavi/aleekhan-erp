@@ -18,7 +18,10 @@ decided; nothing is deleted here.
 * Of the six reasons of a line stop (F-3) all are outside his control except a quality problem, whose minutes
   stay in his own figures (DEC-165, employer 2026-12-30 13:48:34 UTC; seeded by 0702).
 * ``undecided``: the same for stops whose reason has no answer yet to "outside the control of the operator?".
-  They are neither excluded nor held against him; whoever reads the row sees them. No seeded reason is one.
+  They are neither excluded nor held against him; whoever reads the row sees them. No seeded reason of a
+  line stop is one.
+* While somebody pauses, his time does not run and the pause stands in no figure. Whether it should was not
+  asked when the five reasons of a pause were decided (employer 2027-01-02), so their answer is NULL.
 * What a person earned needs the SWU number and is not computed.
 """
 

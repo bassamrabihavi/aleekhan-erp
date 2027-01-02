@@ -1,4 +1,4 @@
-"""PHASE_07 / 07.2 part A: the reasons of a line stop the employer decided, and the rollback guard of the schema.
+"""PHASE_07 / 07.2: the reasons of a line stop and of a pause the employer decided, and the rollback guard of the schema.
 
 THE NUMBERS 0700 - 0703 ARE TEMPORARY (see ``phase07_schema``): renumbering = rename + ``dependencies``.
 
@@ -9,14 +9,18 @@ APPROVED, employer card of 2026-12-30 13:48:34 UTC): all of the six except
 database made before that answer has NULL there and is made anew. ``needs_machine`` is no answer of the employer but rule P07-INV-12: the minutes of a machine that
 stands come from its record in Maintenance, so the reason that says "the machine failed" names that record.
 
-Nothing else is seeded: reasons for pauses, scrap, rework and waste (still undecided), stations, devices, instruments, limits and numbers
+And the five reasons of a pause by the operator (F-3, part of DEC-119; employer card of 2027-01-02 07:19:37 UTC), in his
+words. Whether a pause counts in the figures of the person was not asked: ``outside_operator_control`` is NULL. A pause
+names no machine stop (``ck_production_reason_code_machine_stop``), so ``needs_machine`` is false for all five.
+
+Nothing else is seeded: reasons for scrap, rework and waste (still undecided), stations, devices, instruments, limits and numbers
 are entered by the factory. No job type and no number counter: ``*_no`` values are made as in PHASE_06. The rights
 follow in ``phase07_matrix_v70``.
 
 Undo in the application: a reason is retired (``retireReasonCode``); records that used it keep it. Undo of the migration:
-the six rows go while nobody touched them.
+the eleven rows go while nobody touched them.
 
-Reverse: **refused** (``PHASE07_ROLLBACK_REFUSED``) while any PHASE_07 table has another row, or one of the six was
+Reverse: **refused** (``PHASE07_ROLLBACK_REFUSED``) while any PHASE_07 table has another row, or one of the eleven was
 changed; a used schema needs an export or a compensation plan, never a silent delete. Frozen data: this file must not
 import application code.
 """
@@ -41,21 +45,32 @@ LINE_STOP_REASONS: dict[str, tuple[str, bool, bool]] = {
     "QUALITY_PROBLEM": ("مشکل کیفیت", False, False),
     "MOULD_OR_MODEL_CHANGE": ("تعویض قالب یا مدل", True, False),
 }
-_UNTOUCHED = (
-    "decision_id = %s AND code = ANY(%s) AND kind = 'LINE_STOP' AND status = 'ACTIVE' AND row_version = 1"
-)
+PAUSES_DECIDED_AT = "2027-01-02 07:19:37+00"
+# code -> words of the employer
+PAUSE_REASONS: dict[str, str] = {
+    "PREVIOUS_STEP_NOT_ARRIVED": "نرسیدن کار از مرحله قبل",
+    "NO_MATERIAL": "نبود مواد",
+    "MACHINE_FAILURE": "خرابی دستگاه",
+    "OTHER_WORK": "کار دیگر",
+    "PERSONAL": "کار شخصی",
+}
+SEEDED = [
+    ("LINE_STOP", code, title, outside, machine, DECIDED_AT)
+    for code, (title, outside, machine) in LINE_STOP_REASONS.items()
+] + [("PAUSE", code, title, None, False, PAUSES_DECIDED_AT) for code, title in PAUSE_REASONS.items()]
+_UNTOUCHED = "decision_id = %s AND kind || ':' || code = ANY(%s) AND status = 'ACTIVE' AND row_version = 1"
 
 
 def seed_reasons(cur: Any) -> None:
     """The application can only propose a reason (lifecycle trigger): the owner of the schema writes these."""
     cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
     cur.execute(f"ALTER TABLE public.{REASONS_TABLE} DISABLE TRIGGER trg_{REASONS_TABLE}_c_lifecycle")
-    for code, (title, outside, machine) in LINE_STOP_REASONS.items():
+    for kind, code, title, outside, machine, decided_at in SEEDED:
         cur.execute(
             f"INSERT INTO public.{REASONS_TABLE} "  # noqa: S608 - fixed name
             "(id, kind, code, title_fa, outside_operator_control, needs_machine, status, decision_id, approved_at) "
-            "VALUES (gen_random_uuid(), 'LINE_STOP', %s, %s, %s, %s, 'ACTIVE', %s, %s)",
-            [code, title, outside, machine, DECISION, DECIDED_AT],
+            "VALUES (gen_random_uuid(), %s, %s, %s, %s, %s, 'ACTIVE', %s, %s)",
+            [kind, code, title, outside, machine, DECISION, decided_at],
         )
     cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
     cur.execute(f"ALTER TABLE public.{REASONS_TABLE} ENABLE TRIGGER trg_{REASONS_TABLE}_c_lifecycle")
@@ -68,7 +83,7 @@ def forward(apps: Any, schema_editor: Any) -> None:
 
 def refuse_while_used(apps: Any, schema_editor: Any) -> None:
     used = []
-    ours = [DECISION, list(LINE_STOP_REASONS)]
+    ours = [DECISION, [f"{kind}:{code}" for kind, code, *_ in SEEDED]]
     with schema_editor.connection.cursor() as cur:
         for table in DATA_TABLES:
             but, values = (f" WHERE NOT ({_UNTOUCHED})", ours) if table == REASONS_TABLE else ("", None)

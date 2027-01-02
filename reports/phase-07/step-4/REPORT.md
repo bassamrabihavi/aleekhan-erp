@@ -739,3 +739,70 @@ The frontend ran on Node 22.24; `package.json` asks for 24. Not run: services, r
 
 **Rollback:** do not commit, or revert the merge commit. A database goes back to 0064 with these files, refused while a PHASE_07 table has rows. **A database with 0700 to 0703 from before this merge**
 has them recorded without 0064, and Django refuses to migrate it (by reading, not tried): recreate it, or take it back to 0063 with the old files first.
+
+## 23. Review issues REV-2101 to 2105, material on the floor (07.2 part B), five reasons of a pause (part 12, 2027-01-02)
+Built on `0a925a1b`; saved by the coordinator as WIP `f4cdd287` (merge `a6808e39`), the rest is not committed. Backend only.
+
+### 23.1 Review issues
+| Point | Built |
+|---|---|
+| REV-2101 | `workforce/namesakes.py`: compared with every ACTIVE person who can be chosen and every account that is not disabled; several spaces are one. Without an account the mark is the crew (`crew_code`, already in the list of people), only if it tells the two apart. **Otherwise nothing suitable exists** (no personnel number is stored), and the mark is null |
+| REV-2102 | a late stop that still runs can be ended also after its machine stop was cancelled or released before it (service and trigger `phase07_late_downtime`) |
+| REV-2103 | `counts_for_people` in `ProductionDowntime`; false for a late stop that no longer overlaps its machine stop and for a stop whose machine stop was cancelled |
+| REV-2104 | sections 21 and 22 and `REPORT.json` name `7bfb88d9` and `fc901adc` |
+| REV-2105 | `api/base.py`: a NUL in any query parameter of any operation is 400 `VALIDATION_FAILED` with the parameter, after session and permission |
+
+### 23.2 Material (DEC-122 (a)); rules in discovery 8.3, tables in step 2 section 18
+| Part | Built |
+|---|---|
+| Delivery | consumer `production.material_receipts` makes one PENDING receipt per ISSUE entry. No stock effect: the ledger of the warehouse is only read |
+| Count | once, by another person than who issued; a difference is DISPUTED, with a task for who issued |
+| Use and waste | per item, only for items named as leather, lining or upper; one mirror corrects an entry. Everything else `CALCULATED` from the BOM |
+| Return | a request holds the quantity; the RETURN of the warehouse posts it |
+| Nothing twice | `phase07_material_left`: the smaller of the balance of the delivery and that of its lot and serial |
+| Start, closing, genealogy | `MATERIAL_NOT_ACCEPTED` until everything was counted; no closing with an open return or an uncounted delivery; the genealogy names the lots and says `complete` |
+| API | the six planned operations, and two that were missing for them: `getBatchMaterialUse`, `reverseMaterialConsumption`. 117 operations on 105 paths, 103 refusal reasons; `production.material.consume` is granted now (40 of 44) |
+
+**The master data cannot tell the three groups:** the kinds of the material master know no upper, the kind comes from an optional import column, and the roles of the BOM have no upper.
+So they are an explicit list per item, `production_measured_material`. It is empty and has no operation: until it is filled, no use and no waste can be recorded. No reason for waste is seeded; waste answers `REASON_CODE_NOT_ACTIVE`.
+
+### 23.3 Five reasons of a pause
+Employer, 2027-01-02 07:19:37 UTC (register "F-3, pauses"): seeded by `0702` like the six of a line stop, source DEC-119 with that time. `outside_operator_control` is NULL, because it was not asked.
+Time does not run during a pause and the pause stands in no figure; that was so before. `needs_machine` is false: a pause has no field for a machine stop.
+
+### 23.4 Found by the tests of this part
+- Two dispatchers with one ISSUE event: the second failed instead of finding the delivery. Corrected.
+- First runs of four groups failed (`*_first_run.log`): one wrong test body, and pins that had to follow the material (order port, lifecycles, decisions in force, and in PHASE_06 the test
+  that nobody consumes its issue and return events yet: Production does now, as that list foresaw). No product defect; the groups passed afterwards.
+
+### 23.5 Readings, strictest first (`MaterialRules` in `production/materials.py`), and limits
+1. Work starts only when every item of the BOM was counted in the whole quantity of the **order**; an uncounted delivery stops start and closing; nobody may name measured items.
+2. A delivery counted short stops the start until the warehouse issues the rest, or the switch is changed. A wrong count cannot be corrected.
+3. A RETURN with another quantity than asked leaves the request OPEN until it is cancelled. None is asked for on a remnant: the warehouse books none.
+4. The warehouse can still take back more than Production has left (P07-C-11); `overdrawn_qty` shows it. PHASE_06 is unchanged.
+5. Issues from before this consumer have no delivery; they count as uncounted and block. Taking them over belongs to 07.6.
+6. Seen in PHASE_06, not changed: `_issued_to` does not add back a RETURN that was reversed.
+7. Closing does not ask whether measured material that is left over was accounted for.
+8. DEC-168 (goods that became scrap in the store are no shortage of the order) is today's behaviour; nothing was built.
+
+### 23.6 Checks (`logs/part12/`, results in `summary.txt`)
+| Check | Result | Log |
+|---|---|---|
+| services of PHASE_07, first half | 183 passed | `10_services_a.log` |
+| services, second half, with material and reasons | 170 passed | `11_services_b.log` |
+| HTTP of PHASE_07 with contract and role grid, NUL | 119 passed | `12_api07.log` |
+| database rules | 62 passed | `13_guards.log` |
+| engine, equivalence, schema, matrix 7.0, rules state | 553 passed | `14_engine_schema.log` |
+| two sessions at once, with 8 for material | 49 passed | `15_races.log` |
+| migrations of PHASE_06 and 07 | 12 passed | `16_migrations.log` |
+| contracts of PHASE_01 to 06 and planned, route parity, events, consumers | 1301 passed | `17_contracts.log` |
+| people over HTTP, tasks | 18 passed | `18_people_tasks.log` |
+| PHASE_06: services with issue and return, races, events, reads, HTTP | 87 passed | `19_phase06_issue_return.log` |
+| privacy and operations of PHASE_01 to 06, rights grid | 186 passed | `20_privacy.log` |
+| round trip | pass, schema difference empty, 49 023 lines | `30_roundtrip.log` |
+| roles of the database | 375 passed | `31_roles_check.log` |
+| ruff, format, mypy (629 files), makemigrations, secret scan | pass | `40_` to `44_` |
+
+Groups 10, 13 and 15 ran before the pause reasons were added and were not repeated: none of their code changed. Not run: full CI, E2E, response times, backup drill (DEC-083), anything of the frontend.
+
+**Migrations:** 0700 to 0703 changed in place, no new file. A database with the earlier ones is made anew. **Rollback:** revert the files; the way back is refused while a PHASE_07 table has rows of its own.

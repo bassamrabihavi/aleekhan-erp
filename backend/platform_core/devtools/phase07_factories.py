@@ -192,7 +192,7 @@ def posting(order: WorkOrder, by: User | None = None, **over: Any) -> Production
 
 
 def reason(kind: str = "SCRAP", status: str = "ACTIVE", **over: Any) -> ProductionReasonCode:
-    """A synthetic reason; the factory has none yet (DEC-119)."""
+    """A synthetic reason; the factory has none of its own yet (DEC-119)."""
     data: dict[str, Any] = {
         "kind": kind,
         "code": f"SYN-{_n().upper()}",

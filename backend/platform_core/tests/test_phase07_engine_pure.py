@@ -195,7 +195,7 @@ def test_nothing_is_decided_by_default_and_unbuilt_options_are_refused() -> None
         "DEC-018"
     )
     assert dict(APPROVED.options) == dict.fromkeys(
-        [f"DEC-{n}" for n in ("113", "114", "115", "116", "117", "119", "121", "124", "018")], "a"
+        [f"DEC-{n}" for n in ("113", "114", "115", "116", "117", "119", "121", "122", "124", "018")], "a"
     ) | {"DEC-120": "c", "DEC-160": "a", "DEC-161": "a", "DEC-164": "a"}
     assert (SEND_BACK, LATE_STOP, OWN_LINE) == ("DEC-158", "DEC-159", "DEC-160")
     assert (SUPERVISOR, VOID_STOP) == ("DEC-161", "DEC-164")

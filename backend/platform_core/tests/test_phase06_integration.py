@@ -222,7 +222,7 @@ def test_consumer_subscribes_only_to_catalogued_upstream_events_and_documents_co
 
 def test_phase06_events_with_downstream_delivery_are_catalogued_s1_and_acknowledged_today() -> None:
     """The 52 PHASE_06 events of 06.3 (+ 4 of 06.6) are catalogued S1; the ones other modules will consume are
-    named with their consumer; none is consumed by another module yet (dispatcher acknowledges them)."""
+    named with their consumer; PHASE_07 consumes its two, the dispatcher acknowledges the others."""
     phase06 = {
         t
         for t, spec in CATALOGUE.as_dict().items()
@@ -235,7 +235,10 @@ def test_phase06_events_with_downstream_delivery_are_catalogued_s1_and_acknowled
     assert set(integ.PUBLISHED_FOR_DOWNSTREAM) <= phase06
     assert all(CATALOGUE.as_dict()[t]["sensitivity"] == "S1" for t in phase06)
     registry = dispatcher.build_registry()
-    assert not set(integ.PUBLISHED_FOR_DOWNSTREAM) & registry.event_types  # wired by the consuming phase
+    wired = {"warehouse.stock_transaction.issued", "warehouse.stock_transaction.returned"}  # PHASE_07 (C-241)
+    assert set(integ.PUBLISHED_FOR_DOWNSTREAM) & registry.event_types == wired
+    for t in wired:
+        assert [h.consumer for h in registry.handlers_for(t)] == ["production.material_receipts"]
     for t in integ.PUBLISHED_FOR_DOWNSTREAM:
         props = CATALOGUE.as_dict()[t]["versions"]["1"]["properties"]
         assert not any(k.endswith("qty") or "price" in k or "name" in k for k in props), t

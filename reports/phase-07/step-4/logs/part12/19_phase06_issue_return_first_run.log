@@ -1,0 +1,31 @@
+...........................................................F............ [ 82%]
+...............                                                          [100%]
+=================================== FAILURES ===================================
+_ test_phase06_events_with_downstream_delivery_are_catalogued_s1_and_acknowledged_today _
+
+    def test_phase06_events_with_downstream_delivery_are_catalogued_s1_and_acknowledged_today() -> None:
+        """The 52 PHASE_06 events of 06.3 (+ 4 of 06.6) are catalogued S1; the ones other modules will consume are
+        named with their consumer; none is consumed by another module yet (dispatcher acknowledges them)."""
+        phase06 = {
+            t
+            for t, spec in CATALOGUE.as_dict().items()
+            if spec["producer"]
+            in ("platform_core.warehouse", "platform_core.integration", "platform_core.supply")
+            and t.split(".")[0] in ("warehouse", "qa", "integration", "supply")
+            and not t.startswith("supply.tool_fabrication.")
+        } | {"platform.integration.source_cells_stored", "platform.integration.import_failed"}
+        assert len(phase06) == 52 + 4
+        assert set(integ.PUBLISHED_FOR_DOWNSTREAM) <= phase06
+        assert all(CATALOGUE.as_dict()[t]["sensitivity"] == "S1" for t in phase06)
+        registry = dispatcher.build_registry()
+>       assert not set(integ.PUBLISHED_FOR_DOWNSTREAM) & registry.event_types  # wired by the consuming phase
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert not ({'qa.material_hold.applied', 'qa.material_hold.released', 'supply.requirement_run.computed', 'warehouse.gap_case.cancelled', 'warehouse.gap_case.closed', 'warehouse.gap_case.raised', ...} & frozenset({'commercial.order.cancelled', 'commercial.order.changed', 'commercial.order.released', 'engineering.cliche_revision.approved', 'engineering.cliche_revision.superseded', 'engineering.die_revision.approved', ...}))
+E        +  where {'qa.material_hold.applied', 'qa.material_hold.released', 'supply.requirement_run.computed', 'warehouse.gap_case.cancelled', 'warehouse.gap_case.closed', 'warehouse.gap_case.raised', ...} = set({'warehouse.reservation.created': 'PHASE_05 planning signal (C-246, proposed)', 'warehouse.reservation.suspended': 'PH...lanning signal (C-246, proposed)', 'warehouse.reservation.released': 'PHASE_05 planning signal (C-246, proposed)', ...})
+E        +    where {'warehouse.reservation.created': 'PHASE_05 planning signal (C-246, proposed)', 'warehouse.reservation.suspended': 'PH...lanning signal (C-246, proposed)', 'warehouse.reservation.released': 'PHASE_05 planning signal (C-246, proposed)', ...} = integ.PUBLISHED_FOR_DOWNSTREAM
+E        +  and   frozenset({'commercial.order.cancelled', 'commercial.order.changed', 'commercial.order.released', 'engineering.cliche_revision.approved', 'engineering.cliche_revision.superseded', 'engineering.die_revision.approved', ...}) = HandlerRegistry(_handlers={'engineering.tool_location_projection': EventHandler(consumer='engineering.tool_location_pr... was lost leaves its request open, until the event is replayed.', compensate=<function compensate at 0x7f15726d2ca0>)}).event_types
+
+platform_core/tests/test_phase06_integration.py:238: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase06_integration.py::test_phase06_events_with_downstream_delivery_are_catalogued_s1_and_acknowledged_today
+1 failed, 86 passed in 176.62s (0:02:56)

@@ -339,7 +339,8 @@ def test_a_late_stop_says_when_it_counts_for_nobody(doubles: Doubles) -> None:
 
     def late(start: int, **over: Any) -> Any:
         times = [text(at + dt.timedelta(minutes=start + x)) for x in (0, 5)]
-        stop = {"line_id": str(h.line.pk), "reason_code_id": str(f7.reason("LINE_STOP").pk)}
+        stop: dict[str, Any] = {"line_id": str(h.line.pk), "reason_code_id": str(f7.reason("LINE_STOP").pk)}
+        stop |= dict.fromkeys(("station_id", "activity_id", "machine_downtime_id"))
         stop |= {"started_at": times[0], "ended_at": times[1], "late_reason": WHY}
         return h.pm.do(STOPS, {**stop, **over})
 
@@ -389,7 +390,9 @@ def test_a_reason_is_proposed_by_one_and_approved_by_another(doubles: Doubles) -
     assert {(x["proposed_by"], x["status"]) for x in decided} == {(None, "ACTIVE")}
     # the answer of 2026-12-30: only a quality problem is the operator's own
     assert [x["title_fa"] for x in decided if x["outside_operator_control"] is not True] == ["مشکل کیفیت"]
-    for kind in ("PAUSE", "SCRAP", "REWORK", "MATERIAL_WASTE"):  # not answered yet: none
+    five = [x for x in h.op.get(REASONS, kind="PAUSE")["items"] if x["decision_id"]]
+    assert len(five) == 5 and {x["outside_operator_control"] for x in five} == {None}  # not asked
+    for kind in ("SCRAP", "REWORK", "MATERIAL_WASTE"):  # not answered yet: none
         assert not [x for x in h.op.get(REASONS, kind=kind)["items"] if x["decision_id"]]
     given = {**new, "code": "SYN-OPEN", "outside_operator_control": None}
     h.pm.do(REASONS, given, status=400)  # only a decision may leave it open

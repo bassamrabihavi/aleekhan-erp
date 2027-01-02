@@ -1,0 +1,66 @@
+........................................................................ [ 13%]
+.....................F......................F........................... [ 26%]
+........................................................................ [ 39%]
+........................................................................ [ 52%]
+........................................................................ [ 65%]
+........................................................................ [ 78%]
+........................................................................ [ 91%]
+...............................F.................                        [100%]
+=================================== FAILURES ===================================
+______________ test_the_lifecycles_are_the_machines_of_the_engine ______________
+
+    def test_the_lifecycles_are_the_machines_of_the_engine() -> None:
+        guards = f7.migration("phase07_db_guards")
+        mine = {t: set(edges) for (t, _), edges in guards.LIFECYCLES.items()}
+        for name, edges in machines.EDGES.items():
+            if name == "production_material_receipt":  # part B
+>               assert name not in mine
+E               AssertionError: assert 'production_material_receipt' not in {'production_work_order': {'>DRAFT', 'CLOSED>COMPLETED', 'COMPLETED>CLOSED', 'COMPLETED>IN_PROGRESS', 'DRAFT>CANCELLED... ...}, 'production_activity': {'>RUNNING', 'PAUSED>CLOSED', 'PAUSED>RUNNING', 'RUNNING>CLOSED', 'RUNNING>PAUSED'}, ...}
+
+platform_core/tests/test_phase07_db_equivalence.py:251: AssertionError
+______ test_nothing_is_decided_by_default_and_unbuilt_options_are_refused ______
+
+    def test_nothing_is_decided_by_default_and_unbuilt_options_are_refused() -> None:
+        f = Floor(CHAIN, policy=NOTHING_DECIDED)
+        e = f.out("cut", 2)  # output needs no decision
+        exc = refused(lambda: f.scrap("cut"), R7.SCRAP_RULE_NOT_APPROVED)
+        assert exc.code == ErrorCode.RULE_NOT_APPROVED and exc.decision_id == "DEC-115"
+        refused(lambda: f.undo(e), R7.REVERSAL_RULE_NOT_APPROVED)
+        refused(lambda: Policy({"DEC-116": "b"}).require("DEC-116"), R7.START_RULE_NOT_APPROVED)
+        refused(lambda: NOTHING_DECIDED.require("DEC-113"), R7.CREDIT_RULE_NOT_APPROVED)
+        assert refused(lambda: NOTHING_DECIDED.require("DEC-018"), R7.OFFLINE_RULE_NOT_APPROVED).decision_id == (
+            "DEC-018"
+        )
+>       assert dict(APPROVED.options) == dict.fromkeys(
+            [f"DEC-{n}" for n in ("113", "114", "115", "116", "117", "119", "121", "124", "018")], "a"
+        ) | {"DEC-120": "c", "DEC-160": "a", "DEC-161": "a", "DEC-164": "a"}
+E       AssertionError: assert {'DEC-113': '...16': 'a', ...} == {'DEC-113': '...16': 'a', ...}
+E         
+E         Omitting 13 identical items, use -vv to show
+E         Left contains 1 more item:
+E         {'DEC-122': 'a'}
+E         Use -v to get more diff
+
+platform_core/tests/test_phase07_engine_pure.py:197: AssertionError
+__________________ test_no_business_rule_approved_in_phase_00 __________________
+
+    def test_no_business_rule_approved_in_phase_00() -> None:
+        """PHASE_00 Gate: code/die/stock and every other business rule stay locked; from 06.4 the registry opens
+        only decisions APPROVED by the employer (labelled APPROVED with their option) or applied PROVISIONAL
+        (DEC-068 default, labelled as such): 06.8 = DEC-015 (a), DEC-016 (c), DEC-095 (c), DEC-097 (a) and the
+        final wiring DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a), DEC-106 (a); 07.3 = DEC-113 to DEC-117
+        (a); 07.4 = DEC-119 (a), DEC-120 (c), DEC-121 (a), DEC-124 (a), DEC-160 (a),
+        DEC-161 (a), DEC-164 (a); all APPROVED."""
+>       assert set(rules.APPROVED_RULE_DECISIONS) == PROVISIONAL_DEC068 | set(APPROVED_BY_EMPLOYER)
+E       AssertionError: assert {'DEC-011', '...DEC-096', ...} == {'DEC-011', '...DEC-096', ...}
+E         
+E         Extra items in the left set:
+E         'DEC-122'
+E         Use -v to get more diff
+
+platform_core/tests/test_engine_rules_state.py:64: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase07_db_equivalence.py::test_the_lifecycles_are_the_machines_of_the_engine
+FAILED platform_core/tests/test_phase07_engine_pure.py::test_nothing_is_decided_by_default_and_unbuilt_options_are_refused
+FAILED platform_core/tests/test_engine_rules_state.py::test_no_business_rule_approved_in_phase_00
+3 failed, 550 passed in 214.10s (0:03:34)

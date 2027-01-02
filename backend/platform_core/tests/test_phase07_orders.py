@@ -12,7 +12,7 @@ from django.db import DatabaseError, transaction
 from platform_core.devtools import phase06_factories as f6
 from platform_core.devtools.engine_fixtures import with_role
 from platform_core.engine.context import db_now
-from platform_core.engine.errors import AccessDenied, NotFound, VersionConflict
+from platform_core.engine.errors import AccessDenied, AleekhanError, NotFound, VersionConflict
 from platform_core.engineering.models import TechnicalPackage
 from platform_core.models import AuditEvent, OutboxEvent
 from platform_core.production import batches, floor, orders, p7common, ports, preview, route
@@ -401,8 +401,13 @@ def test_only_batches_of_one_order_and_one_line_are_merged(plant: Plant) -> None
         merge(other_batch_ids=[second.pk])
 
 
-def test_nothing_connected_keeps_an_order_open(running: Plant) -> None:
-    assert ports.open_returns(running.order.pk) is None
+def test_without_quality_and_finished_goods_an_order_stays_open(running: Plant) -> None:
+    """Material is connected to the own tables (07.2 part B); nobody asked for a return here."""
+    assert ports.open_returns(running.order.pk) is False
+    with pytest.raises(AleekhanError):
+        orders.close_work_order(
+            running.pm, running.order.pk, reason=WHY, expected_version=running.order.row_version
+        )
 
 
 def test_nothing_new_begins_for_a_cancelled_customer_order(doubles: Doubles) -> None:

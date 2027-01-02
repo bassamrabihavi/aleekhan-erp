@@ -1625,7 +1625,8 @@ class ReasonState(StrEnum):
 
 class ProductionReasonCode(AuditColumns):
     """The factory proposes and approves its own list (DEC-119). What the employer decided himself (F-3: six
-    reasons of a line stop) comes with migration 0702 and names the decision instead of two people."""
+    reasons of a line stop, five of a pause) comes with migration 0702 and names the decision instead of two
+    people."""
 
     id = _pk()
     kind = _state(ReasonKind)

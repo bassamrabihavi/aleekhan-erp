@@ -285,3 +285,14 @@ unchanged.**
 | races | 13 passed | `100_dec146_races.log` |
 | PHASE_07 migrations, empty and filled | 2 passed | `100_dec146_migrations.log` |
 | round trip of all migrations | OK, schema diff empty (46 793 lines) | `100_dec146_roundtrip.log`, `roundtrip/` |
+
+## 18. Part B: the material tables (step 4, part 12)
+PHASE_06 was accepted on 2026-12-30. In `0700`, `0701` and `0703` in place; 50 tables now, 40 permissions granted. Section 10 is done except the final
+migration numbers and the move of the ERD text into `ERD.md`.
+- `production_material_receipt`, `..._batch`, `production_material_consumption`, `production_material_return_request`; **one more than planned:**
+  `production_measured_material`, the explicit and empty list of the items of leather, lining and upper (DEC-122).
+- Batches, consumption: append-only. Receipt, request, list: lifecycle, no delete. `grants.sql` and `roles_check.sh` name all five.
+- The balance `phase07_material_left` is checked under the lock of the order. `phase07_check_order` refuses to close with an OPEN request.
+- The only foreign keys to the warehouse: two to `warehouse_stock_ledger`; nothing is written there.
+
+Rules: ERD section 8, discovery 8.3. Tests, results and limits: step 4, section 23.
