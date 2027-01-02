@@ -151,3 +151,4 @@ DEC-184,P1,G10,cost_hr_bi,P10-D18: Pay change about the production manager or th
 DEC-185,P1,G10,cost_hr_bi,P10-D19: Owner alone opens everybody's pay only for the first holder of a role (REV-1477),APPROVED,PHASE_10 thread packet (employer 2027-01-02 04:32 UTC (a)),Employer,PHASE_10
 DEC-186,P1,G10,cost_hr_bi,P10-D20: HR stage of a pay change about the HR manager: a named deputy,APPROVED,PHASE_10 thread packet (employer 2027-01-02 07:26 UTC (a)),Employer,PHASE_10
 DEC-187,P1,G08,security,"Material inspector, product inspector and quality manager read material names and warehouse stock freshness, read only",PROVISIONAL,PHASE_08 thread card 2027-01-02 09:24 UTC,Employer,PHASE_08
+DEC-188,P1,G09,dispatch,"While a finished-goods count is open, the book quantity of that place is hidden from whoever started it or counts in it, until submitted (extends DEC-131; FG_COUNT_HIDES_STOCK)",PROVISIONAL,PHASE_09 thread card 2027-01-02 10:10 UTC,Employer,PHASE_09

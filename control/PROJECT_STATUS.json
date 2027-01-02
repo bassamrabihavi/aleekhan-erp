@@ -4178,6 +4178,20 @@
       "resolution": "PHASE_08 card asked 2027-01-02 09:24 UTC, unanswered: option (a) read only from 11:24 UTC; card open",
       "decided_by": "DEC-068 default",
       "decided_at": "2027-01-02T11:46:13+00:00"
+    },
+    {
+      "id": "DEC-188",
+      "priority": "P1",
+      "gate": "G09",
+      "domain": "dispatch",
+      "issue": "While a finished-goods count is open, the book quantity of that place is hidden from whoever started it or counts in it, until submitted (extends DEC-131; FG_COUNT_HIDES_STOCK)",
+      "status": "PROVISIONAL",
+      "owner": "Employer",
+      "phase": "PHASE_09",
+      "source": "PHASE_09 thread card 2027-01-02 10:10 UTC",
+      "resolution": "PHASE_09 card asked 2027-01-02 10:10 UTC, unanswered: option (a) from 12:10 UTC; card open; one setting reverses it",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2027-01-02T12:40:49+00:00"
     }
   ],
   "ready_for_test": [
@@ -9140,7 +9154,21 @@
       "status": "OPEN",
       "by": "DEC-068 default (partial)",
       "note": "PROVISIONAL part: activation of an approved form layout by its approver or the owner, never an author; PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh4Zc916KXNqgA53MS4fJ5r9 asked 10:05 UTC, default 12:15 UTC"
+    },
+    {
+      "at": "2027-01-02T12:40:49+00:00",
+      "kind": "decision_added",
+      "id": "DEC-188",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T12:40:49+00:00",
+      "kind": "decision",
+      "id": "DEC-188",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_09 card asked 2027-01-02 10:10 UTC, unanswered: option (a) from 12:10 UTC; card open; one setting reverses it"
     }
   ],
-  "updated_at": "2027-01-02T12:16:24+00:00"
+  "updated_at": "2027-01-02T12:40:49+00:00"
 }
