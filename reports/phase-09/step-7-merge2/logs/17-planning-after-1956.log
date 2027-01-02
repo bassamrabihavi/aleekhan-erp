@@ -1,0 +1,5 @@
+# orchestrator, merge of beea2c7c, 2027-01-02T11:57:17Z: pytest --create-db test_phase05_engine_pure.py test_phase05_engine_services.py test_phase09_delivery_planning.py test_phase09_machine_out_of_use.py test_api_phase05_flows.py
+........................................................................ [ 72%]
+............................                                             [100%]
+100 passed in 264.03s (0:04:24)
+exit=0

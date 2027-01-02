@@ -1,0 +1,2 @@
+# orchestrator, merge of beea2c7c, 2027-01-02T10:37:50Z: pytest --create-db test_phase03_migrations.py test_phase04_migrations.py test_phase05_migrations.py test_phase06_migrations.py
+......exit=124

@@ -1,0 +1,6 @@
+# orchestrator, merge of beea2c7c, 2027-01-02T10:12:38Z: pytest --create-db test_phase08_product_engine.py test_phase08_product_engine_returns.py test_phase08_product_engine_conservation.py test_phase08_product_rework.py test_phase08_count_raises_lot.py test_api_phase08_contract.py test_api_phase08_flows.py test_api_phase08_products.py
+........................................................................ [ 42%]
+........................................................................ [ 84%]
+..........................                                               [100%]
+170 passed in 709.90s (0:11:49)
+exit=0
