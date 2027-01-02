@@ -5,6 +5,8 @@ recommendation decides only **how** the system works and contains no factory num
 a time. Defaults under DEC-068 are applied only after the question was asked and two hours passed.
 **Never defaulted:** the names of people who may see pay, and every rate, price, margin, target or validity period.
 
+Official numbers were assigned by the PHASE_06 thread on 2027-01-02 (its commit 5d015c14) and stand in the headings below.
+
 ## DEC-022 (P0) — who may see individual pay, and who approves a change
 Asked by card 2026-12-22 16:38 UTC. **Answered by the employer in the thread 2026-12-22 16:47 UTC:** «مالک بغیر از مالی هم بتواند ببیند».
 Applied as (a) plus the owner: HR, the named approvers and the owner see individual pay; Finance does not. The words could
@@ -60,7 +62,7 @@ Built in 10.3b (matrix v10.1). Our own choices: he sees the amount only while th
 at every stage, because he may read all pay. **Not asked yet:** who decides a request about the production manager or about the
 owner himself. Today it waits until a second person holds the same role; nobody steps in (matrix document).
 
-## P10-D1 (P0) — roles
+## P10-D1 = DEC-171 (P0) — roles
 Asked by card 2026-12-23 00:33 UTC. Applied by the DEC-068 default 2026-12-23 02:35 UTC:
 **option (a)**, roles only. **Final: approved by the employer 2026-12-24 08:23 UTC** (his general approval of everything applied as provisional).
 No person is assigned to a role; who holds each role is asked separately.
@@ -72,7 +74,7 @@ Built as matrix v10.0 (`docs/security/PHASE_10_PERMISSION_MATRIX.md`). Our own c
 manager sees cost and margin, the commercial officer does not; the owner sees pay and metrics, not rates or quotes; the HR
 officer sees pay. No role decides the performance and management stages of a pay change until the approvers are named.
 
-## P10-D14 (P0) — names of employees and skill groups for HR and the cost officer
+## P10-D14 = DEC-180 (P0) — names of employees and skill groups for HR and the cost officer
 **Answered by employer card 2026-12-24 07:21 UTC: yes, read only.** HR (officer and manager) reads the names of employees and the
 skill groups; the cost officer reads the skill groups only. Nobody of them can change either. Rejected: stay closed.
 Built in 10.3e **without** a new permission for the roles and without a migration: `resource.workforce.read` and `engineering.opc.read` would
@@ -80,11 +82,11 @@ have opened shifts, lines and accounts of everybody and all OPC contents. Three 
 "Names of employees and skill groups"). HR also sees the approved skills of each person, also of people who are no longer active,
 because it records skill levels there. The employer was told this on 2026-12-24 and may have it removed.
 
-## P10-D2 (P1) — currency
+## P10-D2 = DEC-172 (P1) — currency
 **Answered by employer card 2026-12-24 11:33 UTC: (a).**
 - (a) Stored in rial; the screen can show toman, always labelled. (b) Rial only.
 
-## P10-D15 (P1) — current BOM and OPC revisions for the cost officer
+## P10-D15 = DEC-181 (P1) — current BOM and OPC revisions for the cost officer
 Asked by card 2026-12-24 15:05 UTC (REV-1371). Since P10-D13 a new BOM or OPC revision makes a new estimate necessary, and the cost
 officer cannot read either list: he must type ids.
 **PROVISIONAL (DEC-068 default), applied 2026-12-24 17:12 UTC without an answer: (a).** A later answer wins.
@@ -99,14 +101,14 @@ officer cannot read either list: he must type ids.
    see the ids as before, because the question was about the cost officer only.
 4. The list of estimates marks those that are outdated for certain (REV-1374). An estimate without a mark can still be outdated; opening it decides.
 
-## P10-D3 (P1) — which material price counts
+## P10-D3 = DEC-173 (P1) — which material price counts
 Asked by card 2026-12-24 12:38 UTC. **PROVISIONAL (DEC-068 default), applied 2026-12-24 15:05 UTC without an answer: (a).** A
 later answer wins. It is how the pages and the API already work.
 - (a) Supply enters a price with its basis (last purchase, supplier quotation or agreed standard) and a validity date; the
   estimate says which basis it used. **Recommended.**
 - (b) Always the last purchase price from Rahkaran; needs a purchase export that is not known to exist.
 
-## P10-D4 (P1) — quotes and margin
+## P10-D4 = DEC-174 (P1) — quotes and margin
 Asked by card 2026-12-24 17:12 UTC. **PROVISIONAL (DEC-068 default), applied 2026-12-24 21:06 UTC without an answer: (a).** A later
 answer wins. It is how the pages and the API already work.
 - (a) Commercial enters the price and the basis of its margin; the system shows price minus cost. Cost and margin are
@@ -129,7 +131,7 @@ Until decided the lists of approved sources and dimensions (`analytics/policy.py
 Follow-up, not asked yet: from which age of its source a stored value is no longer shown as OK. No duration is proposed here;
 every answer shows the time of calculation and of the sources.
 
-## P10-D8 (P0) — hiding the rate of a small skill group
+## P10-D8 = DEC-175 (P0) — hiding the rate of a small skill group
 Asked by card 2026-12-22 20:13 UTC with the group size as options: fewer than 3 people (recommended), fewer than 5, or no
 hiding. Applied by the DEC-068 default 2026-12-23 00:33 UTC: **fewer than 3 people hidden**
 (`SMALL_GROUP_BELOW = 3`). **Final: approved by the employer 2026-12-24 08:23 UTC** (his general approval of everything applied as provisional).
@@ -210,7 +212,7 @@ Known limits, to tell the employer:
 - `COMPARISON` itself tells Finance that few persons differ from a visible run; never who or how much.
 - Finance can estimate: an average of a group of similar people is close to the pay of each.
 
-## P10-D13 (P1), offers on an outdated estimate
+## P10-D13 = DEC-179 (P1), offers on an outdated estimate
 Asked by card 2026-12-24 02:59 UTC: after a price, BOM, OPC, standard or rate was replaced, may a new offer still be issued on
 the old estimate? No, a fresh estimate is needed (recommended); yes with a warning; yes without one (today's behaviour).
 Issued offers never change. **Answered by employer card 2026-12-24 04:37 UTC: no, a fresh estimate is needed.**
@@ -233,10 +235,11 @@ Issued offers never change. **Answered by employer card 2026-12-24 04:37 UTC: no
    (`MASTER_NOT_ACTIVE`). An offer already issued to him stays valid; whoever may issue can withdraw it.
 7. Not checked: whether a price ends **during** the validity of the new offer. Issue looks at today only.
 
-## P10-D10 (P1) — fresh prices after an offer has ended
+## P10-D10 = DEC-176 (P1) — fresh prices after an offer has ended
 Asked 2027-01-02 05:56 UTC. **ANSWERED by the employer 2027-01-02 07:20 UTC: (a), for the same customer and style.** State: as built. The
 second question below (REV-1084) was asked 2027-01-02 09:22 UTC with three options: renew once (recommended), without limit
-(as built), or never without a fresh estimate. No answer yet. **Our own choice until the employer answers: (a), built in 10.3.**
+(as built), or never without a fresh estimate. Not answered within two hours: **renew once is PROVISIONAL (DEC-068 default), applied
+2027-01-02 13:20 UTC; a later answer wins. To be built.** The first renewal still needs unchanged prices, rates and recipe.
 The question: after the last valid day of an offer, must a new offer to the same customer be based on fresh prices?
 - (a) Yes, for the same customer and the same style revision, whichever quote the new offer belongs to. The estimate must be
   dated and calculated after the last valid day. This also holds after an offer that was withdrawn, once its last valid
@@ -250,7 +253,7 @@ old prices, with a later last day? Today it may: on its last valid day an offer 
 this can be repeated without end. Options: allow it (as built), or ask for fresh prices also for a renewal. No change is
 made before the answer.
 
-## P10-D11 (P1) — cancelling an approved pay change before it starts
+## P10-D11 = DEC-177 (P1) — cancelling an approved pay change before it starts
 Asked 2026-12-30 14:42 UTC. **ANSWERED by the employer 2026-12-30 16:14 UTC: (a), until the start date, with a reason and the owner's approval.**
 State: built in 10.3m (server). **Before: not possible.** An approved change with a later start date took effect on that day; a mistake could only
 be corrected by another change with a later start date.
@@ -282,9 +285,9 @@ The system sends no message of any kind; a notification table was planned in PHA
 
 It would still be seen only by somebody who opens the page. A message outside the system (e-mail, SMS) is a decision of its own and is not proposed here.
 Until then the page of pay changes can help with what the list already gives (`effective_from`, `cancellation_open`, `waiting_for`): open cancellations first, with the days left.
-**Open question, not asked yet:** is the line on the approvals page enough as a reminder?
+**Asked 2027-01-02 13:20 UTC:** is the line on the approvals page enough as a reminder? Options: yes (recommended), also SMS or e-mail, or no reminder.
 
-## P10-D12 (P2) — pay change of an inactive person
+## P10-D12 = DEC-178 (P2) — pay change of an inactive person
 Asked 2026-12-28 15:03 UTC. **ANSWERED by the employer 2026-12-30 13:19 UTC: (b), refuse it.** State: built in 10.3k (server).
 - (a) Allow it, but show the approvers a warning that the person is inactive (this was our recommendation).
 - (b) **Refuse it. Chosen.** A settlement or correction after the person has left is then not possible in the system.
@@ -298,7 +301,7 @@ Asked 2026-12-28 15:03 UTC. **ANSWERED by the employer 2026-12-30 13:19 UTC: (b)
 4. **A change that was fully approved before stays approved and takes effect on its start date**, though the person is inactive then. The pay record is
    written; it counts in a labour rate only if he is active again. It can be stopped by cancelling it (P10-D11, 10.3m).
 
-## P10-D16 (P1) — who reviews an estimate whose amounts are hidden from Finance
+## P10-D16 = DEC-182 (P1) — who reviews an estimate whose amounts are hidden from Finance
 Asked 2026-12-24 21:24 UTC. No answer in two hours, so option (a) was applied on 2026-12-24 23:25 UTC: **PROVISIONAL (DEC-068 default)**.
 It came after the general approval of 08:23 UTC, which does not cover it. A later answer of the employer wins.
 The question: a labour rate that would reveal one person's pay is hidden from Finance, with every amount that depends on it. The finance
@@ -318,7 +321,7 @@ Consequence of (a): the owner reviews these estimates only, and reads all of the
 4. The offer on such an estimate is unchanged: the commercial manager reviews and issues it without seeing the margin.
 5. Who reviews an estimate is shown only to those who read cost (10.3k). The commercial officer does not learn that a rate is hidden.
 
-## P10-D17 (P1) — second approval for assigning the HR officer role (REV-1204)
+## P10-D17 = DEC-183 (P1) — second approval for assigning the HR officer role (REV-1204)
 Asked 2026-12-24 23:25 UTC. No answer in two hours; option (a) was applied on 2026-12-28 15:05 UTC, when work resumed after the usage
 limit: **PROVISIONAL (DEC-068 default)**. A later answer of the employer wins. State: built in 10.3j (server). **Before: the role was active at once.**
 The HR officer reads everybody's pay. The HR manager and finance manager roles already wait for a second person, because they hold an
@@ -334,7 +337,7 @@ Due before a person gets the role.
 4. Unchanged: the owner may approve the first HR **manager** alone, once (DEC-055), and the HR manager reads pay as well. The answer named the
    HR officer only. **Answered since: it stays, only for the first holder** (P10-D19 (a), the employer 2027-01-02).
 
-## P10-D18 (P1) — who decides a pay change about the production manager or the owner
+## P10-D18 = DEC-184 (P1) — who decides a pay change about the production manager or the owner
 Asked 2026-12-30 13:20 UTC. **ANSWERED by the employer 2026-12-30 13:41 UTC: (b), a named deputy.** State: built in 10.3l (server); nobody is named.
 Nobody decides a request about himself.
 - (a) A second person with the same role. Without one the request waits without end (the behaviour before).
@@ -352,7 +355,7 @@ Nobody decides a request about himself.
 5. Without a deputy the request waits and says so (`DEPUTY_MISSING`).
 **Still open:** the two names. Limit: the owner can make a second account of his own the approver (P10-D19, way 2); this rule does not close that.
 
-## P10-D19 (P1) — the owner alone can open everybody's pay (REV-1477)
+## P10-D19 = DEC-185 (P1) — the owner alone can open everybody's pay (REV-1477)
 Asked 2027-01-02 04:28 UTC. **ANSWERED by the employer 2027-01-02 04:32 UTC: (a), only for the first holder.** State: as built, no change. DEC-055 lets the owner approve the FIRST holder of a role with a business approval
 himself, once per role and audited. So he can (1) appoint the first `hr_manager` alone, and (2) make a second account the first
 `workflow_approver` and approve an `hr_officer` with it.
@@ -371,7 +374,7 @@ No question: the signed DEC-011 and the confirmed DEC-167 let a time stand in fo
 Our own choices: the cost takes exactly the time that planning takes. A price may rest on it like on an own time, with the label "estimated" when the source is an estimate. The line names the group. The
 day of the group's approval is not compared with the day of the estimate (as for BOM and OPC), the start day of the time is.
 
-## P10-D20 (P1) — who decides the HR stage for a pay change about the HR manager himself
+## P10-D20 = DEC-186 (P1) — who decides the HR stage for a pay change about the HR manager himself
 Asked 2027-01-02 07:22 UTC. **ANSWERED by the employer 2027-01-02 07:26 UTC: (a), a named deputy.** State: built in 10.3n (server); nobody is named. **Before: (b).**
 - (a) A named deputy, as in P10-D18: he sees and decides only these requests. **Recommended.**
 - (b) A second person with the role HR manager, who then reads everybody's pay. Without one the request waits without end.
