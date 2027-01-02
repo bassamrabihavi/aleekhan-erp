@@ -1,5 +1,91 @@
 VERDICT: REWORK
 
+PHASE/STEP: PHASE_07 / 07.5 pages (rework 5 and part 11), step review, not a Gate, round 6. COMMIT: 7bfb88d9 (frontend compared with 4d3d5894)
+
+One P1: pages 22 and 23 still fall below 95 % with ordinary data (REV-2121). Page 28 holds. More people, rows and alerts no longer move any panel: that part of REV-1961 is solved. One P2 (order of alerts), five P3. Only this file was written here; probes ran in a private copy with own ports and databases, all dropped.
+
+## FIDELITY (own runs, threshold 95.0, scoring untouched)
+| Data | Page | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|---|
+| usual | 22 | 96.7 | 95.9 | 96.9 | 95.1 |
+| usual | 23 | 96.6 | 96.4 | 96.9 | 95.5 |
+| usual | 28 | 96.4 | 95.7 | 96.7 | 95.4 |
+| A. 40 more people, 25 more lines, 5 broken machines, open stops on two lines | 22 | 96.9 | 96.0 | 97.2 | 95.2 |
+| A | 23 | 96.6 | 96.4 | 96.9 | 95.5 |
+| A | 28 | 96.5 | 95.6 | 96.8 | 95.5 |
+| B. four handovers waiting and an open stop | 22 | 96.8 | 96.0 | 97.0 | 95.3 |
+| B | 23 | 96.6 | 96.4 | 96.9 | 95.5 |
+| B | 28 | 96.5 | 95.7 | 96.8 | 95.6 |
+| C. no work runs (before the first start), run 1 / run 2 | 22 | 96.5 / 96.5 | 95.7 / 95.7 | 96.7 / 96.7 | **94.92 / 94.89** |
+| C | 23 | 96.6 | 96.5 | 96.6 | 95.2 |
+| C | 28 | 96.4 | 95.7 | 96.7 | 95.5 |
+| D. no work and no shift today | 22 | 96.5 | 95.7 | 96.7 | **94.96** |
+| D | 23 | 96.7 | 96.6 | 96.6 | 95.3 |
+| D | 28 | 96.3 | 96.0 | 97.0 | 95.8 |
+| E. two machines down, names of about 60 characters | 22 | 96.2 | **93.9** | 96.9 | 95.1 |
+| F. operator has two open works, both running | 23 | 96.2 | 96.2 | 96.6 | 95.2 |
+| G. the same, the first one paused | 23 | **91.2** | **91.1** | 96.3 | **94.9** |
+| H. one work, paused | 23 | 96.4 | 96.2 | 96.4 | 95.01 |
+| G with names of 30 to 50 characters for line, station and operation | 22 | 96.3 | 95.8 | 96.7 | **94.9** |
+| the same | 23 | **91.0** | **90.9** | 96.0 | **94.9** |
+| the shipped switch `FIDELITY_FLOOR_LONG_NAMES=1` alone | 22 | 96.2 | 95.8 | 96.6 | **94.94** |
+
+Stress case, not the basis of the verdict: A with names of about 110 characters gives 22 94.2 / 90.4 / 96.2 / 90.9, 23 94.2 / 90.8 / 96.4 / 95.1, 28 96.3 / 95.5 / 96.3 / 95.2.
+
+- **The measuring was not loosened.** `config`, `score`, `measure`, `structure`, the specs, `handoff` and the Playwright configuration are identical to 4d3d5894 (`git diff --quiet`). The change in `fidelity.spec.ts` adds data only, off by default.
+- **Two causes remain.** (1) The panels above the alerts have no limit: "کار فعلی اپراتور" (23) grows by the list "کارهای باز من" and the line of the reason; "بار منابع مشترک" (22) grows by the names of broken machines. Then the alerts, and on page 23 also tasks and rules, leave their place. (2) Page 22 at 390 has all panels in place, but the picture comparison leaves a margin of about 0.1 points, so ordinary data decide whether it passes.
+- The report's 95.017 for page 22 with long names was not repeatable: the same switch gave 94.94 here.
+
+## CAN AN ALERT OR A ROW BE MISSED?
+- **Nothing is cut without a sign.** In every run above each list with hidden entries had its line with the right direction, also the clipped last row. The head gives the total of the alerts.
+- **But the most urgent alert can be the hidden one:** REV-2122.
+- Arrow keys, Page Down, End, Home and Space move the list and the line follows (run). Regions have names; the lists are complete in the accessibility tree.
+
+## REV-1961 TO REV-1965
+| REV | State | Evidence |
+|---|---|---|
+| 1961 P1 | open in part | solved for people, entries, lines and alerts; remainder is REV-2121 |
+| 1962 P3 | closed | run: dialogs and alerts 44 px. Buttons of the pages themselves: REV-2124 |
+| 1963 P3 | closed | own probe at 390: after Space, twice, with helpers of the own and another line, the focus stays on the person; after Escape it is on the opening button |
+| 1964 P3 | closed for people with an account | own probe, six people with one name: the four with an account have their username in table and dialog. Remainder REV-2125 |
+| 1965 P3 | closed | no "جانشین" and no "موقت" left in the PHASE_07 pages and labels |
+
+## THE TEST phase07-maint.spec.ts:430
+**Likely cause found; it is the test, not the page.** `shots7` ends at 1440, then the test sets 390 and measures at once, while the shell still slides (`app/padding-right`, about 230 ms). In an own probe buttons failed the same check only while that transition ran: the upper edge lay under the sticky head of the table ("درخواست"). After 60 ms or more, and with reduced motion, there was no failure. The failed run itself cannot be replayed (nine buttons there, five here), so this is not proven for it. REV-2126.
+
+## CHECKS
+- R01 OK. R02 OK: DEC-160, 161, 164 and 165 are approved; DEC-158 and 159 are still provisional and are marked so in the code.
+- R03, R05, R10 n/a for the pages. R04 OK: tables above.
+- R06, R08 OK: no permission changed in the pages. `tools/secret_scan.py`: 0 findings (tree only, own run).
+- R07 ✘ REV-2121. R09 OK: existing reads, one additional optional field.
+- R11 OK: covered by the specs run.
+- R12 OK, own runs: `phase07-full`, `-startfor`, `-standin`, `-maint` 31 passed; vitest of PHASE_07 127 passed; typecheck, eslint and the three fit CSS checks clean.
+- R13 ✘ minor: the report calls page 22 with long names passed with 95.017, which does not repeat.
+- R14 left to the employer.
+
+ISSUES:
+- REV-2121 [P1] frontend/src/styles/phase07.css (`.p7t__side`, `.p7work`), OperatorTerminalPage.tsx (`my-open-work`, `pad-why`), ProductionLinesPage.tsx (`downNames`, `fact-down`) — pages 22 and 23 below 95 %. — Repro: after `seed7` in `fidelity.spec.ts`, each alone: close all activities (22 at 390: 94.9); start the first operation of the second batch for the same operator, then `pause_activity` on the first (23: 91.2 / 91.1 / 94.9 at 1440 / 1180 / 390); two machines down with 60-character names (22 at 1180: 93.9); `FIDELITY_FLOOR_LONG_NAMES=1` (22 at 390: 94.94). `FIDELITY_ENFORCE=1`. — Expected: at least 95 % in all of these, without a change of scoring. The panels above the alerts keep the height of the picture too, and page 22 at 390 gets a real margin. — Test: switches for "no work running", "two open works, one paused" and "long machine names, two down", enforced alone and together.
+- REV-2122 [P2] ShiftSupervisorPage.tsx:212 and 367-398 (`transferAlerts`, `alertsOf`), OperatorTerminalPage.tsx:210 — alerts are not ordered by urgency. Page 28 at 1180 with four handovers waiting: one yellow entry is in view, and the only red one (open line stop, with "پایان توقف") is the last of five. The line says "۵ هشدار پایین‌تر", not that one is urgent. Page 22 is right already. — Expected: red first, then decisions, then information, in a stable order; the line names urgent entries when some are out of view. — Test: four waiting days and an open stop, the stop is the first alert.
+- REV-2123 [P3] phase07Shared.tsx, `ScrollBox` — the focus is lost when the list shrinks. Put the focus on the alert list, let the alerts be settled elsewhere: on the next refresh `tabindex` goes and the focus is on the page body. — Expected: `tabindex` stays while the list has the focus. — Test: `activeElement` after the list fits again.
+- REV-2124 [P3] styles of `.p7t` page actions and table tools — below 44 px outside the dialogs. Page 28: "ثبت تحویل شیفت" 28 px at 1440 and 34 px at 390; "حضور و غیاب", "توقف خط", "اصلاح ثبت", "شروع یا ادامه کار" 37 px; "مشاهده تاریخچه" and names 32 px. Not new; the report names only the small text buttons. — Expected: 44 px to press, an invisible edge as on page 51 is enough. — Test: the hit test of page 51 on 22, 23 and 28.
+- REV-2125 [P3] supervisorStart.tsx, ShiftSupervisorPage.tsx (people table, presence) — two people of one line with the same name and no account look exactly alike (own probe). The wrong one can be given the work or the absence. The report says so. — Expected: another mark the server may show, for example the personnel number, or a clear hint that the two cannot be told apart. — Test: two namesakes without accounts.
+- REV-2126 [P3] e2e/phase07-maint.spec.ts:444 (width set, no wait before the measurement) — measures during the slide of the shell, see above. — Expected: wait for the end of the transition (as `atEveryWidth` does) or use reduced motion. — Test: ten runs in a row.
+- REV-2127 [P3] OperatorTerminalPage.tsx:272, ShiftSupervisorPage.tsx (`truncated`) — "فقط ۱۰۰ ثبت آخر نشان داده شده است" and "همه ردیف‌ها نشان داده نشده‌اند" stand inside the scrolling list, below its last row, so they are out of view. The line counts only what was loaded. Read in the code, not run. — Expected: the note outside the scrolling part. — Test: a truncated answer, the note is in view.
+
+## TAKEN FROM LOGS, NOT RUN
+All PHASE_07 E2E specs (`part11_e2e_phase07.log`: 90 passed and 1); build; the implementer's other switches; page 48 and 51 fidelity. Not checked: the other 29 fidelity pages, backend suites, real phones and a real screen reader (only the accessibility tree was read).
+
+EMPLOYER ATTENTION:
+- صفحه ۲۸ با هر تعداد نفر و هشدار بالای ۹۵٪ ماند. صفحه‌های ۲۲ و ۲۳ در چند وضعیت عادی هنوز زیر ۹۵٪ می‌روند (کمترین ۹۰٫۹٪) و باید اصلاح شوند.
+- هیچ هشداری بی‌نشانه پنهان نمی‌شود، ولی هشدار فوری گاهی آخر فهرست می‌آید.
+- تصمیم تازه‌ای از شما لازم نیست. این بررسی جای پذیرش Gate را نمی‌گیرد.
+
+---
+
+# ROUND 5 (4d3d5894), superseded
+
+Round 5 result: REWORK
+
 PHASE/STEP: PHASE_07 / 07.5 pages (rework 4 and part 9), work ahead, not a Gate, review round 5. COMMIT: 4d3d5894 (frontend compared with 624015da)
 
 One P1: pages 22, 23 and 28 fall below 95 % with more rows or one more alert (REV-1961). The new actions of page 28 work, REV-1221 to REV-1225 are closed. Four P3. Only this file was written here; probes ran in private copies (other ports, own databases, dropped again).

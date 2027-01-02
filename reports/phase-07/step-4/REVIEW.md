@@ -1,5 +1,58 @@
 VERDICT: PASS
 
+PHASE/STEP: PHASE_07 / 07.4 parts 10 and 11 (step review, not a Gate), review round 6. COMMIT: 7bfb88d9, judged as `git diff 4d3d5894 7bfb88d9 -- backend docs ops control`.
+
+No P0, P1 or P2. Five P3. REV-1941, REV-1942 and REV-1943 are closed; REV-1944 is closed for part 9 and back for part 11 (REV-2104). Probes and tests ran on a private copy with own databases (`test_r6f_*`, dropped); only this file was changed.
+
+## CHECKS (round 6)
+
+**1. Earlier issues.**
+- REV-1941 closed. Own probe: a late stop recorded without an end names a machine stop that begins today; ending it at the moment that one began is refused (`INVALID`, `ended_at`), one microsecond later it is accepted. The same by SQL: `ck_production_downtime_late_machine`.
+- The PHASE_05 half (machine released earlier afterwards) is closed for the figures: `performance._stood_then`. What is left: REV-2102, REV-2103.
+- REV-1942 closed: helpers, list of users and every list with `search_q` answer 400. Other text filters: REV-2105.
+- REV-1943 closed: DEC-160, 161 and 164 are in `policy.APPROVED`, `engine/rules.py`, `GATE_REASON`, the contract and the texts; 158 and 159 stay PROVISIONAL. Their entries in `DECISION_LOG` are on the PHASE_06 branch and were not judged.
+
+**2. Figures of a person.** OK.
+- Own model that counts minute by minute, 25 random days: work, up to seven late stops inside and outside his control, with and without a machine, the machine released later or before the stop, voided stops. Worked, excluded and undecided minutes were equal every time.
+- DEC-165: of the six seeded reasons only the quality problem stays with the person; `undecided` is 0 (test for each reason rerun). A minute covered by a quality stop and by another stop counts as excluded (by reading).
+- Seen, older rule (P07-INV-12), no issue: a stop recorded **in time** that names a machine also takes the minutes of the machine. When that machine is released with a time of yesterday, today falls from 60 to 0 minutes and yesterday keeps the minutes until the release.
+
+**3. Who reads a username now.** As the report says, no more. Probe with every role except the hall screen, three people of one name on two lines; number of usernames seen:
+- list of people: owner, planning officer, planning manager and production manager all three; line supervisor only his own line (2, the other supervisor 1).
+- presence: line supervisor and production manager. Helpers: supervisor of that line only.
+- operator, management viewer, maintenance, Quality and all others: none. Figures of a person and list of shifts carry none. Candidates for a supervisor: production manager only (test rerun).
+- New for planning officer, planning manager, production manager and line supervisor: before, they saw no username there.
+
+**4. NUL.** Every collection read of the contracts with every query parameter as `a\0b` and every role (15 024 requests): no `q` answers 500; eight exact filters do: REV-2105.
+
+**5. Migrations.** OK. 0701 and 0702 edited in place, PHASE_07 is not released. Back and forward (`test_phase07_migrations.py`) rerun. An older development database lacks the trigger and keeps NULL for the reasons; the report says it is made anew.
+
+- R01 OK: three small changes outside PHASE_07 (list of people, list of users, shared search), additive and named. R02 OK. R03 OK. R04 OK with REV-2102, REV-2103. R05 OK, no new write. R06 OK. R07 n/a (step 5). R08 OK. R09 OK: `namesakes.py` lies in `workforce`, PHASE_05 does not depend on PHASE_07. R10 OK, doubles only. R11: one query for the list of people (test rerun), response times from the log. R13: REV-2104. R14 left to the employer.
+- R12, run by me, all passed: late stops, reasons, start for, stand-in, own line, people 74; database rules, floor races, stops, shifts, boards, rules state, engine, matrix, schema, planned contract 306; HTTP of PHASE_07 (floor, shifts, contract) and the flows of PHASE_01, 02 and 05 115; migrations 3. ruff, format, makemigrations, secret scan clean; mypy clean except for my own probe files.
+- Only read in the logs (part 11, exit 0): round trip, roles of the database (360), shared contracts and route parity (5804), privacy (259), PHASE_05 whole (218), PHASE_03 and 04 over HTTP, response times (3), service races, PHASE_07 services not named above.
+
+## ISSUES (round 6)
+
+- REV-2101 [P3] `backend/platform_core/workforce/namesakes.py:39` (`name_mark`) — people with one name still look alike in three cases, because only accounts with status ACTIVE are compared and spaces are compared as typed. — repro (done), two people "زهرا محمدی" of another line, `helpers`: (a) both accounts CREATED, that is before the first sign-in, as most workers will be when the system starts: no mark for either, although the supervisor can choose both; (b) one has no account: no mark for the other one either; (c) one name typed with two spaces, which a page shows as one: no mark. — expected fix: compare with every person in the list who can be chosen (roster ACTIVE, also without an account) and every account that is not DISABLED; treat several spaces as one. — regression test required.
+- REV-2102 [P3] `backend/platform_core/production/downtimes.py:282`, `:167` — a late stop that still runs, whose machine is then released with a time not after its beginning, can no longer be ended with any time: `INVALID` on `ended_at`. The supervisor cannot cancel it either (`REVERSAL_WINDOW_CLOSED`); it stays OPEN, and blocks every later late stop of the line, until the production manager cancels it. The text blames the end, and the contract names this case only for the figures. — repro (done): late stop from minute 60 without an end, naming a machine that stands; Maintenance releases it at minute 30; `resolve` with and without `ended_at`. — expected fix: allow the end when the machine was released before the stop (the figures ignore it already), or refuse with a reason that says "the production manager cancels it" and write it in `late_stop_rule`. — regression test required.
+- REV-2103 [P3] `backend/platform_core/production/performance.py:118` (`_stood_then`) — a late stop that gives no minutes any more looks like any other in the list, and nobody is told; the minutes of the person fall without a sign. The report says so itself (21.2, 1). — repro (done): excluded minutes of the day 120, after the release 0, the row of the stop unchanged. — expected fix: a field in `listProductionDowntimes`, for example "its machine did not stand then", shown on page 28, so that the production manager can void it and record the right one. — regression test required.
+- REV-2104 [P3] `reports/phase-07/step-4/REPORT.json:4`, `REPORT.md` section 21 — `commit_sha` is 5d8d6863 and part 11 is "not committed when written"; the code judged is 7bfb88d9. Same fault as REV-1218 and REV-1944. — expected fix: name 7bfb88d9. — no test.
+- REV-2105 [P3] `backend/platform_core/api/phase02/identity_views.py:911` (`value`), `phase02/commercial_views.py:94` (`external_po_number`), `phase03/eng_views.py:1213` (`jig_type`), `phase04/material_views.py:55` (`material_kind`), `phase01/document_views.py:77` (`entity_id`), `phase06/import_views.py:92` and `:176` (`source_code`), `phase06/stock_views.py:122` (`lot_no`) — a NUL gives 500, the same fault as REV-1942. Older than this change and not in its scope. — repro (done): GET with `?value=a%00b` and so on. — expected fix: one check for all query parameters in one place, for example in the base view, 400 `INVALID`. — regression test required.
+
+NOT CHECKED: pages (step 5), full CI (DEC-083), load, reads with an id in the path for NUL, the DECISION_LOG on the PHASE_06 branch, real modules of PHASE_08 and PHASE_09.
+
+## EMPLOYER ATTENTION (round 6)
+
+- پاسخ شما درباره دلیل‌های توقف اجرا شده است: فقط دقیقه‌های «مشکل کیفیت» در آمار خود فرد می‌ماند.
+- وقتی دو نفر هم‌نام باشند، نام کاربری آن‌ها کنار اسمشان دیده می‌شود. سرپرست خط (فقط خط خودش و نتیجه جست‌وجوی نیروی کمکی)، مدیر تولید، مدیر و کارشناس برنامه‌ریزی و مدیر سیستم آن را می‌بینند.
+- دو قاعده هنوز موقت است و پیش از تأیید نهایی فاز، نظر شما را می‌خواهد: برگرداندن شمارش اشتباه بین دو خط (DEC-158) و ثبت دیرهنگام توقف خط (DEC-159).
+
+---
+
+# Round 5
+
+ROUND 5 VERDICT: PASS
+
 PHASE/STEP: PHASE_07 / 07.4 parts 7 to 9 (work ahead, not a Gate), review round 5. COMMIT: 4d3d5894, judged as `git diff 624015da 4d3d5894 -- backend docs ops control`.
 
 No P0 and no P1. One P2 (REV-1941, a rest of REV-1217) and three P3. DEC-160, DEC-161 and "Late stop entered wrongly" are APPROVED (employer cards 2026-12-30, register) and the code follows them. DEC-158 and DEC-159 are still PROVISIONAL. Probes and tests ran on a private copy with own databases (`test_r5d_*`, dropped); only this file was changed.
