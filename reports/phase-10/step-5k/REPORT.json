@@ -44,7 +44,7 @@
    "log_path": "reports/phase-10/step-5k/logs/failed_e2e_phase10_run1.log"
   },
   {
-   "command": "scripts/e2e.sh (phase10.spec.ts), run 2: PAY-03 stopped at one unread answer, no pay value found",
+   "command": "scripts/e2e.sh (phase10.spec.ts), run 2: PAY-03 stopped at one unread answer, pay values not scanned",
    "outcome": "FAIL",
    "log_path": "reports/phase-10/step-5k/logs/failed_e2e_phase10_run2.log"
   },

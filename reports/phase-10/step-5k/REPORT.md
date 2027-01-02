@@ -40,7 +40,7 @@ After it only `e2e/phase10.spec.ts` was changed (see below); lint, type check an
 - **On the old source** 7 of the new or changed unit tests fail (`logs/new_tests_on_old_source.log`).
 - **Two failed runs of the phase10 suite before.**
   1. TIME-01 (`logs/failed_e2e_phase10_run1.log`): a wrong number of rows that I had put into the test; taken back.
-  2. PAY-03 (`logs/failed_e2e_phase10_run2.log`): «unread answers», one estimate of the cost officer. **No pay value was found anywhere**; the test stops when it could not read an answer. A call was still under way when the test loaded the next page.
+  2. PAY-03 (`logs/failed_e2e_phase10_run2.log`): «unread answers», one estimate of the cost officer. The scan for pay values was not reached in that run, so it proves nothing about them. A call was still under way when the test loaded the next page.
      That gap is older than this step. The helper `go` now waits for the calls under way (3 s at most). The check in PAY-03 is unchanged and as strict as before.
 
 ## 3. Fidelity

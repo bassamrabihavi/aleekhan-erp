@@ -257,6 +257,7 @@ limit, or never without fresh prices.
    accepted for now, because every offer still needs unchanged prices, rates and recipe.
 2. It holds over all quotes of the customer. Withdrawn offers count, and a far last day that was withdrawn or replaced does not switch the rule off (10.3s, REV-1623).
 3. The next renewal needs an estimate calculated **after** the last renewal was issued; one calculated between the first offer and its renewal is not enough. A fresh estimate starts a new round: one offer, one renewal.
+   Two consequences: after an offer was shortened, going back to the old day is a renewal; and a renewal issued with too early a day by mistake needs a fresh estimate to be corrected to a later one.
 4. How long one renewal may be is not limited; a longest validity is a value the employer has not given (P10-D4).
 5. Changing it later is one value, `RENEWALS_WITHOUT_FRESH_ESTIMATE` in `costing/policy.py` (1 = once, None = without limit, 0 = never). The engine guards it, not the database, as for ended offers.
 
