@@ -264,7 +264,7 @@ describe("REV-1323 page 24: ending a hold in the lot dialog", () => {
     for (const id of ["qa-release-withheld", "qa-reject-withheld"]) {
       const end = within(dialog).getByTestId(id);
       expect(end).toBeDisabled();
-      expect(end).toHaveAccessibleDescription("مجوز qa.material_hold.release به نقش شما داده نشده است.");
+      expect(end).toHaveAccessibleDescription("پایان دادن به توقف با مدیر کیفیت است.");
     }
   });
 });

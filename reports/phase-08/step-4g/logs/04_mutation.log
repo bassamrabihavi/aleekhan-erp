@@ -1,0 +1,7 @@
+$ python ~/aleekhan-erp/reports/phase-08/step-4g/logs/mutation.py <tmp>/s4g
+tree: working tree on 39896d35; database test_imp_a
+DETECTED the inspection of a parent does not count: test_the_inspection_of_the_parent_alone_is_enough | 1 failed, 19 passed in 83.03s (0:01:23)
+DETECTED the quarantine of a parent does not count: test_the_quarantine_of_the_parent_alone_is_enough | 1 failed, 19 passed in 84.74s (0:01:24)
+DETECTED a cancelled inspection counts: test_a_cancelled_inspection_of_the_parent_counts_for_nothing | 1 failed, 19 passed in 80.34s (0:01:20)
+3 mutations, 0 not detected or broken
+EXIT 0

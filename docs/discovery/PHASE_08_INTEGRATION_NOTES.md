@@ -807,7 +807,7 @@ In the catalogue only the four permissions that DEC-143 settles carry `decision_
 |---|---|
 | which lots | one function in the database, `phase08_lots_raised_by_count(count)` (0809), read by the engine too: RELEASED, under the inspection rule (`phase08_lot_under_inspection` of 0807: the lot, or one that it was cut from, was in quarantine or has an inspection that is not cancelled), and the adjustments of this count for the lot add up to more than zero |
 | the hold | `QUALITY_HOLD`, reason in Persian, applied by the approver of the count, in the same transaction; active reservations of the lot are suspended as with every hold |
-| the way out | the existing rules of 0807: the inspection from before the count does not cover the hold (`INSPECTION_OUTDATED`), and who applied the hold does not lift it. So the approver of the count cannot free the lot |
+| the way out | the existing rules of 0807: the inspection from before the count does not cover the hold (`INSPECTION_OUTDATED`; a remnant that was never inspected itself: `INSPECTION_MISSING`), and who applied the hold does not lift it. So the approver of the count cannot free the lot |
 | every other writer | deferred trigger `ck_warehouse_stock_ledger_count_raise_held` (0809): such an entry is not committed while the lot is still RELEASED |
 
 **Change for PHASE_06** (small, for its owner to read):
@@ -822,6 +822,7 @@ In the catalogue only the four permissions that DEC-143 settles carry `decision_
 
 **Not covered:**
 - A lot also grows by the reversal of an adjustment that had lowered it and by a return from production; nothing holds it then. The card speaks of counts only.
+- **A remnant stays free when the lot that it was cut from is held or rejected later (REV-1390).** Neither the hold nor the rejection of a lot touches or names its remnants; the quality manager has to hold each of them himself. This is the behaviour of PHASE_06. Question for the employer: do they stop with the lot (proposal: yes)? Not built.
 - Two places of one lot are added up: 6 found here and 4 there of 10 is no surplus.
 
 **To take it back:** reverse 0809 and let `HoldGuard.raised_by_count` (`quality/services/lots.py`) answer `{}`. Lots that are on hold by then stay on hold until they are inspected.
@@ -869,7 +870,7 @@ In the catalogue only the four permissions that DEC-143 settles carry `decision_
 ## 54. Texts
 - Decision register, DEC-162: add "a remnant of an inspected lot follows the same rule (REV-1380)".
 - `docs/ops/ROLLBACK.md`, row 0809: unchanged. To take back only the part of the remnants: let `phase08_lot_under_inspection` look at the lot itself and not at its parents.
-- `CHANGELOG.md`: "08.4e a remnant of an inspected lot is held and released like the lot itself (PROVISIONAL, DEC-162)."
+- `CHANGELOG.md`: "08.4e a count that adds to a remnant of an inspected lot holds the remnant, and its hold ends only with its own inspection (PROVISIONAL, DEC-162). A later hold or rejection of the lot does not reach its remnants."
 
 # PHASE_08 / 08.5a (page 24 on the real API) — integration notes
 

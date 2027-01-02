@@ -12,8 +12,10 @@ Lots that are on hold by then stay on hold until they are inspected.
   adjustments of this count add up to more than zero. Pieces found at one place and missing at another of the same lot
   are no surplus.
 * INTERIM rule 7 (integration notes, section 34) stands: a lot that never was in quarantine and was never inspected is
-  free, so it is not held. A remnant follows the lot that it was cut from (REV-1380): both sides ask
-  ``phase08_lot_under_inspection`` of 0807, so what is held here is not freed there without an inspection.
+  free, so it is not held. A remnant counts as inspected goods when a lot that it was cut from does (REV-1380), for
+  a count on the remnant and for the end of its own hold: both sides ask ``phase08_lot_under_inspection`` of 0807, so
+  what is held here is not freed there without an inspection. A later hold or rejection of the parent does not reach
+  the remnant (REV-1390, open question).
 * The trigger looks at commit: the hold must exist by then, whoever wrote the entries. The release of that hold is
   already guarded by 0807 (a hold that came after the inspection, and more in the lot than was inspected).
 

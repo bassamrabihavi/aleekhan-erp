@@ -8,7 +8,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 
-import { g6, get6, GATED6, K6, PERM6, send6, type MaterialLot, type QualityHold } from "../api/phase06";
+import { g6, get6, K6, PERM6, send6, type MaterialLot, type QualityHold } from "../api/phase06";
 import { g8, K8, PERM8, type LotInspection } from "../api/phase08";
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
@@ -30,7 +30,7 @@ import { useAction } from "../lib/useAction";
 import { Denied, InfoButtons, Kpis, SearchField } from "./engTemplate";
 import { InspectionDialog, InspectionState, LotCases, WithoutStandard } from "./lotInspection";
 import { P3Head } from "./phase03Shared";
-import { GateNote, MaterialRef, P6Pager, ProductionChips, SnapshotFreshness, WithheldAction } from "./phase06Shared";
+import { MaterialRef, P6Pager, ProductionChips, SnapshotFreshness } from "./phase06Shared";
 
 export function MaterialQaPage() {
   const { can } = useAuth();
@@ -38,7 +38,7 @@ export function MaterialQaPage() {
   return <QaView />;
 }
 
-const RULES = "لات قرنطینه یا Hold در موجودی آزاد، رزرو و نیازسنجی حساب نمی‌شود. هر ماده‌ای که می‌رسد پیش از مصرف بازرسی ثبت‌شده می‌خواهد (DEC-151). بازرس نتیجه را ثبت می‌کند و مدیر کیفیت که روی آن بازرسی کار نکرده تصمیم می‌گیرد (DEC-143). عیب بحرانی تا باز شدن پرونده عدم انطباق هیچ تصمیمی نمی‌پذیرد (DEC-153). ماده بدون استاندارد تأییدشده با بازرسی چشمی و دلیل مدیر کیفیت آزاد می‌شود و نشان «بدون استاندارد» می‌گیرد (DEC-156). گرید لات متن آزاد است و فقط با گرید سفارش دقیقاً هم‌خوان رزرو می‌شود (DEC-096).";
+const RULES = "لات قرنطینه یا Hold در موجودی آزاد، رزرو و نیازسنجی حساب نمی‌شود. هر ماده‌ای که می‌رسد پیش از مصرف بازرسی ثبت‌شده می‌خواهد. بازرس نتیجه را ثبت می‌کند و مدیر کیفیت که روی آن بازرسی کار نکرده تصمیم می‌گیرد. عیب بحرانی تا باز شدن پرونده عدم انطباق هیچ تصمیمی نمی‌پذیرد. ماده بدون استاندارد تأییدشده با بازرسی چشمی و دلیل مدیر کیفیت آزاد می‌شود و نشان «بدون استاندارد» می‌گیرد. گرید لات متن آزاد است و فقط با گرید سفارش دقیقاً هم‌خوان رزرو می‌شود.";
 const SUPPLIER = "تأمین‌کننده در رسید انبار ثبت نمی‌شود (تأمین هنوز ساخته نشده است).";
 type Newest = ReadonlyMap<string, LotInspection>;
 const OPEN_STATES = ["DRAFT", "SUBMITTED"];
@@ -59,7 +59,7 @@ function HoldEnd({ h, what, open, onClick }: { h: QualityHold; what: "RELEASE" |
   const { can } = useAuth();
   const label = what === "RELEASE" ? "آزادسازی" : "رد لات";
   const testId = what === "RELEASE" ? "qa-release" : "qa-reject";
-  if (!can(PERM6.holdRelease)) return <WithheldAction label={label} perm={PERM6.holdRelease} testId={`${testId}-withheld`} />;
+  if (!can(PERM6.holdRelease)) return <DisabledAction label={label} reason="پایان دادن به توقف با مدیر کیفیت است." testId={`${testId}-withheld`} />;
   if (open) return <DisabledAction label={label} reason="بازرسی باز است؛ تصمیم در همان بازرسی ثبت می‌شود." testId={`${testId}-waits`} />;
   return <button type="button" className={what === "RELEASE" ? "btn btn--outline btn--small" : "btn btn--danger btn--small"} onClick={onClick} data-testid={testId} data-hold={h.quality_hold_id}>{label}</button>;
 }
@@ -225,7 +225,7 @@ function QaView() {
             ) : null}
             {can(PERM6.stockRead) ? <P6Pager paging={paging} next={lots.data?.page.next_cursor} /> : null}
             {can(PERM6.stockRead) ? null : (
-              <p className="state" role="status">فهرست لات‌ها مجوز warehouse.stock.read می‌خواهد.</p>
+              <p className="state" role="status">نقش شما اجازه دیدن موجودی انبار را ندارد؛ برای دسترسی به مدیر سیستم بگویید.</p>
             )}
           </section>
         </div>
@@ -248,12 +248,12 @@ function QaView() {
             <p className="p6warn">فهرست گرید مواد هنوز تعیین نشده است؛ گرید محصول برای لات مواد به کار نمی‌رود.</p>
             <dl className="p6facts" data-testid="qa-standard-facts">
               <div><dt>مشتری</dt><dd>ندارد؛ استاندارد کارخانه</dd></div>
-              <div><dt>گرید لازم</dt><dd>همان متن سفارش (DEC-096)</dd></div>
+              <div><dt>گرید لازم</dt><dd>همان متن سفارش</dd></div>
               <div><dt>نسخه استاندارد</dt><dd>نسخه تأییدشده هر ماده</dd></div>
               <div><dt>شیوه نمونه‌برداری</dt><dd>مقدار را بازرس ثبت می‌کند</dd></div>
               <div><dt>تخصیص مواد</dt><dd>فقط لات مجاز</dd></div>
             </dl>
-            <SnapshotFreshness compact />
+            <SnapshotFreshness compact plain />
           </section>
           <section className="panel p3panel" aria-labelledby="qa-alerts-title" data-fid="alerts" data-testid="qa-alerts">
             <div className="p3panel__head">
@@ -282,7 +282,7 @@ function QaView() {
                     ))}
                     <li className="p6alerts__item p6alerts__item--decision" data-testid="qa-alert-decision">
                       <Icon name="alert" size={16} />
-                      <span>آزادسازی و رد لات فقط با مدیر کیفیتی است که آن را بازرسی نکرده (DEC-143).</span>
+                      <span>آزادسازی و رد لات فقط با مدیر کیفیتی است که آن را بازرسی نکرده.</span>
                     </li>
                   </ul>
                 </div>
@@ -306,7 +306,7 @@ function QaView() {
           </div>
           <ul className="p3tasks">
             <li className="p3tasks__item"><span className="p8check" aria-hidden="true"><Icon name="check" size={12} /></span>لات قرنطینه یا Hold رزرو نمی‌شود.</li>
-            <li className="p3tasks__item"><span className="p8check" aria-hidden="true"><Icon name="check" size={12} /></span>افزایش لات در شمارش، بازرسی تازه می‌خواهد (موقت، DEC-162).</li>
+            <li className="p3tasks__item"><span className="p8check" aria-hidden="true"><Icon name="check" size={12} /></span>افزایش لات در شمارش، بازرسی تازه می‌خواهد (قاعده موقت).</li>
             <li className="p3tasks__item"><span className="p8check" aria-hidden="true"><Icon name="check" size={12} /></span>مقدار با حد پایین، هدف و حد بالا سنجیده می‌شود.</li>
           </ul>
         </section>
@@ -491,7 +491,6 @@ function LotQaDialog({ lot, holds, onClose }: { lot: MaterialLot; holds: Quality
         )}
       </div>
       <h3 className="dialog__sub">گرید لات</h3>
-      <GateNote decisions={GATED6.setLotGrade ?? []} testId="qa-grade-gate" />
       {can(PERM6.gradeSet) ? (
         <form
           className="form"
@@ -509,13 +508,14 @@ function LotQaDialog({ lot, holds, onClose }: { lot: MaterialLot; holds: Quality
       ) : (
         <DisabledAction label="ثبت گرید" reason="ثبت گرید لات نقش مدیر کیفیت (با MFA) می‌خواهد." testId="qa-grade-disabled" />
       )}
-      <ActionError error={action.error} />
+      <ActionError error={action.error} plain />
       <div className="form__actions">
         <button type="button" className="btn btn--secondary" onClick={onClose}>بستن</button>
       </div>
       {inspectionId ? <InspectionDialog lot={lot} holds={holds} inspectionId={inspectionId} onClose={() => { setInspectionId(null); }} /> : null}
       {dialog !== null && dialog !== "hold" ? (
         <ReasonDialog
+          plain
           title={`${dialog.what === "RELEASE" ? "آزادسازی" : "رد"} لات ${lot.lot_no}`}
           description={dialog.what === "RELEASE" ? "این توقف برداشته می‌شود. لاتی که قرنطینه یا بازرسی داشته بدون تصمیم آزادسازیِ بازرسی آزاد نمی‌شود." : "لات رد می‌شود و دیگر آزاد نمی‌شود."}
           submitLabel={dialog.what === "RELEASE" ? "آزادسازی" : "رد لات"}
@@ -528,6 +528,7 @@ function LotQaDialog({ lot, holds, onClose }: { lot: MaterialLot; holds: Quality
       ) : null}
       {dialog === "hold" ? (
         <ReasonDialog
+          plain
           title={`Hold کیفی لات ${lot.lot_no}`}
           description="لات از موجودی آزاد خارج می‌شود؛ رزروهای آن معلق می‌شوند."
           submitLabel="اعمال Hold"

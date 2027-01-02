@@ -227,7 +227,7 @@ function MeasurementForm({ i, chars, fix, onDone }: { i: LotInspection; chars: C
       <div className="form__actions p8form__wide">
         <button type="submit" className="btn btn--outline" disabled={!ready || action.pending} data-testid="measurement-submit">{fix ? "ثبت مقدار تازه" : "ثبت مقدار"}</button>
       </div>
-      <div className="p8form__wide"><ActionError error={action.error} fields={FIELDS} /></div>
+      <div className="p8form__wide"><ActionError error={action.error} fields={FIELDS} plain /></div>
     </form>
   );
 }
@@ -309,7 +309,7 @@ function DefectForm({ i, uom, codes, fix, onDone }: { i: LotInspection; uom: str
       <div className="form__actions p8form__wide">
         <button type="submit" className="btn btn--outline" disabled={!code || !amount.trim() || action.pending} data-testid="defect-submit">ثبت عیب</button>
       </div>
-      <div className="p8form__wide"><ActionError error={action.error} fields={FIELDS} /></div>
+      <div className="p8form__wide"><ActionError error={action.error} fields={FIELDS} plain /></div>
     </form>
   );
 }
@@ -342,7 +342,7 @@ function Files({ i, write }: { i: LotInspection; write: boolean }) {
           </ul>
         )}
       </DataView>
-      <ActionError error={action.error} fields={FIELDS} />
+      <ActionError error={action.error} fields={FIELDS} plain />
     </section>
   );
 }
@@ -377,10 +377,11 @@ function Submission({ i, lot }: { i: LotInspection; lot: MaterialLot }) {
           <button type="submit" className="btn btn--primary" disabled={!ready || action.pending} data-testid="submission-submit">ارسال به مدیر کیفیت</button>
           <button type="button" className="btn btn--outline" onClick={() => { cancel.reset(); setCancelling(true); }} data-testid="inspection-cancel">لغو بازرسی</button>
         </div>
-        <div className="p8form__wide"><ActionError error={action.error} fields={FIELDS} /></div>
+        <div className="p8form__wide"><ActionError error={action.error} fields={FIELDS} plain /></div>
       </form>
       {cancelling ? (
         <ReasonDialog
+          plain
           title="لغو بازرسی"
           description="بازرسی لغو می‌شود و لات متوقف می‌ماند. بازرسی‌ای که عیب بحرانی پیدا کرده لغو نمی‌شود."
           submitLabel="لغو بازرسی"
@@ -459,7 +460,7 @@ function Decision({ i, lot, holds }: { i: LotInspection; lot: MaterialLot; holds
         <div className="form__actions p8form__wide">
           <button type="submit" className="btn btn--primary" disabled={!ready || action.pending} data-testid="decision-submit">ثبت تصمیم</button>
         </div>
-        <div className="p8form__wide"><ActionError error={action.error} fields={FIELDS} /></div>
+        <div className="p8form__wide"><ActionError error={action.error} fields={FIELDS} plain /></div>
       </form>
     </section>
   );
@@ -527,7 +528,7 @@ function CaseDialog({ lot, action, onClose }: { lot: MaterialLot; action: Action
         </Field>
         <Field label="عنوان">{(id) => <input id={id} className="input" maxLength={200} value={title} onChange={(e) => { setTitle(e.target.value); }} data-testid="case-title" />}</Field>
         <Field label="شرح">{(id) => <textarea id={id} className="input" rows={3} maxLength={2000} value={text} onChange={(e) => { setText(e.target.value); }} data-testid="case-text" />}</Field>
-        <ActionError error={action.error} />
+        <ActionError error={action.error} plain />
         <div className="form__actions">
           <button type="submit" className="btn btn--primary" disabled={!severity || title.trim().length < 3 || text.trim().length < 3 || action.pending} data-testid="case-submit">باز کردن پرونده</button>
           <button type="button" className="btn btn--secondary" onClick={onClose}>انصراف</button>

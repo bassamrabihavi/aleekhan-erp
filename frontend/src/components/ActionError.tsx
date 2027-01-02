@@ -12,18 +12,19 @@ import { DECISION7 } from "../lib/labels07";
 type Names = Readonly<Record<string, string>>;
 
 /** `fields`: Persian names of the fields of the page, instead of their machine names. `says`: a whole sentence of the page
- * for a refusal, by "field:CODE" or by "CODE" alone, where the general text would not tell the person what to do. */
-export function ActionError({ error, fields, says }: { error: unknown; fields?: Names | undefined; says?: Names | undefined }) {
+ * for a refusal, by "field:CODE" or by "CODE" alone, where the general text would not tell the person what to do. `plain`: no
+ * decision number (pages that people of the factory use). */
+export function ActionError({ error, fields, says, plain = false }: { error: unknown; fields?: Names | undefined; says?: Names | undefined; plain?: boolean }) {
   if (!error) return null;
   const e = error instanceof ApiError ? error : new ApiError({ kind: "network", status: null });
   if (e.code === "RULE_NOT_APPROVED") {
     const topic = e.decisionId ? (DECISION_FA[e.decisionId] ?? DECISION7[e.decisionId]) : undefined;
     return (
       <div className="notice notice--blocked" role="alert" data-testid="rule-blocked">
-        <strong>این قاعده هنوز تصویب نشده است{e.decisionId ? ` (${e.decisionId})` : ""}.</strong>{" "}
+        <strong>این قاعده هنوز تصویب نشده است{e.decisionId && !plain ? ` (${e.decisionId})` : ""}.</strong>{" "}
         {topic ? <span data-testid="rule-blocked-topic">موضوع تصمیم: {topic}. </span> : null}
         <span>اقدام تا تصمیم کارفرما مسدود است؛ سامانه آن را حدس نمی‌زند.</span>
-        <FieldList e={e} />
+        <FieldList e={e} fields={fields} says={says} />
         <RequestRef e={e} />
       </div>
     );
