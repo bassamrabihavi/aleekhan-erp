@@ -239,7 +239,7 @@ Issued offers never change. **Answered by employer card 2026-12-24 04:37 UTC: no
 Asked 2027-01-02 05:56 UTC. **ANSWERED by the employer 2027-01-02 07:20 UTC: (a), for the same customer and style.** State: as built. The
 second question below (REV-1084) was asked 2027-01-02 09:22 UTC with three options: renew once (recommended), without limit
 (as built), or never without a fresh estimate. Not answered within two hours: **renew once is PROVISIONAL (DEC-068 default), applied
-2027-01-02 13:20 UTC; a later answer wins. To be built.** The first renewal still needs unchanged prices, rates and recipe.
+2027-01-02 13:20 UTC; a later answer wins.** Built in 10.3r (server). The first renewal still needs unchanged prices, rates and recipe.
 The question: after the last valid day of an offer, must a new offer to the same customer be based on fresh prices?
 - (a) Yes, for the same customer and the same style revision, whichever quote the new offer belongs to. The estimate must be
   dated and calculated after the last valid day. This also holds after an offer that was withdrawn, once its last valid
@@ -252,6 +252,14 @@ Second question, about the time **before** the end (REV-1084): may an offer that
 old prices, with a later last day? Today it may: on its last valid day an offer can be renewed on the same old estimate, and
 this can be repeated without end. Options: allow it (as built), or ask for fresh prices also for a renewal. No change is
 made before the answer.
+
+### Built in 10.3r — our own choices, the default does not name them
+1. A **renewal** is an offer with a later last valid day on figures from before the offers already issued. A corrected price or another quantity until the same or an earlier day is not limited; otherwise
+   the third of three quantities offered on one day would be refused. A later last day counts whatever the price, the quantity or the quote.
+2. It holds per customer and style revision over all quotes. Withdrawn offers count.
+3. The next renewal needs an estimate calculated **after** the last renewal was issued; one calculated between the first offer and its renewal is not enough. A fresh estimate starts a new round: one offer, one renewal.
+4. How long one renewal may be is not limited; a longest validity is a value the employer has not given (P10-D4).
+5. Changing it later is one value, `RENEWALS_WITHOUT_FRESH_ESTIMATE` in `costing/policy.py` (1 = once, None = without limit, 0 = never). The engine guards it, not the database, as for ended offers.
 
 ## P10-D11 = DEC-177 (P1) — cancelling an approved pay change before it starts
 Asked 2026-12-30 14:42 UTC. **ANSWERED by the employer 2026-12-30 16:14 UTC: (a), until the start date, with a reason and the owner's approval.**
@@ -385,7 +393,7 @@ Asked 2027-01-02 07:22 UTC. **ANSWERED by the employer 2027-01-02 07:26 UTC: (a)
 2. A second HR manager may still decide too. Whoever is first decides.
 3. One person may be deputy for several of the three, but decides only one stage of one request.
    **A deputy holds none of the three stages himself** (10.3p, REV-1566): not the owner, the HR manager or the production manager, also not for another stage. He would decide one stage and then block the other. The system refuses the second
-   assignment in both orders. Stricter than needed in two cases, accepted: with two HR managers one of them could be the owner's deputy while the other decides the HR stage; and a deputy who takes over
+   assignment in both orders. Stricter than needed in two cases (our own choice, not the employer's): with two HR managers one of them could be the owner's deputy while the other decides the HR stage; and a deputy who takes over
    a post for some weeks has to give up his task as deputy first.
 4. Cancelling a change of the HR manager is decided by the owner, as for everybody (P10-D11). The deputy of the HR manager has no part in it.
 **Still open:** the name.

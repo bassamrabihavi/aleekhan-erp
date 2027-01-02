@@ -1,7 +1,7 @@
 {
  "phase": "PHASE_10",
  "step": "10.5",
- "commit_sha": "bbe9c00",
+ "commit_sha": "6e99a929",
  "status": "COMPLETE",
  "scope": [
   "Step 10.5j (the schema pattern allows only 10.5): REV-1576 to REV-1582, text for REV-1566"
