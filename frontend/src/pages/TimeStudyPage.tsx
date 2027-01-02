@@ -9,13 +9,15 @@
 // policy's) and basis (measured, or an estimate «تخمین» that is never a delivery commitment); the head of engineering
 // approves it against the approved policy (the signed sheet, registered here), planning publishes it, and a published
 // standard is flagged for re-study with its cause (machine / tool, method, persons, part shape; never material alone).
+// DEC-011 item 6 (matrix v6.4): style time groups (engineering makes, the head of engineering approves); a reused
+// standard of another style of an APPROVED group is labelled «زمان استاندارد گروه».
 // No operator identity is stored or shown (DEC-080); observers are platform users, picked by name when the caller may
 // read a user list (see useObserverDirectory).
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { orgGuards, read, type OrgTreeNode } from "../api/phase01";
-import { DEC011_SHEET, g4, get4, isRuleNotApproved, K4, PERM4, read4, send4, type DurationSet, type TimeEvaluation, type TimeObservation, type TimePolicy, type TimeStandard, type TimeStudy } from "../api/phase04";
+import { DEC011_SHEET, g4, get4, GROUP_STANDARD_LABEL, isRuleNotApproved, K4, PERM4, read4, send4, type DurationSet, type StyleTimeGroup, type TimeEvaluation, type TimeObservation, type TimePolicy, type TimeStandard, type TimeStudy } from "../api/phase04";
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
 import { DataView, ForbiddenState } from "../components/DataView";
@@ -107,8 +109,122 @@ function TimeStudyView({ studyId, planRevision, planOperation }: { studyId: stri
         </Panel>
         {selId ? <StudyDetail key={selId} studyId={selId} /> : <Panel title="جزئیات مطالعه" titleId="ts-detail-title" testId="ts-detail"><p className="muted">مطالعه‌ای انتخاب نشده است.</p></Panel>}
       </div>
+      {can(PERM4.groupRead) ? <StyleTimeGroups /> : null}
       {planning ? <PlanStudy revision={planRevision} operation={planOperation} onClose={() => { setPlanning(false); }} /> : null}
     </div>
+  );
+}
+
+// ------------------------------------------------------------------------------------------ style time groups
+const GROUP_CODE_RE = /^[A-Z][A-Z0-9_-]{1,31}$/;
+
+/** DEC-011 item 6 (matrix v6.4): groups of styles approved by the head of engineering. Inside an APPROVED group a
+ * published standard of one style is reused for the same operation code of another style, when no re-study
+ * cause differs (machine / tool, method, number of people, part shape; material may differ). */
+function StyleTimeGroups() {
+  const { can, me } = useAuth();
+  const action = useAction();
+  const [creating, setCreating] = useState(false);
+  const [reject, setReject] = useState<StyleTimeGroup | null>(null);
+  const cursor = useCursor();
+  const list = useQuery({
+    queryKey: [...K4.time, "groups", cursor.cursor],
+    queryFn: async ({ signal }) => (await get4("/engineering/style-time-groups", g4.groupPage, { cursor: cursor.cursor, page_size: 25 }, signal)).data,
+  });
+  const inv = [K4.time];
+  const own = (g: StyleTimeGroup) => !!me && (g.created_by === me.user.user_id || g.submitted_by === me.user.user_id);
+  return (
+    <Panel
+      title="گروه‌های زمان مدل"
+      titleId="ts-groups-title"
+      fid="style-time-groups"
+      testId="ts-groups"
+      actions={can(PERM4.groupManage) ? <button type="button" className="btn btn--outline btn--compact" onClick={() => { setCreating(true); }} data-testid="ts-group-new"><Icon name="plus" size={16} />گروه جدید</button> : null}
+    >
+      <p className="field__hint" data-testid="ts-groups-rule">
+        در گروه تأییدشده مهندسی، زمان منتشرشده یک مدل برای همان کد عملیات در مدل دیگر گروه به‌کار می‌رود؛ فقط اگر ماشین یا ابزار، روش، تعداد نفرات و شکل قطعه یکسان باشد (تفاوت جنس مانع نیست). برچسب آن «{GROUP_STANDARD_LABEL}» است.
+      </p>
+      <ActionError error={action.error} />
+      <DataView query={list} loading="در حال دریافت گروه‌ها…" errorTitle="گروه‌ها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "گروه زمان مدلی ثبت نشده است.", hint: can(PERM4.groupManage) ? "از «گروه جدید» دست‌کم دو مدل را انتخاب کنید." : undefined }}>
+        {(d) => (
+          <>
+            <ul className="p4list" data-testid="ts-group-rows">
+              {d.items.map((g) => (
+                <li key={g.style_time_group_id} className="p4std" data-testid="ts-group-row">
+                  <p>
+                    <bdi dir="ltr">{g.group_code}</bdi> · {g.name_fa} · نسخه {toFaDigits(g.revision_no)} · <StatusChip {...toneLabel(REVISION4, g.status)} testId="ts-group-status" />
+                  </p>
+                  <p className="field__hint" data-testid="ts-group-members">
+                    مدل‌ها: {g.members.map((m) => `${m.name_fa} (${toFaDigits(m.style_no)})`).join("، ")}
+                  </p>
+                  {g.status === "REJECTED" && g.decision_reason ? <p className="field__hint" data-testid="ts-group-reason">دلیل رد: {g.decision_reason}</p> : null}
+                  <div className="actions">
+                    {g.status === "SUBMITTED" && can(PERM4.groupApprove) && own(g) ? <span className="field__hint" data-testid="ts-group-own">سازنده یا ارسال‌کننده این گروه نمی‌تواند آن را تأیید کند (تفکیک وظایف).</span> : null}
+                    {g.status === "DRAFT" && can(PERM4.groupManage) ? <button type="button" className="btn btn--outline btn--small" disabled={action.pending} onClick={() => void action.run((key) => send4(`/engineering/style-time-groups/${g.style_time_group_id}/submit`, g4.group, {}, key, g.row_version), inv)} data-testid="ts-group-submit">ارسال برای تأیید</button> : null}
+                    {g.status === "SUBMITTED" && can(PERM4.groupApprove) && !own(g) ? <button type="button" className="btn btn--primary btn--small" disabled={action.pending} onClick={() => void action.run((key) => send4(`/engineering/style-time-groups/${g.style_time_group_id}/approve`, g4.group, {}, key, g.row_version), inv)} data-testid="ts-group-approve">تأیید گروه</button> : null}
+                    {g.status === "SUBMITTED" && can(PERM4.groupApprove) && !own(g) ? <button type="button" className="btn btn--danger-outline btn--small" onClick={() => { setReject(g); }} data-testid="ts-group-reject">رد</button> : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <Pager depth={cursor.depth} next={d.page.next_cursor} onNext={cursor.next} onPrev={cursor.prev} />
+          </>
+        )}
+      </DataView>
+      {creating ? <GroupDialog onClose={() => { setCreating(false); }} /> : null}
+      {reject ? <ReasonDialog title="رد گروه زمان مدل" submitLabel="رد" danger action={action} onClose={() => { setReject(null); }} onSubmit={async (reason) => !!(await action.run((key) => send4(`/engineering/style-time-groups/${reject.style_time_group_id}/reject`, g4.group, { reason }, key, reject.row_version), inv))} /> : null}
+    </Panel>
+  );
+}
+
+function GroupDialog({ onClose }: { onClose: () => void }) {
+  const action = useAction();
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [reason, setReason] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
+  const options = useQuery({
+    queryKey: [...K4.time, "group-styles"],
+    queryFn: async ({ signal }) => (await get4("/engineering/style-time-group-styles", g4.styleOptionPage, { page_size: 100 }, signal)).data,
+  });
+  const valid = GROUP_CODE_RE.test(code) && name.trim().length > 0 && picked.length >= 2;
+  const toggle = (id: string) => { setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id])); };
+  return (
+    <Dialog title="گروه زمان مدل جدید" onClose={onClose} testId="ts-group-dialog">
+      <form
+        className="form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void action.run((key) => send4("/engineering/style-time-groups", g4.group, { group_code: code, name_fa: name.trim(), style_ids: picked, ...(reason.trim() ? { change_reason: reason.trim() } : {}) }, key), [K4.time]).then((out) => { if (out) onClose(); });
+        }}
+      >
+        <Field label="کد گروه" hint="حروف بزرگ لاتین، رقم، «-» یا «_»؛ مثال: GRP-01">{(id) => <input id={id} className="input" dir="ltr" maxLength={32} value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); }} data-testid="ts-group-code" />}</Field>
+        <Field label="نام گروه">{(id) => <input id={id} className="input" maxLength={200} value={name} onChange={(e) => { setName(e.target.value); }} data-testid="ts-group-name" />}</Field>
+        <fieldset className="p4stack p4observers" data-testid="ts-group-styles">
+          <legend>مدل‌های گروه (دست‌کم دو مدل)</legend>
+          <DataView query={options} loading="در حال دریافت مدل‌ها…" errorTitle="مدل‌ها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "مدلی با OPC ثبت نشده است." }}>
+            {(d) => (
+              <>
+                {d.items.map((o) => (
+                  <label key={o.style_id} className="check">
+                    <input type="checkbox" checked={picked.includes(o.style_id)} onChange={() => { toggle(o.style_id); }} data-testid="ts-group-style" />
+                    {o.name_fa} ({toFaDigits(o.style_no)}){o.product_name_fa ? ` · ${o.product_name_fa}` : ""}
+                  </label>
+                ))}
+                {d.page.next_cursor ? <p className="field__hint">فقط ۱۰۰ مدل تازه‌تر نشان داده شده است.</p> : null}
+              </>
+            )}
+          </DataView>
+        </fieldset>
+        <Field label="دلیل تغییر (برای نسخه بعدی یک کد)">{(id) => <input id={id} className="input" maxLength={1000} value={reason} onChange={(e) => { setReason(e.target.value); }} data-testid="ts-group-reason-input" />}</Field>
+        <p className="field__hint">پس از ثبت و ارسال، مدیر مهندسی (فرد دیگری) گروه را تأیید می‌کند.</p>
+        <ActionError error={action.error} />
+        <div className="actions">
+          <button type="submit" className="btn btn--primary" disabled={!valid || action.pending} data-testid="ts-group-create">ثبت گروه</button>
+          <button type="button" className="btn btn--outline" onClick={onClose}>انصراف</button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 
@@ -505,7 +621,7 @@ function Standards({ study }: { study: TimeStudy }) {
   const resolution = useQuery({
     queryKey: [...K4.time, "resolution", study.style_revision_id, study.opc_operation_id],
     enabled: can(PERM4.standardRead),
-    queryFn: async ({ signal }) => (await get4("/engineering/time-standard-resolution", (v: unknown): v is { result: string; time_standard_id: string | null; basis?: string | null } => typeof v === "object" && v !== null && "result" in v, { style_revision_id: study.style_revision_id, opc_operation_id: study.opc_operation_id }, signal)).data,
+    queryFn: async ({ signal }) => (await get4("/engineering/time-standard-resolution", g4.resolution, { style_revision_id: study.style_revision_id, opc_operation_id: study.opc_operation_id }, signal)).data,
   });
   const policies = useQuery({
     queryKey: [...K4.time, "policies"],
@@ -526,6 +642,15 @@ function Standards({ study }: { study: TimeStudy }) {
       <p data-testid="ts-resolution">
         استاندارد قابل استفاده برای ظرفیت:{" "}
         {resolution.data ? (resolution.data.result === "MATCHED" ? <strong>منتشرشده{resolution.data.basis === "ESTIMATE" ? " («تخمین» — تعهد تحویل قطعی نمی‌سازد)" : ""}</strong> : <span className="p4nostd">استاندارد منتشرشده ندارد (NO_APPROVED_STANDARD)</span>) : resolution.isError ? "—" : "…"}
+        {resolution.data?.result === "MATCHED" && resolution.data.reuse ? (
+          <>
+            {" "}
+            <span className="p3tag p3tag--group" data-testid="ts-resolution-group">«{GROUP_STANDARD_LABEL}»</span>{" "}
+            <span className="field__hint" data-testid="ts-resolution-group-source">
+              از مدل دیگر گروه <bdi dir="ltr">{resolution.data.reuse.group_code}</bdi> (نسخه مدل منبع <Sid id={resolution.data.reuse.source_style_revision_id} />)
+            </span>
+          </>
+        ) : null}
       </p>
       <ActionError error={action.error} />
       <DataView query={list} loading="در حال دریافت استانداردها…" errorTitle="استانداردها دریافت نشد" isEmpty={() => mine.length === 0} empty={{ title: "برای این عملیات پیش‌نویس استانداردی نیست.", hint: study.status === "CLOSED" ? undefined : "پیش‌نویس استاندارد فقط از مطالعه بسته‌شده ساخته می‌شود." }}>

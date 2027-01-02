@@ -692,3 +692,50 @@ Migrations: 0701 and 0702 changed in comments only.
 Not run: full CI (DEC-083), schemas and migrations of the other phases. The NUL test was not run on the old code in this part; the fault was seen there in part 10.
 
 **Rollback:** revert the files; a database made before is recreated only for the comments of 0701 and 0702, nothing in it differs.
+
+---
+
+## 22. Merge of PHASE_06 up to 0064 (matrix 6.4, style time groups, contract 0.23.0-draft) (2027-01-02)
+Merge of `ad6651a` into `7bfb88d9`; staged, not committed when this is written. Not reviewed. 15 files had conflicts.
+
+### 22.1 What was resolved
+| Place | Resolved to |
+|---|---|
+| order of the migrations | 0700 depends on `0064_dec011_style_time_groups`; the factories, the way back and the round trip of PHASE_07 end there too |
+| matrix 7.0 (0703) | starts from 6.4 of production manager and planning manager and goes back to it. The two engineering roles get no right of PHASE_07 and stay on 6.4 |
+| more in 0702 or 0703 | not needed. 0703 deletes only grants of its own 44 permissions, so the three permissions and six grants of 0064 stay. 0702 watches only the tables of PHASE_07; 0064 refuses by itself while a group exists |
+| tests | the leaf is PHASE_07; 0064 is reversed on the way down; its tables, permissions and grants are counted. Where 6.4 is no longer the last version, the test asks for 7.0 now **and** for 6.4 as the version 7.0 came from |
+| events, golden file | head of PHASE_07, with the five events of 0064 |
+| `API_RUNTIME.md`, `openapi-draft.yaml` | both contents; 0.23.0-draft, with `name_mark` and the NUL answer named as an addition on top of it, no longer under 0.22.0 |
+| merged without a conflict, wrong all the same | 0700, 0703, `phase07_factories.py`, `db_roundtrip.sh`, `PHASE_07_ERD.md`, `ERD.md` (head), `EVENT_CATALOGUE.md` (head; on our side it still named 0059), `test_phase07_matrix.py`, `test_phase04_style_time_groups.py` (it named 0064 as the last migration and 6.4 for all four roles) |
+| frontend | nothing to change: no generated types, no label names 0063, v6.3 or 0.22.0 as the present state |
+
+`control/` and `handoff/` were not edited; the status, lock and decision log files are those of `ad6651a`.
+
+### 22.2 A failure that is older than the merge
+`test_api_phase06_contract.py::test_contract_markers_equal_the_engine_rule_gates` failed: its exact list of the rules in force lacked DEC-160, DEC-161 and DEC-164, which parts 10 and 11 had put into
+`engine/rules.py`. Part 11 did not run this file. The three are added; the comparison is still exact. First run: `14_contracts_events.log`; after it: `14b_contracts_phase06_rerun.log`.
+
+### 22.3 Checks (`logs/merge0064/`, results in `summary.txt`)
+| Check | Result | Log |
+|---|---|---|
+| migrations of phases 03 to 05 | 19 passed | `10_migrations_03_05.log` |
+| migrations of phases 06 and 07, and 0029 | 13 passed | `11_migrations_06_07.log` |
+| DEC-011 and style time groups | 44 passed | `12_dec011_style_groups.log` |
+| schemas 00 to 07, roles, matrix 6.x and 7.0 | 278 passed | `13_schema_matrix.log` |
+| contracts, planned contracts, route parity, events, outbox | 6960 passed, 1 failed (22.2) | `14_contracts_events.log` |
+| contract of PHASE_06 and rules state, after the correction | 138 passed | `14b_contracts_phase06_rerun.log` |
+| engine of PHASE_07, equivalence, interfaces, rules state | 582 passed | `15_engine07.log` |
+| step 7 of phases 01 to 06 (privacy, personal data, operations), rights grid, redaction | 357 passed | `16_privacy.log` |
+| HTTP contract of PHASE_07 with its role grid, BOLA, services and flows of PHASE_06 | 79 passed | `17_api07_grid.log` |
+| services and flows of PHASE_04 and 05 (time standards, snapshot) | 110 passed | `18_phase04_05_time.log` |
+| round trip | pass, schema difference empty | `30_roundtrip.log` |
+| roles of the database | 368 passed | `31_roles_check.log` |
+| ruff, format, mypy (622 files), makemigrations, secret scan | pass | `40_` to `44_` |
+| frontend: unit, typecheck, lint, build | 376 passed; pass | `50_` to `53_` |
+
+The frontend ran on Node 22.24; `package.json` asks for 24. Not run: services, races, guards and the other HTTP files of PHASE_07 (no code of them changed), E2E and fidelity, response times,
+`ops/backup/drill.sh` and `rollback_rehearsal.sh`, full CI (DEC-083).
+
+**Rollback:** do not commit, or revert the merge commit. A database goes back to 0064 with these files, refused while a PHASE_07 table has rows. **A database with 0700 to 0703 from before this merge**
+has them recorded without 0064, and Django refuses to migrate it (by reading, not tried): recreate it, or take it back to 0063 with the old files first.

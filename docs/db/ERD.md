@@ -793,3 +793,30 @@ Grants of the five WITHHELD v6.0 permissions (DEC-015 / DEC-017), engine rules (
 FEFO choice, conversion factors, GAP policy, snapshot cut-off), audit / outbox event types of PHASE_06 (06.3), API
 (06.4), UI (06.5). Lot initial state (RELEASED vs QUARANTINE) waits for DEC-099; ISSUE is corrected by RETURN, not
 by REVERSAL.
+
+## 12. PHASE_04 follow-up: DEC-011 signed time-study method sheet (migrations 0062-0064)
+```
+engineering_style_time_group (revision of a group: group_code + revision_no; one APPROVED per code;
+    maker != decider; a later revision states change_reason; parent_revision = the APPROVED one it replaces)
+engineering_style_time_group 1-N engineering_style_time_group_member (UNIQUE group + style; append-only;
+    inserted only while the group is DRAFT)
+engineering_style_time_group_member N-1 identity_style (a style may be a member of several groups)
+engineering_time_standard (another style's PUBLISHED standard) --read only--> resolveTimeStandard / PHASE_05
+    snapshot, when both styles share an APPROVED group (no FK; the reuse is computed, never stored)
+```
+
+| Migration | Content | Reverse |
+|---|---|---|
+| `0062_dec011_matrix_v63` | matrix v6.3 (sheet item 5): `engineering.time_standard.publish` production_manager -> planning_manager; planning_manager + `engineering.time_standard.read` / `engineering.time_study.read`; the two roles -> 6.3 | the three grants removed, publication back to production_manager, versions restored (not refused) |
+| `0063_dec011_time_method` | `engineering_time_observation.operator_no` (1..99, study-local, never identity, `ck_engineering_time_observation_operator_no`); `engineering_time_standard.basis` (MEASURED / ESTIMATE), `allowance_class` + `allowance_fraction` (`ck_engineering_time_standard_allowance`), `revalidation_cause` (`ck_engineering_time_standard_restudy_cause`); `revalidation_cause` may change outside DRAFT (0040 frozen trigger arguments) | the 0040 frozen-trigger arguments byte-identically, constraints and columns dropped |
+| `0064_dec011_style_time_groups` | tables `engineering_style_time_group` (revision CHECKs `uq_engineering_style_time_group_no`, `uq_engineering_style_time_group_one_approved`, `ck_engineering_style_time_group_decided_by_other`, `..._change_reason`, `..._rejected_reason`, `..._submitted_pair`, `..._not_own_parent`, `..._no_pos`, `..._status`, `..._row_version_pos`, `..._code` (`^[A-Z][A-Z0-9_-]{1,31}$`), `..._name`; indexes `ix_estg_*`) and `engineering_style_time_group_member` (`uq_engineering_style_time_group_member`, `ix_estgm_style`, `ix_estgm_created_by`); triggers of the 0040 generic functions: touch, no DELETE, REJECTED / SUPERSEDED immutable, lineage + `group_code` immutable, lifecycle DRAFT -> SUBMITTED -> APPROVED / REJECTED, APPROVED -> SUPERSEDED (no RETIRED), content frozen after DRAFT; members append-only and insert only while DRAFT (`phase04_child_of_draft`); `fk_` / `uq_` / `ix_` renaming (0040 mechanism); matrix v6.4 (`docs/security/PERMISSION_MATRIX_DRAFT.md` section 17) | **refused** (`STYLE_TIME_GROUP_ROLLBACK_REFUSED`) while any group row exists; otherwise the v6.4 grants and the three catalogue rows removed, the four role versions restored, names restored, triggers and both tables dropped |
+
+Privileges: `ops/db/grants.sql` revokes DELETE on `engineering_style_time_group` and UPDATE / DELETE on
+`engineering_style_time_group_member` from the app role; probed by `ops/db/roles_check.sh`. Audit + outbox
+(`engineering.style_time_group.created` / `submitted` / `approved` / `rejected` / `superseded`,
+`docs/integration/EVENT_CATALOGUE.md`) are written by the engine in the same unit of work. Proven by
+`platform_core/tests/test_phase04_style_time_groups.py` (`test_group_db_guards`,
+`test_group_names_and_triggers_follow_the_conventions`, `test_0064_reverse_restores_v63_and_forward_restores_v64`,
+`test_0064_rollback_is_refused_while_a_group_exists`) and `ops/backup/rollback_rehearsal.sh`. Newest migration of
+PHASE_06 and before: 0064. The head of the graph (`engine/events.py` `SCHEMA_MIGRATION_HEAD`) is the last one of
+PHASE_07, `PHASE_07_ERD.md`.

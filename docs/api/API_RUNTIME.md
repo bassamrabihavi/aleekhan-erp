@@ -695,7 +695,32 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   v6.3 (migration 0062) moves `engineering.time_standard.publish` to planning_manager; observations carry the
   study-local `operator_no`; a standard draft names `allowance_class` (and `basis` MEASURED / ESTIMATE «تخمین»); a
   re-study flag names its cause (MATERIAL refused). PHASE_05 never makes an ESTIMATE or a flagged standard FIRM.
-- PHASE_07 / 07.4 part 11, amended in place in `0.22.0-draft`: `listWorkforceMembers` carries the optional `name_mark`
+- PHASE_04 engine, DEC-011 signed method sheet item 6 (`CONTRACT_VERSION` = `0.23.0-draft`; migration
+  `0064_dec011_style_time_groups`, matrix v6.4): style time groups under `/api/v1/engineering/style-time-groups`.
+  `listStyleTimeGroups` (GET, optional `status` filter, paged, newest first), `getStyleTimeGroup` (GET `/{style_time_group_id}`,
+  member styles with style number and name only) and `listStyleTimeGroupStyleOptions` (GET
+  `/engineering/style-time-group-styles`, the styles a group may name) need `engineering.style_time_group.read`
+  (engineering_officer, engineering_approver, planning_manager, production_manager). `createStyleTimeGroup` (POST,
+  Idempotency-Key; `group_code` `^[A-Z][A-Z0-9_-]{1,31}$`, `name_fa`, 2..200 distinct `style_ids`, `change_reason`
+  required from revision 2) and `submitStyleTimeGroup` (POST `/{id}/submit`, If-Match + Idempotency-Key) need
+  `engineering.style_time_group.manage` (engineering_officer). `approveStyleTimeGroup` / `rejectStyleTimeGroup` (POST
+  `/{id}/approve` | `/{id}/reject`, If-Match + Idempotency-Key, reject needs a reason) need
+  `engineering.style_time_group.approve` (engineering_approver; fresh MFA step-up -> 401 `MFA_REQUIRED`; the maker or
+  the submitter -> 403 `SELF_APPROVAL_FORBIDDEN` `APPROVER_IS_MAKER`). One open (DRAFT / SUBMITTED) revision per code
+  (409 `OPEN_REVISION_EXISTS`); approving a new revision supersedes the APPROVED one of the same code in the same
+  transaction; there is no retire / delete operation. Approval is refused with 409 `RULE_NOT_APPROVED`
+  `TIME_METHOD_NOT_APPROVED` if DEC-011 is removed from the reviewed rule registry. owner_admin holds no
+  style-time-group permission (DEC-003).
+- `resolveTimeStandard`: the answer carries the required field `reuse` (`null` for the exact scope, else
+  `TimeStandardReuse`: `style_time_group_id`, `group_code`, `source_style_revision_id`, `source_opc_operation_id`; UI
+  label «زمان استاندارد گروه»). A reused value is returned only when the exact scope has no PUBLISHED standard at all,
+  the two styles share an APPROVED group, the operations carry the same template `operation_code`, no re-study cause
+  differs (resource requirements, operation kind, min / max persons, part shape = PART node pattern DXF SHA-256 + die
+  revision, both on record) and the output unit is the same; per source style the newest qualifying style revision
+  counts and exactly one source must remain - otherwise 409 `NO_APPROVED_STANDARD` (never an average). PHASE_05
+  snapshots carry `time_reuse` on such an operation; it is FIRM only when the source standard is MEASURED and not
+  flagged for re-study.
+- PHASE_07 / 07.4 part 11, an addition on top of `0.23.0-draft`: `listWorkforceMembers` carries the optional `name_mark`
   (`workforce/namesakes.py`): the username, only when another active user goes by the same name. `q` with a NUL character
   answers 400 (`errors[].code` INVALID) in every list that uses `phase02.common.search_q`.
 - Rahkaran stays import only: `createImportBatch` reads a CLEAN xlsx document revision (sha256 must match) from the

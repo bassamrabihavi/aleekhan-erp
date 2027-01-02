@@ -1,0 +1,24 @@
+13_schema_matrix rc=0 278 passed in 266.14s (0:04:26)
+14_contracts_events rc=1 1 failed, 6960 passed in 612.39s (0:10:12)
+15_engine07 rc=0 582 passed in 282.62s (0:04:42)
+16_privacy rc=0 357 passed in 696.29s (0:11:36)
+17_api07_grid rc=0 79 passed in 178.07s (0:02:58)
+50_frontend_vitest rc=0       Tests  376 passed (376)
+51_frontend_typecheck rc=0
+10_migrations_03_05 rc=0 19 passed in 2129.05s (0:35:29)
+52_frontend_lint rc=0
+53_frontend_build rc=0 (after typecheck 51)
+ALLDONE_B
+14b_contracts_phase06_rerun rc=0 138 passed in 146.62s (0:02:26)
+ALLDONE_B2
+11_migrations_06_07 rc=0 13 passed in 535.91s (0:08:55)
+12_dec011_style_groups rc=0 44 passed in 176.23s (0:02:56)
+30_roundtrip rc=0 ROUNDTRIP OK
+31_roles_check rc=0 == roles check: passed=368 failed=0
+18_phase04_05_time rc=0 110 passed in 226.87s (0:03:46)
+ALLDONE_A
+40_ruff All checks passed!
+41_format 622 files already formatted
+42_mypy Success: no issues found in 622 source files
+43_makemigrations No changes detected
+44_secret_scan secret_scan: findings=0 -> PASS

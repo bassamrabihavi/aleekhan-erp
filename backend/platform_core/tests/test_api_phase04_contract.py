@@ -84,6 +84,7 @@ MFA_PERMISSIONS = {
     "engineering.time_standard.approve",
     "engineering.time_standard.publish",
     "engineering.time_policy.approve",
+    "engineering.style_time_group.approve",
 }
 FORBIDDEN_PROPERTY = re.compile(r"(^|_)(cost|price|salary|wage|rial|toman|amount)(_|$)", re.IGNORECASE)
 DURATION_FIELDS = {
@@ -131,6 +132,11 @@ GRANTS: dict[str, set[str]] = {
     "engineering.time_policy.approve": {OWNER, ENGA, PM},
     "engineering.production_sheet.read": {OWNER, VIEWER, ENG, ENGA, PM, PO, SUPO},
     "engineering.production_sheet.issue": {PO},
+    # matrix v6.4 (0064, DEC-011 signed sheet item 6): style time groups - engineering makes, the head of
+    # engineering approves, planning / production managers read
+    "engineering.style_time_group.read": {ENG, ENGA, PLM, PM},
+    "engineering.style_time_group.manage": {ENG},
+    "engineering.style_time_group.approve": {ENGA},
 }
 GRID_ROLES = (OWNER, VIEWER, ENG, ENGA, TSO, PM, PDS, PO, SUPO, PLM, "employee")
 
@@ -163,15 +169,16 @@ def _schema(name: str) -> dict[str, Any]:
 # ---------------------------------------------------------------------------------------- static rules
 def test_every_phase04_operation_is_implemented_and_nothing_is_planned() -> None:
     ops = phase04_operations()
-    assert len(ops) == 101  # DEC-011: + submitTimePolicy
+    # DEC-011: + submitTimePolicy; item 6 (matrix v6.4): + 7 style time group operations
+    assert len(ops) == 108
     # 05.1 adds PLANNED PHASE_05 paths (other tags); no PHASE_04 path may be planned.
     assert not {path for path, _m, _op in ops} & oc.planned_paths()
     for path, _m, _op in ops:
         item = oc.spec()["paths"][path]
         assert path.startswith(PREFIXES), path
         assert "x-aleekhan-step" not in item and oc.PLANNED_MARKER not in item, path
-    # PHASE_04 DEC-011 (was 0.21.0: 06.1 / 06.4; 06.6; 06.8; 06.8 final + rw1)
-    assert oc.spec()["info"]["version"] == "0.22.0-draft"
+    # PHASE_04 DEC-011 item 6 (was 0.22.0: DEC-011; 0.21.0: 06.1 / 06.4; 06.6; 06.8; 06.8 final + rw1)
+    assert oc.spec()["info"]["version"] == "0.23.0-draft"
 
 
 def test_contract_conventions_name_the_phase04_rules() -> None:
@@ -349,8 +356,8 @@ def test_every_phase04_operation_is_routed_with_its_contract_permission() -> Non
 
 @pytest.mark.django_db
 def test_seeded_phase04_permissions_equal_the_operations_and_mfa_flags() -> None:
-    """DEC-074 (matrix v4.0, migration 0042): exactly the operations' permissions, same MFA flag, same
-    holders."""
+    """DEC-074 (matrix v4.0, migration 0042) + the DEC-011 rows of matrix v6.4 (0064): exactly the operations'
+    permissions, same MFA flag, same holders."""
     operations: dict[str, set[bool]] = {}
     for _p, _m, op in phase04_operations():
         operations.setdefault(op["x-aleekhan-permission"], set()).add(
@@ -358,6 +365,12 @@ def test_seeded_phase04_permissions_equal_the_operations_and_mfa_flags() -> None
         )
     seeded = {p.action: p.mfa_step_up for p in Permission.objects.filter(decision_id="DEC-074")}
     assert len(seeded) == 25
+    v64 = {
+        p.action: p.mfa_step_up
+        for p in Permission.objects.filter(decision_id="DEC-011", matrix_version="6.4")
+    }
+    assert len(v64) == 3
+    seeded |= v64
     assert {a: {m} for a, m in seeded.items()} == operations
     from platform_core.identity.models import RolePermission
 

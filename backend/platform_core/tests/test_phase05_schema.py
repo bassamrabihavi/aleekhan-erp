@@ -311,8 +311,14 @@ def test_matrix_v50_grants_are_the_section_13_cells_and_no_user_is_assigned() ->
     # 0062 (matrix v6.3, DEC-011 item 5: planning publishes) moved planning_manager on to 6.3, 07.2 (DEC-112
     # (a) APPROVED, matrix v7.0) the three PHASE_05 roles to 7.0
     v63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")
-    assert {(r.kind, r.status, r.matrix_version, r.decision_id) for r in new.values()} == {
-        ("BUSINESS", "ACTIVE", "7.0", "DEC-084")
+    # and 0064 (matrix v6.4, DEC-011 item 6: style time groups) planning_manager on to 6.4 in between
+    v64 = import_module("platform_core.migrations.0064_dec011_style_time_groups")
+    v70 = f7.migration("phase07_matrix_v70")
+    assert {c: (r.kind, r.status, r.matrix_version, r.decision_id) for c, r in new.items()} == {
+        c: ("BUSINESS", "ACTIVE", "7.0", "DEC-084") for c in V50.ROLES
+    }
+    assert {c: v70.PREVIOUS_VERSIONS[c] for c in V50.ROLES} == {
+        c: "6.4" if c in v64.ROLES else "6.3" if c in v63.ROLES else "5.0" for c in V50.ROLES
     }
     assert not RoleAssignment.objects.filter(role__code__in=list(V50.ROLES)).exists()  # DEC-003
     versions = dict(
@@ -325,7 +331,12 @@ def test_matrix_v50_grants_are_the_section_13_cells_and_no_user_is_assigned() ->
     v62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")  # warehouse roles only: 6.2
     later = dict.fromkeys(v60.PREVIOUS_VERSIONS, "6.0") | dict.fromkeys(v61.ROLES, "6.1")
     later |= dict.fromkeys(v62.ROLES, "6.2") | dict.fromkeys(v63.ROLES, "6.3")
-    later |= dict.fromkeys(f7.migration("phase07_matrix_v70").PREVIOUS_VERSIONS, "7.0")  # 07.2
+    later |= dict.fromkeys(v64.ROLES, "6.4")
+    # what v7.0 (07.2) moves on, it takes from exactly there
+    assert {c: v for c, v in v70.PREVIOUS_VERSIONS.items() if c in V50.PREVIOUS_VERSIONS} == {
+        c: later.get(c, "5.0") for c in V50.PREVIOUS_VERSIONS if c in v70.PREVIOUS_VERSIONS
+    }
+    later |= dict.fromkeys(v70.PREVIOUS_VERSIONS, "7.0")
     assert versions == {c: later.get(c, "5.0") for c in V50.PREVIOUS_VERSIONS}
     # nobody else holds a PHASE_05 permission (employee, it_ops, security_auditor, other business roles)
     holders = set().union(*grants.values())

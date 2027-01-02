@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan Factory Platform API
-  version: 0.22.0-draft
+  version: 0.23.0-draft
   summary: PHASE_00 + PHASE_01 platform contract + PHASE_02 identity/commercial + PHASE_03 engineering/supply/toolroom
     operations (all implemented; 03.4) + PHASE_04 materials/BOM/OPC/time/production-sheet operations (all implemented; 04.4)
     + PHASE_05 planning / resources / maintenance operations (implemented; 05.4) + PHASE_05 integration read models
@@ -381,7 +381,19 @@ info:
     `markTimeStandardRevalidation`; new `TimeStandardBasis`, `TimeAllowanceClass`. New refusal reasons
     RATING_NOT_ALLOWED, MATERIAL_CHANGE_NEEDS_NO_RESTUDY (400), SAMPLE_RULE_NOT_MET, ESTIMATE_CANNOT_REPLACE_MEASURED (409).
     PHASE_05: a published ESTIMATE or a standard flagged for re-study is used with a WARNING violation
-    (TIME_STANDARD_IS_ESTIMATE / TIME_STANDARD_RESTUDY_REQUIRED) and never makes a FIRM commitment. Amended in place
+    (TIME_STANDARD_IS_ESTIMATE / TIME_STANDARD_RESTUDY_REQUIRED) and never makes a FIRM commitment.
+
+    0.23.0-draft (PHASE_04 engine, DEC-011 signed sheet item 6 "a time may be reused for other styles in groups approved by
+    engineering"; additive within v1): matrix v6.4 (migration 0064) adds `engineering.style_time_group.read` (engineering_officer,
+    engineering_approver, planning_manager, production_manager), `.manage` (engineering_officer) and `.approve`
+    (engineering_approver; MFA + business approval + maker-checker). New operations `listStyleTimeGroups`,
+    `createStyleTimeGroup`, `getStyleTimeGroup`, `submitStyleTimeGroup`, `approveStyleTimeGroup`, `rejectStyleTimeGroup`
+    (/engineering/style-time-groups). `TimeStandardResolution` + required `reuse` (null or `TimeStandardReuse`): when the exact
+    scope has no published standard, the published standard of another style of an APPROVED group is returned for the same
+    operation code when no re-study cause differs (machine / tool, method, number of people, part shape; material may differ).
+    PHASE_05 schedules it with `time_reuse` on the operation and makes it FIRM only if the source standard is MEASURED and not
+    flagged. New schemas `StyleTimeGroup`, `StyleTimeGroupPage`, `StyleTimeGroupMember`, `StyleTimeGroupCreateRequest`,
+    `StyleTimeGroupStyleOption`, `StyleTimeGroupStyleOptionPage`, `TimeStandardReuse`. On top of it
     (PHASE_07 / 07.4 part 11, REV-1964, additive): `listWorkforceMembers` gives the optional `WorkforceMember.name_mark`; a
     NUL character in a `q` parameter answers 400 VALIDATION_FAILED (INVALID).
 
@@ -18274,6 +18286,323 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /engineering/style-time-groups:
+    get:
+      tags:
+      - time-study
+      operationId: listStyleTimeGroups
+      summary: List style time group revisions (DEC-011 item 6)
+      description: 'Requires permission `engineering.style_time_group.read` (matrix v6.4 (DEC-011 signed sheet item 6, migration
+        0064; docs/security/PERMISSION_MATRIX_DRAFT.md section 12)). '
+      x-aleekhan-permission: engineering.style_time_group.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - DRAFT
+          - SUBMITTED
+          - APPROVED
+          - REJECTED
+          - SUPERSEDED
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleTimeGroupPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+      - time-study
+      operationId: createStyleTimeGroup
+      summary: Record a DRAFT style time group (at least two member styles)
+      description: 'Requires permission `engineering.style_time_group.manage` (matrix v6.4 (DEC-011 signed sheet item 6, migration
+        0064; docs/security/PERMISSION_MATRIX_DRAFT.md section 12)). One open (DRAFT / SUBMITTED) revision per group code
+        (409 OPEN_REVISION_EXISTS); a later revision of a code needs `change_reason`; an unknown style answers 400 INVALID. '
+      x-aleekhan-permission: engineering.style_time_group.manage
+      x-aleekhan-decided-by:
+      - DEC-011
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StyleTimeGroupCreateRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleTimeGroup'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /engineering/style-time-group-styles:
+    get:
+      tags:
+      - time-study
+      operationId: listStyleTimeGroupStyleOptions
+      summary: List the styles a style time group may name (styles with an OPC revision)
+      description: 'Requires permission `engineering.style_time_group.read` (matrix v6.4 (DEC-011 signed sheet item 6, migration
+        0064; docs/security/PERMISSION_MATRIX_DRAFT.md section 12)). Style number and names only (the group form). '
+      x-aleekhan-permission: engineering.style_time_group.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleTimeGroupStyleOptionPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /engineering/style-time-groups/{style_time_group_id}:
+    parameters:
+    - $ref: '#/components/parameters/StyleTimeGroupId'
+    get:
+      tags:
+      - time-study
+      operationId: getStyleTimeGroup
+      summary: Get a style time group revision with its member styles
+      description: 'Requires permission `engineering.style_time_group.read` (matrix v6.4 (DEC-011 signed sheet item 6, migration
+        0064; docs/security/PERMISSION_MATRIX_DRAFT.md section 12)). '
+      x-aleekhan-permission: engineering.style_time_group.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleTimeGroup'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /engineering/style-time-groups/{style_time_group_id}/submit:
+    parameters:
+    - $ref: '#/components/parameters/StyleTimeGroupId'
+    post:
+      tags:
+      - time-study
+      operationId: submitStyleTimeGroup
+      summary: Submit a DRAFT style time group for approval
+      description: 'Requires permission `engineering.style_time_group.manage` (matrix v6.4 (DEC-011 signed sheet item 6, migration
+        0064; docs/security/PERMISSION_MATRIX_DRAFT.md section 12)). If-Match = the row version (ETag) of the resource. '
+      x-aleekhan-permission: engineering.style_time_group.manage
+      x-aleekhan-decided-by:
+      - DEC-011
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleTimeGroup'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /engineering/style-time-groups/{style_time_group_id}/approve:
+    parameters:
+    - $ref: '#/components/parameters/StyleTimeGroupId'
+    post:
+      tags:
+      - time-study
+      operationId: approveStyleTimeGroup
+      summary: Approve a style time group (head of engineering; approver != maker)
+      description: 'Requires permission `engineering.style_time_group.approve` (matrix v6.4 (DEC-011 signed sheet item 6, migration
+        0064; docs/security/PERMISSION_MATRIX_DRAFT.md section 12)). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. Only a SUBMITTED revision, never by its maker or submitter (409 APPROVER_IS_MAKER); supersedes the approved revision of the same code; 409 RULE_NOT_APPROVED TIME_METHOD_NOT_APPROVED if DEC-011 is removed from the reviewed rule registry. '
+      x-aleekhan-permission: engineering.style_time_group.approve
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-decided-by:
+      - DEC-011
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OptionalDecisionNoteRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleTimeGroup'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /engineering/style-time-groups/{style_time_group_id}/reject:
+    parameters:
+    - $ref: '#/components/parameters/StyleTimeGroupId'
+    post:
+      tags:
+      - time-study
+      operationId: rejectStyleTimeGroup
+      summary: Reject a submitted style time group (with a reason)
+      description: 'Requires permission `engineering.style_time_group.approve` (matrix v6.4 (DEC-011 signed sheet item 6, migration
+        0064; docs/security/PERMISSION_MATRIX_DRAFT.md section 12)). Fresh MFA step-up (401 MFA_REQUIRED -> stepUpMfa). If-Match = the row version (ETag) of the resource. '
+      x-aleekhan-permission: engineering.style_time_group.approve
+      x-aleekhan-mfa-step-up: true
+      x-aleekhan-decided-by:
+      - DEC-011
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleTimeGroup'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /engineering/time-policies:
     get:
       tags:
@@ -28378,6 +28707,13 @@ components:
         format: uuid
     TimeStandardId:
       name: time_standard_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    StyleTimeGroupId:
+      name: style_time_group_id
       in: path
       required: true
       schema:
@@ -42182,7 +42518,8 @@ components:
     TimeStandardResolution:
       type: object
       additionalProperties: false
-      description: 'TIME-01 / TC01 / TC18: exact scope only; never 0, never a family average.'
+      description: 'TIME-01 / TC01 / TC18: exact scope, or (DEC-011 item 6) the published standard of another style of an
+        APPROVED style time group (`reuse` set); never 0, never a family average.'
       required:
       - style_revision_id
       - opc_operation_id
@@ -42192,6 +42529,7 @@ components:
       - durations
       - revalidation_required
       - basis
+      - reuse
       properties:
         style_revision_id:
           type: string
@@ -42226,6 +42564,217 @@ components:
           oneOf:
           - $ref: '#/components/schemas/TimeStandardBasis'
           - type: 'null'
+        reuse:
+          oneOf:
+          - $ref: '#/components/schemas/TimeStandardReuse'
+          - type: 'null'
+    StyleTimeGroupCreateRequest:
+      type: object
+      additionalProperties: false
+      description: 'DEC-011 item 6: a DRAFT group of at least two different styles (engineering_officer).'
+      required:
+      - group_code
+      - name_fa
+      - style_ids
+      properties:
+        group_code:
+          type: string
+          minLength: 2
+          maxLength: 32
+          pattern: ^[A-Z][A-Z0-9_-]{1,31}$
+        name_fa:
+          type: string
+          minLength: 1
+          maxLength: 200
+        style_ids:
+          type: array
+          minItems: 2
+          maxItems: 200
+          items:
+            type: string
+        change_reason:
+          type: string
+          maxLength: 1000
+    StyleTimeGroupMember:
+      type: object
+      additionalProperties: false
+      required:
+      - style_id
+      - style_no
+      - name_fa
+      properties:
+        style_id:
+          type: string
+          format: uuid
+        style_no:
+          type: string
+          maxLength: 4
+        name_fa:
+          type: string
+          maxLength: 200
+    StyleTimeGroup:
+      type: object
+      additionalProperties: false
+      description: 'DEC-011 item 6: a style time group revision. Only an APPROVED revision lets a published standard of one
+        member style stand for the same operation (same operation code, no re-study cause) of another.'
+      required:
+      - style_time_group_id
+      - group_code
+      - name_fa
+      - members
+      - decision_reason
+      - submitted_by
+      - revision_no
+      - parent_revision_id
+      - status
+      - change_reason
+      - submitted_at
+      - decided_by
+      - decided_at
+      - created_at
+      - created_by
+      - row_version
+      properties:
+        style_time_group_id:
+          type: string
+          format: uuid
+        group_code:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_-]{1,31}$
+        name_fa:
+          type: string
+          maxLength: 200
+        members:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/StyleTimeGroupMember'
+        decision_reason:
+          type: string
+          maxLength: 1000
+        submitted_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        revision_no:
+          type: integer
+          minimum: 1
+        parent_revision_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - SUBMITTED
+          - APPROVED
+          - REJECTED
+          - SUPERSEDED
+        change_reason:
+          type: string
+          maxLength: 1000
+        submitted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        decided_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        decided_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        row_version:
+          type: integer
+          minimum: 1
+    StyleTimeGroupPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/StyleTimeGroup'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    StyleTimeGroupStyleOption:
+      type: object
+      additionalProperties: false
+      required:
+      - style_id
+      - style_no
+      - name_fa
+      - product_name_fa
+      properties:
+        style_id:
+          type: string
+          format: uuid
+        style_no:
+          type: string
+          maxLength: 4
+        name_fa:
+          type: string
+          maxLength: 200
+        product_name_fa:
+          type: string
+          maxLength: 200
+    StyleTimeGroupStyleOptionPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/StyleTimeGroupStyleOption'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+    TimeStandardReuse:
+      type: object
+      additionalProperties: false
+      description: 'DEC-011 item 6: the resolved value is the published standard of another style of an APPROVED style time
+        group (UI label «زمان استاندارد گروه»); `time_standard_id` is that source standard. PHASE_05 makes it FIRM only when
+        the source is MEASURED and not flagged for re-study.'
+      required:
+      - style_time_group_id
+      - group_code
+      - source_style_revision_id
+      - source_opc_operation_id
+      properties:
+        style_time_group_id:
+          type: string
+          format: uuid
+        group_code:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_-]{1,31}$
+        source_style_revision_id:
+          type: string
+          format: uuid
+        source_opc_operation_id:
+          type: string
+          format: uuid
     TimePolicy:
       type: object
       additionalProperties: false
@@ -50771,8 +51320,9 @@ x-aleekhan-conventions:
       measurements from >= 3 study-local operator numbers per measured duration (operator_no, never an identity); median;
       unrated; allowance on basic time seated 5 % / standing 7 % / heavy or hot 7 % (person durations); the head of
       engineering approves, planning (planning_manager, matrix v6.3 / 0062) publishes; ESTIMATE «تخمین» stored but never a
-      FIRM commitment; re-study on machine or tool / method / number of people / part shape, never on material alone. Not
-      built: reuse of a time for other styles in engineering-approved groups (no style-group concept).'
+      FIRM commitment; re-study on machine or tool / method / number of people / part shape, never on material alone. Item 6
+      (matrix v6.4 / 0064): a published standard is reused for the same operation code of another style of an APPROVED
+      style time group when no re-study cause differs (resolution `reuse`, label «زمان استاندارد گروه»).'
   phase04_refusal_reasons:
     REQUIRED: VALIDATION_FAILED
     INVALID: VALIDATION_FAILED

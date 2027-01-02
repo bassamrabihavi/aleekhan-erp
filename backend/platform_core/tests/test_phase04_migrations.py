@@ -29,7 +29,8 @@ BEFORE = (APP, "0038_dec073_dxf_run_retry")
 # PHASE_06 0051-0054 (06.2) sit on top too: empty here, they reverse first (refused while PHASE_06 data
 # or a v6.0 role holder exists - test_phase06_migrations.py / test_phase06_matrix.py)
 # 06.4: 0056 DEC-095 (c) + 0057 REV-0641; 06.6: 0058 + 0059; 06.8: 0060 matrix v6.1 (DEC-015 (a)) + 0061
-# matrix v6.2 (DEC-017 (b)); DEC-011 signed sheet: 0062 matrix v6.3 + 0063 time method columns
+# matrix v6.2 (DEC-017 (b)); DEC-011 signed sheet: 0062 matrix v6.3 + 0063 time method columns; DEC-011
+# item 6: 0064 style time groups (matrix v6.4)
 HEAD = (APP, f7.migration_name("phase07_matrix_v70"))  # PHASE_07 (07.2) sits on top
 P04_SEED = (APP, "0041_phase04_seed_catalogue")
 GUARDS = import_module("platform_core.migrations.0040_phase04_db_guards")
@@ -38,6 +39,7 @@ V40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
 V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
 V62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")  # + warehouse.gap.cancel (DEC-098 (a))
+V64 = import_module("platform_core.migrations.0064_dec011_style_time_groups")  # DEC-011 item 6: matrix v6.4
 V70 = f7.migration("phase07_matrix_v70")
 P03 = import_module("platform_core.migrations.0031_phase03_db_guards")
 
@@ -147,6 +149,7 @@ def test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema() -> None
             for p in catalogue_before["permissions"]
             if not any(p[0] in v.PERMISSIONS for v in (V40, V50, V60, V70))
             and p[0] not in V62.NEW_PERMISSIONS
+            and p[0] not in V64.NEW_PERMISSIONS
         ]
         assert after["roles"] == [
             (
@@ -156,7 +159,10 @@ def test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema() -> None
                 V40.PREVIOUS_VERSIONS.get(
                     code,
                     V50.PREVIOUS_VERSIONS.get(
-                        code, V60.PREVIOUS_VERSIONS.get(code, V70.PREVIOUS_VERSIONS.get(code, version))
+                        code,
+                        V60.PREVIOUS_VERSIONS.get(
+                            code, V64.PREVIOUS_VERSIONS.get(code, V70.PREVIOUS_VERSIONS.get(code, version))
+                        ),
                     ),
                 ),
             )

@@ -24,6 +24,7 @@ V70 = f7.migration("phase07_matrix_v70")
 V61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
 V62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")
 V63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")
+V64 = import_module("platform_core.migrations.0064_dec011_style_time_groups")
 SHORT = {
     "OPT": ("operator_terminal",),
     "LSUP": ("line_supervisor",),
@@ -164,15 +165,24 @@ def _grants() -> set[tuple[str, str, str, str]]:
 
 
 @pytest.mark.django_db
-def test_nothing_of_v61_to_v63_is_lost() -> None:
-    """0060 (DEC-015 (a)), 0061 (DEC-017 (b), DEC-098 (a)) and 0062 (DEC-011): what they granted stays,
-    what 0061 still withholds and what 0062 took away stays so."""
+def test_nothing_of_v61_to_v64_is_lost() -> None:
+    """0060 (DEC-015 (a)), 0061 (DEC-017 (b), DEC-098 (a)), 0062 (DEC-011) and 0064 (DEC-011 item 6): what
+    they granted stays, what 0061 still withholds and what 0062 took away stays so."""
     held = {(a, r) for r, a, *_ in _grants()}
-    granted = V61.GRANTS | V62.GRANTS | V62.NEW_GRANTS | V63.GRANTS
+    granted = V61.GRANTS | V62.GRANTS | V62.NEW_GRANTS | V63.GRANTS | V64.GRANTS
     assert {(a, r) for a, codes in granted.items() for r in codes} <= held
     assert not {a for a, _r in held} & set(V62.STILL_WITHHELD)
     assert not {(a, r) for a, codes in V63.REVOKES.items() for r in codes} & held
-    assert {c: V70.PREVIOUS_VERSIONS[c] for c in V63.ROLES} == dict.fromkeys(V63.ROLES, V63.MATRIX_VERSION)
+    rows = {(a, r) for a, r in held if a in V64.NEW_PERMISSIONS}
+    assert rows == {(a, r) for a, codes in V64.GRANTS.items() for r in codes}  # to nobody else either
+    # the two managers came from 6.3 (0062) to 6.4 (0064) and v7.0 takes them from there
+    assert {c: V64.PREVIOUS_VERSIONS[c] for c in V63.ROLES} == dict.fromkeys(V63.ROLES, V63.MATRIX_VERSION)
+    assert {c: v for c, v in V70.PREVIOUS_VERSIONS.items() if c in V64.ROLES} == dict.fromkeys(
+        V63.ROLES, V64.MATRIX_VERSION
+    )
+    engineering = set(V64.ROLES) - set(V63.ROLES)  # no right of PHASE_07: they stay on 6.4
+    assert engineering == {"engineering_officer", "engineering_approver"}
+    assert set(Role.objects.filter(matrix_version="6.4").values_list("code", flat=True)) == engineering
     assert {c: v for c, v in V70.PREVIOUS_VERSIONS.items() if c in V61.ROLES} == dict.fromkeys(
         V62.ROLES, V62.MATRIX_VERSION
     )
@@ -193,9 +203,12 @@ def test_reverse_puts_every_role_back() -> None:
         assert dict(versions.values_list("code", "matrix_version")) == V70.PREVIOUS_VERSIONS
         assert not Role.objects.filter(code="hall_display").exists()
         assert Permission.objects.get(action="warehouse.gap.cancel").matrix_version == "6.2"  # DEC-098 (a)
-        assert _grants() == others  # v7.0 only adds: v6.3 before it is v6.3 after it
+        kept = Permission.objects.filter(matrix_version="6.4", decision_id="DEC-011")
+        assert set(kept.values_list("action", flat=True)) == set(V64.NEW_PERMISSIONS)
+        assert _grants() == others  # v7.0 only adds: v6.4 before it is v6.4 after it
         now = dict(Role.objects.values_list("code", "matrix_version"))
-        assert {c for c, v in now.items() if v == "6.3"} == set(V63.ROLES)
+        assert {c for c, v in now.items() if v == "6.4"} == set(V64.ROLES)
+        assert not {c for c, v in now.items() if v == "6.3"}  # 0064 moved both roles of 6.3 on
         assert {c for c, v in now.items() if v == "6.2"} == set(V62.ROLES)
         assert {c for c, v in now.items() if v == "6.1"} == set(V61.ROLES) - set(V62.ROLES)
     finally:

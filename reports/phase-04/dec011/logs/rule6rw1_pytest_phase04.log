@@ -1,0 +1,21 @@
+# command: ../.venv/bin/python -m pytest --create-db -q -p no:cacheprovider -rf platform_core/tests/test_phase04_style_time_groups.py platform_core/tests/test_phase04_dec011.py platform_core/tests/test_phase04_engine_services.py platform_core/tests/test_api_phase04_contract.py platform_core/tests/test_api_phase04_flows.py platform_core/tests/test_phase04_schema.py platform_core/tests/test_phase04_privacy_grid.py platform_core/tests/test_phase04_step7_privacy.py platform_core/tests/test_schema.py platform_core/tests/test_phase01_schema.py platform_core/tests/test_phase03_step7_privacy.py platform_core/tests/test_integration_events.py platform_core/tests/test_engine_rules_state.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_rule6rw1_p4
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-30T14:21:46Z
+# ---- output
+........................................................................ [ 15%]
+........................................................................ [ 30%]
+........................................................................ [ 45%]
+........................................................................ [ 60%]
+........................................................................ [ 75%]
+........................................................................ [ 91%]
+..........................................                               [100%]
+474 passed in 784.73s (0:13:04)
+# exit code: 0
+# finished (UTC): 2026-12-30T14:34:53Z
