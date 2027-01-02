@@ -529,6 +529,9 @@ def test_rev1959_frozen_uses_that_share_a_minute_are_one_block() -> None:
     assert res.ops["S1:a"].start >= 121
     snap["frozen"][0]["start"] = 61  # whole minutes that touch: as they are
     assert solver.frozen_uses(snap) == {("PERSON", "P1"): [(0, 61), (61, 121)]}
+    snap["frozen"][0]["start"] = 40  # REV-1966: more than a shared minute is not hidden
+    assert solver.frozen_uses(snap) == {("PERSON", "P1"): [(0, 61), (40, 121)]}
+    assert any("P1" in problem for problem in solver.check_plan(snap, res))
 
 
 def _fixed(snap: dict[str, Any], sid: str, start: int, end: int, lines: list[str]) -> None:

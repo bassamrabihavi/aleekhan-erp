@@ -20,13 +20,17 @@ IMPLEMENTER: aleekhan-implementer subagent (logs 01-10). VERIFICATION: orchestra
 | blind, privacy, contract, delivery flows | 72 passed | 30 |
 | planning: pure, services, races, machine, delivery planning, API flows | 106 passed | 31 |
 | lint, typecheck, vitest (after the last edit) | clean, 409 passed | 32, 33, 34 |
-| perf of phases 05 and 09 | see log | 35 |
+| perf of phases 05 and 09 | 4 passed | 35 |
 | E2E phase09 | exit 0 | 40 |
-| fidelity pages 26 and 27, enforced | see log | 41 |
+| fidelity pages 26 and 27, enforced | exit 0 | 41 |
 | new tests on the old planning code | 3 failed, as intended | 04 |
 | ruff, mypy, makemigrations --check | clean | 09, 10 |
 
 The pictures were taken again after the last edit. No migration, no permission.
+
+## After the review (PASS, a60e8af9)
+- REV-1965: the combination is named in checklist F-2. No code.
+- REV-1966: `frozen_uses` joins two uses only when they share one minute; the checker reports a larger overlap. Log 36.
 
 ## Rollback
 Revert the commit. A version with seconds then fails again when its machine is retired.

@@ -152,7 +152,8 @@ def _weights(levels: list[int]) -> list[int]:
 def frozen_uses(snap: dict[str, Any]) -> dict[tuple[str, ...], list[tuple[int, int]]]:
     """When each person and machine slot is taken by frozen work. Two frozen uses never overlap in the
     committed version (EXCLUDE of 0047), but their minutes may share one when that version has seconds
-    (REV-1959): such uses are one block here, and nothing else gets into the shared minute."""
+    (REV-1959): such uses are one block here, and nothing else gets into the shared minute. A larger
+    overlap would be damaged data: it stays two uses, for the checker to report (REV-1966)."""
     found: dict[tuple[str, ...], list[tuple[int, int]]] = defaultdict(list)
     for f in snap["frozen"]:
         for kind, rid, slot in f["resources"]:
@@ -162,7 +163,7 @@ def frozen_uses(snap: dict[str, Any]) -> dict[tuple[str, ...], list[tuple[int, i
     for key, uses in found.items():
         blocks: list[tuple[int, int]] = []
         for a, b in sorted(uses):
-            if blocks and a < blocks[-1][1]:
+            if blocks and 0 < blocks[-1][1] - a <= 1:
                 blocks[-1] = (blocks[-1][0], max(b, blocks[-1][1]))
             else:
                 blocks.append((a, b))
