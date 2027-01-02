@@ -360,3 +360,4 @@ DEC-188,PROVISIONAL,DEC-068 default,2027-01-02,"PHASE_09 card asked 2027-01-02 1
 DEC-189,PROVISIONAL,DEC-068 default,2027-01-02,"PHASE_08 card asked 2027-01-02 10:44 UTC, unanswered: option (a) from 12:44 UTC; card open"
 DEC-176,APPROVED,Bassam (employer); second part DEC-068 default,2027-01-02,second part PROVISIONAL since 2027-01-02 13:20 UTC (PHASE_10 card unanswered): a valid offer is renewed at most once without a fresh estimate
 DEC-177,APPROVED,Bassam (employer); second part DEC-068 default,2027-01-02,"second part PROVISIONAL from 2027-01-02 16:25 UTC (PHASE_10 card unanswered): waiting pay requests and cancellations appear in GET /me/decision-inbox as kind, request number and time only; no requester, person or amount"
+DEC-190,PROVISIONAL,DEC-068 default,2027-01-02,"PHASE_09 card asked 2027-01-02 14:15 UTC, unanswered: option (a) from 16:15 UTC; card open; built in afc5c925"

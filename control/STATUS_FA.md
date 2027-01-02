@@ -117,6 +117,8 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2027-01-02T16:51:56+00:00` decision id=DEC-190 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card asked 2027-01-02 14:15 UTC, unanswered: option (a) from 16:15 UTC; card open; built in afc5c925
+- `2027-01-02T16:51:56+00:00` decision_added id=DEC-190 status=OPEN
 - `2027-01-02T16:22:31+00:00` decision id=DEC-177 status=APPROVED by=Bassam (employer); second part DEC-068 default note=second part PROVISIONAL from 2027-01-02 16:25 UTC (PHASE_10 card unanswered): waiting pay requests and cancellations appear in GET /me/decision-inbox as kind, request number and time only; no requester, person or amount
 - `2027-01-02T14:14:13+00:00` decision id=DEC-176 status=APPROVED by=Bassam (employer); second part DEC-068 default note=second part PROVISIONAL since 2027-01-02 13:20 UTC (PHASE_10 card unanswered): a valid offer is renewed at most once without a fresh estimate
 - `2027-01-02T13:54:16+00:00` decision id=DEC-189 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card asked 2027-01-02 10:44 UTC, unanswered: option (a) from 12:44 UTC; card open
@@ -130,5 +132,3 @@ flowchart LR
 - `2027-01-02T11:13:28+00:00` decision id=DEC-022 status=APPROVED by=Bassam (employer) note=visibility: 2026-12-22 16:47 UTC «مالک بغیر از مالی هم بتواند ببیند» (Finance sees no individual pay); approvers: card 2026-12-23 10:32 UTC production manager, then the owner; deputies P10-D18/D20
 - `2027-01-02T11:13:28+00:00` decision id=DEC-186 status=APPROVED by=Bassam (employer) note=P10-D20: employer 2027-01-02 07:26 UTC (a)
 - `2027-01-02T11:13:28+00:00` decision_added id=DEC-186 status=OPEN
-- `2027-01-02T11:13:28+00:00` decision id=DEC-185 status=APPROVED by=Bassam (employer) note=P10-D19: employer 2027-01-02 04:32 UTC (a)
-- `2027-01-02T11:13:28+00:00` decision_added id=DEC-185 status=OPEN

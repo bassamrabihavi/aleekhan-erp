@@ -4206,6 +4206,20 @@
       "resolution": "PHASE_08 card asked 2027-01-02 10:44 UTC, unanswered: option (a) from 12:44 UTC; card open",
       "decided_by": "DEC-068 default",
       "decided_at": "2027-01-02T13:54:16+00:00"
+    },
+    {
+      "id": "DEC-190",
+      "priority": "P1",
+      "gate": "G09",
+      "domain": "warehouse",
+      "issue": "Finished-goods count started by mistake: its starter may cancel it while it has no line, with a reason; once a number is recorded it is submitted and another person decides (extends DEC-131)",
+      "status": "PROVISIONAL",
+      "owner": "Employer",
+      "phase": "PHASE_09",
+      "source": "PHASE_09 thread card 2027-01-02 14:15 UTC",
+      "resolution": "PHASE_09 card asked 2027-01-02 14:15 UTC, unanswered: option (a) from 16:15 UTC; card open; built in afc5c925",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2027-01-02T16:51:56+00:00"
     }
   ],
   "ready_for_test": [
@@ -9212,7 +9226,21 @@
       "status": "APPROVED",
       "by": "Bassam (employer); second part DEC-068 default",
       "note": "second part PROVISIONAL from 2027-01-02 16:25 UTC (PHASE_10 card unanswered): waiting pay requests and cancellations appear in GET /me/decision-inbox as kind, request number and time only; no requester, person or amount"
+    },
+    {
+      "at": "2027-01-02T16:51:56+00:00",
+      "kind": "decision_added",
+      "id": "DEC-190",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T16:51:56+00:00",
+      "kind": "decision",
+      "id": "DEC-190",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_09 card asked 2027-01-02 14:15 UTC, unanswered: option (a) from 16:15 UTC; card open; built in afc5c925"
     }
   ],
-  "updated_at": "2027-01-02T16:22:31+00:00"
+  "updated_at": "2027-01-02T16:51:56+00:00"
 }
