@@ -14,7 +14,7 @@
 ```
 PROJECT: Aleekhan
 PHASE: PHASE_11 (دستیار AI، قوانین پویا و مانیتورینگ)
-COMMIT SHA: PENDING_COMMIT_SHA (last round, on top of 3ab6eafe, which has the PHASE_06 branch up to migration 0064)
+COMMIT SHA: 7dd18a10 (last round, on top of 3ab6eafe, which has the PHASE_06 branch up to migration 0064)
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: PREPARATORY, not started. PARTIAL in the sense of the report schema
 TIME OF REPORT (UTC): 2027-01-02
@@ -59,11 +59,11 @@ Acceptance: AI-01, AI-02 and SEC-02 have tests and evidence (`TRACE_MAP.md` sect
 | Merge of the PHASE_06 branch with migration 0064 | 5eec71a2, 014bb14b | the same |
 | REV-1281..1284, decision log with DEC-139 approved | the commit after ef35f139 was merged, ce4c1180 | **none**; runs after the merge: `logs/r8-*` |
 | Names of people, fewer statements (`OPEN_ITEMS.md` part f, 3 and 4) | c595281d | in review when this was written; no file here yet |
-| DEC-138 (a) and DEC-024 (a) | PENDING_COMMIT_SHA | **none yet** |
+| DEC-138 (a) and DEC-024 (a) | 7dd18a10 | **none yet** |
 
 `step-5/REPORT.json` was written afterwards from its `REPORT.md`; it has no new claim.
 
-The last round (PENDING_COMMIT_SHA):
+The last round (7dd18a10):
 
 - **DEC-138 (a)** (card, 2026-12-30 16:14 UTC): a suggestion is a note with a link to a page, shown on page 45. Pages come from a closed list of 32 (`ai/pages.py`); only a page the person may open can be
   chosen, and the link disappears when he loses the right. It executes nothing, creates no task and holds no address. Text rules unchanged: key of the month, 90 days, own user only, filter, audit without text.
