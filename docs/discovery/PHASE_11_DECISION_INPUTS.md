@@ -75,6 +75,8 @@ This is option (b) for **layouts** too: `config_approver` and `owner_admin`, nev
 **Our reading, not his word:** the same people also publish a layout. The card names approving only (for rules it named both). To be confirmed with the rest of DEC-134.
 **Answered in part: who sees and operates page 36 (2026-12-30 13:17 UTC; DEC-134 stays OPEN).** The owner and IT, see N11-8. No grant is seeded. `management_viewer` sees the upper part since
 PHASE_01.
+**PROVISIONAL (DEC-068 default, 2027-01-02 12:15 UTC; DEC-134 stays OPEN): who activates an approved layout.** Card of 10:05 UTC, unanswered: «فرم جدید را چه کسی بعد از تأیید، برای همه فعال کند؟». Applied: «همان تأییدکننده یا شما», never an author. This is how the code works; a later answer wins.
+
 **Answered in part: the viewing managers on page 36 (2027-01-02 07:20 UTC; DEC-134 stays OPEN).** Exact card text. Question: «مدیران بیننده هم خلاصه سلامت سیستم را در صفحه ۳۶ ببینند؟». Chosen: «بله، فقط خلاصه بالای صفحه». Card text: «مثل امروز خلاصه را می‌بینند، ولی فهرست کارها و دکمه‌ها را نه.»
 The rights were already so: `management_viewer` holds `platform.ops.health.read` and no other `platform.ops` right; no grant was added or taken away. Two things he still saw were taken away on 2027-01-02, both **our stricter reading, not his word** (the card also says «مثل امروز»):
 - «دکمه‌ها را نه» covers every button, so «اجرای خودآزمایی» is hidden for him, although it only reads the same figures again. The page refreshes by itself.
