@@ -6,7 +6,7 @@ PHASE: PHASE_07 (work ahead of the formal start, authorised by the project owner
 STEP: 07.5, part 1 of 2 (pages 21 and 51 are not part of it)
 COMMIT SHA: round 1 = 9ab49b2; rework 1 = 6c0582fa (unfinished part saved as a179d62f)
 BRANCH/PR: claude/project-thread-w4pp16
-STATUS: review round 4 REWORK; review round 5 REWORK; rework 5, pages (section 56) and part 11 (section 57), not reviewed yet
+STATUS: review round 4 REWORK; review round 5 REWORK; review round 6 REWORK; rework 6 (section 58), not reviewed yet
 TIME OF REPORT (UTC): 2026-12-24
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
 MACHINE: cloud VM — ALEEKHAN_PRIVATE_DIR not set; every value in seeds, tests and screenshots is synthetic and labelled
@@ -18,6 +18,67 @@ answered. The pages follow them as shown.
 **Section 51 (page 51) is an own part, built on `3d03c126` and not reviewed yet.**
 
 **Sections 00 and 0 are the current state, 00 is the newer one. Sections 1 to 7 describe round 1; where they differ, the newer section applies.**
+
+## 58. Rework 6, pages: REV-2121 to REV-2124, REV-2126, REV-2127, REV-2103 page side (2027-01-02)
+Built on `0a925a1b`; first part saved as WIP `0504b851`, joined with the unfinished backend part 12 in `a6808e39`; the rest is not committed when this is written. Not reviewed. No change in `backend/`.
+Harness: new data switches in `e2e/fidelity/fidelity.spec.ts`; `config`, `score`, `measure`, `structure`, specs, limit, masks and reference pictures are unchanged.
+
+**Cause of REV-2121.** The panels had the height of the picture only as a minimum, so each new kind of content made one grow and pushed all below it. Now every panel of 22, 23 and 28 whose content can vary has exactly that height, from the
+generator `p07_fit_css.py`. What does not fit scrolls inside, with the line that says so. Cycle and rules keep a minimum height.
+
+| Finding | Now |
+|---|---|
+| 2121 | See above. Facts of 22, 23 and 28 scroll inside; the two figures of page 23 give way first. Several machines down: number in the panel, names in the alerts. Page 48 with 200-character names at 390: smaller line distance (was 93.50) |
+| 2121, events | The last three events have one line each; a long one ends with "…". "مشاهده تاریخچه" is there as soon as there is one event and opens all of them with the whole text |
+| 2122 | Red first, then decisions, then information, on 22, 23, 28 and 48. The line says "↓ ۳ هشدار پایین‌تر، ۱ فوری" when an urgent one is out of view. On 48 a quality hold stands behind stops and breakdowns |
+| 2123 | The list stays focusable while it has the focus. When the entry with the focus disappears, the focus goes to the list |
+| 2124 | 44 px to press for every button, list and field of 22, 23, 28 and 48, with an invisible edge; the look is the same. The page chips are links and stay lower |
+| 2126 | `atRest` waits for the end of all transitions and for the same places in several samples; used by `shots7` and the tests that measure. The check itself is as strict as before |
+| 2127 | Both notes stand above the scrolling part |
+| 2103 | `counts_for_people === false`: page 28 says beside the late stop that it gives no minutes because it no longer matches the machine stop. Unit tests only |
+
+**New switches:** `FIDELITY_FLOOR_NO_WORK=1`, `_NO_SHIFT=1`, `_TWO_WORKS=running|paused`, `_MACHINES_DOWN=2`, `_HANDOVERS=4`, `_LONGEST=1` (README of the harness). New ones are bold below.
+
+| Enforced, 95; 1440 / 1180 / 768 / 390 | 22 | 23 | 28 | 48 | 51 |
+|---|---|---|---|---|---|
+| usual data (`usual`) | 96.71 / 96.14 / 96.97 / 95.65 | 96.70 / 96.52 / 97.13 / 95.83 | 96.30 / 95.55 / 96.58 / 95.57 | 97.62 / 98.14 / 98.42 / 98.44 | 97.00 / 97.87 / 97.85 / 98.23 |
+| long names (`long`) | 96.33 / 95.87 / 96.77 / 95.59 | 96.62 / 96.50 / 97.07 / 95.70 | 96.14 / 95.44 / 96.49 / 95.39 | 97.39 / 97.94 / 98.38 / 98.49 | 97.01 / 97.88 / 97.68 / 98.28 |
+| 15 more people (`people`) | 96.70 / 96.13 / 96.96 / 95.64 | 96.69 / 96.51 / 97.13 / 95.82 | 96.28 / 95.52 / 96.56 / 95.44 | 97.63 / 98.14 / 98.43 / 98.44 | 97.02 / 97.88 / 97.86 / 98.23 |
+| open stop (`stop`) | 96.89 / 96.29 / 97.06 / 95.72 | 96.69 / 96.52 / 97.14 / 95.82 | 96.49 / 95.78 / 96.68 / 95.65 | 97.52 / 97.99 / 98.41 / 98.37 | 97.01 / 97.87 / 97.77 / 98.27 |
+| 12 more entries (`entries`) | 96.57 / 96.01 / 96.79 / 95.62 | 96.72 / 96.55 / 97.06 / 95.80 | 96.37 / 95.63 / 96.67 / 95.65 | 97.60 / 98.12 / 98.41 / 98.43 | 97.00 / 97.85 / 97.72 / 98.35 |
+| 6 more lines (`lines`) | 96.69 / 96.13 / 96.97 / 95.64 | 96.71 / 96.53 / 97.15 / 95.85 | 96.30 / 95.55 / 96.58 / 95.58 | 97.68 / 98.20 / 98.46 / 98.40 | 97.02 / 97.87 / 97.81 / 98.23 |
+| older five together (`old_all`) | 96.47 / 95.95 / 96.62 / 95.69 | 96.65 / 96.55 / 97.00 / 95.69 | 96.37 / 95.76 / 96.67 / 95.48 | 97.14 / 97.56 / 98.24 / 98.39 | 96.99 / 97.85 / 97.68 / 98.33 |
+| **no work runs** (`nowork`) | 96.50 / 95.92 / 96.79 / 95.49 | 96.67 / 96.60 / 97.08 / 95.80 | 96.34 / 95.62 / 96.66 / 95.64 | 97.60 / 98.13 / 98.41 / 98.44 | 97.02 / 97.88 / 97.85 / 98.23 |
+| **no work, no shift** (`noshift`) | 96.53 / 95.94 / 96.79 / 95.52 | 96.60 / 96.58 / 97.03 / 95.94 | 96.42 / 95.90 / 96.89 / 95.92 | 97.73 / 98.27 / 98.64 / 98.56 | 97.02 / 97.88 / 97.82 / 98.24 |
+| **two open works** (`two_running`) | 96.73 / 96.17 / 96.93 / 95.61 | 96.62 / 96.51 / 97.02 / 95.68 | 96.30 / 95.56 / 96.62 / 95.61 | 97.63 / 98.15 / 98.42 / 98.44 | 97.01 / 97.87 / 97.81 / 98.23 |
+| **two open works, first paused** (`two_paused`) | 96.72 / 96.13 / 96.92 / 95.59 | 96.46 / 96.37 / 96.77 / 95.50 | 96.30 / 95.56 / 96.62 / 95.61 | 97.62 / 98.14 / 98.42 / 98.43 | 97.04 / 97.89 / 97.86 / 98.24 |
+| **two more machines down, 57-character names** (`down2`) | 96.85 / 96.23 / 97.00 / 95.69 | 96.71 / 96.53 / 97.15 / 95.84 | 96.30 / 95.55 / 96.58 / 95.57 | 97.60 / 98.12 / 98.41 / 98.43 | 97.02 / 97.87 / 97.84 / 98.22 |
+| **four more days waiting** (`handovers4`) | 96.71 / 96.14 / 96.97 / 95.64 | 96.70 / 96.52 / 97.14 / 95.84 | 96.30 / 95.60 / 96.59 / 95.57 | 97.61 / 98.13 / 98.41 / 98.43 | 97.01 / 97.87 / 97.82 / 98.23 |
+| **longest names: 200, 64 for a person** (`longest`) | 96.07 / 95.79 / 96.31 / 95.40 | 96.21 / 96.08 / 96.77 / 95.69 | 95.99 / 95.39 / 96.23 / 95.52 | 97.38 / 97.94 / 98.41 / 98.51 | 97.02 / 97.87 / 97.83 / 98.23 |
+| **busy: two works / paused, down, days, older five** (`new_busy`) | 96.48 / 95.95 / 96.77 / 95.68 | 96.48 / 96.38 / 96.62 / 95.41 | 96.37 / 95.73 / 96.64 / 95.46 | 97.14 / 97.56 / 98.24 / 98.47 | 97.00 / 97.86 / 97.71 / 98.33 |
+| **still: no work, no shift, down, days, long names** (`new_still`) | 96.42 / 95.89 / 96.61 / 95.59 | 96.56 / 96.53 / 97.00 / 95.89 | 96.42 / 95.90 / 96.89 / 95.92 | 97.48 / 98.03 / 98.60 / 98.57 | 97.02 / 97.88 / 97.68 / 98.29 |
+
+Exit code 0 each. Lowest: 22 95.40 (`longest`, 390), 23 95.41 (`new_busy`, 390), 28 95.39 (`long`, 390), 48 97.14 (`old_all`, 1440), 51 96.99 (`old_all`, 1440).
+Logs: `logs/rework6_fidelity_<name>.log`, `.md`, `.json` (the `.json` has all decimals); all figures: `rework6_fidelity_figures.txt`.
+
+**Other data states.** 31 states with altered answers of the server (empty, one, many, longest texts, each status) on 22, 23 and 28, scored with the same harness, not enforced (`rework6_probe_states.log`). None is below 95. Lowest: 28 after the end
+of the day at 1180, 95.27; 23 with two long-named works, the first paused, at 390, 95.28. The probe is a private tool and not in the repository.
+
+| Check | Result | Log in `logs/` |
+|---|---|---|
+| Unit tests, all of the frontend | 389 passed, **1 failed** | `rework6_unit.log` |
+| E2E, all PHASE_07 specs | 94 passed, backend stopped 1 passed | `rework6_e2e_phase07.log` |
+| `phase07-maint.spec.ts`, long names, ten runs on ten new databases | 10 passed | `rework6_e2e_maint_ten_runs.log` |
+| Typecheck, lint, build, fit CSS of 05, 06, 07, secret scan (tree only) | exit 0 | `rework6_typecheck`, `_lint`, `_build`, `_css`, `_secret_scan` |
+
+**The failed unit test** is `phase07.contract.test.ts`: the contract of the unfinished backend part has the new reason `MATERIAL_NOT_MEASURED`, and the pages have no Persian text for it. It is not in `0a925a1b`. The text belongs to that part and was not added here.
+First full E2E run: 90 passed, 1 failed, 3 not run (`rework6_e2e_phase07_first_run.log`): the new 44 px test opened the hall board with a person who may not see it. The same test ten times on one database failed nine times
+(`rework6_e2e_maint_repeat_one_database.log`): its rows "SYN-LONG" pile up there.
+
+**Limits.** The margin of 22, 23 and 28 at 390 is about 0.4. With a paused work the button says "ادامه", so the label "شروع" of the picture is missing (work panel 0.92). The strips "saved" and "offline" still push the page down while they are shown.
+Runs used a private copy with own ports; node 22 instead of 24; chromium 1243 in place of 1248. Other fidelity pages, backend suites and real phones were not run. REV-2125 is not part of this rework.
+
+New screenshots: `phase07-23-paused-*`, `phase07-23-nowork-*`; the others were not refreshed and show the state before this rework.
 
 ## 57. Two people of the own line with one name; DEC-164 by its number (part 11, 2026-12-30 and 2027-01-02)
 Commit: saved as WIP `668eb5e0`, built on `66dde803`; what was finished after it is not committed when this is written. Not reviewed. Server side: section 21 of step 4. This closes the

@@ -301,7 +301,7 @@ dd .p7none {
 }
 .p7t .p3panel > .p7tiles {
   flex: 1 1000 72px;
-  min-height: 56px;
+  min-height: 58px;
 }
 .p7t .p3panel > .p7scroll.p7side {
   display: flex;
@@ -323,7 +323,7 @@ dd .p7none {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   padding: 0;
   list-style: none;
 }
@@ -332,7 +332,7 @@ dd .p7none {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 4px;
   border: 1px solid var(--color-line);
   border-radius: 12px;
   background: var(--color-info-tint);
@@ -351,7 +351,7 @@ dd .p7none {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-  margin-block-end: 8px;
+  margin-block-end: 6px;
 }
 .btn.p7big {
   min-height: 62px;
@@ -536,10 +536,12 @@ dd .p7none {
 /* and the smaller buttons of the pages keep their look and get an invisible edge (REV-2124); rows of wrapped buttons are at
    least 44 px apart, so no edge lies over a neighbour */
 .p7t [data-fid] .btn,
+.p7hall .page__actions .btn,
 .p7saved .iconbtn {
   position: relative;
 }
 .p7t [data-fid] .btn::after,
+.p7hall .page__actions .btn::after,
 .p7saved .iconbtn::after {
   content: "";
   position: absolute;
@@ -1117,9 +1119,13 @@ dd .p7none {
     font-size: 12px;
     line-height: 1.2;
   }
+  /* names of up to 200 characters stay whole without pushing the panels below out of their place (REV-2121) */
   .p7hall__grid--wide h3.p7hall__name--l3 {
     font-size: 11px;
-    line-height: 1.2;
+    line-height: 1.1;
+  }
+  .p7hall__grid--wide:has(.p7hall__name--l3) .p7hall__line {
+    padding-block: 2px;
   }
   .p7hall .page__actions > .btn {
     flex: 1 1 auto;

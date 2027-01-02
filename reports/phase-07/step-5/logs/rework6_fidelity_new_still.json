@@ -1,0 +1,5848 @@
+{
+  "schema": 1,
+  "threshold": 0.95,
+  "commit": "a6808e39ebc9",
+  "date": "2027-01-02",
+  "channel": "chromium",
+  "tree": "modified (frontend/e2e/env.ts, frontend/e2e/fidelity/fidelity.spec.ts, frontend/e2e/phase07-full.spec.ts, frontend/e2e/phase07_server.py, frontend/e2e/system-status.spec.ts, frontend/playwright.config.ts, frontend/scripts/e2e.sh, frontend/src/pages/ProductionLinesPage.tsx, frontend/src/styles/phase07.css, frontend/vite.config.ts)",
+  "env": "node v22.24.0, browser 159.0.8154.112, reduced motion, Vazirmatn loaded",
+  "results": [
+    {
+      "page": "51",
+      "title_fa": "نگهداری ماشین‌ها و کالیبراسیون",
+      "authored": "extracted",
+      "widths": [
+        {
+          "width": 1440,
+          "score": 0.9702121212121212,
+          "presence": 1,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [
+            "section.panel[orders-panel] «دستورهای تعمیر و سرویس»",
+            "section.panel[instruments-panel] «ابزارهای اندازه‌گیری و کالیبراسیون»",
+            "section.panel[downtime-panel] «توقف‌های باز ماشین‌ها»",
+            "section.panel[machine-capacity] «اثر ظرفیت ماشین SYN-M-8662BFE2»"
+          ],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.702121212121212,
+          "form": 0.9007070707070707,
+          "regions": [
+            {
+              "id": "side-menu",
+              "label_fa": "منوی کناری (آیکون‌دار)",
+              "presence": 1,
+              "iou": 0.9704027171276058,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 1 (mockup 1; need 1..4)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 39 (mockup 8; need 6+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6948
+            },
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.9671421875468869,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 4 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4898
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.6976700693519975,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.799
+            },
+            {
+              "id": "topbar-date",
+              "label_fa": "تاریخ امروز",
+              "presence": 1,
+              "iou": 0.7504083944374967,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.1382
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.9396281337677758,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.7056
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان صفحه",
+              "presence": 1,
+              "iou": 0.8123325858586087,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.7306
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام صفحه",
+              "presence": 1,
+              "iou": 0.8173976971603185,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6211
+            },
+            {
+              "id": "kpis",
+              "label_fa": "کارت‌های شاخص (KPI)",
+              "presence": 1,
+              "iou": 0.8032058901820299,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 22px (mockup 23px; need >= 18.4)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.299
+            },
+            {
+              "id": "machines",
+              "label_fa": "ماشین‌آلات و وضعیت عملیات",
+              "presence": 1,
+              "iou": 0.9404806125052139,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": -0.2804
+            },
+            {
+              "id": "maintenance",
+              "label_fa": "تعمیرات، قطعات و آموزش",
+              "presence": 1,
+              "iou": 0.9403281565918656,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4961
+            },
+            {
+              "id": "service-flow",
+              "label_fa": "گردش سرویس",
+              "presence": 1,
+              "iou": 0.6149767535467273,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "pills",
+                  "ok": true,
+                  "detail": "pills 6 (mockup 6; need 5..11)"
+                },
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.2109
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "side-menu-icons",
+              "ok": 1,
+              "detail": "menu visible, 39 icons"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 13px vs mockup 13px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "4/4 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 23px vs mockup 23px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 20px vs mockup 20px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        },
+        {
+          "width": 1180,
+          "score": 0.9788416666666667,
+          "presence": 1,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [
+            "section.panel[orders-panel] «دستورهای تعمیر و سرویس»",
+            "section.panel[instruments-panel] «ابزارهای اندازه‌گیری و کالیبراسیون»",
+            "section.panel[downtime-panel] «توقف‌های باز ماشین‌ها»",
+            "section.panel[machine-capacity] «اثر ظرفیت ماشین SYN-M-8662BFE2»"
+          ],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.7884166666666668,
+          "form": 0.9294722222222223,
+          "regions": [
+            {
+              "id": "side-menu",
+              "label_fa": "منوی کناری (آیکون‌دار)",
+              "presence": 1,
+              "iou": 0.9702349369078188,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 1 (mockup 1; need 1..4)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 39 (mockup 8; need 6+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.7048
+            },
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.9659237534009301,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 4 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5248
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.6151800100697558,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.744
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.9392473181388393,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.7056
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان صفحه",
+              "presence": 1,
+              "iou": 0.843618911204825,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.5895
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام صفحه",
+              "presence": 1,
+              "iou": 0.881414341143666,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6271
+            },
+            {
+              "id": "kpis",
+              "label_fa": "کارت‌های شاخص (KPI)",
+              "presence": 1,
+              "iou": 0.8778806333830799,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 22px (mockup 23px; need >= 18.4)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3379
+            },
+            {
+              "id": "machines",
+              "label_fa": "ماشین‌آلات و وضعیت عملیات",
+              "presence": 1,
+              "iou": 0.9573941646455607,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": -0.0468
+            },
+            {
+              "id": "maintenance",
+              "label_fa": "تعمیرات، قطعات و آموزش",
+              "presence": 1,
+              "iou": 0.9538849956705786,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5229
+            },
+            {
+              "id": "service-flow",
+              "label_fa": "گردش سرویس",
+              "presence": 1,
+              "iou": 0.6701810022283563,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "pills",
+                  "ok": true,
+                  "detail": "pills 6 (mockup 6; need 5..11)"
+                },
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3554
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "side-menu-icons",
+              "ok": 1,
+              "detail": "menu visible, 39 icons"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 13px vs mockup 13px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "4/4 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 20px vs mockup 23px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 18px vs mockup 15px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        },
+        {
+          "width": 768,
+          "score": 0.97677,
+          "presence": 1,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [
+            "section.panel[orders-panel] «دستورهای تعمیر و سرویس»",
+            "section.panel[instruments-panel] «ابزارهای اندازه‌گیری و کالیبراسیون»",
+            "section.panel[downtime-panel] «توقف‌های باز ماشین‌ها»",
+            "section.panel[machine-capacity] «اثر ظرفیت ماشین SYN-M-8662BFE2»"
+          ],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.7677,
+          "form": 0.9225666666666665,
+          "regions": [
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.8892262441292281,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 2; need 2+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 4 (mockup 2; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6147
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.8675736490892604,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6024
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.8331139848898678,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.7057
+            },
+            {
+              "id": "menu-toggle",
+              "label_fa": "دکمه باز کردن منو (موبایل)",
+              "presence": 1,
+              "iou": 0.840524938959761,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.9064
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان صفحه",
+              "presence": 1,
+              "iou": 0.6753522717069533,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.6624
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام صفحه",
+              "presence": 1,
+              "iou": 0.7438879152380472,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6212
+            },
+            {
+              "id": "kpis",
+              "label_fa": "کارت‌های شاخص (KPI)",
+              "presence": 1,
+              "iou": 0.9256958365390494,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 22px (mockup 23px; need >= 18.4)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5234
+            },
+            {
+              "id": "machines",
+              "label_fa": "ماشین‌آلات و وضعیت عملیات",
+              "presence": 1,
+              "iou": 0.9543671515989331,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.022
+            },
+            {
+              "id": "maintenance",
+              "label_fa": "تعمیرات، قطعات و آموزش",
+              "presence": 1,
+              "iou": 0.9412335735519762,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": -0.0508
+            },
+            {
+              "id": "service-flow",
+              "label_fa": "گردش سرویس",
+              "presence": 1,
+              "iou": 0.6963816200085531,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "pills",
+                  "ok": true,
+                  "detail": "pills 6 (mockup 6; need 5..11)"
+                },
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4608
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "menu-toggle",
+              "ok": 1,
+              "detail": "toggle visible"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 13px vs mockup 13px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "4/4 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 20px vs mockup 20px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 14px vs mockup 12px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        },
+        {
+          "width": 390,
+          "score": 0.9828933333333334,
+          "presence": 1,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [
+            "section.panel[orders-panel] «دستورهای تعمیر و سرویس»",
+            "section.panel[instruments-panel] «ابزارهای اندازه‌گیری و کالیبراسیون»",
+            "section.panel[downtime-panel] «توقف‌های باز ماشین‌ها»",
+            "section.panel[machine-capacity] «اثر ظرفیت ماشین SYN-M-8662BFE2»"
+          ],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.8289333333333333,
+          "form": 0.9429777777777776,
+          "regions": [
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.9433784268221352,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 2; need 2+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 3 (mockup 2; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5938
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.856414184196073,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6735
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.7708977629328279,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.7154
+            },
+            {
+              "id": "menu-toggle",
+              "label_fa": "دکمه باز کردن منو (موبایل)",
+              "presence": 1,
+              "iou": 0.8598331201891325,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.7479
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان صفحه",
+              "presence": 1,
+              "iou": 0.86940592072733,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.8788
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام صفحه",
+              "presence": 1,
+              "iou": 0.6107084869747,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.9468
+            },
+            {
+              "id": "kpis",
+              "label_fa": "کارت‌های شاخص (KPI)",
+              "presence": 1,
+              "iou": 0.8566847524555569,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 22px (mockup 20px; need >= 16)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4791
+            },
+            {
+              "id": "machines",
+              "label_fa": "ماشین‌آلات و وضعیت عملیات",
+              "presence": 1,
+              "iou": 0.8898678136062084,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 2 (mockup 2; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1016
+            },
+            {
+              "id": "maintenance",
+              "label_fa": "تعمیرات، قطعات و آموزش",
+              "presence": 1,
+              "iou": 0.8996744915147848,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4914
+            },
+            {
+              "id": "service-flow",
+              "label_fa": "گردش سرویس",
+              "presence": 1,
+              "iou": 0.5725876031209615,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "pills",
+                  "ok": true,
+                  "detail": "pills 6 (mockup 6; need 5..11)"
+                },
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3077
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "menu-toggle",
+              "ok": 1,
+              "detail": "toggle visible"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 13px vs mockup 13px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "4/4 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 18px vs mockup 18px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 10px vs mockup 9px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        }
+      ],
+      "min": 0.9702121212121212,
+      "passed": true
+    },
+    {
+      "page": "22",
+      "title_fa": "مدیریت اجرای خطوط تولید",
+      "authored": "hand",
+      "widths": [
+        {
+          "width": 1440,
+          "score": 0.9642233333333333,
+          "presence": 1,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.6422333333333333,
+          "form": 0.8807444444444444,
+          "regions": [
+            {
+              "id": "side-menu",
+              "label_fa": "منوی کناری (آیکون‌دار)",
+              "presence": 1,
+              "iou": 0.9809999999999987,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 42 (mockup 10; need 8+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4729
+            },
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.9623610750568637,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 4 (mockup 2; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1143
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.7191630133499649,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": -0.0774
+            },
+            {
+              "id": "topbar-date",
+              "label_fa": "تاریخ امروز",
+              "presence": 1,
+              "iou": 0.5581209524586644,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.1172
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.8164888782546142,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.4586
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان صفحه",
+              "presence": 1,
+              "iou": 0.9810925711323156,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.4226
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام صفحه",
+              "presence": 1,
+              "iou": 0.9779305697175655,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 3; need 2+)"
+                },
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5865
+            },
+            {
+              "id": "page-chips",
+              "label_fa": "نوار صفحات ۲۱ تا ۲۸",
+              "presence": 1,
+              "iou": 0.9707000632843783,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 8 (mockup 8; need 6+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.7397
+            },
+            {
+              "id": "kpis",
+              "label_fa": "کارت‌های شاخص (KPI)",
+              "presence": 1,
+              "iou": 0.9885444253378304,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 26px (mockup 20px; need >= 16)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3442
+            },
+            {
+              "id": "flow",
+              "label_fa": "چرخه و جریان عملیاتی",
+              "presence": 1,
+              "iou": 0.9802513966119817,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "circles",
+                  "ok": true,
+                  "detail": "circles 5 (mockup 5; need 4+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.8544
+            },
+            {
+              "id": "table",
+              "label_fa": "خط‌ها و عملیات جاری",
+              "presence": 1,
+              "iou": 0.985125313621858,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1808
+            },
+            {
+              "id": "resources",
+              "label_fa": "بار منابع مشترک",
+              "presence": 1,
+              "iou": 0.9837419044640304,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "bars",
+                  "ok": true,
+                  "detail": "bars 4 (mockup 4; need 3..8)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4896
+            },
+            {
+              "id": "alerts",
+              "label_fa": "هشدارها و تصمیم‌های لازم",
+              "presence": 1,
+              "iou": 0.9906119076203679,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 5 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5264
+            },
+            {
+              "id": "tasks",
+              "label_fa": "تسک‌ها و رویدادهای اخیر",
+              "presence": 1,
+              "iou": 0.9910110512285172,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 3 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.267
+            },
+            {
+              "id": "rules",
+              "label_fa": "قواعد تخصصی این صفحه",
+              "presence": 1,
+              "iou": 0.9944374541711306,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 3 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6512
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "side-menu-icons",
+              "ok": 1,
+              "detail": "menu visible, 42 icons"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 12px vs mockup 12px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "7/7 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 20px vs mockup 24px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 24px vs mockup 24px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        },
+        {
+          "width": 1180,
+          "score": 0.9589088888888889,
+          "presence": 1,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.5890888888888889,
+          "form": 0.8630296296296296,
+          "regions": [
+            {
+              "id": "side-menu",
+              "label_fa": "منوی کناری (آیکون‌دار)",
+              "presence": 1,
+              "iou": 0.7229973323170722,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 42 (mockup 10; need 8+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4748
+            },
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.9002060708553301,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 4 (mockup 2; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1793
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.7541021783695757,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1024
+            },
+            {
+              "id": "topbar-date",
+              "label_fa": "تاریخ امروز",
+              "presence": 1,
+              "iou": 0.501371621198118,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": -0.0524
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.7908868031369644,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.4356
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان صفحه",
+              "presence": 1,
+              "iou": 0.9546609784071308,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.4966
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام صفحه",
+              "presence": 1,
+              "iou": 0.9810090485970944,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 3; need 2+)"
+                },
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3425
+            },
+            {
+              "id": "page-chips",
+              "label_fa": "نوار صفحات ۲۱ تا ۲۸",
+              "presence": 1,
+              "iou": 0.9841956897736688,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 8 (mockup 8; need 6+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.7882
+            },
+            {
+              "id": "kpis",
+              "label_fa": "کارت‌های شاخص (KPI)",
+              "presence": 1,
+              "iou": 0.9762273034503182,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 26px (mockup 20px; need >= 16)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.325
+            },
+            {
+              "id": "flow",
+              "label_fa": "چرخه و جریان عملیاتی",
+              "presence": 1,
+              "iou": 0.9725972378993829,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "circles",
+                  "ok": true,
+                  "detail": "circles 5 (mockup 5; need 4+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.8069
+            },
+            {
+              "id": "table",
+              "label_fa": "خط‌ها و عملیات جاری",
+              "presence": 1,
+              "iou": 0.9757079388893104,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.2294
+            },
+            {
+              "id": "resources",
+              "label_fa": "بار منابع مشترک",
+              "presence": 1,
+              "iou": 0.974726828958601,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "bars",
+                  "ok": true,
+                  "detail": "bars 4 (mockup 4; need 3..8)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4018
+            },
+            {
+              "id": "alerts",
+              "label_fa": "هشدارها و تصمیم‌های لازم",
+              "presence": 1,
+              "iou": 0.9684436407869117,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 5 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3405
+            },
+            {
+              "id": "tasks",
+              "label_fa": "تسک‌ها و رویدادهای اخیر",
+              "presence": 1,
+              "iou": 0.9646047271817884,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 3 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.2327
+            },
+            {
+              "id": "rules",
+              "label_fa": "قواعد تخصصی این صفحه",
+              "presence": 1,
+              "iou": 0.9706468205111012,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 3 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5412
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "side-menu-icons",
+              "ok": 1,
+              "detail": "menu visible, 42 icons"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 12px vs mockup 12px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "7/7 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 20px vs mockup 24px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 24px vs mockup 24px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        },
+        {
+          "width": 768,
+          "score": 0.9661222222222222,
+          "presence": 1,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.6612222222222223,
+          "form": 0.887074074074074,
+          "regions": [
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.8892262441292281,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 2; need 2+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 4 (mockup 2; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.278
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.9691013200488034,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1401
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.9564854812440251,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.4671
+            },
+            {
+              "id": "menu-toggle",
+              "label_fa": "دکمه باز کردن منو (موبایل)",
+              "presence": 1,
+              "iou": 0.9985470397850189,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": null
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان صفحه",
+              "presence": 1,
+              "iou": 0.9287919664598827,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.5436
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام صفحه",
+              "presence": 1,
+              "iou": 0.9105077752614249,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 3; need 2+)"
+                },
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5105
+            },
+            {
+              "id": "page-chips",
+              "label_fa": "نوار صفحات ۲۱ تا ۲۸",
+              "presence": 1,
+              "iou": 0.9875820679614616,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 8 (mockup 8; need 6+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5682
+            },
+            {
+              "id": "kpis",
+              "label_fa": "کارت‌های شاخص (KPI)",
+              "presence": 1,
+              "iou": 0.9874547435713567,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 26px (mockup 20px; need >= 16)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1093
+            },
+            {
+              "id": "flow",
+              "label_fa": "چرخه و جریان عملیاتی",
+              "presence": 1,
+              "iou": 0.9772651974362476,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "circles",
+                  "ok": true,
+                  "detail": "circles 5 (mockup 5; need 4+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.7272
+            },
+            {
+              "id": "table",
+              "label_fa": "خط‌ها و عملیات جاری",
+              "presence": 1,
+              "iou": 0.9767763877938683,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1162
+            },
+            {
+              "id": "resources",
+              "label_fa": "بار منابع مشترک",
+              "presence": 1,
+              "iou": 0.9857271780943099,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "bars",
+                  "ok": true,
+                  "detail": "bars 4 (mockup 4; need 3..8)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.583
+            },
+            {
+              "id": "tasks",
+              "label_fa": "تسک‌ها و رویدادهای اخیر",
+              "presence": 1,
+              "iou": 0.9473321780457266,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 3 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.2448
+            },
+            {
+              "id": "rules",
+              "label_fa": "قواعد تخصصی این صفحه",
+              "presence": 1,
+              "iou": 0.9447609931674328,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 3 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6608
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "menu-toggle",
+              "ok": 1,
+              "detail": "toggle visible"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 12px vs mockup 12px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "7/7 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 24px vs mockup 24px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 20px vs mockup 18px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        },
+        {
+          "width": 390,
+          "score": 0.9559013888888889,
+          "presence": 1,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.559013888888889,
+          "form": 0.8530046296296296,
+          "regions": [
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.9999811324314636,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 2; need 2+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 3 (mockup 2; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.2657
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.9816242411243032,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1415
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.9647219244958545,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.4484
+            },
+            {
+              "id": "menu-toggle",
+              "label_fa": "دکمه باز کردن منو (موبایل)",
+              "presence": 1,
+              "iou": 0.96909301917055,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": null
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان صفحه",
+              "presence": 1,
+              "iou": 0.964547437741958,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.5369
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام صفحه",
+              "presence": 1,
+              "iou": 0.903765947229006,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 3; need 2+)"
+                },
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.8438
+            },
+            {
+              "id": "page-chips",
+              "label_fa": "نوار صفحات ۲۱ تا ۲۸",
+              "presence": 1,
+              "iou": 0.9784577368979028,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4323
+            },
+            {
+              "id": "kpis",
+              "label_fa": "کارت‌های شاخص (KPI)",
+              "presence": 1,
+              "iou": 0.9833506859963642,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 26px (mockup 20px; need >= 16)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1966
+            },
+            {
+              "id": "flow",
+              "label_fa": "چرخه و جریان عملیاتی",
+              "presence": 1,
+              "iou": 0.9836422394754364,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "circles",
+                  "ok": true,
+                  "detail": "circles 5 (mockup 5; need 4+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5098
+            },
+            {
+              "id": "table",
+              "label_fa": "خط‌ها و عملیات جاری",
+              "presence": 1,
+              "iou": 0.9833460078553892,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": -0.0282
+            },
+            {
+              "id": "resources",
+              "label_fa": "بار منابع مشترک",
+              "presence": 1,
+              "iou": 0.9834231555739569,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "bars",
+                  "ok": true,
+                  "detail": "bars 4 (mockup 4; need 3..8)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5026
+            },
+            {
+              "id": "tasks",
+              "label_fa": "تسک‌ها و رویدادهای اخیر",
+              "presence": 1,
+              "iou": 0.9810881628778417,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 3 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.2063
+            },
+            {
+              "id": "rules",
+              "label_fa": "قواعد تخصصی این صفحه",
+              "presence": 1,
+              "iou": 0.9790972350070066,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 3 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1848
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "menu-toggle",
+              "ok": 1,
+              "detail": "toggle visible"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 12px vs mockup 12px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "7/7 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 24px vs mockup 20px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 13px vs mockup 13px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        }
+      ],
+      "min": 0.9559013888888889,
+      "passed": true
+    },
+    {
+      "page": "23",
+      "title_fa": "ترمینال اپراتور — ثبت سریع عملیات",
+      "authored": "hand",
+      "widths": [
+        {
+          "width": 1440,
+          "score": 0.9655888888888889,
+          "presence": 1,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.6558888888888889,
+          "form": 0.8852962962962961,
+          "regions": [
+            {
+              "id": "side-menu",
+              "label_fa": "منوی کناری (آیکون‌دار)",
+              "presence": 1,
+              "iou": 0.9809999999999987,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 42 (mockup 10; need 8+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4892
+            },
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.9623610750568637,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 4 (mockup 2; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.0899
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.7191630133499649,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": -0.0806
+            },
+            {
+              "id": "topbar-date",
+              "label_fa": "تاریخ امروز",
+              "presence": 1,
+              "iou": 0.5581209524586644,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.1141
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.8164888782546142,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.4753
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان صفحه",
+              "presence": 1,
+              "iou": 0.9761014122375034,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.35
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام صفحه",
+              "presence": 1,
+              "iou": 0.9796247244291808,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 3; need 2+)"
+                },
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3363
+            },
+            {
+              "id": "page-chips",
+              "label_fa": "نوار صفحات ۲۱ تا ۲۸",
+              "presence": 1,
+              "iou": 0.9538023262229113,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 8 (mockup 8; need 6+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6649
+            },
+            {
+              "id": "kpis",
+              "label_fa": "کارت‌های شاخص (KPI)",
+              "presence": 1,
+              "iou": 0.9806490316029831,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 26px (mockup 20px; need >= 16)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.2872
+            },
+            {
+              "id": "flow",
+              "label_fa": "چرخه و جریان عملیاتی",
+              "presence": 1,
+              "iou": 0.9819341489841954,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "circles",
+                  "ok": true,
+                  "detail": "circles 5 (mockup 5; need 4+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.7529
+            },
+            {
+              "id": "table",
+              "label_fa": "ریز ثبت‌های اخیر اپراتور",
+              "presence": 1,
+              "iou": 0.9923702814225863,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3615
+            },
+            {
+              "id": "work",
+              "label_fa": "کار فعلی اپراتور",
+              "presence": 1,
+              "iou": 0.9833660275655434,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 3 (mockup 2; need 2+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 30px (mockup 20px; need >= 16)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5158
+            },
+            {
+              "id": "alerts",
+              "label_fa": "هشدارها و تصمیم‌های لازم",
+              "presence": 1,
+              "iou": 0.979325370125463,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 3 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4837
+            },
+            {
+              "id": "tasks",
+              "label_fa": "تسک‌ها و رویدادهای اخیر",
+              "presence": 1,
+              "iou": 0.9776844080323966,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 1 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6624
+            },
+            {
+              "id": "rules",
+              "label_fa": "قواعد تخصصی این صفحه",
+              "presence": 1,
+              "iou": 0.9824746963888036,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 3 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6378
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "side-menu-icons",
+              "ok": 1,
+              "detail": "menu visible, 42 icons"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 12px vs mockup 12px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "7/7 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 20px vs mockup 24px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 24px vs mockup 24px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        },
+        {
+          "width": 1180,
+          "score": 0.9652755555555556,
+          "presence": 1,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.6527555555555556,
+          "form": 0.8842518518518518,
+          "regions": [
+            {
+              "id": "side-menu",
+              "label_fa": "منوی کناری (آیکون‌دار)",
+              "presence": 1,
+              "iou": 0.7229973323170722,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 42 (mockup 10; need 8+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4912
+            },
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.9002060708553301,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 4 (mockup 2; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1468
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.7541021783695757,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.0972
+            },
+            {
+              "id": "topbar-date",
+              "label_fa": "تاریخ امروز",
+              "presence": 1,
+              "iou": 0.501371621198118,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": -0.0356
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.7908868031369644,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.448
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان صفحه",
+              "presence": 1,
+              "iou": 0.9439260745067105,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.5063
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام صفحه",
+              "presence": 1,
+              "iou": 0.9414676757473295,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 3; need 2+)"
+                },
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5042
+            },
+            {
+              "id": "page-chips",
+              "label_fa": "نوار صفحات ۲۱ تا ۲۸",
+              "presence": 1,
+              "iou": 0.9765297056036566,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 8 (mockup 8; need 6+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.7469
+            },
+            {
+              "id": "kpis",
+              "label_fa": "کارت‌های شاخص (KPI)",
+              "presence": 1,
+              "iou": 0.9716263725230151,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 26px (mockup 20px; need >= 16)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.2734
+            },
+            {
+              "id": "flow",
+              "label_fa": "چرخه و جریان عملیاتی",
+              "presence": 1,
+              "iou": 0.9753862574885549,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "circles",
+                  "ok": true,
+                  "detail": "circles 5 (mockup 5; need 4+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.713
+            },
+            {
+              "id": "table",
+              "label_fa": "ریز ثبت‌های اخیر اپراتور",
+              "presence": 1,
+              "iou": 0.979192760812909,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3193
+            },
+            {
+              "id": "work",
+              "label_fa": "کار فعلی اپراتور",
+              "presence": 1,
+              "iou": 0.9804797120671856,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 3 (mockup 2; need 2+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 30px (mockup 20px; need >= 16)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4582
+            },
+            {
+              "id": "alerts",
+              "label_fa": "هشدارها و تصمیم‌های لازم",
+              "presence": 1,
+              "iou": 0.9559353982072509,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 3 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4303
+            },
+            {
+              "id": "tasks",
+              "label_fa": "تسک‌ها و رویدادهای اخیر",
+              "presence": 1,
+              "iou": 0.9619936000759025,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 1 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5844
+            },
+            {
+              "id": "rules",
+              "label_fa": "قواعد تخصصی این صفحه",
+              "presence": 1,
+              "iou": 0.9718500736566258,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 3 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4155
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "side-menu-icons",
+              "ok": 1,
+              "detail": "menu visible, 42 icons"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 12px vs mockup 12px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "7/7 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 20px vs mockup 24px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 24px vs mockup 24px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        },
+        {
+          "width": 768,
+          "score": 0.9699541666666667,
+          "presence": 1,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.6995416666666667,
+          "form": 0.8998472222222222,
+          "regions": [
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.8892262441292281,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 2; need 2+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 4 (mockup 2; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.2957
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.9691013200488034,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1361
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.9564854812440251,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.4885
+            },
+            {
+              "id": "menu-toggle",
+              "label_fa": "دکمه باز کردن منو (موبایل)",
+              "presence": 1,
+              "iou": 0.9985470397850189,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": null
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان صفحه",
+              "presence": 1,
+              "iou": 0.9287919664598827,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.3951
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام صفحه",
+              "presence": 1,
+              "iou": 0.9105077752614249,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 3; need 2+)"
+                },
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4493
+            },
+            {
+              "id": "page-chips",
+              "label_fa": "نوار صفحات ۲۱ تا ۲۸",
+              "presence": 1,
+              "iou": 0.9875820679614616,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 8 (mockup 8; need 6+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4953
+            },
+            {
+              "id": "kpis",
+              "label_fa": "کارت‌های شاخص (KPI)",
+              "presence": 1,
+              "iou": 0.9874547435713567,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 26px (mockup 20px; need >= 16)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1573
+            },
+            {
+              "id": "flow",
+              "label_fa": "چرخه و جریان عملیاتی",
+              "presence": 1,
+              "iou": 0.9747413077143354,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "circles",
+                  "ok": true,
+                  "detail": "circles 5 (mockup 5; need 4+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6434
+            },
+            {
+              "id": "table",
+              "label_fa": "ریز ثبت‌های اخیر اپراتور",
+              "presence": 1,
+              "iou": 0.9703877151739139,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.2653
+            },
+            {
+              "id": "work",
+              "label_fa": "کار فعلی اپراتور",
+              "presence": 1,
+              "iou": 0.9860212693674105,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 3 (mockup 2; need 2+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 30px (mockup 20px; need >= 16)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5541
+            },
+            {
+              "id": "tasks",
+              "label_fa": "تسک‌ها و رویدادهای اخیر",
+              "presence": 1,
+              "iou": 0.9701572642397098,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 1 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6528
+            },
+            {
+              "id": "rules",
+              "label_fa": "قواعد تخصصی این صفحه",
+              "presence": 1,
+              "iou": 0.9740325823390515,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 3 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6085
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "menu-toggle",
+              "ok": 1,
+              "detail": "toggle visible"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 12px vs mockup 12px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "7/7 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 24px vs mockup 24px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 20px vs mockup 18px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        },
+        {
+          "width": 390,
+          "score": 0.9589236111111111,
+          "presence": 1,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.5892361111111112,
+          "form": 0.8630787037037037,
+          "regions": [
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.9999811324314636,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 2; need 2+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 3 (mockup 2; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.2446
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.9816242411243032,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1376
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.9647219244958545,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.4589
+            },
+            {
+              "id": "menu-toggle",
+              "label_fa": "دکمه باز کردن منو (موبایل)",
+              "presence": 1,
+              "iou": 0.96909301917055,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": null
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان صفحه",
+              "presence": 1,
+              "iou": 0.964547437741958,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.442
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام صفحه",
+              "presence": 1,
+              "iou": 0.903765947229006,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 3; need 2+)"
+                },
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.7211
+            },
+            {
+              "id": "page-chips",
+              "label_fa": "نوار صفحات ۲۱ تا ۲۸",
+              "presence": 1,
+              "iou": 0.9784577368979028,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5562
+            },
+            {
+              "id": "kpis",
+              "label_fa": "کارت‌های شاخص (KPI)",
+              "presence": 1,
+              "iou": 0.9833506859963642,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 26px (mockup 20px; need >= 16)"
+                }
+              ],
+              "form": 1,
+              "ssim": -0.0016
+            },
+            {
+              "id": "flow",
+              "label_fa": "چرخه و جریان عملیاتی",
+              "presence": 1,
+              "iou": 0.9829568744703282,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "circles",
+                  "ok": true,
+                  "detail": "circles 5 (mockup 5; need 4+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5079
+            },
+            {
+              "id": "table",
+              "label_fa": "ریز ثبت‌های اخیر اپراتور",
+              "presence": 1,
+              "iou": 0.9832281390151641,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1515
+            },
+            {
+              "id": "work",
+              "label_fa": "کار فعلی اپراتور",
+              "presence": 1,
+              "iou": 0.983407780235657,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 3 (mockup 2; need 2+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 30px (mockup 20px; need >= 16)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5244
+            },
+            {
+              "id": "tasks",
+              "label_fa": "تسک‌ها و رویدادهای اخیر",
+              "presence": 1,
+              "iou": 0.9534772389699586,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 1 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4196
+            },
+            {
+              "id": "rules",
+              "label_fa": "قواعد تخصصی این صفحه",
+              "presence": 1,
+              "iou": 0.9334903775493674,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 3 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1998
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "menu-toggle",
+              "ok": 1,
+              "detail": "toggle visible"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 12px vs mockup 12px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "7/7 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 24px vs mockup 20px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 13px vs mockup 13px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        }
+      ],
+      "min": 0.9589236111111111,
+      "passed": true
+    },
+    {
+      "page": "28",
+      "title_fa": "داشبورد سرپرست خط و تحویل شیفت",
+      "authored": "hand",
+      "widths": [
+        {
+          "width": 1440,
+          "score": 0.9641866666666666,
+          "presence": 1,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.6418666666666667,
+          "form": 0.8806222222222221,
+          "regions": [
+            {
+              "id": "side-menu",
+              "label_fa": "منوی کناری (آیکون‌دار)",
+              "presence": 1,
+              "iou": 0.9809999999999987,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 42 (mockup 10; need 8+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4695
+            },
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.9623610750568637,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 4 (mockup 2; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1133
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.7191630133499649,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": -0.0823
+            },
+            {
+              "id": "topbar-date",
+              "label_fa": "تاریخ امروز",
+              "presence": 1,
+              "iou": 0.5581209524586644,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.1218
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.8164888782546142,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.4795
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان صفحه",
+              "presence": 1,
+              "iou": 0.9820087888919765,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.3775
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام صفحه",
+              "presence": 1,
+              "iou": 0.9771372296424651,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 3; need 2+)"
+                },
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4903
+            },
+            {
+              "id": "page-chips",
+              "label_fa": "نوار صفحات ۲۱ تا ۲۸",
+              "presence": 1,
+              "iou": 0.9707000632843783,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 8 (mockup 8; need 6+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.7592
+            },
+            {
+              "id": "kpis",
+              "label_fa": "کارت‌های شاخص (KPI)",
+              "presence": 1,
+              "iou": 0.9885444253378304,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 26px (mockup 20px; need >= 16)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3277
+            },
+            {
+              "id": "flow",
+              "label_fa": "چرخه و جریان عملیاتی",
+              "presence": 1,
+              "iou": 0.9802513966119817,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "circles",
+                  "ok": true,
+                  "detail": "circles 5 (mockup 5; need 4+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.8426
+            },
+            {
+              "id": "table",
+              "label_fa": "عملکرد و وضعیت اپراتورهای شیفت",
+              "presence": 1,
+              "iou": 0.985125313621858,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 5 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1092
+            },
+            {
+              "id": "oversight",
+              "label_fa": "نظارت بر شیفت",
+              "presence": 1,
+              "iou": 0.9843293094759515,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "bars",
+                  "ok": true,
+                  "detail": "bars 4 (mockup 4; need 3..8)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3769
+            },
+            {
+              "id": "alerts",
+              "label_fa": "هشدارها و تصمیم‌های لازم",
+              "presence": 1,
+              "iou": 0.9817870750344984,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 2 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5387
+            },
+            {
+              "id": "tasks",
+              "label_fa": "تسک‌ها و رویدادهای اخیر",
+              "presence": 1,
+              "iou": 0.9910110512285172,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 1 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6347
+            },
+            {
+              "id": "rules",
+              "label_fa": "قواعد تخصصی این صفحه",
+              "presence": 1,
+              "iou": 0.9944374541711306,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 3 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5724
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "side-menu-icons",
+              "ok": 1,
+              "detail": "menu visible, 42 icons"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 12px vs mockup 12px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "7/7 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 20px vs mockup 24px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 24px vs mockup 24px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        },
+        {
+          "width": 1180,
+          "score": 0.9589777777777778,
+          "presence": 1,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.5897777777777778,
+          "form": 0.8632592592592593,
+          "regions": [
+            {
+              "id": "side-menu",
+              "label_fa": "منوی کناری (آیکون‌دار)",
+              "presence": 1,
+              "iou": 0.7229973323170722,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 42 (mockup 10; need 8+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4708
+            },
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.9002060708553301,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 4 (mockup 2; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1777
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.7541021783695757,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.0951
+            },
+            {
+              "id": "topbar-date",
+              "label_fa": "تاریخ امروز",
+              "presence": 1,
+              "iou": 0.501371621198118,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": -0.0476
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.7908868031369644,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.4583
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان صفحه",
+              "presence": 1,
+              "iou": 0.956916370106013,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.4453
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام صفحه",
+              "presence": 1,
+              "iou": 0.9785517179705447,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 3; need 2+)"
+                },
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3679
+            },
+            {
+              "id": "page-chips",
+              "label_fa": "نوار صفحات ۲۱ تا ۲۸",
+              "presence": 1,
+              "iou": 0.9841956897736688,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 8 (mockup 8; need 6+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.7557
+            },
+            {
+              "id": "kpis",
+              "label_fa": "کارت‌های شاخص (KPI)",
+              "presence": 1,
+              "iou": 0.9762273034503182,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 26px (mockup 20px; need >= 16)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3017
+            },
+            {
+              "id": "flow",
+              "label_fa": "چرخه و جریان عملیاتی",
+              "presence": 1,
+              "iou": 0.9725972378993829,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "circles",
+                  "ok": true,
+                  "detail": "circles 5 (mockup 5; need 4+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.793
+            },
+            {
+              "id": "table",
+              "label_fa": "عملکرد و وضعیت اپراتورهای شیفت",
+              "presence": 1,
+              "iou": 0.9757079388893104,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 5 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.0566
+            },
+            {
+              "id": "oversight",
+              "label_fa": "نظارت بر شیفت",
+              "presence": 1,
+              "iou": 0.976844816309841,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "bars",
+                  "ok": true,
+                  "detail": "bars 4 (mockup 4; need 3..8)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.323
+            },
+            {
+              "id": "alerts",
+              "label_fa": "هشدارها و تصمیم‌های لازم",
+              "presence": 1,
+              "iou": 0.9628247531042903,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 2 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4024
+            },
+            {
+              "id": "tasks",
+              "label_fa": "تسک‌ها و رویدادهای اخیر",
+              "presence": 1,
+              "iou": 0.9646047271817884,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 1 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6505
+            },
+            {
+              "id": "rules",
+              "label_fa": "قواعد تخصصی این صفحه",
+              "presence": 1,
+              "iou": 0.9706468205111012,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 3 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4092
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "side-menu-icons",
+              "ok": 1,
+              "detail": "menu visible, 42 icons"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 12px vs mockup 12px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "7/7 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 20px vs mockup 24px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 24px vs mockup 24px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        },
+        {
+          "width": 768,
+          "score": 0.9689,
+          "presence": 1,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.6890000000000001,
+          "form": 0.8963333333333333,
+          "regions": [
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.8892262441292281,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 2; need 2+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 4 (mockup 2; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3541
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.9691013200488034,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1314
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.9564854812440251,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.4858
+            },
+            {
+              "id": "menu-toggle",
+              "label_fa": "دکمه باز کردن منو (موبایل)",
+              "presence": 1,
+              "iou": 0.9985470397850189,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": null
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان صفحه",
+              "presence": 1,
+              "iou": 0.9287919664598827,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.5304
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام صفحه",
+              "presence": 1,
+              "iou": 0.9105077752614249,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 3; need 2+)"
+                },
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4622
+            },
+            {
+              "id": "page-chips",
+              "label_fa": "نوار صفحات ۲۱ تا ۲۸",
+              "presence": 1,
+              "iou": 0.9875820679614616,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 8 (mockup 8; need 6+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3863
+            },
+            {
+              "id": "kpis",
+              "label_fa": "کارت‌های شاخص (KPI)",
+              "presence": 1,
+              "iou": 0.9874547435713567,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 26px (mockup 20px; need >= 16)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1723
+            },
+            {
+              "id": "flow",
+              "label_fa": "چرخه و جریان عملیاتی",
+              "presence": 1,
+              "iou": 0.9749867832653656,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "circles",
+                  "ok": true,
+                  "detail": "circles 5 (mockup 5; need 4+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.7348
+            },
+            {
+              "id": "table",
+              "label_fa": "عملکرد و وضعیت اپراتورهای شیفت",
+              "presence": 1,
+              "iou": 0.9752998999505554,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 5 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.2165
+            },
+            {
+              "id": "oversight",
+              "label_fa": "نظارت بر شیفت",
+              "presence": 1,
+              "iou": 0.9854265082339535,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "bars",
+                  "ok": true,
+                  "detail": "bars 4 (mockup 4; need 3..8)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4729
+            },
+            {
+              "id": "tasks",
+              "label_fa": "تسک‌ها و رویدادهای اخیر",
+              "presence": 1,
+              "iou": 0.943773525250415,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 1 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6169
+            },
+            {
+              "id": "rules",
+              "label_fa": "قواعد تخصصی این صفحه",
+              "presence": 1,
+              "iou": 0.941211723029305,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 3 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5489
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "menu-toggle",
+              "ok": 1,
+              "detail": "toggle visible"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 12px vs mockup 12px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "7/7 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 24px vs mockup 24px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 20px vs mockup 18px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        },
+        {
+          "width": 390,
+          "score": 0.9591680555555556,
+          "presence": 1,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.5916805555555557,
+          "form": 0.8638935185185184,
+          "regions": [
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.9999811324314636,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 2; need 2+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 3 (mockup 2; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.2949
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.9816242411243032,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.134
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.9647219244958545,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.4609
+            },
+            {
+              "id": "menu-toggle",
+              "label_fa": "دکمه باز کردن منو (موبایل)",
+              "presence": 1,
+              "iou": 0.96909301917055,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": null
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان صفحه",
+              "presence": 1,
+              "iou": 0.964547437741958,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.3336
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام صفحه",
+              "presence": 1,
+              "iou": 0.903765947229006,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 3; need 2+)"
+                },
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.7447
+            },
+            {
+              "id": "page-chips",
+              "label_fa": "نوار صفحات ۲۱ تا ۲۸",
+              "presence": 1,
+              "iou": 0.9784577368979028,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "row_controls",
+                  "ok": true,
+                  "detail": "row_controls 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5108
+            },
+            {
+              "id": "kpis",
+              "label_fa": "کارت‌های شاخص (KPI)",
+              "presence": 1,
+              "iou": 0.9833506859963642,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 26px (mockup 20px; need >= 16)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.2334
+            },
+            {
+              "id": "flow",
+              "label_fa": "چرخه و جریان عملیاتی",
+              "presence": 1,
+              "iou": 0.9819702340593964,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "circles",
+                  "ok": true,
+                  "detail": "circles 5 (mockup 5; need 4+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5605
+            },
+            {
+              "id": "table",
+              "label_fa": "عملکرد و وضعیت اپراتورهای شیفت",
+              "presence": 1,
+              "iou": 0.9829600552440334,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 5 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "tables",
+                  "ok": true,
+                  "detail": "table yes (mockup table)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1133
+            },
+            {
+              "id": "oversight",
+              "label_fa": "نظارت بر شیفت",
+              "presence": 1,
+              "iou": 0.9828976812016292,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "bars",
+                  "ok": true,
+                  "detail": "bars 4 (mockup 4; need 3..8)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3841
+            },
+            {
+              "id": "tasks",
+              "label_fa": "تسک‌ها و رویدادهای اخیر",
+              "presence": 1,
+              "iou": 0.9828570088747152,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 1 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.4903
+            },
+            {
+              "id": "rules",
+              "label_fa": "قواعد تخصصی این صفحه",
+              "presence": 1,
+              "iou": 0.9823008906434099,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 3 (mockup 2; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1443
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "menu-toggle",
+              "ok": 1,
+              "detail": "toggle visible"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 12px vs mockup 12px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "7/7 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 24px vs mockup 20px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 13px vs mockup 13px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        }
+      ],
+      "min": 0.9589777777777778,
+      "passed": true
+    },
+    {
+      "page": "48",
+      "title_fa": "تابلوی زنده عملکرد سالن تولید",
+      "authored": "extracted",
+      "widths": [
+        {
+          "width": 1440,
+          "score": 0.974769696969697,
+          "presence": 1,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.7476969696969697,
+          "form": 0.9158989898989899,
+          "regions": [
+            {
+              "id": "side-menu",
+              "label_fa": "منوی کناری (آیکون‌دار)",
+              "presence": 1,
+              "iou": 0.9704027171276058,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 1 (mockup 1; need 1..4)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 42 (mockup 8; need 6+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5856
+            },
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.9671421875468869,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 4 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5106
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.7063003784789815,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.8019
+            },
+            {
+              "id": "topbar-date",
+              "label_fa": "تاریخ امروز",
+              "presence": 1,
+              "iou": 0.7504083944374967,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.1382
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.9396281337677758,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.7056
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان صفحه",
+              "presence": 1,
+              "iou": 0.7979690295994059,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.7964
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام صفحه",
+              "presence": 1,
+              "iou": 0.8474434888408345,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.9365
+            },
+            {
+              "id": "kpis",
+              "label_fa": "کارت‌های شاخص (KPI)",
+              "presence": 1,
+              "iou": 0.8032058901820299,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 22px (mockup 23px; need >= 18.4)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1683
+            },
+            {
+              "id": "wall",
+              "label_fa": "تابلوی خوانا از فاصله دور",
+              "presence": 1,
+              "iou": 0.9451359192674604,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "bars",
+                  "ok": true,
+                  "detail": "bars 4 (mockup 4; need 1+)"
+                },
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 5 (mockup 5; need 1+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 40px (mockup 40px; need >= 32)"
+                }
+              ],
+              "form": 1,
+              "ssim": -0.0424
+            },
+            {
+              "id": "hall-alerts",
+              "label_fa": "هشدارهای مهم سالن",
+              "presence": 1,
+              "iou": 0.7220780111014432,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 2 (mockup 3; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5321
+            },
+            {
+              "id": "public-data",
+              "label_fa": "داده مجاز برای نمایشگر عمومی",
+              "presence": 1,
+              "iou": 0.7220118899162524,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.8937
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "side-menu-icons",
+              "ok": 1,
+              "detail": "menu visible, 42 icons"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 13px vs mockup 13px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "4/4 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 23px vs mockup 23px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 20px vs mockup 20px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        },
+        {
+          "width": 1180,
+          "score": 0.9803466666666667,
+          "presence": 1,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.8034666666666667,
+          "form": 0.9344888888888888,
+          "regions": [
+            {
+              "id": "side-menu",
+              "label_fa": "منوی کناری (آیکون‌دار)",
+              "presence": 1,
+              "iou": 0.9702349369078188,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "dots",
+                  "ok": true,
+                  "detail": "dots 1 (mockup 1; need 1..4)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 42 (mockup 8; need 6+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5879
+            },
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.9659237534009301,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 4 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5645
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.6259754592709137,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.7427
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.9392473181388393,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.7056
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان صفحه",
+              "presence": 1,
+              "iou": 0.8372376237627898,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.6192
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام صفحه",
+              "presence": 1,
+              "iou": 0.9023288686506645,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.9479
+            },
+            {
+              "id": "kpis",
+              "label_fa": "کارت‌های شاخص (KPI)",
+              "presence": 1,
+              "iou": 0.8778806333830799,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 22px (mockup 23px; need >= 18.4)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.1491
+            },
+            {
+              "id": "wall",
+              "label_fa": "تابلوی خوانا از فاصله دور",
+              "presence": 1,
+              "iou": 0.959827555279372,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "bars",
+                  "ok": true,
+                  "detail": "bars 4 (mockup 4; need 1+)"
+                },
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 5 (mockup 5; need 1+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 40px (mockup 40px; need >= 32)"
+                }
+              ],
+              "form": 1,
+              "ssim": -0.0738
+            },
+            {
+              "id": "hall-alerts",
+              "label_fa": "هشدارهای مهم سالن",
+              "presence": 1,
+              "iou": 0.7564227783558748,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 2 (mockup 3; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5193
+            },
+            {
+              "id": "public-data",
+              "label_fa": "داده مجاز برای نمایشگر عمومی",
+              "presence": 1,
+              "iou": 0.7564227783558748,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.8722
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "side-menu-icons",
+              "ok": 1,
+              "detail": "menu visible, 42 icons"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 13px vs mockup 13px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "4/4 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 20px vs mockup 23px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 18px vs mockup 15px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        },
+        {
+          "width": 768,
+          "score": 0.985965,
+          "presence": 1,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.8596499999999999,
+          "form": 0.9532166666666666,
+          "regions": [
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.8892262441292281,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 2; need 2+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 4 (mockup 2; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6073
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.8537998699280888,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6061
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.8331139848898678,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.7057
+            },
+            {
+              "id": "menu-toggle",
+              "label_fa": "دکمه باز کردن منو (موبایل)",
+              "presence": 1,
+              "iou": 0.840524938959761,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.9064
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان صفحه",
+              "presence": 1,
+              "iou": 0.7490552755952462,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.8255
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام صفحه",
+              "presence": 1,
+              "iou": 0.662630028651987,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.9459
+            },
+            {
+              "id": "kpis",
+              "label_fa": "کارت‌های شاخص (KPI)",
+              "presence": 1,
+              "iou": 0.9256958365390494,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 22px (mockup 23px; need >= 18.4)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.2469
+            },
+            {
+              "id": "wall",
+              "label_fa": "تابلوی خوانا از فاصله دور",
+              "presence": 1,
+              "iou": 0.9510496588393653,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "bars",
+                  "ok": true,
+                  "detail": "bars 4 (mockup 4; need 1+)"
+                },
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 5 (mockup 5; need 1+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 40px (mockup 40px; need >= 32)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.111
+            },
+            {
+              "id": "hall-alerts",
+              "label_fa": "هشدارهای مهم سالن",
+              "presence": 1,
+              "iou": 0.8897311784195026,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 2 (mockup 3; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6345
+            },
+            {
+              "id": "public-data",
+              "label_fa": "داده مجاز برای نمایشگر عمومی",
+              "presence": 1,
+              "iou": 0.7288854543726007,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.9472
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "menu-toggle",
+              "ok": 1,
+              "detail": "toggle visible"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 13px vs mockup 13px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "4/4 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 20px vs mockup 20px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 14px vs mockup 12px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        },
+        {
+          "width": 390,
+          "score": 0.9856633333333333,
+          "presence": 1,
+          "layout": 1,
+          "layout_in_place": 1,
+          "extra_above": 0,
+          "extra_sections": [],
+          "extra_free": [],
+          "style": 1,
+          "form_checks": 1,
+          "structure": 0.8566333333333332,
+          "form": 0.9522111111111109,
+          "regions": [
+            {
+              "id": "topbar",
+              "label_fa": "نوار بالا",
+              "presence": 1,
+              "iou": 0.9433784268221352,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 2 (mockup 2; need 2+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 3 (mockup 2; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5938
+            },
+            {
+              "id": "topbar-search",
+              "label_fa": "جستجوی سراسری",
+              "presence": 1,
+              "iou": 0.856414184196073,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6735
+            },
+            {
+              "id": "topbar-user",
+              "label_fa": "کاربر",
+              "presence": 1,
+              "iou": 0.7708977629328279,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.7154
+            },
+            {
+              "id": "menu-toggle",
+              "label_fa": "دکمه باز کردن منو (موبایل)",
+              "presence": 1,
+              "iou": 0.8598331201891325,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 1 (mockup 1; need 1+)"
+                },
+                {
+                  "feature": "icons",
+                  "ok": true,
+                  "detail": "icons 1 (mockup 1; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.7479
+            },
+            {
+              "id": "page-header",
+              "label_fa": "سربرگ و عنوان صفحه",
+              "presence": 1,
+              "iou": 0.8775564969527699,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [],
+              "form": null,
+              "ssim": 0.8868
+            },
+            {
+              "id": "header-actions",
+              "label_fa": "دکمه‌های اقدام صفحه",
+              "presence": 1,
+              "iou": 0.5348612297431241,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "buttons",
+                  "ok": true,
+                  "detail": "buttons 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.5635
+            },
+            {
+              "id": "kpis",
+              "label_fa": "کارت‌های شاخص (KPI)",
+              "presence": 1,
+              "iou": 0.8350990280660769,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 4 (mockup 4; need 3+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 22px (mockup 20px; need >= 16)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.2545
+            },
+            {
+              "id": "wall",
+              "label_fa": "تابلوی خوانا از فاصله دور",
+              "presence": 1,
+              "iou": 0.907747253194495,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "bars",
+                  "ok": true,
+                  "detail": "bars 4 (mockup 4; need 1+)"
+                },
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 5 (mockup 5; need 1+)"
+                },
+                {
+                  "feature": "big_px",
+                  "ok": true,
+                  "detail": "big number 32px (mockup 40px; need >= 32)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3844
+            },
+            {
+              "id": "hall-alerts",
+              "label_fa": "هشدارهای مهم سالن",
+              "presence": 1,
+              "iou": 0.7586242958619427,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 2 (mockup 3; need 1+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.3436
+            },
+            {
+              "id": "public-data",
+              "label_fa": "داده مجاز برای نمایشگر عمومی",
+              "presence": 1,
+              "iou": 0.7843036044715542,
+              "in_place": true,
+              "missing_children": [],
+              "note": "",
+              "form_checks": [
+                {
+                  "feature": "cards",
+                  "ok": true,
+                  "detail": "cards 3 (mockup 3; need 2+)"
+                }
+              ],
+              "form": 1,
+              "ssim": 0.6684
+            }
+          ],
+          "style_checks": [
+            {
+              "id": "menu-toggle",
+              "ok": 1,
+              "detail": "toggle visible"
+            },
+            {
+              "id": "panel-radius",
+              "ok": 1,
+              "detail": "built 13px vs mockup 13px (±4)"
+            },
+            {
+              "id": "panel-border",
+              "ok": 1,
+              "detail": "4/4 built panels with border or shadow"
+            },
+            {
+              "id": "font-family",
+              "ok": 1,
+              "detail": "Vazirmatn (approved token)"
+            },
+            {
+              "id": "heading-size",
+              "ok": 1,
+              "detail": "built 18px vs mockup 18px (±25%)"
+            },
+            {
+              "id": "content-padding",
+              "ok": 1,
+              "detail": "built 10px vs mockup 9px (±8)"
+            },
+            {
+              "id": "brand-colours",
+              "ok": 1,
+              "detail": "page bg = --color-bg, primary button = --color-primary"
+            }
+          ]
+        }
+      ],
+      "min": 0.974769696969697,
+      "passed": true
+    }
+  ]
+}

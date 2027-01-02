@@ -1,0 +1,470 @@
+$ env FIDELITY_FLOOR_LONG_NAMES=1 FIDELITY_FLOOR_MORE_PEOPLE=15 FIDELITY_FLOOR_OPEN_STOP=1 FIDELITY_FLOOR_MORE_ENTRIES=12 FIDELITY_FLOOR_MORE_LINES=6 FIDELITY_OUT=/tmp/u6/fid/old_all bash scripts/fidelity.sh
+== e2e environment
+PGHOST=127.0.0.1 PGPORT=5432 PGPASSWORD set: no (value never printed)
+PG_BIN set: no | E2E_DB=test_u6_fid | E2E_PYTHON: python
+E2E_BROWSER_CHANNEL=(unset: bundled chromium)
+E2E_SCREENSHOT_DIR set: yes | E2E_HTML_REPORT set: no | E2E_OUTPUT_DIR set: no
+playwright: 1.64.1
+node: v22.24.0 (linux/x64)
+browser channel: (bundled chromium)
+PLAYWRIGHT_BROWSERS_PATH set: yes
+browser version: 159.0.8154.112
+== server: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+== create throw-away database test_u6_fid
+NOTICE:  database "test_u6_fid" does not exist, skipping
+== migrate (ALEEKHAN_ENV=dev, db=test_u6_fid)
+Operations to perform:
+  Apply all migrations: platform_core
+Running migrations:
+  Applying platform_core.0001_initial... OK
+  Applying platform_core.0002_db_triggers... OK
+  Applying platform_core.0003_seed_schema_meta... OK
+  Applying platform_core.0004_integration... OK
+  Applying platform_core.0005_integration_triggers... OK
+  Applying platform_core.0006_seed_integration_sources... OK
+  Applying platform_core.0007_phase01_platform_schema... OK
+  Applying platform_core.0008_phase01_db_guards... OK
+  Applying platform_core.0009_phase01_constraint_names... OK
+  Applying platform_core.0010_seed_phase01_catalogue... OK
+  Applying platform_core.0011_phase01_engine... OK
+  Applying platform_core.0012_phase01_engine_rework... OK
+  Applying platform_core.0013_dec055_bootstrap_self_approval... OK
+  Applying platform_core.0014_dec056_owner_approval_rights... OK
+  Applying platform_core.0015_dec056_matrix_v12... OK
+  Applying platform_core.0016_outbox_provenance_and_order... OK
+  Applying platform_core.0017_dec056_matrix_v13... OK
+  Applying platform_core.0018_outbox_discard_and_orphan_job... OK
+  Applying platform_core.0019_phase02_identity_commercial_schema... OK
+  Applying platform_core.0020_phase02_db_guards... OK
+  Applying platform_core.0021_phase02_seed_catalogue... OK
+  Applying platform_core.0022_dec057_matrix_v20... OK
+  Applying platform_core.0023_phase02_engine... OK
+  Applying platform_core.0024_dec057_dec059_matrix_v21... OK
+  Applying platform_core.0025_phase02_api_numbers... OK
+  Applying platform_core.0026_phase02_planning_catalogue_source... OK
+  Applying platform_core.0027_dec057_matrix_v22... OK
+  Applying platform_core.0028_phase02_golden_summary... OK
+  Applying platform_core.0029_dec059_cr_open_expiry... OK
+  Applying platform_core.0030_phase03_engineering_schema... OK
+  Applying platform_core.0031_phase03_db_guards... OK
+  Applying platform_core.0032_phase03_seed_sources... OK
+  Applying platform_core.0033_dec062_matrix_v30... OK
+  Applying platform_core.0034_phase03_engine_numbers... OK
+  Applying platform_core.0035_dec008_die_code_reissue... OK
+  Applying platform_core.0036_dec062_engineering_read_rights... OK
+  Applying platform_core.0037_phase03_integration... OK
+  Applying platform_core.0038_dec073_dxf_run_retry... OK
+  Applying platform_core.0039_phase04_schema... OK
+  Applying platform_core.0040_phase04_db_guards... OK
+  Applying platform_core.0041_phase04_seed_catalogue... OK
+  Applying platform_core.0042_dec074_matrix_v40... OK
+  Applying platform_core.0043_phase04_engine_guards... OK
+  Applying platform_core.0044_package_release_pins... OK
+  Applying platform_core.0045_phase04_integration... OK
+  Applying platform_core.0046_phase05_schema... OK
+  Applying platform_core.0047_phase05_db_guards... OK
+  Applying platform_core.0048_phase05_seed_catalogue... OK
+  Applying platform_core.0049_dec084_matrix_v50... OK
+  Applying platform_core.0050_phase05_integration... OK
+  Applying platform_core.0051_phase06_schema... OK
+  Applying platform_core.0052_phase06_db_guards... OK
+  Applying platform_core.0053_phase06_rollback_guard... OK
+  Applying platform_core.0054_dec094_matrix_v60... OK
+  Applying platform_core.0055_phase06_snapshot_same_as_of... OK
+  Applying platform_core.0056_phase06_unlotted_opening... OK
+  Applying platform_core.0057_phase06_count_entry_mark... OK
+  Applying platform_core.0058_phase06_integration... OK
+  Applying platform_core.0059_phase06_profile_revision_decision_guard... OK
+  Applying platform_core.0060_dec015_matrix_v61... OK
+  Applying platform_core.0061_dec017_matrix_v62... OK
+  Applying platform_core.0062_dec011_matrix_v63... OK
+  Applying platform_core.0063_dec011_time_method... OK
+  Applying platform_core.0064_dec011_style_time_groups... OK
+  Applying platform_core.0700_phase07_schema... OK
+  Applying platform_core.0701_phase07_db_guards... OK
+  Applying platform_core.0702_phase07_rollback_guard... OK
+  Applying platform_core.0703_phase07_matrix_v70... OK
+== playwright: fidelity harness (build commit a6808e39ebc9)
+[WebServer] {"ts": "2027-01-02T10:40:37.590+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2bd53a4a-bf4b-47df-a5dc-ed650e96fdf7", "event": "http_request", "method": "GET", "path": "/api/v1/health/live", "status": 200, "duration_ms": 1.6}
+[WebServer] [02/Jan/2027 10:40:37] "GET /api/v1/health/live HTTP/1.1" 200 15
+
+Running 4 tests using 1 worker
+
+  ✓  1 [chromium] › e2e/fidelity/fidelity.spec.ts:698:1 › @fidelity mockup specs: extracted (FIDELITY_EXTRACT=1) or verified against the mockup sha256 (145ms)
+[WebServer] {"ts": "2027-01-02T10:40:57.434+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3c894087-5717-411e-9089-a6dd2b5573e4", "event": "http_request", "method": "GET", "path": "/api/v1/version", "status": 200, "duration_ms": 0.9}
+[WebServer] [02/Jan/2027 10:40:57] "GET /api/v1/version HTTP/1.1" 200 104
+[WebServer] {"ts": "2027-01-02T10:40:57.436+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "71070110-f90b-46ce-8b66-a064102b439b", "event": "http_request", "method": "GET", "path": "/api/v1/version", "status": 200, "duration_ms": 0.5}
+[WebServer] [02/Jan/2027 10:40:57] "GET /api/v1/version HTTP/1.1" 200 104
+[WebServer] {"ts": "2027-01-02T10:40:57.442+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a07e4257-6b0c-4e9f-869c-5c9d1313f705", "event": "http_request", "method": "GET", "path": "/api/v1/auth/session", "status": 401, "duration_ms": 1.6, "error_code": "AUTHENTICATION_REQUIRED"}
+[WebServer] {"ts": "2027-01-02T10:40:57.442+00:00", "level": "WARNING", "logger": "django.request", "msg": "Unauthorized: /api/v1/auth/session", "request_id": "a07e4257-6b0c-4e9f-869c-5c9d1313f705"}
+[WebServer] [02/Jan/2027 10:40:57] "GET /api/v1/auth/session HTTP/1.1" 401 277
+[WebServer] {"ts": "2027-01-02T10:40:57.476+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0515ec4d-c163-4311-a109-4139ec566def", "event": "http_request", "method": "GET", "path": "/api/v1/auth/login", "status": 200, "duration_ms": 2.1}
+[WebServer] {"ts": "2027-01-02T10:40:57.477+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f019d784-3674-4b46-a907-055b66cca5f0", "event": "http_request", "method": "GET", "path": "/api/v1/auth/login", "status": 200, "duration_ms": 2.0}
+[WebServer] [02/Jan/2027 10:40:57] "GET /api/v1/auth/login HTTP/1.1" 200 15
+[WebServer] [02/Jan/2027 10:40:57] "GET /api/v1/auth/login HTTP/1.1" 200 15
+[WebServer] {"ts": "2027-01-02T10:40:57.849+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4f17eed6-d37a-434a-9c28-1e3b7b6d969c", "event": "http_request", "method": "POST", "path": "/api/v1/auth/login", "status": 200, "duration_ms": 304.5}
+[WebServer] [02/Jan/2027 10:40:57] "POST /api/v1/auth/login HTTP/1.1" 200 390
+[WebServer] {"ts": "2027-01-02T10:40:57.866+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "64191b4b-94aa-4df7-9df3-8b9acf91cfa7", "event": "http_request", "method": "GET", "path": "/api/v1/auth/session", "status": 401, "duration_ms": 10.8, "error_code": "MFA_REQUIRED"}
+[WebServer] {"ts": "2027-01-02T10:40:57.867+00:00", "level": "WARNING", "logger": "django.request", "msg": "Unauthorized: /api/v1/auth/session", "request_id": "64191b4b-94aa-4df7-9df3-8b9acf91cfa7"}
+[WebServer] [02/Jan/2027 10:40:57] "GET /api/v1/auth/session HTTP/1.1" 401 309
+[WebServer] {"ts": "2027-01-02T10:41:00.509+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "baaf0c4e-8873-4b7f-bf9b-6e2a005eceb5", "event": "http_request", "method": "POST", "path": "/api/v1/auth/mfa/verify", "status": 200, "duration_ms": 66.1}
+[WebServer] [02/Jan/2027 10:41:00] "POST /api/v1/auth/mfa/verify HTTP/1.1" 200 379
+[WebServer] {"ts": "2027-01-02T10:41:00.538+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c545532a-2ea8-4517-b543-1d7d8c93d381", "event": "http_request", "method": "GET", "path": "/api/v1/auth/session", "status": 200, "duration_ms": 21.7}
+[WebServer] [02/Jan/2027 10:41:00] "GET /api/v1/auth/session HTTP/1.1" 200 346
+[WebServer] {"ts": "2027-01-02T10:41:00.580+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0a4bc0cd-4bb3-45c3-aaf4-24b42f466694", "event": "http_request", "method": "GET", "path": "/api/v1/me", "status": 200, "duration_ms": 34.9}
+[WebServer] [02/Jan/2027 10:41:00] "GET /api/v1/me HTTP/1.1" 200 2567
+[WebServer] {"ts": "2027-01-02T10:41:00.626+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "57f72f23-4869-45c4-9b3d-c10085f0c4f9", "event": "http_request", "method": "GET", "path": "/api/v1/me/permissions", "status": 200, "duration_ms": 39.3}
+[WebServer] [02/Jan/2027 10:41:00] "GET /api/v1/me/permissions HTTP/1.1" 200 22953
+[WebServer] {"ts": "2027-01-02T10:41:05.608+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e1306674-5aeb-4c6f-be4a-c509047128d6", "event": "http_request", "method": "GET", "path": "/api/v1/version", "status": 200, "duration_ms": 0.9}
+[WebServer] {"ts": "2027-01-02T10:41:05.611+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "596fdc0d-b19f-4234-abd8-af01286cd153", "event": "http_request", "method": "GET", "path": "/api/v1/version", "status": 200, "duration_ms": 1.3}
+[WebServer] [02/Jan/2027 10:41:05] "GET /api/v1/version HTTP/1.1" 200 104
+[WebServer] {"ts": "2027-01-02T10:41:05.631+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "96ac45b8-ea9f-4ca2-9680-2e4f70d14149", "event": "http_request", "method": "GET", "path": "/api/v1/auth/session", "status": 200, "duration_ms": 19.1}
+[WebServer] [02/Jan/2027 10:41:05] "GET /api/v1/auth/session HTTP/1.1" 200 346
+[WebServer] {"ts": "2027-01-02T10:41:05.669+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c62fed4e-0d2c-4bb3-a07c-aa8b5ff2042a", "event": "http_request", "method": "GET", "path": "/api/v1/me", "status": 200, "duration_ms": 28.9}
+[WebServer] [02/Jan/2027 10:41:05] "GET /api/v1/me HTTP/1.1" 200 2982
+[WebServer] {"ts": "2027-01-02T10:41:05.716+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "bcbc68ea-6f8a-40bd-b5e1-8a6951af30e8", "event": "http_request", "method": "GET", "path": "/api/v1/me/permissions", "status": 200, "duration_ms": 40.5}
+[WebServer] [02/Jan/2027 10:41:05] "GET /api/v1/me/permissions HTTP/1.1" 200 24793
+[WebServer] {"ts": "2027-01-02T10:41:06.284+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e8224a68-eefe-4a34-83d7-9892fce50a4f", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/instruments", "status": 200, "duration_ms": 348.5}
+[WebServer] {"ts": "2027-01-02T10:41:06.286+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b4dcb0b2-8e8f-4981-be47-1552c6dd4394", "event": "http_request", "method": "GET", "path": "/api/v1/resources/lines", "status": 200, "duration_ms": 364.5}
+[WebServer] {"ts": "2027-01-02T10:41:06.288+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "42f24cf2-a56a-4781-9146-ddf15d24f431", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/downtimes", "status": 200, "duration_ms": 344.5}
+[WebServer] [02/Jan/2027 10:41:06] "GET /api/v1/maintenance/instruments?page_size=100 HTTP/1.1" 200 6115
+[WebServer] {"ts": "2027-01-02T10:41:06.302+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "6c5a1880-fd3c-46ad-994b-de5472f70aed", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/downtimes", "status": 200, "duration_ms": 409.4}
+[WebServer] [02/Jan/2027 10:41:06] "GET /api/v1/maintenance/downtimes?page_size=100&status=OPEN HTTP/1.1" 200 1376
+[WebServer] {"ts": "2027-01-02T10:41:06.318+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "de9de902-404c-4f70-bef9-1b65fa03afcc", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/orders", "status": 200, "duration_ms": 476.9}
+[WebServer] {"ts": "2027-01-02T10:41:06.339+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "22d05861-c29d-47e4-b60e-b2e0039a8181", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/machines", "status": 200, "duration_ms": 467.3}
+[WebServer] {"ts": "2027-01-02T10:41:06.341+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c11fdbb0-fe9f-4144-946e-c869b778412c", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/machines", "status": 200, "duration_ms": 402.2}
+[WebServer] [02/Jan/2027 10:41:06] "GET /api/v1/maintenance/machines?page_size=100 HTTP/1.1" 200 5758
+[WebServer] {"ts": "2027-01-02T10:41:06.347+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "6df53358-ea18-4cac-bd69-69c68dbd7789", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/orders", "status": 200, "duration_ms": 416.0}
+[WebServer] {"ts": "2027-01-02T10:41:06.353+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a86b2d85-33df-4155-a252-34a9addfa29e", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/instruments", "status": 200, "duration_ms": 516.9}
+[WebServer] {"ts": "2027-01-02T10:41:06.355+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7900bf8c-2f2c-4e01-b9c3-255afd88f6f8", "event": "http_request", "method": "GET", "path": "/api/v1/resources/lines", "status": 200, "duration_ms": 402.1}
+[WebServer] [02/Jan/2027 10:41:06] "GET /api/v1/maintenance/orders?page_size=100&status=OPEN HTTP/1.1" 200 9286
+[WebServer] [02/Jan/2027 10:41:06] "GET /api/v1/resources/lines?page_size=100 HTTP/1.1" 200 1237
+[WebServer] {"ts": "2027-01-02T10:41:06.651+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2008dc56-357c-416a-a4f1-e6f543bf9d25", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/machines/c6cc41f2-2c24-451f-a53c-e1f1e1d41f14/calendar", "status": 200, "duration_ms": 187.4}
+[WebServer] {"ts": "2027-01-02T10:41:06.668+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "9ec82f7b-486c-41a0-ba17-82e2f8904b41", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/machines/c6cc41f2-2c24-451f-a53c-e1f1e1d41f14/calendar", "status": 200, "duration_ms": 193.3}
+[WebServer] [02/Jan/2027 10:41:06] "GET /api/v1/maintenance/machines/c6cc41f2-2c24-451f-a53c-e1f1e1d41f14/calendar?from=2027-01-01T20%3A30%3A00Z&to=2027-01-08T20%3A30%3A00Z HTTP/1.1" 200 197
+[WebServer] {"ts": "2027-01-02T10:41:06.672+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f04e1902-deac-42da-a821-866d9643691d", "event": "http_request", "method": "GET", "path": "/api/v1/planning/capacity/available", "status": 200, "duration_ms": 203.0}
+[WebServer] {"ts": "2027-01-02T10:41:06.684+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d0b76293-e24c-4b69-b970-f9481e8bd22b", "event": "http_request", "method": "GET", "path": "/api/v1/planning/capacity/available", "status": 200, "duration_ms": 203.8}
+[WebServer] [02/Jan/2027 10:41:06] "GET /api/v1/planning/capacity/available?first_day=2027-01-02&last_day=2027-01-08 HTTP/1.1" 200 4453
+[WebServer] {"ts": "2027-01-02T10:41:15.095+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "70e1f38d-6b41-4475-a42c-dbbb58a18558", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/orders", "status": 200, "duration_ms": 300.7}
+[WebServer] [02/Jan/2027 10:41:15] "GET /api/v1/maintenance/orders?page_size=100&status=OPEN HTTP/1.1" 200 9286
+[WebServer] {"ts": "2027-01-02T10:41:15.173+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ca2258a8-feef-4fd0-99bb-b08dcf481005", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/machines", "status": 200, "duration_ms": 411.8}
+[WebServer] {"ts": "2027-01-02T10:41:15.247+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7a0dfa41-8f8b-4cce-a5f3-88b30dbcb872", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/downtimes", "status": 200, "duration_ms": 468.2}
+[WebServer] {"ts": "2027-01-02T10:41:15.249+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "420b94bd-e129-4bd6-9520-1e266c96611d", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/orders", "status": 200, "duration_ms": 512.4}
+[WebServer] {"ts": "2027-01-02T10:41:15.251+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "426d9c17-99f6-4039-90e8-1222013e3a96", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/instruments", "status": 200, "duration_ms": 510.7}
+[WebServer] {"ts": "2027-01-02T10:41:15.283+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2f04df91-f7cb-4f74-a821-d20051e84974", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/machines", "status": 200, "duration_ms": 457.3}
+[WebServer] {"ts": "2027-01-02T10:41:15.288+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1ea2dad9-4234-4225-9794-e5e7ca523567", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/downtimes", "status": 200, "duration_ms": 452.9}
+[WebServer] [02/Jan/2027 10:41:15] "GET /api/v1/maintenance/machines?page_size=100 HTTP/1.1" 200 5758
+[WebServer] {"ts": "2027-01-02T10:41:15.300+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ba0eb131-18ab-48e5-ad61-f24410b17a7a", "event": "http_request", "method": "GET", "path": "/api/v1/planning/capacity/available", "status": 200, "duration_ms": 548.6}
+[WebServer] [02/Jan/2027 10:41:15] "GET /api/v1/maintenance/downtimes?page_size=100&status=OPEN HTTP/1.1" 200 1376
+[WebServer] {"ts": "2027-01-02T10:41:15.308+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f1ca994a-692e-41ab-bf36-ace6ae317b9e", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/machines/c6cc41f2-2c24-451f-a53c-e1f1e1d41f14/calendar", "status": 200, "duration_ms": 563.4}
+[WebServer] {"ts": "2027-01-02T10:41:15.317+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "abd64b09-7c24-4252-9f3b-416075122cfd", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/instruments", "status": 200, "duration_ms": 511.3}
+[WebServer] [02/Jan/2027 10:41:15] "GET /api/v1/maintenance/instruments?page_size=100 HTTP/1.1" 200 6115
+[WebServer] {"ts": "2027-01-02T10:41:15.325+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "42b8d30d-4561-4995-a156-5a06ef0f1b65", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/machines/c6cc41f2-2c24-451f-a53c-e1f1e1d41f14/calendar", "status": 200, "duration_ms": 512.8}
+[WebServer] [02/Jan/2027 10:41:15] "GET /api/v1/maintenance/machines/c6cc41f2-2c24-451f-a53c-e1f1e1d41f14/calendar?from=2027-01-01T20%3A30%3A00Z&to=2027-01-08T20%3A30%3A00Z HTTP/1.1" 200 197
+[WebServer] {"ts": "2027-01-02T10:41:15.339+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1e93f5a3-bbac-470d-9aba-a79d59234139", "event": "http_request", "method": "GET", "path": "/api/v1/planning/capacity/available", "status": 200, "duration_ms": 510.4}
+[WebServer] [02/Jan/2027 10:41:15] "GET /api/v1/planning/capacity/available?first_day=2027-01-02&last_day=2027-01-08 HTTP/1.1" 200 4453
+[WebServer] {"ts": "2027-01-02T10:41:21.219+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3649b576-722a-4b6b-86f6-fa39c0aee454", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/downtimes", "status": 200, "duration_ms": 464.0}
+[WebServer] {"ts": "2027-01-02T10:41:21.221+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ffe5c006-450c-43df-bf3b-62d44cfedfb0", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/orders", "status": 200, "duration_ms": 452.8}
+[WebServer] {"ts": "2027-01-02T10:41:21.222+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2df34168-567e-495b-9c1c-1fde1640a533", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/orders", "status": 200, "duration_ms": 492.2}
+[WebServer] {"ts": "2027-01-02T10:41:21.224+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a2d81cf6-c1c6-42b9-9839-6f0fd7ad616c", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/machines", "status": 200, "duration_ms": 479.8}
+[WebServer] [02/Jan/2027 10:41:21] "GET /api/v1/maintenance/orders?page_size=100&status=OPEN HTTP/1.1" 200 9286
+[WebServer] {"ts": "2027-01-02T10:41:21.277+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "997eafbb-762e-4e92-a0d6-5a69073c7218", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/downtimes", "status": 200, "duration_ms": 445.9}
+[WebServer] {"ts": "2027-01-02T10:41:21.280+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "98664e4f-9070-4101-bbb4-467bc7ce8c66", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/machines/c6cc41f2-2c24-451f-a53c-e1f1e1d41f14/calendar", "status": 200, "duration_ms": 544.0}
+[WebServer] [02/Jan/2027 10:41:21] "GET /api/v1/maintenance/downtimes?page_size=100&status=OPEN HTTP/1.1" 200 1376
+[WebServer] {"ts": "2027-01-02T10:41:21.293+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d4736758-1731-4f01-ad27-063a036daabb", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/machines", "status": 200, "duration_ms": 475.8}
+[WebServer] {"ts": "2027-01-02T10:41:21.297+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "eb59eb5a-0a59-45af-a049-b7162556a943", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/instruments", "status": 200, "duration_ms": 572.0}
+[WebServer] [02/Jan/2027 10:41:21] "GET /api/v1/maintenance/machines?page_size=100 HTTP/1.1" 200 5758
+[WebServer] {"ts": "2027-01-02T10:41:21.309+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "74d24fef-59e1-4617-80b6-80dcf950ff7d", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/instruments", "status": 200, "duration_ms": 527.2}
+[WebServer] {"ts": "2027-01-02T10:41:21.310+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d88fa439-8b1e-4966-a1be-e28b5d2ce651", "event": "http_request", "method": "GET", "path": "/api/v1/planning/capacity/available", "status": 200, "duration_ms": 570.2}
+[WebServer] [02/Jan/2027 10:41:21] "GET /api/v1/maintenance/instruments?page_size=100 HTTP/1.1" 200 6115
+[WebServer] {"ts": "2027-01-02T10:41:21.312+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "33488790-1990-4292-9392-a30b97f0bafd", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/machines/c6cc41f2-2c24-451f-a53c-e1f1e1d41f14/calendar", "status": 200, "duration_ms": 516.6}
+[WebServer] [02/Jan/2027 10:41:21] "GET /api/v1/maintenance/machines/c6cc41f2-2c24-451f-a53c-e1f1e1d41f14/calendar?from=2027-01-01T20%3A30%3A00Z&to=2027-01-08T20%3A30%3A00Z HTTP/1.1" 200 197
+[WebServer] {"ts": "2027-01-02T10:41:21.326+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "07506717-97a1-4881-a3df-424490ca2881", "event": "http_request", "method": "GET", "path": "/api/v1/planning/capacity/available", "status": 200, "duration_ms": 518.3}
+[WebServer] [02/Jan/2027 10:41:21] "GET /api/v1/planning/capacity/available?first_day=2027-01-02&last_day=2027-01-08 HTTP/1.1" 200 4453
+[WebServer] {"ts": "2027-01-02T10:41:25.835+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "54a38093-a85c-4765-b6a0-7b9894445649", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/orders", "status": 200, "duration_ms": 328.2}
+[WebServer] {"ts": "2027-01-02T10:41:25.963+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e3895a45-ace1-42ce-955f-465e91687de7", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/downtimes", "status": 200, "duration_ms": 423.0}
+[WebServer] {"ts": "2027-01-02T10:41:25.966+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4cea5d50-5071-4da0-ac11-2f26de0a07f3", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/machines", "status": 200, "duration_ms": 433.4}
+[WebServer] {"ts": "2027-01-02T10:41:25.986+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ca0326ab-b91f-4aa7-ab61-8271587e027c", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/machines/c6cc41f2-2c24-451f-a53c-e1f1e1d41f14/calendar", "status": 200, "duration_ms": 472.4}
+[WebServer] {"ts": "2027-01-02T10:41:25.992+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c3e17e47-9995-44ab-bb3a-ecf261c69647", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/orders", "status": 200, "duration_ms": 444.6}
+[WebServer] [02/Jan/2027 10:41:25] "GET /api/v1/maintenance/orders?page_size=100&status=OPEN HTTP/1.1" 200 9286
+[WebServer] {"ts": "2027-01-02T10:41:26.019+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e6a767bd-0bc0-44ed-9de0-752109c048cb", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/machines", "status": 200, "duration_ms": 422.1}
+[WebServer] [02/Jan/2027 10:41:26] "GET /api/v1/maintenance/machines?page_size=100 HTTP/1.1" 200 5758
+[WebServer] {"ts": "2027-01-02T10:41:26.036+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2ab0b00e-307b-4946-83aa-ffd4404a300f", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/instruments", "status": 200, "duration_ms": 518.0}
+[WebServer] {"ts": "2027-01-02T10:41:26.052+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c9d4be5c-13ad-44db-a245-2c1cfa0cd4af", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/downtimes", "status": 200, "duration_ms": 448.7}
+[WebServer] {"ts": "2027-01-02T10:41:26.058+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "98c17f41-9258-4918-9651-b93a6554034c", "event": "http_request", "method": "GET", "path": "/api/v1/planning/capacity/available", "status": 200, "duration_ms": 536.2}
+[WebServer] {"ts": "2027-01-02T10:41:26.061+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f68f4a94-966b-4b04-a05d-0fdb95f517c6", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/instruments", "status": 200, "duration_ms": 503.3}
+[WebServer] [02/Jan/2027 10:41:26] "GET /api/v1/maintenance/downtimes?page_size=100&status=OPEN HTTP/1.1" 200 1376
+[WebServer] {"ts": "2027-01-02T10:41:26.071+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "67b1cc1d-5118-479f-99d1-74f576b7e124", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/machines/c6cc41f2-2c24-451f-a53c-e1f1e1d41f14/calendar", "status": 200, "duration_ms": 489.5}
+[WebServer] [02/Jan/2027 10:41:26] "GET /api/v1/maintenance/machines/c6cc41f2-2c24-451f-a53c-e1f1e1d41f14/calendar?from=2027-01-01T20%3A30%3A00Z&to=2027-01-08T20%3A30%3A00Z HTTP/1.1" 200 197
+[WebServer] [02/Jan/2027 10:41:26] "GET /api/v1/maintenance/instruments?page_size=100 HTTP/1.1" 200 6115
+[WebServer] {"ts": "2027-01-02T10:41:26.091+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7f3f0de9-0dc8-415a-92af-55b1ca333a25", "event": "http_request", "method": "GET", "path": "/api/v1/planning/capacity/available", "status": 200, "duration_ms": 502.7}
+[WebServer] [02/Jan/2027 10:41:26] "GET /api/v1/planning/capacity/available?first_day=2027-01-02&last_day=2027-01-08 HTTP/1.1" 200 4453
+240 objects imported automatically (use -v 2 for details).
+
+FLOOR: people 18 | entries of the line 15 | open work RUNNING=2 PAUSED=0 | shift today 1 | days waiting 1 | machines down 2 | longest machine 74 | open stops 1 | lines 12 | longest names 60 56
+[WebServer] {"ts": "2027-01-02T10:41:47.901+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "788ab1d3-c3c9-4ef9-bc22-c4d1747a46d3", "event": "http_request", "method": "GET", "path": "/api/v1/version", "status": 200, "duration_ms": 1.5}
+[WebServer] [02/Jan/2027 10:41:47] "GET /api/v1/version HTTP/1.1" 200 104
+[WebServer] {"ts": "2027-01-02T10:41:47.904+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "6e37e49f-f666-4fe4-9681-bc56ed2e0504", "event": "http_request", "method": "GET", "path": "/api/v1/version", "status": 200, "duration_ms": 0.8}
+[WebServer] [02/Jan/2027 10:41:47] "GET /api/v1/version HTTP/1.1" 200 104
+[WebServer] {"ts": "2027-01-02T10:41:47.936+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "234eb472-23bd-4e64-9eb6-8c2e06d6e547", "event": "http_request", "method": "GET", "path": "/api/v1/auth/session", "status": 200, "duration_ms": 27.7}
+[WebServer] [02/Jan/2027 10:41:47] "GET /api/v1/auth/session HTTP/1.1" 200 346
+[WebServer] {"ts": "2027-01-02T10:41:47.984+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4de31c17-3e7b-4751-b63e-d21171969c2c", "event": "http_request", "method": "GET", "path": "/api/v1/me", "status": 200, "duration_ms": 34.5}
+[WebServer] [02/Jan/2027 10:41:47] "GET /api/v1/me HTTP/1.1" 200 4333
+[WebServer] {"ts": "2027-01-02T10:41:48.045+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "bda87b68-ece0-4d9c-80bf-dccb320ce7eb", "event": "http_request", "method": "GET", "path": "/api/v1/me/permissions", "status": 200, "duration_ms": 50.9}
+[WebServer] [02/Jan/2027 10:41:48] "GET /api/v1/me/permissions HTTP/1.1" 200 41965
+[WebServer] {"ts": "2027-01-02T10:41:48.766+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4560cec6-ef57-41c6-ac0e-e2e46fe976d7", "event": "http_request", "method": "GET", "path": "/api/v1/production/reason-codes", "status": 200, "duration_ms": 533.6}
+[WebServer] {"ts": "2027-01-02T10:41:48.822+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "87830775-e78d-4c25-aed2-a7447ee5d0ce", "event": "http_request", "method": "GET", "path": "/api/v1/production/stations", "status": 200, "duration_ms": 598.9}
+[WebServer] {"ts": "2027-01-02T10:41:48.839+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1acc82c3-da82-4cf9-a0e7-991eb148739d", "event": "http_request", "method": "GET", "path": "/api/v1/production/downtimes", "status": 200, "duration_ms": 619.1}
+[WebServer] {"ts": "2027-01-02T10:41:48.878+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "82450e50-6d44-4a76-96dd-93511eac4d40", "event": "http_request", "method": "GET", "path": "/api/v1/production/reason-codes", "status": 200, "duration_ms": 593.0}
+[WebServer] [02/Jan/2027 10:41:48] "GET /api/v1/production/reason-codes?page_size=100 HTTP/1.1" 200 2728
+[WebServer] {"ts": "2027-01-02T10:41:48.909+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "05712971-fd9d-4d15-898f-6354df9e2920", "event": "http_request", "method": "GET", "path": "/api/v1/production/stations", "status": 200, "duration_ms": 636.5}
+[WebServer] [02/Jan/2027 10:41:48] "GET /api/v1/production/stations?page_size=100 HTTP/1.1" 200 1191
+[WebServer] {"ts": "2027-01-02T10:41:48.977+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "aa614f56-b11e-47ef-a40d-eeade52a6d19", "event": "http_request", "method": "GET", "path": "/api/v1/production/downtimes", "status": 200, "duration_ms": 697.0}
+[WebServer] {"ts": "2027-01-02T10:41:48.981+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8b2fd74f-65bf-4429-927f-73a063e87987", "event": "http_request", "method": "GET", "path": "/api/v1/production/line-board", "status": 200, "duration_ms": 769.1}
+[WebServer] [02/Jan/2027 10:41:48] "GET /api/v1/production/downtimes?page_size=100 HTTP/1.1" 200 1168
+[WebServer] {"ts": "2027-01-02T10:41:49.037+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "729ff528-1d94-4443-bbde-c863ea2371a0", "event": "http_request", "method": "GET", "path": "/api/v1/production/line-board", "status": 200, "duration_ms": 777.5}
+[WebServer] [02/Jan/2027 10:41:49] "GET /api/v1/production/line-board HTTP/1.1" 200 7396
+[WebServer] {"ts": "2027-01-02T10:41:49.117+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8c4bedc0-90be-4931-918b-33cb9c7f1611", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 890.2}
+[WebServer] {"ts": "2027-01-02T10:41:49.149+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "49609f41-41d0-4d81-aa59-0e8ef476ad72", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 933.2}
+[WebServer] {"ts": "2027-01-02T10:41:49.175+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b540a5db-5e18-498d-a0fe-0376b5261843", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 910.9}
+[WebServer] [02/Jan/2027 10:41:49] "GET /api/v1/production/activities?state=RUNNING&page_size=100 HTTP/1.1" 200 1055
+[WebServer] {"ts": "2027-01-02T10:41:49.208+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7312decf-5787-4802-883e-96b83a2556c2", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 951.2}
+[WebServer] {"ts": "2027-01-02T10:41:49.210+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c1178ef5-419a-48de-b20d-8cd40784fa42", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/machines", "status": 200, "duration_ms": 304.7}
+[WebServer] [02/Jan/2027 10:41:49] "GET /api/v1/production/activities?state=PAUSED&page_size=100 HTTP/1.1" 200 56
+[WebServer] [02/Jan/2027 10:41:49] "GET /api/v1/maintenance/machines?page_size=100 HTTP/1.1" 200 5758
+[WebServer] {"ts": "2027-01-02T10:41:49.222+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "43d6fd89-ea45-4970-bc50-106268c71152", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/downtimes", "status": 200, "duration_ms": 282.0}
+[WebServer] [02/Jan/2027 10:41:49] "GET /api/v1/maintenance/downtimes?page_size=100&status=OPEN HTTP/1.1" 200 1376
+[WebServer] {"ts": "2027-01-02T10:41:49.299+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "563e4bb7-6d87-4570-a27a-01b8c9a200a5", "event": "http_request", "method": "GET", "path": "/api/v1/planning/capacity/available", "status": 200, "duration_ms": 199.0}
+[WebServer] [02/Jan/2027 10:41:49] "GET /api/v1/planning/capacity/available?first_day=2027-01-02&last_day=2027-01-02 HTTP/1.1" 200 4413
+[WebServer] {"ts": "2027-01-02T10:41:56.217+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "fafc69ed-8993-4b73-9740-a107989df708", "event": "http_request", "method": "GET", "path": "/api/v1/production/downtimes", "status": 200, "duration_ms": 462.1}
+[WebServer] {"ts": "2027-01-02T10:41:56.251+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "71475223-e188-470c-8464-f7a9cff75818", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/downtimes", "status": 200, "duration_ms": 488.0}
+[WebServer] {"ts": "2027-01-02T10:41:56.262+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8932656e-fd61-4e26-b352-27e44d0503b7", "event": "http_request", "method": "GET", "path": "/api/v1/production/downtimes", "status": 200, "duration_ms": 464.7}
+[WebServer] {"ts": "2027-01-02T10:41:56.269+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "fe90890d-4f0a-40c9-b25b-24a22cbbf4ef", "event": "http_request", "method": "GET", "path": "/api/v1/production/line-board", "status": 200, "duration_ms": 522.7}
+[WebServer] [02/Jan/2027 10:41:56] "GET /api/v1/production/downtimes?page_size=100 HTTP/1.1" 200 1168
+[WebServer] {"ts": "2027-01-02T10:41:56.294+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "85848a4d-515c-4d6a-b2a1-0c640cabec34", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/downtimes", "status": 200, "duration_ms": 490.8}
+[WebServer] [02/Jan/2027 10:41:56] "GET /api/v1/maintenance/downtimes?page_size=100&status=OPEN HTTP/1.1" 200 1376
+[WebServer] {"ts": "2027-01-02T10:41:56.367+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5e2d3a87-e630-4095-93bc-58db1778a18c", "event": "http_request", "method": "GET", "path": "/api/v1/production/line-board", "status": 200, "duration_ms": 600.5}
+[WebServer] [02/Jan/2027 10:41:56] "GET /api/v1/production/line-board HTTP/1.1" 200 7396
+[WebServer] {"ts": "2027-01-02T10:41:56.408+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5e6d498b-8cba-4d44-9f81-4c3145ba8981", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 649.8}
+[WebServer] {"ts": "2027-01-02T10:41:56.417+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f71eadf5-c366-45cc-b3e6-f42ff3e18484", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 667.1}
+[WebServer] {"ts": "2027-01-02T10:41:56.433+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "697073fa-6d78-4500-94cf-fc35864a7703", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 646.9}
+[WebServer] [02/Jan/2027 10:41:56] "GET /api/v1/production/activities?state=PAUSED&page_size=100 HTTP/1.1" 200 56
+[WebServer] {"ts": "2027-01-02T10:41:56.439+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "82b5985a-a2cd-4d78-94f8-0fe4d84fc330", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 647.4}
+[WebServer] [02/Jan/2027 10:41:56] "GET /api/v1/production/activities?state=RUNNING&page_size=100 HTTP/1.1" 200 1055
+[WebServer] {"ts": "2027-01-02T10:42:01.680+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d388d571-a27a-43f2-a9be-b6e50867bb18", "event": "http_request", "method": "GET", "path": "/api/v1/production/downtimes", "status": 200, "duration_ms": 439.0}
+[WebServer] {"ts": "2027-01-02T10:42:01.688+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "958ce41e-daad-4c80-856f-b09d62cc4f55", "event": "http_request", "method": "GET", "path": "/api/v1/production/line-board", "status": 200, "duration_ms": 464.8}
+[WebServer] {"ts": "2027-01-02T10:42:01.723+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "53b93a99-88bd-4977-909a-6ba623e8c691", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/downtimes", "status": 200, "duration_ms": 469.5}
+[WebServer] {"ts": "2027-01-02T10:42:01.761+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "42f05529-3c2e-42e3-b000-c9bb17cd6e18", "event": "http_request", "method": "GET", "path": "/api/v1/production/line-board", "status": 200, "duration_ms": 502.1}
+[WebServer] {"ts": "2027-01-02T10:42:01.766+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "aa607135-fd18-4527-bf02-c3170a37ebe1", "event": "http_request", "method": "GET", "path": "/api/v1/production/downtimes", "status": 200, "duration_ms": 477.1}
+[WebServer] [02/Jan/2027 10:42:01] "GET /api/v1/production/downtimes?page_size=100 HTTP/1.1" 200 1168
+[WebServer] [02/Jan/2027 10:42:01] "GET /api/v1/production/line-board HTTP/1.1" 200 7396
+[WebServer] {"ts": "2027-01-02T10:42:01.811+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f5935f7d-a910-42c9-81f1-c73277ff67f6", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/downtimes", "status": 200, "duration_ms": 512.5}
+[WebServer] [02/Jan/2027 10:42:01] "GET /api/v1/maintenance/downtimes?page_size=100&status=OPEN HTTP/1.1" 200 1376
+[WebServer] {"ts": "2027-01-02T10:42:01.867+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ce3ceed4-8433-4302-b96f-469a96f98821", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 632.1}
+[WebServer] {"ts": "2027-01-02T10:42:01.877+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "03a1e245-a330-4b27-93a5-5b985a8fa170", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 646.6}
+[WebServer] {"ts": "2027-01-02T10:42:01.888+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5c254991-ed06-44c8-907c-99e7e3adf8f9", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 622.2}
+[WebServer] [02/Jan/2027 10:42:01] "GET /api/v1/production/activities?state=RUNNING&page_size=100 HTTP/1.1" 200 1055
+[WebServer] {"ts": "2027-01-02T10:42:01.909+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "85fdb5c5-6552-43ee-9925-1c86d7ca74c8", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 631.0}
+[WebServer] [02/Jan/2027 10:42:01] "GET /api/v1/production/activities?state=PAUSED&page_size=100 HTTP/1.1" 200 56
+[WebServer] {"ts": "2027-01-02T10:42:05.154+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7e1ab470-2884-47be-9a20-e11f3ce846ec", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/downtimes", "status": 200, "duration_ms": 409.2}
+[WebServer] {"ts": "2027-01-02T10:42:05.232+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "677e2475-15df-4b41-a7d3-2d8ab16eaca8", "event": "http_request", "method": "GET", "path": "/api/v1/production/downtimes", "status": 200, "duration_ms": 442.8}
+[WebServer] {"ts": "2027-01-02T10:42:05.238+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2c9eb465-1a49-49a3-a72d-d0b25ad1d78e", "event": "http_request", "method": "GET", "path": "/api/v1/production/downtimes", "status": 200, "duration_ms": 498.1}
+[WebServer] [02/Jan/2027 10:42:05] "GET /api/v1/production/downtimes?page_size=100 HTTP/1.1" 200 1168
+[WebServer] {"ts": "2027-01-02T10:42:05.297+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4247f2c0-5748-4092-b6f5-d9d2341ca81c", "event": "http_request", "method": "GET", "path": "/api/v1/maintenance/downtimes", "status": 200, "duration_ms": 499.5}
+[WebServer] {"ts": "2027-01-02T10:42:05.299+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1121b64f-ba6c-4c90-a463-040c629d394a", "event": "http_request", "method": "GET", "path": "/api/v1/production/line-board", "status": 200, "duration_ms": 571.2}
+[WebServer] {"ts": "2027-01-02T10:42:05.319+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "05016fd2-9a2f-461b-a0fd-7207acf17dbb", "event": "http_request", "method": "GET", "path": "/api/v1/production/line-board", "status": 200, "duration_ms": 565.6}
+[WebServer] [02/Jan/2027 10:42:05] "GET /api/v1/maintenance/downtimes?page_size=100&status=OPEN HTTP/1.1" 200 1376
+[WebServer] [02/Jan/2027 10:42:05] "GET /api/v1/production/line-board HTTP/1.1" 200 7396
+[WebServer] {"ts": "2027-01-02T10:42:05.366+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b0bb5eb3-44bf-458e-9af5-4e85c7d7d8cc", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 628.9}
+[WebServer] {"ts": "2027-01-02T10:42:05.414+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0addf172-ac53-49be-9695-bd0aaa7eb48e", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 633.4}
+[WebServer] [02/Jan/2027 10:42:05] "GET /api/v1/production/activities?state=PAUSED&page_size=100 HTTP/1.1" 200 56
+[WebServer] {"ts": "2027-01-02T10:42:05.416+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ac85a878-4f09-48c2-8d3c-31e0376e124a", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 630.6}
+[WebServer] [02/Jan/2027 10:42:05] "GET /api/v1/production/activities?state=RUNNING&page_size=100 HTTP/1.1" 200 1055
+[WebServer] {"ts": "2027-01-02T10:42:05.423+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "dd92fcd0-c563-4723-925c-022da3e16134", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 690.2}
+[WebServer] {"ts": "2027-01-02T10:42:08.818+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d9a30c66-8e30-4fa4-abc2-a9d925a09c87", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 424.2}
+[WebServer] {"ts": "2027-01-02T10:42:08.823+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1f79ca5e-6ec7-4cc3-94b7-096546e6fac8", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 441.6}
+[WebServer] [02/Jan/2027 10:42:08] "GET /api/v1/production/activities?state=RUNNING&page_size=100 HTTP/1.1" 200 1055
+[WebServer] {"ts": "2027-01-02T10:42:08.872+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5aa6d713-fb32-4529-ae35-dae701c6fc91", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 473.1}
+[WebServer] [02/Jan/2027 10:42:08] "GET /api/v1/production/activities?state=PAUSED&page_size=100 HTTP/1.1" 200 56
+[WebServer] {"ts": "2027-01-02T10:42:08.887+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "39a5efe2-2c37-4e07-ac68-86cd4e1cf9b6", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 510.9}
+[WebServer] {"ts": "2027-01-02T10:42:08.891+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "86d40677-2d01-464f-a414-72962b037283", "event": "http_request", "method": "GET", "path": "/api/v1/production/terminal/my-work", "status": 200, "duration_ms": 519.8}
+[WebServer] {"ts": "2027-01-02T10:42:08.892+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4309aeb3-ebb5-42da-ba65-2201508b60c0", "event": "http_request", "method": "GET", "path": "/api/v1/production/terminal/my-work", "status": 200, "duration_ms": 506.4}
+[WebServer] [02/Jan/2027 10:42:08] "GET /api/v1/production/terminal/my-work HTTP/1.1" 200 4949
+[WebServer] {"ts": "2027-01-02T10:42:08.962+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "cb4a43f6-a232-4d66-b089-403015f6a8fe", "event": "http_request", "method": "GET", "path": "/api/v1/production/stations", "status": 200, "duration_ms": 47.8}
+[WebServer] [02/Jan/2027 10:42:08] "GET /api/v1/production/stations?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&page_size=100 HTTP/1.1" 200 623
+[WebServer] {"ts": "2027-01-02T10:42:15.996+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "80d0783e-7d4a-4ecb-9769-8e99214053b5", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 449.0}
+[WebServer] {"ts": "2027-01-02T10:42:16.028+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8747a023-7073-416a-b65c-c29ef9c38a8d", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 475.2}
+[WebServer] {"ts": "2027-01-02T10:42:16.037+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "de292f23-430a-455a-917f-b0c4d3e6d2e5", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 467.3}
+[WebServer] [02/Jan/2027 10:42:16] "GET /api/v1/production/activities?state=PAUSED&page_size=100 HTTP/1.1" 200 56
+[WebServer] {"ts": "2027-01-02T10:42:16.062+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "83f05f39-02f3-4cf3-82c9-9ef2beb5bfa9", "event": "http_request", "method": "GET", "path": "/api/v1/production/terminal/my-work", "status": 200, "duration_ms": 504.9}
+[WebServer] [02/Jan/2027 10:42:16] "GET /api/v1/production/terminal/my-work HTTP/1.1" 200 4949
+[WebServer] {"ts": "2027-01-02T10:42:16.077+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5756f0f7-62a8-40c5-8be4-f10229215565", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 515.4}
+[WebServer] [02/Jan/2027 10:42:16] "GET /api/v1/production/activities?state=RUNNING&page_size=100 HTTP/1.1" 200 1055
+[WebServer] {"ts": "2027-01-02T10:42:16.101+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "821eede8-e77c-44ba-9406-2e65fac40e54", "event": "http_request", "method": "GET", "path": "/api/v1/production/terminal/my-work", "status": 200, "duration_ms": 558.7}
+[WebServer] {"ts": "2027-01-02T10:42:22.039+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d5bd90d8-d494-4e20-b75f-a23a9d431c83", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 440.7}
+[WebServer] {"ts": "2027-01-02T10:42:22.046+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4ca2074f-fb9b-487d-b2c4-fb823d0afd8e", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 443.0}
+[WebServer] {"ts": "2027-01-02T10:42:22.130+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "731b5f67-d8e0-4db0-9d82-47eae8d18cf7", "event": "http_request", "method": "GET", "path": "/api/v1/production/terminal/my-work", "status": 200, "duration_ms": 524.2}
+[WebServer] [02/Jan/2027 10:42:22] "GET /api/v1/production/terminal/my-work HTTP/1.1" 200 4949
+[WebServer] {"ts": "2027-01-02T10:42:22.135+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f26f6785-fc04-493e-a5fc-7822e2eb7aa5", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 520.7}
+[WebServer] [02/Jan/2027 10:42:22] "GET /api/v1/production/activities?state=RUNNING&page_size=100 HTTP/1.1" 200 1055
+[WebServer] {"ts": "2027-01-02T10:42:22.136+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0dd077f6-4749-49ec-9c59-ccf73fd101b0", "event": "http_request", "method": "GET", "path": "/api/v1/production/terminal/my-work", "status": 200, "duration_ms": 524.1}
+[WebServer] {"ts": "2027-01-02T10:42:22.146+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8c4c1f8e-c52e-4616-9c23-7dec83ecca95", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 525.6}
+[WebServer] [02/Jan/2027 10:42:22] "GET /api/v1/production/activities?state=PAUSED&page_size=100 HTTP/1.1" 200 56
+[WebServer] {"ts": "2027-01-02T10:42:25.935+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "6719f223-dae1-4e09-9b7f-75d09eeb68b5", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 420.3}
+[WebServer] {"ts": "2027-01-02T10:42:25.981+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c61fda16-809f-4292-b372-d1f43fbfaf2b", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 457.0}
+[WebServer] [02/Jan/2027 10:42:25] "GET /api/v1/production/activities?state=RUNNING&page_size=100 HTTP/1.1" 200 1055
+[WebServer] {"ts": "2027-01-02T10:42:26.006+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "544a31e8-a8e8-4914-8d45-15dd7844dc4a", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 494.5}
+[WebServer] {"ts": "2027-01-02T10:42:26.016+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4d856bee-ec90-4532-b1c6-34a17244a666", "event": "http_request", "method": "GET", "path": "/api/v1/production/terminal/my-work", "status": 200, "duration_ms": 511.8}
+[WebServer] {"ts": "2027-01-02T10:42:26.032+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "63bd36e1-3ef6-4ca5-b2dc-d9f1b464237c", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 500.4}
+[WebServer] [02/Jan/2027 10:42:26] "GET /api/v1/production/activities?state=PAUSED&page_size=100 HTTP/1.1" 200 56
+[WebServer] {"ts": "2027-01-02T10:42:26.050+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "09a684a0-9233-43ad-b69a-f269015cd9fb", "event": "http_request", "method": "GET", "path": "/api/v1/production/terminal/my-work", "status": 200, "duration_ms": 532.5}
+[WebServer] [02/Jan/2027 10:42:26] "GET /api/v1/production/terminal/my-work HTTP/1.1" 200 4949
+[WebServer] {"ts": "2027-01-02T10:42:30.379+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "48281086-cac6-4564-814b-7b6061fb086a", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 579.3}
+[WebServer] {"ts": "2027-01-02T10:42:30.401+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c5bd3595-8622-4224-9fd8-904eb1bfe63f", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 574.3}
+[WebServer] {"ts": "2027-01-02T10:42:30.405+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2d19978c-fd16-4d5a-b941-16d1a622b2eb", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 541.5}
+[WebServer] [02/Jan/2027 10:42:30] "GET /api/v1/production/shifts?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&status=OPEN&page_size=100 HTTP/1.1" 200 1212
+[WebServer] {"ts": "2027-01-02T10:42:30.416+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "9323afb5-dece-46e0-b3a9-9187ccfe3044", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 631.0}
+[WebServer] [02/Jan/2027 10:42:30] "GET /api/v1/production/shifts?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&page_size=20 HTTP/1.1" 200 2002
+[WebServer] {"ts": "2027-01-02T10:42:30.671+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "618e83ab-d4f5-4506-8361-c45051b1d6c7", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 776.3}
+[WebServer] [02/Jan/2027 10:42:30] "GET /api/v1/production/shifts?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&status=HANDOVER_PENDING&page_size=100 HTTP/1.1" 200 846
+[WebServer] {"ts": "2027-01-02T10:42:30.688+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "df17711b-2023-404d-b823-001442e22366", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 895.3}
+[WebServer] {"ts": "2027-01-02T10:42:30.708+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "53787cfd-91e0-404a-aade-747b082f0e8c", "event": "http_request", "method": "GET", "path": "/api/v1/production/line-board", "status": 200, "duration_ms": 929.2}
+[WebServer] {"ts": "2027-01-02T10:42:30.735+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a2714725-3eb8-4a07-8ad1-ec213a0ba51f", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/presence", "status": 200, "duration_ms": 892.9}
+[WebServer] [02/Jan/2027 10:42:30] "GET /api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/presence HTTP/1.1" 200 3832
+[WebServer] {"ts": "2027-01-02T10:42:30.772+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "cdffa0da-b5c7-4c01-9b2d-2b50f638679f", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/presence", "status": 200, "duration_ms": 961.6}
+[WebServer] {"ts": "2027-01-02T10:42:30.788+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b9f64d28-3460-436d-91a0-4b0c4f3ef1ce", "event": "http_request", "method": "GET", "path": "/api/v1/production/line-board", "status": 200, "duration_ms": 910.2}
+[WebServer] [02/Jan/2027 10:42:30] "GET /api/v1/production/line-board HTTP/1.1" 200 7396
+[WebServer] {"ts": "2027-01-02T10:42:31.009+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d2617d4b-7ce3-4280-b312-b109646e2d24", "event": "http_request", "method": "GET", "path": "/api/v1/production/downtimes", "status": 200, "duration_ms": 326.4}
+[WebServer] [02/Jan/2027 10:42:31] "GET /api/v1/production/downtimes?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&page_size=100 HTTP/1.1" 200 1168
+[WebServer] {"ts": "2027-01-02T10:42:31.037+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "714d5fdc-7256-482f-9dbc-03ead4ff6822", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/operator-performance", "status": 200, "duration_ms": 1215.7}
+[WebServer] {"ts": "2027-01-02T10:42:31.075+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a4b18230-113f-4239-9aa7-a5e0e18e5bae", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/operator-performance", "status": 200, "duration_ms": 1224.6}
+[WebServer] [02/Jan/2027 10:42:31] "GET /api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/operator-performance HTTP/1.1" 200 1139
+[WebServer] {"ts": "2027-01-02T10:42:31.151+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "9bd34c2e-16af-4190-a09b-6077fe26cd92", "event": "http_request", "method": "GET", "path": "/api/v1/production/batch-transfers", "status": 200, "duration_ms": 386.4}
+[WebServer] [02/Jan/2027 10:42:31] "GET /api/v1/production/batch-transfers?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&status=PROPOSED&page_size=100 HTTP/1.1" 200 56
+[WebServer] {"ts": "2027-01-02T10:42:31.188+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "be1c01fb-aacc-4edf-aace-114bc3dddcbc", "event": "http_request", "method": "GET", "path": "/api/v1/production/batch-transfers", "status": 200, "duration_ms": 379.8}
+[WebServer] [02/Jan/2027 10:42:31] "GET /api/v1/production/batch-transfers?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&status=SENT_BACK&page_size=100 HTTP/1.1" 200 56
+[WebServer] {"ts": "2027-01-02T10:42:31.202+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a70aaf14-1500-4150-8ac2-347274eb5dd4", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 558.3}
+[WebServer] [02/Jan/2027 10:42:31] "GET /api/v1/production/activities?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&state=PAUSED&page_size=100 HTTP/1.1" 200 56
+[WebServer] {"ts": "2027-01-02T10:42:31.212+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f8e355e4-869e-4f27-a44d-749f12639fd5", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 775.9}
+[WebServer] [02/Jan/2027 10:42:31] "GET /api/v1/production/activities?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&state=RUNNING&page_size=100 HTTP/1.1" 200 1055
+[WebServer] {"ts": "2027-01-02T10:42:31.267+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7bb8c902-fb6f-4769-a14f-101b16eb4315", "event": "http_request", "method": "GET", "path": "/api/v1/production/shift-handovers/e440585f-ac58-46e6-8077-304cef816b15", "status": 200, "duration_ms": 177.0}
+[WebServer] [02/Jan/2027 10:42:31] "GET /api/v1/production/shift-handovers/e440585f-ac58-46e6-8077-304cef816b15 HTTP/1.1" 200 1043
+[WebServer] {"ts": "2027-01-02T10:42:31.270+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1823c119-173a-422c-99f9-a088b11f6463", "event": "http_request", "method": "GET", "path": "/api/v1/production/batch-transfers", "status": 200, "duration_ms": 246.3}
+[WebServer] [02/Jan/2027 10:42:31] "GET /api/v1/production/batch-transfers?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&status=ACCEPTED&page_size=50 HTTP/1.1" 200 55
+[WebServer] {"ts": "2027-01-02T10:42:37.823+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "01a1f316-cd20-46d4-8ff2-7c1a3c4062af", "event": "http_request", "method": "GET", "path": "/api/v1/production/line-board", "status": 200, "duration_ms": 553.4}
+[WebServer] {"ts": "2027-01-02T10:42:37.868+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e9169f4b-07fd-44d0-8ba6-50b38bf89ab6", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 582.2}
+[WebServer] {"ts": "2027-01-02T10:42:37.898+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "cdc7ee24-30e7-4356-bdd1-484172dcd262", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 623.4}
+[WebServer] {"ts": "2027-01-02T10:42:37.899+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b320d7d0-24d7-410e-b69f-79dadf968fc5", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 563.0}
+[WebServer] [02/Jan/2027 10:42:37] "GET /api/v1/production/shifts?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&status=OPEN&page_size=100 HTTP/1.1" 200 1212
+[WebServer] {"ts": "2027-01-02T10:42:37.936+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "158069cc-2b56-40ab-858f-10047d622834", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/presence", "status": 200, "duration_ms": 640.1}
+[WebServer] {"ts": "2027-01-02T10:42:37.949+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c62fd1c8-ca99-4716-925a-af11b5071053", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 668.9}
+[WebServer] {"ts": "2027-01-02T10:42:37.964+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e0a90c94-2613-4732-b6ff-642816eef7d2", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 634.1}
+[WebServer] [02/Jan/2027 10:42:37] "GET /api/v1/production/shifts?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&status=HANDOVER_PENDING&page_size=100 HTTP/1.1" 200 846
+[WebServer] {"ts": "2027-01-02T10:42:37.999+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2da985fa-c6b1-47e7-8ac3-a81db6bd8fe3", "event": "http_request", "method": "GET", "path": "/api/v1/production/line-board", "status": 200, "duration_ms": 687.5}
+[WebServer] {"ts": "2027-01-02T10:42:38.005+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "adebe0a7-09b3-43d8-91c5-ccda8f28fa4c", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 685.7}
+[WebServer] [02/Jan/2027 10:42:38] "GET /api/v1/production/shifts?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&page_size=20 HTTP/1.1" 200 2002
+[WebServer] [02/Jan/2027 10:42:38] "GET /api/v1/production/line-board HTTP/1.1" 200 7396
+[WebServer] {"ts": "2027-01-02T10:42:38.099+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "bd016d31-d0ee-41f4-a5e3-c3013a056766", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/presence", "status": 200, "duration_ms": 756.9}
+[WebServer] [02/Jan/2027 10:42:38] "GET /api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/presence HTTP/1.1" 200 3832
+[WebServer] {"ts": "2027-01-02T10:42:38.298+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2f8eaf01-9c5b-4137-a25a-b17cd26ea599", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/operator-performance", "status": 200, "duration_ms": 993.8}
+[WebServer] {"ts": "2027-01-02T10:42:38.346+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "76c5da27-278f-42bf-8239-0c30a4915eb9", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/operator-performance", "status": 200, "duration_ms": 991.4}
+[WebServer] [02/Jan/2027 10:42:38] "GET /api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/operator-performance HTTP/1.1" 200 1139
+[WebServer] {"ts": "2027-01-02T10:42:38.384+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "9ec46991-11cd-420f-9f1e-2e8286cb0249", "event": "http_request", "method": "GET", "path": "/api/v1/production/downtimes", "status": 200, "duration_ms": 361.0}
+[WebServer] [02/Jan/2027 10:42:38] "GET /api/v1/production/downtimes?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&page_size=100 HTTP/1.1" 200 1168
+[WebServer] {"ts": "2027-01-02T10:42:38.446+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2adb8f14-6625-4510-9730-fc32c2664e3f", "event": "http_request", "method": "GET", "path": "/api/v1/production/batch-transfers", "status": 200, "duration_ms": 415.3}
+[WebServer] [02/Jan/2027 10:42:38] "GET /api/v1/production/batch-transfers?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&status=PROPOSED&page_size=100 HTTP/1.1" 200 56
+[WebServer] {"ts": "2027-01-02T10:42:38.475+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2a7337e9-4125-4964-89a1-7c6ebda6830c", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 487.0}
+[WebServer] [02/Jan/2027 10:42:38] "GET /api/v1/production/activities?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&state=PAUSED&page_size=100 HTTP/1.1" 200 56
+[WebServer] {"ts": "2027-01-02T10:42:38.494+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c19ac2fc-1d01-413d-a43b-598b358d9778", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 578.3}
+[WebServer] [02/Jan/2027 10:42:38] "GET /api/v1/production/activities?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&state=RUNNING&page_size=100 HTTP/1.1" 200 1055
+[WebServer] {"ts": "2027-01-02T10:42:38.508+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1ae8742e-988d-4e82-93f1-cf64def5a758", "event": "http_request", "method": "GET", "path": "/api/v1/production/batch-transfers", "status": 200, "duration_ms": 398.9}
+[WebServer] [02/Jan/2027 10:42:38] "GET /api/v1/production/batch-transfers?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&status=SENT_BACK&page_size=100 HTTP/1.1" 200 56
+[WebServer] {"ts": "2027-01-02T10:42:38.572+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "229d1870-9a9c-4634-95f5-720d31f2d8a9", "event": "http_request", "method": "GET", "path": "/api/v1/production/shift-handovers/e440585f-ac58-46e6-8077-304cef816b15", "status": 200, "duration_ms": 175.3}
+[WebServer] [02/Jan/2027 10:42:38] "GET /api/v1/production/shift-handovers/e440585f-ac58-46e6-8077-304cef816b15 HTTP/1.1" 200 1043
+[WebServer] {"ts": "2027-01-02T10:42:38.576+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ffa3d6ea-0946-49b6-894c-f945b2e3de9d", "event": "http_request", "method": "GET", "path": "/api/v1/production/batch-transfers", "status": 200, "duration_ms": 210.7}
+[WebServer] [02/Jan/2027 10:42:38] "GET /api/v1/production/batch-transfers?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&status=ACCEPTED&page_size=50 HTTP/1.1" 200 55
+[WebServer] {"ts": "2027-01-02T10:42:43.856+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2bff85fb-8be6-4a1e-954b-d6134ca7911b", "event": "http_request", "method": "GET", "path": "/api/v1/production/line-board", "status": 200, "duration_ms": 545.9}
+[WebServer] {"ts": "2027-01-02T10:42:43.880+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c7cbd730-67bb-48fa-b1dd-ba083bd9d7a5", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 564.8}
+[WebServer] {"ts": "2027-01-02T10:42:43.916+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2385c2e5-7bb0-45dc-9458-dd1d8526e5fb", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/presence", "status": 200, "duration_ms": 588.7}
+[WebServer] {"ts": "2027-01-02T10:42:43.922+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "67b12bfd-67b2-40e3-a4d7-56081fb4bb5f", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 600.2}
+[WebServer] {"ts": "2027-01-02T10:42:43.933+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "03018787-6a6d-477a-a029-2dd8c0c168b3", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 614.2}
+[WebServer] {"ts": "2027-01-02T10:42:43.935+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d233aed6-df17-4198-8aef-55fea8e7cdd9", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 552.1}
+[WebServer] {"ts": "2027-01-02T10:42:43.943+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "086bce77-8265-4587-8922-1691eefb080f", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 555.1}
+[WebServer] [02/Jan/2027 10:42:43] "GET /api/v1/production/shifts?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&status=OPEN&page_size=100 HTTP/1.1" 200 1212
+[WebServer] [02/Jan/2027 10:42:43] "GET /api/v1/production/shifts?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&status=HANDOVER_PENDING&page_size=100 HTTP/1.1" 200 846
+[WebServer] {"ts": "2027-01-02T10:42:43.994+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e01c0488-f6a4-4c60-9fc9-52d47c13f7c0", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 614.8}
+[WebServer] [02/Jan/2027 10:42:44] "GET /api/v1/production/shifts?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&page_size=20 HTTP/1.1" 200 2002
+[WebServer] {"ts": "2027-01-02T10:42:44.015+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1b2dbb20-490e-48bd-aa3b-36c375df9f0e", "event": "http_request", "method": "GET", "path": "/api/v1/production/line-board", "status": 200, "duration_ms": 638.8}
+[WebServer] [02/Jan/2027 10:42:44] "GET /api/v1/production/line-board HTTP/1.1" 200 7396
+[WebServer] {"ts": "2027-01-02T10:42:44.147+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "010ca371-db92-468b-b5fa-980954833037", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/presence", "status": 200, "duration_ms": 740.7}
+[WebServer] [02/Jan/2027 10:42:44] "GET /api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/presence HTTP/1.1" 200 3832
+[WebServer] {"ts": "2027-01-02T10:42:44.253+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a6ceb763-a240-4b59-a98e-b8e97d0aedd1", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/operator-performance", "status": 200, "duration_ms": 921.3}
+[WebServer] {"ts": "2027-01-02T10:42:44.331+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "559bd266-a012-404a-9589-dbd2cdfc9297", "event": "http_request", "method": "GET", "path": "/api/v1/production/downtimes", "status": 200, "duration_ms": 310.3}
+[WebServer] [02/Jan/2027 10:42:44] "GET /api/v1/production/downtimes?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&page_size=100 HTTP/1.1" 200 1168
+[WebServer] {"ts": "2027-01-02T10:42:44.434+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b5db911c-ac6c-4f6f-8ecf-7d56caf1f747", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/operator-performance", "status": 200, "duration_ms": 1008.7}
+[WebServer] [02/Jan/2027 10:42:44] "GET /api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/operator-performance HTTP/1.1" 200 1139
+[WebServer] {"ts": "2027-01-02T10:42:44.472+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "52298fea-c238-450e-8737-00081e680800", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 500.9}
+[WebServer] [02/Jan/2027 10:42:44] "GET /api/v1/production/activities?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&state=PAUSED&page_size=100 HTTP/1.1" 200 56
+[WebServer] {"ts": "2027-01-02T10:42:44.497+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "af61229b-60f3-4cca-8896-e7721a1fe32a", "event": "http_request", "method": "GET", "path": "/api/v1/production/batch-transfers", "status": 200, "duration_ms": 460.8}
+[WebServer] [02/Jan/2027 10:42:44] "GET /api/v1/production/batch-transfers?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&status=PROPOSED&page_size=100 HTTP/1.1" 200 56
+[WebServer] {"ts": "2027-01-02T10:42:44.536+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "eb75b3dd-1e3d-48c8-8efc-486352ac5682", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 581.7}
+[WebServer] [02/Jan/2027 10:42:44] "GET /api/v1/production/activities?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&state=RUNNING&page_size=100 HTTP/1.1" 200 1055
+[WebServer] {"ts": "2027-01-02T10:42:44.572+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "72e7e949-3cfc-4e70-8ad5-f781ff7c4ccb", "event": "http_request", "method": "GET", "path": "/api/v1/production/batch-transfers", "status": 200, "duration_ms": 398.7}
+[WebServer] [02/Jan/2027 10:42:44] "GET /api/v1/production/batch-transfers?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&status=SENT_BACK&page_size=100 HTTP/1.1" 200 56
+[WebServer] {"ts": "2027-01-02T10:42:44.619+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a4874fe7-c60e-49de-b5ef-c1ddecea5e46", "event": "http_request", "method": "GET", "path": "/api/v1/production/shift-handovers/e440585f-ac58-46e6-8077-304cef816b15", "status": 200, "duration_ms": 169.3}
+[WebServer] [02/Jan/2027 10:42:44] "GET /api/v1/production/shift-handovers/e440585f-ac58-46e6-8077-304cef816b15 HTTP/1.1" 200 1043
+[WebServer] {"ts": "2027-01-02T10:42:44.623+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3ccb86fc-1864-4979-a169-5a58c2720b16", "event": "http_request", "method": "GET", "path": "/api/v1/production/batch-transfers", "status": 200, "duration_ms": 278.8}
+[WebServer] [02/Jan/2027 10:42:44] "GET /api/v1/production/batch-transfers?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&status=ACCEPTED&page_size=50 HTTP/1.1" 200 55
+[WebServer] {"ts": "2027-01-02T10:42:47.429+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c5c75be8-37c6-457a-879c-d46ba4fd26bf", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 586.0}
+[WebServer] {"ts": "2027-01-02T10:42:47.446+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "aa3c494f-7373-4dc2-81d1-bbeb7e444d22", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 537.7}
+[WebServer] [02/Jan/2027 10:42:47] "GET /api/v1/production/shifts?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&status=HANDOVER_PENDING&page_size=100 HTTP/1.1" 200 846
+[WebServer] {"ts": "2027-01-02T10:42:47.461+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "587cb680-a8ef-4918-905a-217ad821f02c", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 599.3}
+[WebServer] {"ts": "2027-01-02T10:42:47.469+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3743f618-365c-4609-b2b7-8bfcd9f85b2e", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 572.2}
+[WebServer] {"ts": "2027-01-02T10:42:47.479+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8398caa7-76cf-4b09-8c3f-5c4be0b297f4", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 632.4}
+[WebServer] {"ts": "2027-01-02T10:42:47.512+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c57a9152-cb1f-44b5-9b3c-b30170d6596b", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/presence", "status": 200, "duration_ms": 663.6}
+[WebServer] [02/Jan/2027 10:42:47] "GET /api/v1/production/shifts?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&page_size=20 HTTP/1.1" 200 2002
+[WebServer] {"ts": "2027-01-02T10:42:47.543+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "03f9cd8e-1fe4-41dd-8fc7-12a8b7b40d7c", "event": "http_request", "method": "GET", "path": "/api/v1/production/line-board", "status": 200, "duration_ms": 703.9}
+[WebServer] {"ts": "2027-01-02T10:42:47.557+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b03d32d0-2ac2-41c8-abfc-b2abbf42eabb", "event": "http_request", "method": "GET", "path": "/api/v1/production/line-board", "status": 200, "duration_ms": 653.8}
+[WebServer] [02/Jan/2027 10:42:47] "GET /api/v1/production/line-board HTTP/1.1" 200 7396
+[WebServer] {"ts": "2027-01-02T10:42:47.573+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "af9b3e71-e75a-4db3-82b7-fc2a69964e9e", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts", "status": 200, "duration_ms": 656.1}
+[WebServer] [02/Jan/2027 10:42:47] "GET /api/v1/production/shifts?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&status=OPEN&page_size=100 HTTP/1.1" 200 1212
+[WebServer] {"ts": "2027-01-02T10:42:47.626+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "96eb5c5c-da12-4c97-84b0-28ed75ea74c9", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/presence", "status": 200, "duration_ms": 712.2}
+[WebServer] [02/Jan/2027 10:42:47] "GET /api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/presence HTTP/1.1" 200 3832
+[WebServer] {"ts": "2027-01-02T10:42:47.830+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "872838c9-14b7-4000-921c-a8657714a475", "event": "http_request", "method": "GET", "path": "/api/v1/production/downtimes", "status": 200, "duration_ms": 252.0}
+[WebServer] [02/Jan/2027 10:42:47] "GET /api/v1/production/downtimes?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&page_size=100 HTTP/1.1" 200 1168
+[WebServer] {"ts": "2027-01-02T10:42:47.868+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a27d424c-283e-4592-83a2-047a0066490a", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/operator-performance", "status": 200, "duration_ms": 1011.8}
+[WebServer] {"ts": "2027-01-02T10:42:47.993+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "dbdb4364-fe75-4377-9438-74c44b1725a1", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 528.5}
+[WebServer] {"ts": "2027-01-02T10:42:47.995+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "71ac0fa2-e83e-40cd-995b-9a1fbfaafb53", "event": "http_request", "method": "GET", "path": "/api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/operator-performance", "status": 200, "duration_ms": 1063.5}
+[WebServer] [02/Jan/2027 10:42:47] "GET /api/v1/production/activities?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&state=RUNNING&page_size=100 HTTP/1.1" 200 1055
+[WebServer] [02/Jan/2027 10:42:48] "GET /api/v1/production/shifts/5089aced-868f-49ca-ad14-9bd8aab4a937/operator-performance HTTP/1.1" 200 1139
+[WebServer] {"ts": "2027-01-02T10:42:48.059+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "aa41ca43-4443-4b7a-a4ae-9d6e08640ba0", "event": "http_request", "method": "GET", "path": "/api/v1/production/activities", "status": 200, "duration_ms": 538.4}
+[WebServer] {"ts": "2027-01-02T10:42:48.063+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "de101305-5054-4480-8e9a-684c7d52a061", "event": "http_request", "method": "GET", "path": "/api/v1/production/batch-transfers", "status": 200, "duration_ms": 415.3}
+[WebServer] [02/Jan/2027 10:42:48] "GET /api/v1/production/activities?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&state=PAUSED&page_size=100 HTTP/1.1" 200 56
+[WebServer] [02/Jan/2027 10:42:48] "GET /api/v1/production/batch-transfers?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&status=SENT_BACK&page_size=100 HTTP/1.1" 200 56
+[WebServer] {"ts": "2027-01-02T10:42:48.084+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "fa37cafa-5d36-425a-9563-42f0414a7ad3", "event": "http_request", "method": "GET", "path": "/api/v1/production/batch-transfers", "status": 200, "duration_ms": 472.9}
+[WebServer] [02/Jan/2027 10:42:48] "GET /api/v1/production/batch-transfers?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&status=PROPOSED&page_size=100 HTTP/1.1" 200 56
+[WebServer] {"ts": "2027-01-02T10:42:48.128+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e3c8b3e1-cc50-40f9-8084-4e67f7bad0f6", "event": "http_request", "method": "GET", "path": "/api/v1/production/batch-transfers", "status": 200, "duration_ms": 279.8}
+[WebServer] [02/Jan/2027 10:42:48] "GET /api/v1/production/batch-transfers?line_id=4ca642ed-9e63-4d07-9852-629bd190cc34&status=ACCEPTED&page_size=50 HTTP/1.1" 200 55
+[WebServer] {"ts": "2027-01-02T10:42:48.152+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "36979a48-aa17-493b-b4ea-01caa1cb6f3a", "event": "http_request", "method": "GET", "path": "/api/v1/production/shift-handovers/e440585f-ac58-46e6-8077-304cef816b15", "status": 200, "duration_ms": 145.3}
+[WebServer] [02/Jan/2027 10:42:48] "GET /api/v1/production/shift-handovers/e440585f-ac58-46e6-8077-304cef816b15 HTTP/1.1" 200 1043
+[WebServer] {"ts": "2027-01-02T10:42:50.641+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "0c1f8dc5-f60a-482a-a382-de42b232571a", "event": "http_request", "method": "GET", "path": "/api/v1/production/public-board", "status": 200, "duration_ms": 93.0}
+[WebServer] {"ts": "2027-01-02T10:42:50.645+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4a33de1a-26f3-42bb-9e2b-8c6219fe15e6", "event": "http_request", "method": "GET", "path": "/api/v1/production/public-board", "status": 200, "duration_ms": 91.5}
+[WebServer] [02/Jan/2027 10:42:50] "GET /api/v1/production/public-board HTTP/1.1" 200 3253
+[WebServer] {"ts": "2027-01-02T10:42:57.230+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "85d8e67f-2cf7-42a4-93cf-25bce98f8d65", "event": "http_request", "method": "GET", "path": "/api/v1/production/public-board", "status": 200, "duration_ms": 92.3}
+[WebServer] {"ts": "2027-01-02T10:42:57.244+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d3b18a47-252f-4672-a7f0-d4e0d77ee519", "event": "http_request", "method": "GET", "path": "/api/v1/production/public-board", "status": 200, "duration_ms": 101.0}
+[WebServer] [02/Jan/2027 10:42:57] "GET /api/v1/production/public-board HTTP/1.1" 200 3253
+[WebServer] {"ts": "2027-01-02T10:43:02.845+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5f83c7e5-4f43-4bba-8f06-13d7f7eec39b", "event": "http_request", "method": "GET", "path": "/api/v1/production/public-board", "status": 200, "duration_ms": 91.2}
+[WebServer] {"ts": "2027-01-02T10:43:02.846+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "330b9660-0441-4c29-9a2c-01d906e0ee38", "event": "http_request", "method": "GET", "path": "/api/v1/production/public-board", "status": 200, "duration_ms": 97.3}
+[WebServer] [02/Jan/2027 10:43:02] "GET /api/v1/production/public-board HTTP/1.1" 200 3253
+[WebServer] {"ts": "2027-01-02T10:43:07.366+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "70fd041e-78a1-4eb5-8335-477cb0726a5c", "event": "http_request", "method": "GET", "path": "/api/v1/production/public-board", "status": 200, "duration_ms": 81.3}
+[WebServer] [02/Jan/2027 10:43:07] "GET /api/v1/production/public-board HTTP/1.1" 200 3253
+[WebServer] {"ts": "2027-01-02T10:43:07.368+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5a067b2e-7368-41d3-9aad-ba4c198e662f", "event": "http_request", "method": "GET", "path": "/api/v1/production/public-board", "status": 200, "duration_ms": 87.8}
+  ✓  2 [chromium] › e2e/fidelity/fidelity.spec.ts:715:1 › @fidelity built pages: score per page per width, baseline + side-by-side screenshots (2.5m)
+  -  3 [chromium] › e2e/fidelity/u6_probe.spec.ts:700:1 › @fidelity u6 seed
+  -  4 [chromium] › e2e/fidelity/u6_probe.spec.ts:709:1 › @fidelity u6 probe
+
+  2 skipped
+  2 passed (2.6m)
+== results: fidelity rc=0
+== drop throw-away database test_u6_fid
+exit code: 0

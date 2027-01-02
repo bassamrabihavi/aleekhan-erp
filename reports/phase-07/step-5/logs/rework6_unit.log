@@ -1,0 +1,45 @@
+$ npm run test -- --run
+
+> aleekhan-frontend@0.0.0 test
+> vitest run --run
+
+
+ RUN  v5.0.5 /tmp/ui07/frontend
+
+ ❯ src/phase07.contract.test.ts (1 test | 1 failed) 10ms
+   × every refusal reason of the contract has its own Persian text 9ms
+Not implemented: navigation to another Document
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/phase07.contract.test.ts > every refusal reason of the contract has its own Persian text
+AssertionError: expected [ 'MATERIAL_NOT_MEASURED' ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "MATERIAL_NOT_MEASURED",
++ ]
+
+ ❯ src/phase07.contract.test.ts:14:44
+     12|   const names = [...block.matchAll(/^ +([A-Z][A-Z0-9_]+):/gm)].map((m)…
+     13|   expect(names.length).toBeGreaterThan(80);
+     14|   expect(names.filter((n) => !REASON7[n])).toEqual([]);
+       |                                            ^
+     15|   expect(new Set(names.map(reason7)).size).toBe(names.length);
+     16|   expect(reason7("SYN_UNKNOWN_CODE")).not.toBe("");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 29 passed (30)
+      Tests  1 failed | 389 passed (390)
+   Start at  10:18:27
+   Duration  36.27s (tests 66%, environment 21%, import 7%, setup 3%, transform 3%)
+
+    Isolate  30 workers spawned · ~861ms startup each (spawn + environment, per file)
+             at least ~7.75s faster with isolate: false — reuses workers across files instead of one per file
+
+exit code: 1

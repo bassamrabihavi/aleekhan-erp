@@ -1,0 +1,67 @@
+$ bash /tmp/u6/bin/probe.sh
+[chromium] › e2e/fidelity/u6_probe.spec.ts:709:1 › @fidelity u6 probe
+    usual          22  96.70  96.13  96.97  95.64
+    usual          23  96.70  96.52  97.14  95.83
+    usual          28  96.30  95.55  96.58  95.56
+    nowork         22  96.50  95.93  96.79  95.50
+    nowork         23  96.66  96.59  97.08  95.79
+    nowork         28  96.34  95.61  96.66  95.64
+    noshift        22  96.52  95.94  96.79  95.53
+    noshift        23  96.59  96.58  97.03  95.93
+    noshift        28  96.42  95.90  96.89  95.92
+    empty          22  96.92  96.52  97.26  96.19
+    empty          23  96.28  96.28  96.93  95.69
+    empty          28  96.29  95.86  96.76  95.86
+    oneitem        22  96.68  96.02  97.16  95.73
+    oneitem        23  96.71  96.55  97.24  95.96
+    oneitem        28  96.32  95.54  96.74  95.72
+    two_run        23  96.61  96.51  97.02  95.67
+   ! two_paused 23 1180: work[iou 0.98 pres 0.92 ] extra 0
+   ! two_paused 23 768: work[iou 0.99 pres 0.92 ] extra 0
+   ! two_paused 23 390: work[iou 0.98 pres 0.92 ] extra 0
+    two_paused     23  96.60  96.37  96.77  95.49
+   ! five_paused_warn 23 1440: work[iou 0.98 pres 0.92 ] extra 0
+   ! five_paused_warn 23 1180: work[iou 0.98 pres 0.92 ] extra 0
+   ! five_paused_warn 23 768: work[iou 0.99 pres 0.92 ] extra 0
+   ! five_paused_warn 23 390: work[iou 0.98 pres 0.92 ] extra 0
+    five_paused_warn 23  96.44  96.30  96.77  95.49
+   ! two_paused_long 23 1440: work[iou 0.98 pres 0.92 ] extra 0
+   ! two_paused_long 23 1180: work[iou 0.95 pres 0.92 ] extra 0
+   ! two_paused_long 23 768: work[iou 0.96 pres 0.92 ] extra 0
+   ! two_paused_long 23 390: work[iou 0.98 pres 0.92 ] extra 0
+LOW two_paused_long 23  96.04  95.99  96.41  95.28
+    names60        22  96.34  95.87  96.62  95.59
+   ! names60 23 1440: work[iou 0.95 pres 0.92 ] extra 0
+    names60        23  96.21  96.24  96.91  95.69
+    names60        28  95.97  95.36  96.16  95.39
+    names200       22  96.34  95.85  96.41  95.41
+    names200       23  96.16  96.11  96.74  95.66
+    names200       28  95.86  95.36  96.19  95.51
+    down2          22  96.06  95.73  96.37  95.36
+    down1max       22  96.10  95.89  96.86  95.44
+    down12         22  96.54  96.00  96.86  95.40
+    lines1         22  96.35  95.89  96.99  95.43
+    lines100       22  96.24  95.74  96.82  95.35
+    lines100       28  96.30  95.55  96.58  95.56
+    entries100     23  96.47  96.44  97.33  95.82
+    entries0       23  96.52  96.40  97.10  96.00
+    blocked        23  96.66  96.58  97.08  95.79
+    otherline      23  96.52  96.44  97.05  95.69
+    afterday       23  96.47  96.51  97.08  95.83
+LOW afterday       28  95.97  95.27  96.44  95.61
+    closed         23  96.60  96.55  97.08  95.83
+    closed         28  96.14  95.60  96.54  95.73
+    notarget       28  96.31  95.50  96.57  95.39
+    transfers5     28  96.14  95.50  96.58  95.56
+    sentback20max  28  95.87  95.43  96.25  95.53
+    people0        28  96.38  95.64  96.74  95.61
+    people60       28  95.98  95.31  96.49  95.47
+    stops0         22  96.98  96.53  97.30  96.09
+    stops0         28  96.19  95.56  96.63  95.46
+    late           28  96.16  95.51  96.33  95.63
+    noreasons      22  96.70  96.13  96.97  95.64
+    noreasons      28  96.30  95.55  96.58  95.56
+    nocalendar     28  96.44  95.90  96.89  95.92
+  Slow test file: [chromium] › e2e/fidelity/u6_probe.spec.ts (14.5m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+exit code: 0
