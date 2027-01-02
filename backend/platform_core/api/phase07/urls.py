@@ -97,12 +97,18 @@ urlpatterns: list[URLPattern] = [
     # material on the floor
     path(f"{P}/material-receipts", X.MaterialReceiptsView.as_view()),
     path(f"{RECEIPT}/accept", X.AcceptMaterialView.as_view()),
+    path(f"{RECEIPT}/count-corrections", X.CorrectCountView.as_view()),
     path(f"{RECEIPT}/consumptions", X.RecordConsumptionView.as_view()),
     path(f"{RECEIPT}/return-requests", X.RequestMaterialReturnView.as_view()),
     path(f"{P}/material-consumptions/{U('consumption_id')}/reversals", X.ReverseConsumptionView.as_view()),
     path(f"{P}/material-return-requests", X.MaterialReturnRequestsView.as_view()),
     path(
         f"{P}/material-return-requests/{U('return_request_id')}/cancel", X.CancelMaterialReturnView.as_view()
+    ),
+    path(f"{P}/material-return-requests/{U('return_request_id')}/join", X.JoinMaterialReturnView.as_view()),
+    path(f"{P}/measured-materials", X.MeasuredMaterialsView.as_view()),
+    path(
+        f"{P}/measured-materials/{U('measured_material_id')}/retire", X.RetireMeasuredMaterialView.as_view()
     ),
     path(f"{BATCH}/material-use", X.BatchMaterialUseView.as_view()),
     # shifts and stops

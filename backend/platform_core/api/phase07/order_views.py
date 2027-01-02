@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from functools import partial
 from typing import Any
 
 from rest_framework.request import Request
@@ -139,7 +140,7 @@ class BatchesView(Phase07View):
                 refuse(R7.INVALID, field="serial_number", detail="3 to 14 digits")
             qs = qs.filter(serial__serial_number__contains=part)
         with one_moment():
-            return paginate_batch(request, self, qs, S.work_batches, ordering=NEWEST)
+            return paginate_batch(request, self, qs, partial(S.work_batches, self.caller()), ordering=NEWEST)
 
 
 class OrderBatchesView(Phase07View):
@@ -150,7 +151,7 @@ class OrderBatchesView(Phase07View):
             self,
             batches.create_batch,
             work_order_id,
-            show=S.work_batch,
+            show=partial(S.work_batch, self.caller()),
             status=201,
             body="BatchCreateRequest",
             keyed=True,
@@ -163,7 +164,7 @@ class BatchView(Phase07View):
     def get(self, request: Request, work_batch_id: uuid.UUID) -> Response:
         with one_moment():
             b = one(BATCHES.filter(of_batch(self, "pk")), work_batch_id)
-            return etag_response(S.work_batch(b), b.row_version)
+            return etag_response(S.work_batch(self.caller(), b), b.row_version)
 
 
 class AssignLineView(Phase07View):
@@ -174,7 +175,7 @@ class AssignLineView(Phase07View):
             self,
             batches.assign_batch_line,
             work_batch_id,
-            show=S.work_batch,
+            show=partial(S.work_batch, self.caller()),
             body="AssignBatchLineRequest",
             versioned=True,
             lists=("batch_operation_ids",),
@@ -191,7 +192,7 @@ class SplitBatchView(Phase07View):
             self,
             batches.split_batch,
             work_batch_id,
-            show=S.work_batch,
+            show=partial(S.work_batch, self.caller()),
             body="SplitBatchRequest",
             versioned=True,
             keyed=True,
@@ -207,7 +208,7 @@ class MergeBatchesView(Phase07View):
             self,
             batches.merge_batches,
             work_batch_id,
-            show=S.work_batch,
+            show=partial(S.work_batch, self.caller()),
             body="MergeBatchesRequest",
             versioned=True,
             keyed=True,

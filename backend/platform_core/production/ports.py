@@ -11,12 +11,14 @@ test doubles exist only in tests.
   to receive.
 * :class:`MaterialPort` (07.2 part B): is the material of a batch accepted, which lots, and what of it is
   still open.
+* :class:`StockCountPort` (PHASE_09): which quantities of the store a person who is counting must not read.
+  Without it nothing is hidden.
 """
 
 from __future__ import annotations
 
 import uuid
-from collections.abc import Collection, Iterator
+from collections.abc import Callable, Collection, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from typing import Any, Protocol, cast
@@ -102,10 +104,35 @@ class FinishedGoodsPort(Protocol):
     def customer_return(self, return_id: uuid.UUID) -> CustomerReturn | None: ...
 
 
-class MaterialPort(Protocol):
-    def material_accepted(self, work_batch_id: uuid.UUID) -> bool | None: ...
+@dataclass(frozen=True)
+class MaterialState:
+    """Of one batch. ``None``: cannot be read."""
 
-    def lots(self, work_batch_id: uuid.UUID) -> Collection[uuid.UUID] | None: ...
+    accepted: bool | None  # counted material to work with
+    uncounted: bool  # a delivery of its serial lies there uncounted: a warning, or part of ``accepted``
+    lots: Collection[uuid.UUID] | None
+
+
+@dataclass(frozen=True)
+class HiddenGoods:
+    """Serials and releases whose quantity in the finished-goods store the caller must not learn now."""
+
+    serial_ids: frozenset[uuid.UUID] = frozenset()
+    qc_release_ids: frozenset[uuid.UUID] = frozenset()
+
+
+class StockCountPort(Protocol):
+    """Filled by PHASE_09 (DEC-188): whoever counts a place does not read from the books what lies there."""
+
+    def hidden_goods(
+        self, caller: Caller, *, serial_ids: Collection[uuid.UUID], qc_release_ids: Collection[uuid.UUID]
+    ) -> HiddenGoods:
+        """Of the given ones, those to hide from ``caller``. Asked once per page; it only reads."""
+        ...
+
+
+class MaterialPort(Protocol):
+    def states(self, work_batch_ids: Collection[uuid.UUID]) -> Mapping[uuid.UUID, MaterialState]: ...
 
     def open_returns(self, work_order_id: uuid.UUID) -> bool | None: ...
 
@@ -126,6 +153,7 @@ class Ports:
     quality: QualityPort | None = None
     finished_goods: FinishedGoodsPort | None = None
     material: MaterialPort | None = None
+    stock_count: StockCountPort | None = None  # None hides nothing
 
 
 _connected = Ports(material=cast(MaterialPort, _Own()))
@@ -136,10 +164,16 @@ def connect(
     quality: QualityPort | None = None,
     finished_goods: FinishedGoodsPort | None = None,
     material: MaterialPort | None = None,
+    stock_count: StockCountPort | None = None,
 ) -> None:
     """Called once at start-up by the integration of the owning phase; what is not named stays as it is."""
     global _connected
-    given: dict[str, Any] = {"quality": quality, "finished_goods": finished_goods, "material": material}
+    given: dict[str, Any] = {
+        "quality": quality,
+        "finished_goods": finished_goods,
+        "material": material,
+        "stock_count": stock_count,
+    }
     _connected = replace(_connected, **{k: v for k, v in given.items() if v is not None})
 
 
@@ -193,9 +227,25 @@ def batch_hold(caller: Caller, work_batch_id: uuid.UUID) -> Hold:
     return Hold.UNKNOWN if port is None else port.quality_hold_state(caller, work_batch_id=work_batch_id)
 
 
+def material_states(work_batch_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, MaterialState]:
+    """Every batch asked for; nothing is known of one the port does not name, or without a port."""
+    port, unknown = _connected.material, MaterialState(None, False, None)
+    found = {} if port is None else port.states(work_batch_ids)
+    return {b: found.get(b, unknown) for b in work_batch_ids}
+
+
 def material_accepted(work_batch_id: uuid.UUID) -> bool | None:
-    port = _connected.material
-    return None if port is None else port.material_accepted(work_batch_id)
+    return material_states([work_batch_id])[work_batch_id].accepted
+
+
+def hidden_goods(
+    caller: Caller, *, serial_ids: Collection[uuid.UUID], qc_release_ids: Collection[uuid.UUID]
+) -> HiddenGoods:
+    """What PHASE_09 hides from a person who is counting; nothing while it is not connected."""
+    port = _connected.stock_count
+    if port is None:
+        return HiddenGoods()
+    return port.hidden_goods(caller, serial_ids=serial_ids, qc_release_ids=qc_release_ids)
 
 
 def open_returns(work_order_id: uuid.UUID) -> bool | None:
@@ -210,12 +260,20 @@ def uncounted_delivery(work_order_id: uuid.UUID) -> bool:
     return port is None or port.uncounted(work_order_id)
 
 
-def lot_holds(caller: Caller, work_batch_id: uuid.UUID) -> tuple[Hold, ...]:
-    """The hold state of every lot of the batch; one UNKNOWN when the lots cannot be read."""
-    material, quality = _connected.material, _connected.quality
-    lots = None if material is None else material.lots(work_batch_id)
-    if lots is None:
-        return (Hold.UNKNOWN,)
-    if quality is None:
-        return tuple(Hold.UNKNOWN for _ in lots)
-    return tuple(quality.quality_hold_state(caller, material_lot_id=lot) for lot in sorted(lots))
+def lot_holds(
+    caller: Caller, states: Collection[MaterialState]
+) -> Callable[[MaterialState], tuple[Hold, ...]]:
+    """The hold state of every lot of a batch, each lot asked once for all ``states``; one UNKNOWN when the
+    lots cannot be read."""
+    quality = _connected.quality
+    lots = sorted({lot for s in states for lot in s.lots or ()})
+    known = (
+        dict.fromkeys(lots, Hold.UNKNOWN)
+        if quality is None
+        else {lot: quality.quality_hold_state(caller, material_lot_id=lot) for lot in lots}
+    )
+
+    def of(s: MaterialState) -> tuple[Hold, ...]:
+        return (Hold.UNKNOWN,) if s.lots is None else tuple(known[lot] for lot in sorted(s.lots))
+
+    return of

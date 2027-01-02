@@ -46,6 +46,7 @@ class StartFacts:
     batch_hold: Hold
     lot_holds: Collection[Hold]
     material_accepted: bool | None
+    delivery_uncounted: bool  # a later delivery waits for its count; the work goes on without it
     transfer_received: bool | None  # True when there was no handover between lines
     skill: Skill
     plan_committed: bool | None
@@ -92,5 +93,7 @@ def start_check(f: StartFacts, policy: Policy) -> StartCheck:
     good = (Skill.NOT_REQUIRED, Skill.VALID, Skill.NO_RECORD)
     stop(R7.SKILL_NOT_VALID, f.skill not in good)  # expired, revoked, learner, unreadable
     no_plan = f.plan_committed is not True and not f.returned_goods
-    warnings = (R7.PLAN_NOT_COMMITTED,) if no_plan else ()
-    return StartCheck(tuple(out), warnings)
+    warnings = [R7.PLAN_NOT_COMMITTED] if no_plan else []
+    if f.delivery_uncounted and not f.returned_goods:
+        warnings.append(R7.MATERIAL_NOT_COUNTED)
+    return StartCheck(tuple(out), tuple(warnings))

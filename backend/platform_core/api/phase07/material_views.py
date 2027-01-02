@@ -3,7 +3,7 @@ come from the ISSUE entries of the warehouse, a return is only asked for and pos
 
 Use and waste are measured for the named items of leather, lining and upper only. Every other item carries
 ``CALCULATED``: its quantity comes from the BOM and nobody measured it. The list of named items is empty until
-the employer fills it, so no operation here changes it."""
+the factory fills it."""
 
 from __future__ import annotations
 
@@ -11,14 +11,15 @@ import uuid
 from collections import defaultdict
 from collections.abc import Sequence
 from decimal import Decimal
+from typing import Final
 
 from django.db import models
-from django.db.models import Q, Sum
+from django.db.models import CharField, F, Func, Q, Sum
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from platform_core.engine.context import db_now
-from platform_core.production import materials
+from platform_core.production import material_counts, materials
 from platform_core.production import models as m
 from platform_core.production.figures import one_moment
 from platform_core.production.shiftread import turns_of
@@ -31,6 +32,7 @@ from .common import Phase07View, by_ids, command, everywhere, of_batch, of_order
 from .serializers import Row, text
 
 ZERO = Decimal(0)
+COUNT_STATUS: Final = ("WAITS", "COUNTED", "ORDER_CLOSED", "WENT_BACK")
 RECEIPTS: models.QuerySet[m.ProductionMaterialReceipt] = m.ProductionMaterialReceipt.objects.select_related(
     "stock_ledger_entry__lot", "stock_ledger_entry__material", "serial"
 )
@@ -41,12 +43,20 @@ RETURNS: models.QuerySet[m.MaterialReturnRequest] = m.MaterialReturnRequest.obje
 )
 
 
+MEASURED: models.QuerySet[m.MeasuredMaterial] = m.MeasuredMaterial.objects.select_related("material")
+
+
 def _of_serial(view: Phase07View, path: str) -> Q:
     """A delivery belongs to the order of its serial; one without an order is seen factory-wide only."""
     if everywhere(view):
         return Q()
     mine = m.WorkOrder.objects.filter(of_order(view, "pk")).exclude(status="CANCELLED")
     return Q(**{f"{path}__in": mine.values("serial_id")})
+
+
+def _count_status() -> Func:
+    """Is there something to count (0701)?"""
+    return Func(F("pk"), function="phase07_material_count_status", output_field=CharField())
 
 
 # =============================================================================================== rows
@@ -70,11 +80,35 @@ def receipts(rows: Sequence[m.ProductionMaterialReceipt]) -> list[Row]:
     for receipt, status, n in in_force.values_list("material_receipt_id", "status").annotate(n=Sum("qty")):
         asked[receipt, status] += n
     free = materials.left(pks)
-    groups = materials.measured(r.stock_ledger_entry.material_id for r in rows)
+    corrections: dict[uuid.UUID, list[m.MaterialCountCorrection]] = defaultdict(list)
+    for c in m.MaterialCountCorrection.objects.filter(material_receipt_id__in=pks).order_by("correction_no"):
+        corrections[c.material_receipt_id].append(c)
+    turns = material_counts.corrected_by(rows)
+    status = dict(
+        m.ProductionMaterialReceipt.objects.filter(pk__in=pks)
+        .annotate(count_status=_count_status())
+        .values_list("pk", "count_status")
+    )
+    here = {r.stock_ledger_entry.material_id for r in rows}
+    recorded = {
+        r.stock_ledger_entry.material_id for r in rows if (r.pk, "USED") in used or (r.pk, "WASTE") in used
+    }
+    groups = materials.measured_once(recorded) | materials.measured(here)
+
+    def correction(c: m.MaterialCountCorrection) -> Row:
+        return {
+            "qty_before": text(c.qty_before),
+            "note_before": c.note_before or None,
+            "qty_after": text(c.qty_after),
+            "reason": c.reason,
+            "corrected_by_user_id": str(c.corrected_by_id),
+            "corrected_at": utc_req(c.corrected_at),
+        }
 
     def row(r: m.ProductionMaterialReceipt) -> Row:
         e, rest = r.stock_ledger_entry, free.get(r.pk)
-        group = groups.get(e.material_id)
+        real, turn, before = e.material_id in groups, turns[r.pk], corrections[r.pk]
+        first = before[0].qty_before if before else r.accepted_qty
         return {
             "material_receipt_id": str(r.pk),
             "stock_ledger_entry_id": str(e.pk),
@@ -89,15 +123,19 @@ def receipts(rows: Sequence[m.ProductionMaterialReceipt]) -> list[Row]:
             "issued_at": utc_req(e.recorded_at),
             "issued_qty": text(e.qty),
             "accepted_qty": None if r.accepted_qty is None else text(r.accepted_qty),
-            "consumed_qty": text(used[r.pk, "USED"] + used[r.pk, "WASTE"]),
-            "waste_qty": text(used[r.pk, "WASTE"]),
+            "first_accepted_qty": None if first is None else text(first),
+            "count_status": status[r.pk],
+            "count_corrected_by": None if turn is None else turn.value,
+            "count_corrections": [correction(c) for c in before[-100:]],
+            "consumed_qty": text(used[r.pk, "USED"] + used[r.pk, "WASTE"]) if real else None,
+            "waste_qty": text(used[r.pk, "WASTE"]) if real else None,
             "return_open_qty": text(asked[r.pk, "OPEN"]),
             "returned_qty": text(asked[r.pk, "POSTED"]),
             "available_qty": None if rest is None else text(max(rest, ZERO)),
             "overdrawn_qty": None if rest is None else text(max(-rest, ZERO)),
             "uom": e.uom_id,
-            "use_basis": materials.CALCULATED if group is None else materials.MEASURED,
-            "material_group": group,
+            "use_basis": materials.MEASURED if real else materials.CALCULATED,
+            "material_group": groups.get(e.material_id) or None,
             "state": r.state,
             "difference_note": r.difference_note or None,
             "accepted_by": sid(r.accepted_by_id),
@@ -109,6 +147,7 @@ def receipts(rows: Sequence[m.ProductionMaterialReceipt]) -> list[Row]:
 
 
 def return_requests(rows: Sequence[m.MaterialReturnRequest]) -> list[Row]:
+    there = materials.unanswered(rows)
     return [
         {
             "return_request_id": str(q.pk),
@@ -125,10 +164,28 @@ def return_requests(rows: Sequence[m.MaterialReturnRequest]) -> list[Row]:
             "reason": q.reason,
             "status": q.status,
             "posted_entry_id": sid(q.posted_entry_id),
+            "unanswered_return_entry_id": sid(there.get(q.pk)),
             "requested_at": utc_req(q.created_at),
             "row_version": q.row_version,
         }
         for q in rows
+    ]
+
+
+def measured_materials(rows: Sequence[m.MeasuredMaterial]) -> list[Row]:
+    return [
+        {
+            "measured_material_id": str(x.pk),
+            "material_id": str(x.material_id),
+            "material_code": x.material.code,
+            "material_name": x.material.canonical_name_fa,
+            "material_group": x.material_group,
+            "reason": x.reason,
+            "status": x.status,
+            "named_at": utc_req(x.created_at),
+            "row_version": x.row_version,
+        }
+        for x in rows
     ]
 
 
@@ -203,6 +260,10 @@ class MaterialReceiptsView(Phase07View):
             qs = qs.filter(pk__in=named.values("material_receipt_id"))
         if state := query_choice(request, "state", m.MaterialReceiptState):
             qs = qs.filter(state=state)
+        if wanted := query_choice(request, "count_status", COUNT_STATUS):
+            qs = qs.filter(
+                pk__in=qs.annotate(count_status=_count_status()).filter(count_status=wanted).values("pk")
+            )
         with one_moment():
             return paginate_batch(request, self, qs, receipts, ordering=NEWEST)
 
@@ -219,6 +280,20 @@ class AcceptMaterialView(Phase07View):
             body="AcceptMaterialRequest",
             versioned=True,
             lists=("work_batch_ids",),
+        )
+
+
+class CorrectCountView(Phase07View):
+    required_action = materials.CORRECT
+
+    def post(self, request: Request, material_receipt_id: uuid.UUID) -> Response:
+        return command(
+            self,
+            material_counts.correct_material_count,
+            material_receipt_id,
+            show=_receipt,
+            body="CorrectMaterialCountRequest",
+            versioned=True,
         )
 
 
@@ -288,6 +363,61 @@ class CancelMaterialReturnView(Phase07View):
             materials.cancel_material_return,
             return_request_id,
             show=_request,
+            body="ReasonRequest",
+            versioned=True,
+        )
+
+
+class JoinMaterialReturnView(Phase07View):
+    required_action = materials.ACCEPT
+
+    def post(self, request: Request, return_request_id: uuid.UUID) -> Response:
+        return command(
+            self,
+            materials.join_material_return,
+            return_request_id,
+            show=_request,
+            body="JoinMaterialReturnRequest",
+            versioned=True,
+        )
+
+
+def _measured(x: m.MeasuredMaterial) -> Row:
+    return measured_materials([MEASURED.get(pk=x.pk)])[0]
+
+
+class MeasuredMaterialsView(Phase07View):
+    """The items of leather, lining and upper. The factory names them; who of it does was not asked yet, so
+    only the production manager can for now."""
+
+    required_action = materials.READ
+    write_action = materials.NAME
+
+    def get(self, request: Request) -> Response:
+        qs = MEASURED.all()
+        if status := query_choice(request, "status", ("ACTIVE", "RETIRED")):
+            qs = qs.filter(status=status)
+        return paginate_batch(request, self, qs, measured_materials, ordering=NEWEST)
+
+    def post(self, request: Request) -> Response:
+        return command(
+            self,
+            materials.name_measured_material,
+            show=_measured,
+            status=201,
+            body="MeasuredMaterialCreateRequest",
+        )
+
+
+class RetireMeasuredMaterialView(Phase07View):
+    required_action = materials.NAME
+
+    def post(self, request: Request, measured_material_id: uuid.UUID) -> Response:
+        return command(
+            self,
+            materials.retire_measured_material,
+            measured_material_id,
+            show=_measured,
             body="ReasonRequest",
             versioned=True,
         )

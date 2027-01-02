@@ -21,14 +21,16 @@ from platform_core.engine.context import db_now
 from platform_core.identity.models import User
 from platform_core.production import figures as fig
 from platform_core.production import models as m
+from platform_core.production import ports
 from platform_core.production.boards import CuttingRow, LineRow, OwnDay, PublicLine, WorkItem
 from platform_core.production.calibration import Calibration, calibration_state
 from platform_core.production.maintenance import CertificateState, certificates
-from platform_core.production.materials import traced
+from platform_core.production.material_facts import read as read_material
+from platform_core.production.materials import uncounted
 from platform_core.production.performance import READ as FIGURES_READ
 from platform_core.production.performance import PersonRow, counts_for_people
 from platform_core.production.policy import line_corrects_until
-from platform_core.production.preview import parallel_operations, start_blockers
+from platform_core.production.preview import parallel_operations, previews
 from platform_core.production.refusals import R7
 from platform_core.production.routereport import Named, RouteReport, route_warnings
 from platform_core.production.shiftread import turn_of, turns_of
@@ -110,6 +112,8 @@ def work_orders(rows: Sequence[m.WorkOrder]) -> list[Row]:
 
 def work_order(o: m.WorkOrder) -> Row:
     out = work_orders([o])[0]
+    if uncounted(o.serial_id):
+        out["warnings"].append(str(R7.MATERIAL_NOT_COUNTED))
     out["warnings"] += [str(w) for w in route_warnings(o)]
     return out
 
@@ -197,7 +201,8 @@ def progress(order: m.WorkOrder, now: dt.datetime) -> Row:
 
 def genealogy(order_id: uuid.UUID) -> Row:
     """``complete``: every item of the BOM was counted in whole, from lots that can be traced, and no delivery
-    waits for its count."""
+    waits for its count. A delivery that went back whole stays in the list and is marked: it is no material of
+    the batch."""
     batches = m.WorkBatch.objects.filter(work_order_id=order_id).order_by("created_at", "pk")
     links = m.BatchLink.objects.filter(work_order_id=order_id).order_by("created_at", "pk")
     named = list(
@@ -205,6 +210,8 @@ def genealogy(order_id: uuid.UUID) -> Row:
         .select_related("material_receipt__stock_ledger_entry__lot")
         .order_by("added_at", "pk")[:2001]
     )
+    material = read_material([order_id])[order_id]
+    back = {d.receipt_id for d in material.deliveries if material.went_back(d)}
     return {
         "work_order_id": str(order_id),
         "batch_ids": ids(batches.values_list("pk", flat=True)[:500]),
@@ -227,16 +234,34 @@ def genealogy(order_id: uuid.UUID) -> Row:
                 "stock_ledger_entry_id": str(x.material_receipt.stock_ledger_entry_id),
                 "material_lot_id": str(x.material_receipt.stock_ledger_entry.lot_id),
                 "lot_traceable": x.material_receipt.stock_ledger_entry.lot.lot_kind != LotKind.UNLOTTED,
+                "went_back": x.material_receipt_id in back,
             }
             for x in named[:2000]
         ],
-        "complete": len(named) <= 2000 and traced(m.WorkOrder.objects.get(pk=order_id)),
+        "complete": len(named) <= 2000 and material.traced,
     }
 
 
 # =============================================================================================== batches
-def work_batches(rows: Sequence[m.WorkBatch]) -> list[Row]:
-    pks = [b.pk for b in rows]
+def _hidden(caller: Caller, rows: Sequence[m.WorkBatch]) -> set[uuid.UUID]:
+    """Batches whose quantity in the finished-goods store the caller must not learn now: he is counting there
+    (``ports.hidden_goods``)."""
+    released: dict[uuid.UUID, set[uuid.UUID]] = defaultdict(set)
+    received = m.FgReceiptMirror.objects.filter(work_batch_id__in=[b.pk for b in rows])
+    for batch, release in received.values_list("work_batch_id", "qc_release_id"):
+        released[batch].add(release)
+    hide = ports.hidden_goods(
+        caller,
+        serial_ids={b.serial_id for b in rows},
+        qc_release_ids={r for some in released.values() for r in some},
+    )
+    return {b.pk for b in rows if b.serial_id in hide.serial_ids or released[b.pk] & hide.qc_release_ids}
+
+
+def work_batches(caller: Caller, rows: Sequence[m.WorkBatch]) -> list[Row]:
+    """``fg_received_qty`` and ``receivable_qty`` (finished less received) are null, never 0, where they are
+    hidden from the caller."""
+    pks, hidden = [b.pk for b in rows], _hidden(caller, rows)
     operations, sums = fig.by_batch(fig.operation_figures(pks)), fig.batch_sums(pks)
     lines: dict[uuid.UUID, dict[uuid.UUID, None]] = defaultdict(dict)
     stands = m.BatchOperation.objects.filter(work_batch_id__in=pks, line__isnull=False)
@@ -265,9 +290,9 @@ def work_batches(rows: Sequence[m.WorkBatch]) -> list[Row]:
             "complete_sets_qty": fig.complete_sets(ops)[0],
             "attainable_qty": s.attainable,
             "finished_qty": s.finished,
-            "fg_received_qty": s.received,
+            "fg_received_qty": None if b.pk in hidden else s.received,
             "fg_settled_qty": s.settled,
-            "receivable_qty": s.receivable,
+            "receivable_qty": None if b.pk in hidden else s.receivable,
             "open_wip": fig.has_open_wip(b.status, ops),
             "row_version": b.row_version,
         }
@@ -275,15 +300,15 @@ def work_batches(rows: Sequence[m.WorkBatch]) -> list[Row]:
     return [one(b) for b in rows]
 
 
-def work_batch(b: m.WorkBatch) -> Row:
-    return work_batches([b])[0]
+def work_batch(caller: Caller, b: m.WorkBatch) -> Row:
+    return work_batches(caller, [b])[0]
 
 
 def batch_operations(caller: Caller, rows: Sequence[m.BatchOperation]) -> list[Row]:
     """``rows`` with ``opc_operation`` and ``work_batch__work_order__technical_package`` loaded."""
     batches = {o.work_batch_id for o in rows}
     figures = fig.operation_figures(batches)
-    blockers = start_blockers(caller, rows, figures)
+    before = previews(caller, rows, figures)
     sections = m.BatchOperation.objects.filter(work_batch_id__in=batches, section_fork__isnull=False)
     beside = parallel_operations(list(sections.order_by("route_position")))
 
@@ -313,7 +338,8 @@ def batch_operations(caller: Caller, rows: Sequence[m.BatchOperation]) -> list[R
             "withdrawn_qty": f.withdrawn if f else 0,
             "parallel_operation_ids": ids(beside.get(o.pk, [])),
             "replacement_qty": o.replacement_qty,
-            "start_blockers": list(blockers[o.pk]),
+            "start_blockers": list(before[o.pk].blockers),
+            "start_warnings": list(before[o.pk].warnings),
             **NOT_DECIDED,
             "row_version": o.row_version,
         }
@@ -992,6 +1018,7 @@ def cutting_row(r: CuttingRow) -> Row:
         "status": r.batch.status,
         "limiting_bom_node_id": sid(r.limiting_bom_node_id),
         "start_blockers": list(r.blockers),
+        "start_warnings": list(r.warnings),
     }
 
 
@@ -1042,6 +1069,7 @@ def work_item(w: WorkItem) -> Row:
         "remaining_qty": w.remaining,
         "running_activity_id": sid(w.running_activity_id),
         "start_blockers": list(w.blockers),
+        "start_warnings": list(w.warnings),
     }
 
 

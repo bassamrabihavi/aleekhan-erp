@@ -12,7 +12,9 @@ explicit and **empty** until the factory fills it; for every other item :func:`b
 of the BOM and says that it is calculated. No waste figure or percentage is assumed anywhere. Waste names a
 reason; the factory has given none yet, so none is seeded.
 
-What neither the documents nor the register settle stands in :class:`MaterialRules`, strictest first.
+What neither the documents nor the register settle stands in :class:`MaterialRules`. What lies on the floor is
+read by ``material_facts``; a wrong count is corrected in ``material_counts``; deliveries from before the
+consumer existed are taken over by ``material_takeover``.
 """
 
 from __future__ import annotations
@@ -25,7 +27,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Final
 
 from django.db import connection
-from django.db.models import Q, Sum
+from django.db.models import Q
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller, RecordScope
@@ -36,16 +38,13 @@ from platform_core.material.models import MaterialItem
 from platform_core.warehouse.models import (
     LedgerKind,
     LotKind,
-    Separation,
-    SeparationLine,
-    SeparationStatus,
     StockLedgerEntry,
 )
 from platform_core.warehouse.pure import QTY_TEXT_RE, SCALE, ZERO
 from platform_core.workflow.tasks import system_task
 
+from .material_facts import OrderMaterial, deliveries, read
 from .models import (
-    BatchLink,
     BatchOperation,
     MaterialConsumption,
     MaterialReceiptBatch,
@@ -82,6 +81,7 @@ from .p7common import (
     uuids7,
     yes_no,
 )
+from .ports import MaterialState
 from .refusals import R7, refuse
 from .shiftread import own_turn, shift_of, turn_of
 from .store import Store
@@ -97,18 +97,28 @@ WASTE: Final = "MATERIAL_WASTE"
 
 @dataclass(frozen=True)
 class MaterialRules:
-    """Questions to the employer that DEC-122 leaves open. Each default is the strictest reading; changing one
-    is one word here, no migration."""
+    """Questions to the employer that DEC-122 leaves open; none is approved. Changing one is one word here, no
+    migration. What was recorded before stays."""
 
     # a batch starts only when every material of the BOM was counted for it in the whole quantity of the
     # order. False: one counted delivery that names the batch is enough
     whole_order_before_start: bool = True
-    # no start while a delivery of the serial lies there uncounted
-    uncounted_stops_start: bool = True
+    # no start and no resuming while a later delivery of the serial lies there uncounted, although enough was
+    # counted without it. **NOT ASKED** (register "DEC-122, work while a delivery is not counted"): False is
+    # the recommended reading, the work goes on with the warning MATERIAL_NOT_COUNTED and the order does not
+    # close before the count. True is the strict reading that was in force until 2027-01-02
+    uncounted_stops_start: bool = False
     # no closing of the order while a delivery lies there uncounted (an open return always stops it)
     uncounted_stops_closing: bool = True
-    # may the production manager name the items whose use is measured? Nobody may until the employer says who
-    manager_names_measured: bool = False
+    # a wrong count is corrected with a reason (DEC-117 (a) applied to it): by the supervisor of the line
+    # until the end of the shift, afterwards by the production manager; the first count stays visible. **ASKED
+    # 2027-01-02 13:22 UTC, NOT APPROVED** (register "DEC-122, wrong count of a delivery"), therefore off: 409
+    # RULE_NOT_APPROVED. True = (a), once the employer said so or the two hours of DEC-068 are over and the
+    # register says PROVISIONAL
+    wrong_count_corrected: bool = False
+    # may the production manager name the items whose use is measured? **NOT ASKED** who does; he alone for
+    # now. False: nobody
+    manager_names_measured: bool = True
 
 
 RULES: MaterialRules = MaterialRules()
@@ -133,116 +143,35 @@ def returns_in_force(path: str = "") -> Q:
 
 
 def uncounted(serial_id: uuid.UUID) -> bool:
-    """A delivery of the serial that nobody counted, also one whose event has not arrived yet. A lot the
+    """A delivery of the serial that nobody counted, also one whose event has not arrived yet. What the
     warehouse took back whole needs no count any more."""
-    issues = StockLedgerEntry.objects.filter(kind=LedgerKind.ISSUE, serial_id=serial_id)
-    counted = ProductionMaterialReceipt.objects.filter(serial_id=serial_id).exclude(state="PENDING")
-    waiting = issues.exclude(pk__in=counted.values("stock_ledger_entry_id"))
-    lots = set(waiting.values_list("lot_id", flat=True))
-    if not lots:
+    return any(d.to_count for d in deliveries([serial_id])[serial_id])
+
+
+def accepted(x: OrderMaterial, work_batch_id: uuid.UUID) -> bool:
+    """Is there counted material to start (or go on) with?"""
+    if RULES.uncounted_stops_start and x.uncounted:
         return False
-    out = dict(issues.filter(lot_id__in=lots).values_list("lot_id").annotate(n=Sum("qty")))
-    for lot, parent, n in StockLedgerEntry.objects.filter(
-        returns_in_force(), kind=LedgerKind.RETURN, serial_id=serial_id
-    ).values_list("lot_id", "lot__parent_lot_id", "qty"):
-        root = parent or lot
-        if root in out:
-            out[root] -= n
-    return any(n > 0 for n in out.values())
-
-
-def requirement(order: WorkOrder) -> dict[uuid.UUID, tuple[Decimal, str]] | None:
-    """Material -> (quantity of the whole order, its base unit), from the separation of the warehouse: it
-    copied the BOM of the order and converted the units with approved factors. ``None``: no separation with
-    the BOM this order is pinned to, so the quantity is not known."""
-    sep = (
-        Separation.objects.filter(serial_id=order.serial_id, bom_revision_id=order.bom_revision_id)
-        .exclude(status=SeparationStatus.CANCELLED)
-        .order_by("-created_at", "-pk")
-        .first()
-    )
-    if sep is None:
-        return None
-    out: dict[uuid.UUID, tuple[Decimal, str]] = {}
-    for material, n, uom in SeparationLine.objects.filter(separation=sep).values_list(
-        "material_id", "required_qty", "uom_id"
-    ):
-        out[material] = (out.get(material, (ZERO, uom))[0] + n, uom)
-    return out
-
-
-def _with_sources(work_batch_id: uuid.UUID, order_id: uuid.UUID) -> set[uuid.UUID]:
-    """The batch and those it came from by a split or a merge, as ``phase07_material_named``."""
-    sources: dict[uuid.UUID, set[uuid.UUID]] = defaultdict(set)
-    links = BatchLink.objects.filter(work_order_id=order_id, kind__in=("SPLIT", "MERGE"))
-    for a, b in links.values_list("source_batch_id", "target_batch_id"):
-        sources[b].add(a)
-    out, todo = {work_batch_id}, [work_batch_id]
-    while todo:
-        for a in sources[todo.pop()] - out:
-            out.add(a)
-            todo.append(a)
-    return out
-
-
-def _counted_for(batch: WorkBatch) -> Any:
-    """The counted deliveries that name the batch."""
-    named = MaterialReceiptBatch.objects.filter(
-        work_batch_id__in=_with_sources(batch.pk, batch.work_order_id)
-    )
-    rows = ProductionMaterialReceipt.objects.select_related("stock_ledger_entry")
-    return rows.filter(pk__in=named.values("material_receipt_id"))
-
-
-def usable(r: ProductionMaterialReceipt) -> Decimal:
-    """Only the smaller of counted and issued (contract)."""
-    return ZERO if r.accepted_qty is None else min(r.accepted_qty, r.stock_ledger_entry.qty)
-
-
-def counted(serial_id: uuid.UUID) -> dict[uuid.UUID, Decimal]:
-    """Material -> what came in for the serial, as counted."""
-    came: dict[uuid.UUID, Decimal] = defaultdict(Decimal)
-    rows = ProductionMaterialReceipt.objects.select_related("stock_ledger_entry")
-    for r in rows.filter(serial_id=serial_id).exclude(state="PENDING"):
-        came[r.stock_ledger_entry.material_id] += usable(r)
-    return came
-
-
-def traced(order: WorkOrder) -> bool:
-    """The lots of everything the BOM asks for are known: counted in whole, nothing uncounted, and no part of
-    it from the opening stock without lots (DEC-095 (c))."""
-    need = requirement(order)
-    if need is None or uncounted(order.serial_id):
-        return False
-    rows = ProductionMaterialReceipt.objects.filter(serial_id=order.serial_id)
-    if rows.filter(stock_ledger_entry__lot__lot_kind=LotKind.UNLOTTED).exists():
-        return False
-    came = counted(order.serial_id)
-    return all(came[x] >= n for x, (n, _) in need.items())
+    if not RULES.whole_order_before_start:
+        return bool(x.to_work_with(work_batch_id))
+    return x.enough(work_batch_id) and x.has_all(work_batch_id)
 
 
 class OwnMaterial:
     """The port ``ports.MaterialPort`` over the tables of this module."""
 
-    def material_accepted(self, work_batch_id: uuid.UUID) -> bool | None:
-        """What was counted stays enough when left-over material goes back later: the quantity that came in
-        counts, not what is there now."""
-        batch = WorkBatch.objects.select_related("work_order").get(pk=work_batch_id)
-        mine = list(_counted_for(batch))
-        if RULES.uncounted_stops_start and uncounted(batch.serial_id):
-            return False
-        if not RULES.whole_order_before_start:
-            return bool(mine)
-        need = requirement(batch.work_order)
-        if need is None:
-            return False
-        named = {r.stock_ledger_entry.material_id for r in mine}
-        came = counted(batch.serial_id)
-        return all(came[x] >= n and x in named for x, (n, _) in need.items())
-
-    def lots(self, work_batch_id: uuid.UUID) -> Collection[uuid.UUID] | None:
-        batch = WorkBatch.objects.get(pk=work_batch_id)
-        return {r.stock_ledger_entry.lot_id for r in _counted_for(batch)}
+    def states(self, work_batch_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, MaterialState]:
+        """A lot that went back whole is not among the lots of a batch: a hold on it stops nothing here."""
+        order_of = dict(WorkBatch.objects.filter(pk__in=work_batch_ids).values_list("pk", "work_order_id"))
+        found = read(set(order_of.values()))
+        return {
+            b: MaterialState(
+                accepted=accepted(found[o], b),
+                uncounted=found[o].uncounted,
+                lots=frozenset(d.lot_id for d in found[o].at_hand(b)),
+            )
+            for b, o in order_of.items()
+        }
 
     def open_returns(self, work_order_id: uuid.UUID) -> bool | None:
         serial = WorkOrder.objects.values_list("serial_id", flat=True).get(pk=work_order_id)
@@ -250,6 +179,7 @@ class OwnMaterial:
         return rows.exists()
 
     def uncounted(self, work_order_id: uuid.UUID) -> bool:
+        """Does an uncounted delivery stop the closing of the order?"""
         serial = WorkOrder.objects.values_list("serial_id", flat=True).get(pk=work_order_id)
         return RULES.uncounted_stops_closing and uncounted(serial)
 
@@ -265,9 +195,17 @@ def measured(material_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
     return dict(rows.values_list("material_id", "material_group"))
 
 
+def measured_once(material_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """Item -> the group it had last, for items with entries: what was recorded stays measured after the item
+    left the list."""
+    rows = MeasuredMaterial.objects.filter(material_id__in=list(material_ids)).order_by("created_at", "pk")
+    return dict.fromkeys(material_ids, "") | dict(rows.values_list("material_id", "material_group"))
+
+
 @dataclass(frozen=True)
 class MaterialUse:
-    """One item of one batch. ``calculated_qty`` comes from the BOM, always; ``None``: not known. ``used_qty``
+    """One item of one batch. ``calculated_qty`` comes from the BOM with its waste rate, always; ``None``: not
+    known. ``used_qty``
     and ``waste_qty`` are entries of the supervisor and ``None`` for an item that is not measured."""
 
     material: MaterialItem
@@ -283,7 +221,8 @@ def batch_use(batch: WorkBatch) -> tuple[list[MaterialUse], list[MaterialConsump
     """Every item of the batch, and its entries (also those taken back, never the mirrors). The BOM quantity
     is the share of the batch: quantity of the order x planned pieces of the batch / pieces of the order."""
     order = batch.work_order
-    need = requirement(order) or {}
+    x_all = read([order.pk])[order.pk]
+    need = x_all.need or {}
     entries = list(
         MaterialConsumption.objects.filter(batch_operation__work_batch=batch, reverses__isnull=True)
         .select_related("material_receipt__stock_ledger_entry", "recorded_by")
@@ -296,17 +235,18 @@ def batch_use(batch: WorkBatch) -> tuple[list[MaterialUse], list[MaterialConsump
     )
     sums: dict[tuple[uuid.UUID, str], Decimal] = defaultdict(Decimal)
     units = {x: uom for x, (_, uom) in need.items()}
-    for r in _counted_for(batch):
-        units.setdefault(r.stock_ledger_entry.material_id, r.stock_ledger_entry.uom_id)
+    named = {d.entry_id for d in x_all.of_batch(batch.pk)}
+    units_of_entries = StockLedgerEntry.objects.filter(pk__in=named).values_list("material_id", "uom_id")
+    for material, uom in units_of_entries:
+        units.setdefault(material, uom)
     for e in entries:
         item = e.material_receipt.stock_ledger_entry
         units.setdefault(item.material_id, item.uom_id)
         if e.pk not in back:
             sums[item.material_id, e.kind] += e.qty
-    groups = measured(units)
-    for x in {e.material_receipt.stock_ledger_entry.material_id for e in entries} - set(groups):
-        old = MeasuredMaterial.objects.filter(material_id=x).order_by("-created_at").first()
-        groups[x] = old.material_group if old is not None else ""
+    groups = measured_once({e.material_receipt.stock_ledger_entry.material_id for e in entries}) | measured(
+        units
+    )
     rows = []
     for m in MaterialItem.objects.filter(pk__in=units).order_by("code", "pk"):
         real, calc = m.pk in groups, None
@@ -383,7 +323,13 @@ def _free(row: ProductionMaterialReceipt, wanted: Decimal) -> None:
 
 
 def _event(
-    uow: UnitOfWork, r: ProductionMaterialReceipt, verb: str, event: str, before: str = "", **more: Any
+    uow: UnitOfWork,
+    r: ProductionMaterialReceipt,
+    verb: str,
+    event: str,
+    before: str = "",
+    reason: str = "",
+    **more: Any,
 ) -> None:
     r.refresh_from_db()
     record7(
@@ -399,12 +345,17 @@ def _event(
             "accepted_qty": None if r.accepted_qty is None else str(r.accepted_qty),
             **more,
         },
+        reason=reason,
     )
 
 
 # ============================================================================= from the warehouse (events)
-def issued(ctx: RequestContext, transaction_id: uuid.UUID) -> list[ProductionMaterialReceipt]:
-    """One PENDING receipt for each ISSUE entry of the transaction; those that are there stay untouched."""
+def issued(
+    ctx: RequestContext, transaction_id: uuid.UUID, *, tell: bool = True
+) -> list[ProductionMaterialReceipt]:
+    """One PENDING receipt for each ISSUE entry of the transaction; those that are there stay untouched.
+    Nobody can count for an order that is closed already, so who issued is told to take the material back
+    (``tell``)."""
     rows = StockLedgerEntry.objects.filter(transaction_id=transaction_id, kind=LedgerKind.ISSUE)
     have = ProductionMaterialReceipt.objects.filter(stock_ledger_entry__in=rows)
     if not rows.exclude(pk__in=have.values("stock_ledger_entry_id")).exists():
@@ -419,6 +370,14 @@ def issued(ctx: RequestContext, transaction_id: uuid.UUID) -> list[ProductionMat
             r = ProductionMaterialReceipt.objects.create(stock_ledger_entry=e, serial_id=e.serial_id)
             _event(uow, r, "issue", "issued")
             made.append(r)
+            if tell and WorkOrder.objects.filter(serial_id=e.serial_id, status="CLOSED").exists():
+                system_task(
+                    uow,
+                    subject="دستور کار این سریال بسته است؛ مواد حواله‌شده را به انبار برگردانید",
+                    assignee_user_id=e.recorded_by_id,
+                    related_type="production_material_receipt",
+                    related_id=str(r.pk),
+                )
         if not made:  # another session made them while this one waited
             uow.audit(
                 action="production.material.no_change",
@@ -431,7 +390,8 @@ def issued(ctx: RequestContext, transaction_id: uuid.UUID) -> list[ProductionMat
 def returned(ctx: RequestContext, transaction_id: uuid.UUID) -> list[MaterialReturnRequest]:
     """A RETURN entry of the warehouse answers the oldest open request for the same serial, lot, form and
     quantity. With another quantity it answers none: the request stays open until the supervisor cancels it,
-    and the entry counts all the same (:func:`left`)."""
+    and the entry counts all the same (:func:`left`). A request written after the goods went back is joined to
+    the entry by the supervisor (:func:`join_material_return`)."""
     done = []
     rows = StockLedgerEntry.objects.select_related("lot").filter(
         returns_in_force(), transaction_id=transaction_id, kind=LedgerKind.RETURN, serial__isnull=False
@@ -603,7 +563,8 @@ def record_material_consumption(
             )
         if op.state == "SKIPPED" or op.work_batch.status in ("CANCELLED", "MERGED"):
             refuse(R7.STATE_NOT_ALLOWED, field="batch_operation_id", detail="no work is done there")
-        if not _counted_for(op.work_batch).filter(pk=row.pk).exists():
+        found = read([order.pk])[order.pk].of_batch(op.work_batch_id)
+        if row.pk not in {d.receipt_id for d in found}:
             refuse(
                 R7.INVALID, field="batch_operation_id", detail="the delivery was not counted for this batch"
             )
@@ -836,6 +797,74 @@ def cancel_material_return(
     return q
 
 
+def unanswered(requests: Collection[MaterialReturnRequest]) -> dict[uuid.UUID, uuid.UUID]:
+    """Open request -> the oldest RETURN entry of the warehouse that fits it and answers no request: the goods
+    were brought first and the request was written afterwards (REV-2148). ``requests`` with the entry of their
+    delivery loaded."""
+    waiting = [q for q in requests if q.status == "OPEN"]
+    if not waiting:
+        return {}
+    taken = MaterialReturnRequest.objects.filter(posted_entry__isnull=False).values("posted_entry_id")
+    rows = StockLedgerEntry.objects.filter(
+        returns_in_force(),
+        kind=LedgerKind.RETURN,
+        serial_id__in={q.material_receipt.serial_id for q in waiting},
+    ).exclude(pk__in=taken)
+    free: dict[tuple[Any, ...], uuid.UUID] = {}
+    for pk, serial, lot, parent, n in rows.order_by("occurred_at", "pk").values_list(
+        "pk", "serial_id", "lot_id", "lot__parent_lot_id", "qty"
+    ):
+        free.setdefault((serial, parent or lot, parent is not None, n), pk)
+    found = {}
+    for q in waiting:
+        r = q.material_receipt
+        entry = free.get((r.serial_id, r.stock_ledger_entry.lot_id, q.as_remnant, q.qty))
+        if entry is not None:
+            found[q.pk] = entry
+    return found
+
+
+def join_material_return(
+    caller: Caller,
+    return_request_id: Any,
+    *,
+    stock_ledger_entry_id: Any,
+    expected_version: int,
+    request_id: uuid.UUID | None = None,
+) -> MaterialReturnRequest:
+    """The warehouse had booked these goods before the request was written: the entry answers it, and the
+    quantity is counted once. Any entry that fits and answers no other request may be named, not only the
+    oldest."""
+    has_action(caller, ACCEPT)
+    pk = uuid7(return_request_id, field="return_request_id")
+    q = MaterialReturnRequest.objects.filter(pk=pk).first()
+    if q is None:
+        raise NotFound()
+    row, order = _find(caller, ACCEPT, q.material_receipt_id)
+    wanted = uuid7(stock_ledger_entry_id, field="stock_ledger_entry_id")
+    with changing(
+        caller, order.pk, lambda: authorize(caller, ACCEPT, _named_scope(row, order)), request_id
+    ) as uow:
+        q.refresh_from_db()
+        check_version(q, expected_version)
+        edge7("production_material_return_request", q.status, "POSTED")
+        lot = row.stock_ledger_entry.lot_id
+        fitting = StockLedgerEntry.objects.filter(
+            returns_in_force(), pk=wanted, kind=LedgerKind.RETURN, serial_id=row.serial_id, qty=q.qty
+        ).filter(Q(lot__parent_lot=lot) if q.as_remnant else Q(lot=lot, lot__parent_lot__isnull=True))
+        if not fitting.exists() or MaterialReturnRequest.objects.filter(posted_entry=wanted).exists():
+            refuse(
+                R7.INVALID,
+                field="stock_ledger_entry_id",
+                detail="a return of the same lot, form and quantity that answers no request",
+            )
+        MaterialReturnRequest.objects.filter(pk=q.pk).update(
+            status="POSTED", posted_entry_id=wanted, updated_by_id=caller.user_id, updated_at=Now()
+        )
+        _return_event(uow, q, "join", "posted", "OPEN")
+    return q
+
+
 # ------------------------------------------------------------------------------- the list of measured items
 def _may_name(caller: Caller) -> None:
     authorize(caller, NAME)
@@ -917,6 +946,7 @@ __all__: Sequence[str] = (
     "batch_use",
     "cancel_material_return",
     "issued",
+    "join_material_return",
     "left",
     "name_measured_material",
     "record_material_consumption",

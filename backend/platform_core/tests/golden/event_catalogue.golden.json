@@ -12764,6 +12764,42 @@
     }
    }
   },
+  "production.material.count_corrected": {
+   "event_type": "production.material.count_corrected",
+   "producer": "platform_core.production",
+   "aggregate_type": "production.material",
+   "description": "delivery of material to the floor (one ISSUE entry of the warehouse): count corrected",
+   "sensitivity": "S1",
+   "current_version": 1,
+   "accepted_versions": [
+    1
+   ],
+   "versions": {
+    "1": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "material_receipt_id",
+      "status",
+      "stock_ledger_entry_id"
+     ],
+     "properties": {
+      "material_receipt_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "status": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+      },
+      "stock_ledger_entry_id": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+     }
+    }
+   }
+  },
   "production.material.disputed": {
    "event_type": "production.material.disputed",
    "producer": "platform_core.production",

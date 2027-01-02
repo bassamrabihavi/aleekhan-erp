@@ -155,7 +155,8 @@ REVOKE UPDATE, DELETE ON maintenance_calibration_record, maintenance_calibration
     production_qc_disposition_entry, production_qc_disposition_reversal, production_qc_submission,
     production_quantity_ledger, production_quantity_ledger_withdrawal,
     production_replacement_request_allowance, production_replacement_request_scrap,
-    production_shift_target_revision, production_material_receipt_batch, production_material_consumption FROM :"app";
+    production_shift_target_revision, production_material_receipt_batch, production_material_consumption,
+    production_material_count_correction FROM :"app";
 
 -- migration bookkeeping and the schema contract are owned by the deploy step, never written at runtime
 REVOKE INSERT, UPDATE, DELETE ON django_migrations FROM :"app";

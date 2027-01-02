@@ -25,7 +25,7 @@ Short names: `DOMAIN`, `STATE_EVENT` = the files in `handoff/02_DOMAIN_CONTRACTS
 
 Companions: decisions `PHASE_07_DECISION_INPUTS.md` (DEC-018, DEC-112 … DEC-124; the decision register and older reports
 call them N7-1 … N7-13, N7-k = DEC-(111+k)), Persian packet
-`PHASE_07_DECISION_PACKET_DRAFT.md`, contract `docs/api/planned/phase-07.yaml` (117 operations on 105 paths, 12 tags, 44
+`PHASE_07_DECISION_PACKET_DRAFT.md`, contract `docs/api/planned/phase-07.yaml` (122 operations on 109 paths, 12 tags, 44
 permissions), test `backend/platform_core/tests/test_api_contract_planned_phase07.py`.
 
 ## 1. Acceptance cases and Gate trace
@@ -740,19 +740,32 @@ last day of validity still counts as valid. No record up to today: NEVER_CALIBRA
 - **Count.** The supervisor counts each delivery once and names the batches. Another count than issued is DISPUTED, with a task
   for who issued it; usable is the smaller of the two. A batch made later is added with the same count.
 - **What is left** of a delivery is one figure of the database (`phase07_material_left`): the smaller of its own balance and that
-  of its lot and serial. Use, waste, open requests and everything the warehouse took back count in it once.
+  of its lot and serial (`phase07_material_pool`). Use, waste, open requests and everything the warehouse took back count in it
+  once. A RETURN nobody asked for first takes what was issued and never came (short or not counted, of deliveries before it);
+  only the rest comes from the floor. So a shortage the warehouse corrects with a RETURN is taken off once (REV-2141).
+- **A wrong count** (REV-2142, asked 2027-01-02, **not approved**, switched off: `RULE_NOT_APPROVED`): the supervisor of a line of the
+  named batches until the end of the shift that holds the count, afterwards the production manager, with a reason. Every earlier
+  count stays (`production_material_count_correction`); never below what was used, asked back or gone back.
 - **Measured or calculated.** Use and waste are recorded per item, only for leather, lining and upper. The material master cannot
   tell these groups: its kinds know no "upper", the kind comes from an optional column of the import, and the roles of the BOM have no
-  upper either. So the items stand in an explicit list, `production_measured_material`. **It is empty**, and nobody may fill it until the
-  employer says who does. Every other item shows the quantity of the BOM and is labelled `CALCULATED`.
+  upper either. So the items stand in an explicit list, `production_measured_material`. **It is empty**. Who fills it was not asked; for
+  now only the production manager can (`nameMeasuredMaterial`). Every other item shows the quantity of the BOM, with the waste rate the BOM
+  carries, and is labelled `CALCULATED`; its used and wasted quantity is null, never 0.
 - **Waste** needs a reason of the kind `MATERIAL_WASTE`. The employer has given none, so none is seeded and waste answers
   `REASON_CODE_NOT_ACTIVE`. No percentage or figure of waste exists anywhere.
-- **Start.** `MATERIAL_NOT_ACCEPTED` until every item of the BOM was counted for the batch in the whole quantity of the order and no
-  delivery of the serial waits for its count. **Closing:** not with an open return request, not with an uncounted delivery.
+- **Start.** `MATERIAL_NOT_ACCEPTED` until every item of the BOM was counted for the batch in the whole quantity of the order, and
+  again when it went back before anything was made of the batch (REV-2143). A later delivery that waits for its count only warns
+  (`MATERIAL_NOT_COUNTED`, a reading, not asked). **Closing:** not with an open return request, not with an uncounted delivery.
+- **Trace.** The genealogy is complete when every live batch names a counted lot of every item that did not go back whole.
 - **Return.** A request holds the quantity; the RETURN entry of the warehouse with the same serial, lot, form and quantity makes it
-  POSTED, the oldest request first. The warehouse books no return on a remnant, so none is asked for.
-- **Strict readings, each one switch in `production/materials.py` (`MaterialRules`), to be asked:** whole order before the start;
-  an uncounted delivery stops the start; it stops the closing; nobody names the measured items.
+  POSTED, the oldest request first. A request written after the RETURN shows the entry that fits
+  (`unanswered_return_entry_id`), and the supervisor joins them. The warehouse books no return on a remnant, so none is asked for.
+- **Nothing to count** (`count_status`): went back whole before its count, or issued for a closed order; in the second case who issued
+  it gets a task to take it back.
+- **From before the consumer:** `manage.py take_over_material_issues` (docs/ops/JOB_MONITORING.md, 07.2).
+- **Switches in `production/materials.py` (`MaterialRules`), none approved:** whole order before the start (strict, not asked); an
+  uncounted delivery stops the start (off, not asked); it stops the closing (on, not asked); a wrong count is corrected (off,
+  asked); the production manager names the measured items (on, not asked who does).
 
 ## 9. Permissions — matrix v7.0 (DEC-112 (a), APPROVED)
 
@@ -776,7 +789,7 @@ line. Other roles: nothing. The owner may give himself a role; being admin appro
 | `production.line_split.approve` **BA MFA** | PLM (≠ requester) | `approveLineSplit`, `rejectLineSplit` |
 | `production.label.issue` | LSUP line | `issueBundleLabel` |
 | `production.ledger.read` | LSUP line, PM, QA | `listBatchLedgerEntries` |
-| `production.ledger.reverse` | OPT own, LSUP line, PM (who until when: DEC-117 (a), 7.3.2) | `reverseProductionEntry`, `sendBackBatchTransfer` (receiving line; no operator), `reverseMaterialConsumption` (no operator: he records none) |
+| `production.ledger.reverse` | OPT own, LSUP line, PM (who until when: DEC-117 (a), 7.3.2) | `reverseProductionEntry`, `sendBackBatchTransfer` (receiving line; no operator), `reverseMaterialConsumption` (no operator: he records none), `correctMaterialCount` (no operator; switched off, 8.3) |
 | `production.activity.read` | OPT own, LSUP line, PM | `listProductionActivities`, `getMyTerminalWork`, `lookUpBundleLabel` |
 | `production.activity.record` | OPT own, LSUP line | `startOperation`, `pauseActivity`, `resumeActivity`, `closeActivity`, `recordOperationOutput`, `recordScrap`, `sendToStationRework`, `startReworkActivity`, `findLineHelpers` and `getStartNeeds` (line only, 8.1), `syncOfflineEvents`, `closeCommand` (own keys; also with any other write permission, below) |
 | `production.qc.submit` | LSUP line | `submitToQuality` |
@@ -785,8 +798,8 @@ line. Other roles: nothing. The owner may give himself a role; being admin appro
 | `production.rework.manage` | LSUP line, PM | `planRework`, `completeReworkOrder` |
 | `production.replacement.request` | LSUP line | `requestReplacement` |
 | `production.replacement.approve` **BA MFA** | PM (≠ requester) | `approveReplacement`, `rejectReplacement`, `cancelReplacement` |
-| `production.material.read` | LSUP line, PM, WH | `listProductionMaterialReceipts`, `listMaterialReturnRequests`, `getBatchMaterialUse` |
-| `production.material.accept` | LSUP line | `acceptIssuedMaterial`, `requestMaterialReturn`, `cancelMaterialReturnRequest` |
+| `production.material.read` | LSUP line, PM, WH | `listProductionMaterialReceipts`, `listMaterialReturnRequests`, `getBatchMaterialUse`, `listMeasuredMaterials` |
+| `production.material.accept` | LSUP line | `acceptIssuedMaterial`, `requestMaterialReturn`, `cancelMaterialReturnRequest`, `joinMaterialReturnRequest` |
 | `production.material.consume` | LSUP line | `recordMaterialConsumption` |
 | `production.transfer.propose` | LSUP line (sender) | `proposeBatchTransfer`, `withdrawBatchTransfer` |
 | `production.transfer.receive` | LSUP line (receiver ≠ sender) | `receiveBatchTransfer` |
@@ -800,7 +813,7 @@ line. Other roles: nothing. The owner may give himself a role; being admin appro
 | `production.reason_code.manage` | LSUP, PM | `proposeReasonCode`, `retireReasonCode` |
 | `production.reason_code.approve` **BA MFA** | PM (≠ proposer) | `approveReasonCode` |
 | `production.station.read` | OPT, LSUP, PM, PO | `listProductionStations` |
-| `production.station.manage` | PM | `createProductionStation`, `updateProductionStation` |
+| `production.station.manage` | PM | `createProductionStation`, `updateProductionStation`; for now also `nameMeasuredMaterial`, `retireMeasuredMaterial` (who names the items was not asked, 8.3) |
 | `production.terminal_device.read` | LSUP line, PM, IT | `listTerminalDevices` |
 | `production.terminal_device.manage` **MFA** | IT | `registerTerminalDevice`, `revokeTerminalDevice` |
 | `production.offline_conflict.read` | OPT own, LSUP line, PM | `listOfflineConflicts` |
@@ -876,7 +889,7 @@ Operator terminal: large touch targets, one action per step, Persian digits show
 
 `docs/api/planned/phase-07.yaml`: valid OpenAPI 3.1; all operations `planned`, step 07.4, session required,
 `Idempotency-Key` on every mutation, `If-Match` on every action on an existing record, no DELETE. 6 operations blocked by
-DEC-018, 1 wait for open proposals (DEC-123), 103 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
+DEC-018, 1 wait for open proposals (DEC-123), 104 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
 are exact copies of the shared contract (listed in the file, dropped at the merge); the test proves equality and that
 nothing else collides.
 
@@ -933,7 +946,7 @@ Naming follows `engine/events.py`: dotted lower case. No quantity, person name o
 | `production.qc_submission.submitted` | ProductionQcSubmitted | qc_submission_id, work_batch_id, submission_no | Quality |
 | `production.rework.opened` / `.completed` | — | rework_order_id, qc_submission_id | Quality |
 | `production.replacement.approved` | — | request id, serial_id | Warehouse, Planning |
-| `production.material.issued` / `.accepted` / `.disputed` / `.batches_added`, `production.material_consumption.recorded` / `.reversed`, `production.material_return.requested` / `.posted` / `.cancelled`, `production.measured_material.named` / `.retired` | — | receipt or request id, stock_ledger_entry_id | Warehouse |
+| `production.material.issued` / `.accepted` / `.disputed` / `.batches_added` / `.count_corrected`, `production.material_consumption.recorded` / `.reversed`, `production.material_return.requested` / `.posted` / `.cancelled`, `production.measured_material.named` / `.retired` | — | receipt or request id, stock_ledger_entry_id | Warehouse |
 | `production.shift.presence_recorded` | — | shift_instance_id, line_id; nobody is named | page 28 |
 | `production.shift.supervisor_replaced` | — | shift_instance_id, line_id; nobody is named | page 28 |
 | `production.shift.handed_over` | — | shift_instance_id, handover_id, status code, same_person | notifications |
@@ -1047,8 +1060,13 @@ net of reversals, so a unit released twice is credited once.
 (`production.batch.read`), `open_downtimes(caller, *, line_id)` (`production.downtime.read`; machine stops through the
 existing maintenance read). No personal field in any of them. Personal performance is not offered to PHASE_11.
 
+**What a person who counts must not read (DEC-188 of PHASE_09).** `ports.StockCountPort.hidden_goods(caller, *, serial_ids,
+qc_release_ids) -> HiddenGoods(serial_ids, qc_release_ids)`, connected with `ports.connect(stock_count=...)`: of the given ones those
+to hide from the caller, asked once per page. Without it nothing is hidden. Every answer with a WorkBatch then has null in
+`fg_received_qty` and `receivable_qty`. The internal reads `reads.batch_status` and `reads.receivable_quantity` hide nothing.
+
 **Ports (07.3 part B).** Production reads the other phases through `production/ports.py`: Quality (`qc_release`,
-`quality_hold_state`), finished goods (`customer_return`), material (`material_accepted`, `lots`, `open_returns`, `uncounted`). Material is
+`quality_hold_state`), finished goods (`customer_return`), material (`states`, `open_returns`, `uncounted`). Material is
 connected to the own tables since 07.2 part B (8.3); the others are not connected yet: a receipt, a customer return and closing an order are refused (`INTERFACE_NOT_CONNECTED`,
 `WORK_ORDER_NOT_SETTLED`), and no work starts.
 

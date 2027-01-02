@@ -1,13 +1,14 @@
 {
   "phase": "PHASE_07",
   "step": "07.3",
-  "commit_sha": "e981e51",
+  "commit_sha": "9ed4494d",
   "status": "PARTIAL",
   "scope": [
-    "WORK AHEAD: PHASE_07 is not formally started; PHASE_06 is not accepted",
-    "Part A: pure domain rules. Part B (section 20): Python services without HTTP and without material",
-    "WIP-01..WIP-04, engine half; REV-0915, REV-0916 (lock order), REV-0918, REV-0920",
-    "Rework 1: ebb2820. Rework 2: 0abc11f. Integration: 5267ec3. Rework 3 (REV-0951..0953): 7f4bf3c, merge 30a2d6f. Section 16: not committed yet"
+    "Reviewed state: 9ed4494d (round 7, step-4/REVIEW.md), code of 284707f2. Part 13 (step-4/REPORT.md, section 24) is on top of it and not committed",
+    "The formal start of PHASE_07 was approved on 2026-12-30. Until then this was work ahead",
+    "Part A: pure domain rules. Part B (section 20): Python services without HTTP. Material on the floor: since part 12, described in step-4/REPORT.md section 23",
+    "WIP-01 to WIP-04",
+    "Commits: ebb2820, 0abc11f, 5267ec3, 7f4bf3c, 30a2d6f, dd86c8f, 48d022b, e981e51; later with the parts of step 4, the last 7bfb88d9 and 284707f2"
   ],
   "changes": [
     "NEW backend/platform_core/production/ (refusals, policy, route, book, status, start, offline, calibration, locks, machines)",
@@ -21,14 +22,16 @@
     "INTEGRATION 2: DEC-113, DEC-114, DEC-115 APPROVED (a) in policy, contract, discovery and decision documents; no counting rule changed",
     "SETTLEMENT (section 17, dd86c8f): settled units of a reversed receipt in book.py, status.py, locks.py; tests, contract, discovery",
     "DEC-117 (section 18, 48d022b): policy, contract (reversal_rule, fg_settled_qty, source_receipt_id), discovery, decision documents, tests",
-    "DEC-118 (section 19, not committed yet): contract (handover_rule), discovery, decision documents, contract test",
-    "PART B (section 20, not committed yet): NEW services store, ports, p7common, interfaces, reads, orders, batches, facts, shiftread, floor, approvals, transfers, shifts, lists, waiting; events; DEC-146 in status.py; tests",
-    "REWORK 5 (section 21, not committed yet): REV-1001 to 1010 in shifts, transfers, floor, interfaces, ports, orders, approvals; withdrawShift; migrations 0700, 0701 edited in place; floor race tests; contract, discovery, packet",
-    "After round 6: REV-1016 to REV-1020, report section 22; tests in reports/phase-07/step-4/REPORT.md, section 11"
+    "DEC-118 (section 19): contract (handover_rule), discovery, decision documents, contract test",
+    "PART B (section 20): NEW services store, ports, p7common, interfaces, reads, orders, batches, facts, shiftread, floor, approvals, transfers, shifts, lists, waiting; events; DEC-146 in status.py; tests",
+    "REWORK 5 (section 21): REV-1001 to 1010 in shifts, transfers, floor, interfaces, ports, orders, approvals; withdrawShift; migrations 0700, 0701 edited in place; floor race tests; contract, discovery, packet",
+    "After round 6: REV-1016 to REV-1020, report section 22; tests in reports/phase-07/step-4/REPORT.md, section 11",
+    "With step 4: downtimes, performance, maintenance, standin, startfor, ownline, late stops (parts 2 to 11)",
+    "PART 12 (284707f2): production/materials.py, integration.py (consumer of the warehouse events)",
+    "PART 13 (not committed): NEW material_facts.py, material_counts.py, material_takeover.py; CHANGED materials, ports, start, facts, preview, store, boards (REV-2141 to 2150)"
   ],
   "migrations": [
-    "0700_phase07_schema (edited in place)",
-    "0701_phase07_db_guards (edited in place)"
+    "0700 to 0703 (temporary numbers, edited in place; see step 07.2)"
   ],
   "test_evidence": [
     {
@@ -224,6 +227,31 @@
       "command": "section 21: ruff, mypy, makemigrations on the final tree",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-4/logs/mypy.txt"
+    },
+    {
+      "command": "part 13: services, first half",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part13/10_services_a.log"
+    },
+    {
+      "command": "part 13: services, second half",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part13/11_services_b.log"
+    },
+    {
+      "command": "part 13: material, with 10 random runs against plain sums",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part13/12_material.log"
+    },
+    {
+      "command": "part 13: engine and planned contract",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part13/15_engine_schema.log"
+    },
+    {
+      "command": "part 13: two sessions at once",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part13/16_races.log"
     }
   ],
   "security_evidence": [
@@ -240,24 +268,26 @@
     "DEC-116 APPROVED (a), employer, 2026-12-22; (b) and (c) not built",
     "DEC-113, DEC-114, DEC-115, DEC-117, DEC-118 APPROVED (a), employer, 2026-12-23",
     "DEC-146 (a) and the offline part of DEC-018 (a) APPROVED, employer, 2026-12-23",
-    "Open: the SWU number (no SWU figure is shown), DEC-018 labels, devices and limits, DEC-121 to DEC-124",
-    "DEC-119 (a) and DEC-120 (c) APPROVED, employer, 2026-12-23; built in step 07.4"
+    "Open: the SWU number (no SWU figure is shown), DEC-018 labels, devices and limits, DEC-123; readings of the material that were asked and not approved or not asked (step-4/REPORT.md, 24.7)",
+    "DEC-119 (a) and DEC-120 (c) APPROVED, employer, 2026-12-23; built in step 07.4",
+    "DEC-121, DEC-122, DEC-124 (a), DEC-160, DEC-161, DEC-164 (a) and DEC-165 (b) APPROVED later; DEC-158 and DEC-159 are PROVISIONAL",
+    "DEC-168 APPROVED 2027-01-02: goods that become scrap in the store are no shortage of the order"
   ],
   "risks": [
     "The release check may refuse real routes with unclear operations without a part or several ends; to be counted on real packages",
     "Inside a section the join can record units that are not ready; a count cannot see it",
     "A false confirmation of separate pieces gives a count that is too high; the confirming person is recorded",
     "attainable can be too high while the branches of a section worked on different units; finished never is",
-    "No other phase is connected: no real work starts, no receipt is booked and no order closes until the ports are",
-    "Scrap of STORE_BLOCKED goods does not make an order short (question to the employer)",
+    "Quality (PHASE_08) and finished goods (PHASE_09) have no module behind their ports: no real work starts, no receipt is booked and no order closes until they are connected. The warehouse is connected since part 12",
+    "No golden test with figures of the factory: none were given",
     "The limit of a line to what it accepted is a rule of the services only",
-    "A handover count both lines confirmed wrongly has no correction command; an absent supervisor is replaced by nobody (questions to the employer)"
+    "A count both lines confirmed wrongly can be sent back (DEC-158, PROVISIONAL); a wrong count of material cannot be corrected until the employer answers"
   ],
   "evidence_paths": [
     "reports/phase-07/step-3/REPORT.md",
     "reports/phase-07/step-3/logs/",
     "docs/discovery/PHASE_07_DISCOVERY.md"
   ],
-  "rollback": "Delete the new files and revert the changed ones: no data, no migration.",
+  "rollback": "Revert the files of production/; the database goes back as in step 07.2.",
   "review_request": "PASS"
 }

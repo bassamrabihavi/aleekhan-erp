@@ -2157,7 +2157,8 @@ class ProductionMaterialReceipt(AuditColumns):
     and never copied. It is no stock: the stock left the warehouse with the issue.
 
     The supervisor counts once (DEC-122 (a)). A count other than the issued quantity is DISPUTED; only the
-    smaller of the two is usable. The count and the issue stay as they are."""
+    smaller of the two is usable. A wrong count changes only together with a
+    :class:`MaterialCountCorrection`; the issue never does."""
 
     id = _pk()
     stock_ledger_entry = _fk("platform_core.StockLedgerEntry")
@@ -2194,6 +2195,41 @@ class ProductionMaterialReceipt(AuditColumns):
 
     def __str__(self) -> str:
         return f"{self.stock_ledger_entry_id} [{self.state}]"
+
+
+class MaterialCountCorrection(models.Model):
+    """A wrong count of a delivery was corrected (append-only, in the order of ``correction_no``).
+    ``accepted_qty`` of the delivery is always the count in force; ``qty_before`` of number 1 is the first
+    count, for good."""
+
+    id = _pk()
+    material_receipt = _fk("platform_core.ProductionMaterialReceipt")
+    correction_no = models.IntegerField()
+    qty_before = qty()
+    note_before = models.CharField(max_length=500, blank=True, db_default="")
+    qty_after = qty()
+    reason = models.CharField(max_length=500)
+    corrected_by = _user_fk(null=False)
+    corrected_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "production_material_count_correction"
+        constraints = [
+            UniqueConstraint(
+                fields=["material_receipt", "correction_no"],
+                name="uq_production_material_count_correction_no",
+            ),
+            _at_least("production_material_count_correction", "correction_no", 1),
+            _ck(
+                "production_material_count_correction_qty",
+                Q(qty_before__gte=0, qty_after__gte=0) & ~Q(qty_before=F("qty_after")),
+            ),
+            _ck("production_material_count_correction_reason", _reason("reason")),
+        ]
+        indexes = _ix("pmcc", "corrected_by")
+
+    def __str__(self) -> str:
+        return f"{self.qty_before} -> {self.qty_after}"
 
 
 class MaterialReceiptBatch(models.Model):

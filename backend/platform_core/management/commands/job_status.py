@@ -12,7 +12,9 @@ Rahkaran item list import is one of the ``imports`` (``rahkaran_item_list_xlsx``
 solver worker queue (``capacity_solve``; reasons ``CAPACITY_SOLVE_STALE`` / ``CAPACITY_SOLVE_BACKLOG``) and
 the planning input consumer (``PLANNING_INPUT_LOST``; open repair needs are counted only). 06.7: the warehouse
 input consumer and the Rahkaran stock import retries (``warehouse_inputs``; reasons ``WAREHOUSE_INPUT_LOST`` /
-``WAREHOUSE_INPUT_BACKLOG`` / ``RAHKARAN_IMPORT_FAILED``; open input needs are counted only).
+``WAREHOUSE_INPUT_BACKLOG`` / ``RAHKARAN_IMPORT_FAILED``; open input needs are counted only). 07.2:
+issues of the warehouse Production has no delivery for (``material_deliveries``; reason
+``MATERIAL_DELIVERY_MISSING``, repaired by ``take_over_material_issues``).
 ``--json`` prints one JSON object; ``--fail-on warn`` exits 1 on ``warn`` (cron / systemd timer / monitoring
 agent). Machine error codes only; no actor ids, hostnames or exception texts.
 """
@@ -58,6 +60,9 @@ class Command(BaseCommand):
         bom_dry = bom_dry_run_health(using=options["database"])  # 04.7: the legacy BOM dry-run reader
         solve = capacity_solve_health(using=options["database"])  # 05.6: the capacity solver worker
         wh = warehouse_inputs_health(using=options["database"])  # 06.7: warehouse inputs + Rahkaran import
+        from platform_core.production import material_takeover
+
+        deliveries = material_takeover.look(using=options["database"])  # 07.2: issues without a delivery
         reasons = [
             *reasons,
             *import_verdict(imports),
@@ -65,6 +70,7 @@ class Command(BaseCommand):
             *bom_dry_run_verdict(bom_dry),
             *capacity_solve_verdict(solve),
             *warehouse_inputs_verdict(wh),
+            *material_takeover.health_reasons(deliveries),
         ]
         verdict = "warn" if reasons else verdict
         if options["json"]:
@@ -77,6 +83,7 @@ class Command(BaseCommand):
                 "bom_dry_run": bom_dry.as_dict(),
                 "capacity_solve": solve.as_dict(),
                 "warehouse_inputs": wh.as_dict(),
+                "material_deliveries": deliveries.as_dict(),
             }
             self.stdout.write(json.dumps(body, sort_keys=True))
         else:
@@ -128,6 +135,8 @@ class Command(BaseCommand):
                 f"import_failures_24h={sum(h['import']['failures_24h'].values())} "
                 f"last_import_failed_attempts={h['import']['last_failed_attempts']}"
             )
+            missing = " ".join(f"{k}={v}" for k, v in deliveries.as_dict().items() if k != "made")
+            self.stdout.write(f"material_deliveries: {missing}")
             self.stdout.write(f"verdict: {verdict} {' '.join(reasons)}".rstrip())
         if options["fail_on"] == "warn" and verdict == "warn":
             raise CommandError(f"housekeeping verdict {verdict} ({','.join(reasons)})", returncode=1)

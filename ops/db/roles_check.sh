@@ -492,7 +492,8 @@ P07_APPEND_ONLY="maintenance_calibration_record maintenance_calibration_certific
   production_qc_disposition_entry production_qc_disposition_reversal production_qc_submission
   production_quantity_ledger production_quantity_ledger_withdrawal
   production_replacement_request_allowance production_replacement_request_scrap
-  production_shift_target_revision production_material_receipt_batch production_material_consumption"
+  production_shift_target_revision production_material_receipt_batch production_material_consumption
+  production_material_count_correction"
 for t in $P07_NO_DELETE $P07_CLOSE_ONCE; do
   expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
 done

@@ -59,7 +59,8 @@ _TABLE: Final = "production_batch_transfer"
 def not_on_hold(caller: Caller, work_batch_id: uuid.UUID) -> None:
     """A hold of Quality on the batch or on one of its material lots stops handing the batch on, to another
     line and to Quality; an unknown state stops it as well (discovery 8.1, REV-1004)."""
-    batch, lots = ports.batch_hold(caller, work_batch_id), ports.lot_holds(caller, work_batch_id)
+    material = ports.material_states([work_batch_id])[work_batch_id]
+    batch, lots = ports.batch_hold(caller, work_batch_id), ports.lot_holds(caller, [material])(material)
     if batch == Hold.ON_HOLD:
         refuse(R7.BATCH_ON_QUALITY_HOLD)
     if Hold.ON_HOLD in lots:

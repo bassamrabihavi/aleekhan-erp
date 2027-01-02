@@ -1650,7 +1650,7 @@ _FLOOR: Mapping[str, tuple[str, Mapping[str, F], tuple[str, ...]]] = {
     "production.material": (
         "delivery of material to the floor (one ISSUE entry of the warehouse)",
         {"material_receipt_id": U, "stock_ledger_entry_id": U, "status": CODE},
-        ("issued", "accepted", "disputed", "batches_added"),
+        ("issued", "accepted", "disputed", "batches_added", "count_corrected"),
     ),
     "production.material_consumption": (
         "material really used or wasted at one operation",

@@ -5,10 +5,10 @@ An ISSUE becomes a PENDING delivery on the floor, a RETURN answers the open requ
 letter; the handlers find their own earlier result again, so a repetition changes nothing. Production writes
 its own tables only.
 
-An event that is lost (dead letter) hides nothing: a delivery without a receipt counts as not counted
-(``materials.uncounted`` reads the ledger of the warehouse itself), so nothing starts and no order closes on
-it until the event is replayed. The same holds for issues posted before this consumer existed; to take those
-over belongs to the start of operation (07.6).
+An event that is lost (dead letter) hides nothing: a delivery without a receipt counts as not counted (the
+balance reads the ledger of the warehouse itself), so no order closes on it until the event is replayed. The
+same holds for issues posted before this consumer existed; ``manage.py take_over_material_issues`` gives those
+their receipts (``material_takeover``), and ``job_status`` says how many there are.
 """
 
 from __future__ import annotations
@@ -42,7 +42,8 @@ HANDLER: Final = EventHandler(
     handle=handle,
     compensate=compensate,
     compensation_doc=(
-        "nothing is changed: a delivery whose event was lost counts as not counted (no start, no closing of "
-        "the order), and a return whose event was lost leaves its request open, until the event is replayed."
+        "nothing is changed: a delivery whose event was lost counts as not counted (no material to start "
+        "with and the order does not close), and a return whose event was lost leaves its request open, "
+        "until the event is replayed."
     ),
 )

@@ -22,8 +22,9 @@ engine in the message.
    ``hall_display`` and no other, nobody else holds that role, the role holds one permission; the account has no
    position, is nobody in the roster and gets no task.
 8. Material on the floor (part B, DEC-122): one receipt per ISSUE entry of the warehouse, counted once and not by who issued
-   it; used + wasted + returned never exceed the smaller of counted and issued, per delivery and per lot and serial
-   (``phase07_material_left``). The ledger of the warehouse is read here and never written.
+   it, changed only by a numbered correction and never below what was used or sent back; used + wasted + returned never
+   exceed the smaller of counted and issued, per delivery and per lot and serial (``phase07_material_left``), and what never
+   came is taken off once (``phase07_material_pool``). The ledger of the warehouse is read here and never written.
 
 Frozen data: this file must not import application code (only the frozen helpers of migration 0040).
 """
@@ -57,6 +58,7 @@ APPEND_ONLY = (
     "maintenance_posting",
     "production_material_receipt_batch",
     "production_material_consumption",
+    "production_material_count_correction",
 )
 BUMP = ("production_wip_balance",)
 TOUCH = (
@@ -267,7 +269,13 @@ LIFECYCLES: dict[tuple[str, str], tuple[str, ...]] = {
     ("production_reason_code", "status"): (">PROPOSED", "PROPOSED>ACTIVE", "ACTIVE>RETIRED"),
     ("production_offline_conflict", "status"): (">OPEN", "OPEN>APPLIED", "OPEN>DISCARDED"),
     ("maintenance_order", "status"): (">OPEN", "OPEN>DONE", "OPEN>CANCELLED"),
-    ("production_material_receipt", "state"): (">PENDING", "PENDING>ACCEPTED", "PENDING>DISPUTED"),
+    ("production_material_receipt", "state"): (
+        ">PENDING",
+        "PENDING>ACCEPTED",
+        "PENDING>DISPUTED",
+        "ACCEPTED>DISPUTED",
+        "DISPUTED>ACCEPTED",
+    ),
     ("production_material_return_request", "status"): (">OPEN", "OPEN>POSTED", "OPEN>CANCELLED"),
     # not in production.machines
     ("production_bundle", "status"): (">ACTIVE", "ACTIVE>VOID"),
@@ -403,8 +411,9 @@ FROZEN: dict[str, tuple[str, str, tuple[str, ...]]] = {
     ),
     "maintenance_spare_part_need": ("-", "", ("supply_reference", *_KEPT)),
     "maintenance_instrument": ("-", "", ("title_fa", "status", *_KEPT)),
-    # counted once; afterwards only who named further batches and when (``updated_*``)
-    "production_material_receipt": ("state", "PENDING", ("state", *_KEPT)),
+    # counted once; afterwards who named further batches and when (``updated_*``), and the count together with its
+    # correction (``phase07_material_receipt_guard``)
+    "production_material_receipt": ("state", "PENDING", ("state", "accepted_qty", "difference_note", *_KEPT)),
     "production_material_return_request": (
         "-",
         "",
@@ -2843,41 +2852,113 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
       FROM public.production_material_consumption WHERE material_receipt_id = p_receipt
 $fn$;
 
--- What is still free of a counted delivery: the smaller of two balances.
--- Its own: usable - used - asked back (OPEN) - gone back (POSTED; a RETURN the warehouse reversed does not count).
--- That of its lot and serial: every issue (a counted one only with its usable part) - used - asked back - everything the
--- warehouse took back, also without a request. The warehouse books a return on the lot, not on a delivery.
+-- Every ISSUE entry of a serial (of one lot, or of all its lots) and what became of it. The warehouse books a RETURN on the
+-- lot, not on a delivery, so a RETURN that answers no request of Production is explained here:
+--   first by what was issued before it and is not on the floor as counted (the rest of a short count, and a delivery that
+--   nobody counted yet): it never was usable, so it is not taken away a second time. Of several the one with exactly this
+--   quantity, then a short count before an uncounted delivery, then the larger one;
+--   what is left over came from the floor (``lot_back``) and reduces what is usable of the lot.
+-- waits: nobody counted it (no receipt yet, or PENDING); its usable is 0 until then. gone: how much of what is not on the
+-- floor the warehouse took back. asked: OPEN requests. answered: POSTED ones whose RETURN is not reversed.
+CREATE FUNCTION phase07_material_pool(p_serial uuid, p_lot uuid)
+RETURNS TABLE (entry_id uuid, lot_id uuid, receipt_id uuid, waits boolean, issued numeric, usable numeric, used numeric,
+               asked numeric, answered numeric, gone numeric, lot_back numeric)
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+#variable_conflict use_column
+DECLARE
+    v_lot uuid;
+    v_back record;
+    v_i integer;
+    v_rest numeric;
+    v_take numeric;
+    v_floor numeric;
+    v_entry uuid[];
+    v_receipt uuid[];
+    v_at timestamptz[];
+    v_waits boolean[];
+    v_issued numeric[];
+    v_usable numeric[];
+    v_missing numeric[];
+BEGIN
+    FOR v_lot IN SELECT DISTINCT e.lot_id FROM public.warehouse_stock_ledger e
+                  WHERE e.kind = 'ISSUE' AND e.serial_id = p_serial AND (p_lot IS NULL OR e.lot_id = p_lot) LOOP
+        SELECT array_agg(x.id ORDER BY x.occurred_at, x.id), array_agg(x.receipt ORDER BY x.occurred_at, x.id),
+               array_agg(x.occurred_at ORDER BY x.occurred_at, x.id), array_agg(x.waits ORDER BY x.occurred_at, x.id),
+               array_agg(x.qty ORDER BY x.occurred_at, x.id), array_agg(x.usable ORDER BY x.occurred_at, x.id),
+               array_agg(x.qty - x.usable ORDER BY x.occurred_at, x.id)
+          INTO v_entry, v_receipt, v_at, v_waits, v_issued, v_usable, v_missing
+          FROM (SELECT e.id, m.id AS receipt, e.occurred_at, e.qty, m.accepted_qty IS NULL AS waits,
+                       CASE WHEN m.accepted_qty IS NULL THEN 0 ELSE least(m.accepted_qty, e.qty) END AS usable
+                  FROM public.warehouse_stock_ledger e
+                  LEFT JOIN public.production_material_receipt m ON m.stock_ledger_entry_id = e.id
+                 WHERE e.kind = 'ISSUE' AND e.serial_id = p_serial AND e.lot_id = v_lot) x;
+        v_floor := 0;
+        FOR v_back IN
+            SELECT e.qty, e.occurred_at FROM public.warehouse_stock_ledger e
+              JOIN public.warehouse_material_lot l ON l.id = e.lot_id
+             WHERE e.kind = 'RETURN' AND e.serial_id = p_serial
+               AND (l.parent_lot_id = v_lot OR l.id = v_lot AND l.parent_lot_id IS NULL)
+               AND NOT EXISTS (SELECT 1 FROM public.warehouse_stock_ledger x WHERE x.reverses_entry_id = e.id)
+               AND NOT EXISTS (SELECT 1 FROM public.production_material_return_request q WHERE q.posted_entry_id = e.id)
+             ORDER BY e.occurred_at, e.id LOOP
+            v_rest := v_back.qty;
+            FOR v_i IN SELECT k FROM generate_subscripts(v_missing, 1) AS k
+                        WHERE v_missing[k] > 0 AND v_at[k] <= v_back.occurred_at
+                        ORDER BY v_missing[k] = v_back.qty DESC, v_waits[k], v_missing[k] DESC, k LOOP
+                v_take := least(v_rest, v_missing[v_i]);
+                v_missing[v_i] := v_missing[v_i] - v_take;
+                v_rest := v_rest - v_take;
+                EXIT WHEN v_rest = 0;
+            END LOOP;
+            v_floor := v_floor + v_rest;
+        END LOOP;
+        RETURN QUERY
+            SELECT v_entry[k], v_lot, v_receipt[k], v_waits[k], v_issued[k], v_usable[k],
+                   public.phase07_material_used(v_receipt[k]),
+                   (SELECT COALESCE(sum(q.qty), 0) FROM public.production_material_return_request q
+                     WHERE q.material_receipt_id = v_receipt[k] AND q.status = 'OPEN'),
+                   (SELECT COALESCE(sum(q.qty), 0) FROM public.production_material_return_request q
+                     WHERE q.material_receipt_id = v_receipt[k] AND q.status = 'POSTED' AND NOT EXISTS (
+                           SELECT 1 FROM public.warehouse_stock_ledger x WHERE x.reverses_entry_id = q.posted_entry_id)),
+                   v_issued[k] - v_usable[k] - v_missing[k], v_floor
+              FROM generate_subscripts(v_entry, 1) AS k;
+    END LOOP;
+END;
+$fn$;
+
+-- What is still free of a counted delivery, NULL before its count: the smaller of its own balance (usable - used - asked back -
+-- gone back on a request) and that of its lot and serial, which also carries what the warehouse took from the floor unasked.
 CREATE FUNCTION phase07_material_left(p_receipt uuid) RETURNS numeric
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
-    WITH me AS (
-        SELECT m.id, m.serial_id, e.lot_id, least(m.accepted_qty, e.qty) AS usable
-          FROM public.production_material_receipt m JOIN public.warehouse_stock_ledger e ON e.id = m.stock_ledger_entry_id
-         WHERE m.id = p_receipt AND m.state <> 'PENDING'),
-    issued AS (
-        SELECT m.id, COALESCE(least(m.accepted_qty, e.qty), e.qty) AS usable
-          FROM me JOIN public.warehouse_stock_ledger e ON e.kind = 'ISSUE' AND e.serial_id = me.serial_id AND e.lot_id = me.lot_id
-          LEFT JOIN public.production_material_receipt m ON m.stock_ledger_entry_id = e.id),
-    back AS (
-        SELECT COALESCE(sum(e.qty), 0) AS qty
-          FROM me JOIN public.warehouse_stock_ledger e ON e.kind = 'RETURN' AND e.serial_id = me.serial_id
-          JOIN public.warehouse_material_lot l ON l.id = e.lot_id
-         WHERE (l.parent_lot_id = me.lot_id OR l.id = me.lot_id AND l.parent_lot_id IS NULL)
-           AND NOT EXISTS (SELECT 1 FROM public.warehouse_stock_ledger x WHERE x.reverses_entry_id = e.id))
-    SELECT least(
-        (SELECT me.usable - public.phase07_material_used(me.id) FROM me)
-        - (SELECT COALESCE(sum(q.qty), 0) FROM public.production_material_return_request q
-            WHERE q.material_receipt_id = p_receipt AND (q.status = 'OPEN' OR q.status = 'POSTED' AND NOT EXISTS (
-                SELECT 1 FROM public.warehouse_stock_ledger x WHERE x.reverses_entry_id = q.posted_entry_id))),
-        (SELECT sum(i.usable) - COALESCE(sum(public.phase07_material_used(i.id)), 0) FROM issued i)
-        - (SELECT COALESCE(sum(q.qty), 0) FROM public.production_material_return_request q JOIN issued i
-            ON i.id = q.material_receipt_id WHERE q.status = 'OPEN')
-        - (SELECT qty FROM back))
+    SELECT least(x.own, x.lot) FROM (
+        SELECT p.receipt_id, p.waits, p.usable - p.used - p.asked - p.answered AS own,
+               sum(p.usable - p.used - p.asked - p.answered) OVER () - p.lot_back AS lot
+          FROM public.production_material_receipt m
+          JOIN public.warehouse_stock_ledger e ON e.id = m.stock_ledger_entry_id
+         CROSS JOIN LATERAL public.phase07_material_pool(m.serial_id, e.lot_id) p
+         WHERE m.id = p_receipt) x
+     WHERE x.receipt_id = p_receipt AND NOT x.waits
+$fn$;
+
+-- Is there something to count? Not once it was counted, not when the warehouse took it back whole before, not when its order
+-- is closed. A delivery that went back may still be counted (with 0).
+CREATE FUNCTION phase07_material_count_status(p_receipt uuid) RETURNS text
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT CASE WHEN m.state <> 'PENDING' THEN 'COUNTED'
+                WHEN (SELECT o.status FROM public.production_work_order o
+                       WHERE o.serial_id = m.serial_id AND o.status <> 'CANCELLED') = 'CLOSED' THEN 'ORDER_CLOSED'
+                WHEN (SELECT p.gone >= p.issued FROM public.phase07_material_pool(m.serial_id, e.lot_id) p
+                       WHERE p.receipt_id = m.id) THEN 'WENT_BACK'
+                ELSE 'WAITS' END
+      FROM public.production_material_receipt m JOIN public.warehouse_stock_ledger e ON e.id = m.stock_ledger_entry_id
+     WHERE m.id = p_receipt
 $fn$;
 
 CREATE FUNCTION phase07_material_receipt_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     e record;
+    c record;
 BEGIN
     SELECT kind, serial_id, qty, recorded_by_id INTO e FROM public.warehouse_stock_ledger WHERE id = NEW.stock_ledger_entry_id;
     IF TG_OP = 'INSERT' THEN
@@ -2896,16 +2977,88 @@ BEGIN
             PERFORM public.phase07_refuse('ck_production_material_receipt_other', 'RECEIVER_IS_SENDER',
                 'who issued the material does not count it');
         END IF;
-        IF (NEW.state = 'ACCEPTED') IS DISTINCT FROM (NEW.accepted_qty = e.qty) THEN
-            PERFORM public.phase07_refuse('ck_production_material_receipt_difference', 'INVALID',
-                'ACCEPTED is the issued quantity, every other count is DISPUTED');
+    ELSIF OLD.state <> 'PENDING' AND (NEW.state, NEW.accepted_qty, NEW.difference_note)
+          IS DISTINCT FROM (OLD.state, OLD.accepted_qty, OLD.difference_note) THEN
+        -- a count changes only to what its newest correction says, from what that correction saw
+        SELECT qty_before, qty_after INTO c FROM public.production_material_count_correction
+         WHERE material_receipt_id = NEW.id ORDER BY correction_no DESC LIMIT 1;
+        IF (OLD.accepted_qty, NEW.accepted_qty) IS DISTINCT FROM (c.qty_before, c.qty_after) THEN
+            PERFORM public.phase07_refuse('ck_production_material_receipt_corrected', 'ISSUE_ALREADY_ACCEPTED',
+                'a count changes only with its correction');
         END IF;
+    END IF;
+    IF NEW.state <> 'PENDING' AND (NEW.state = 'ACCEPTED') IS DISTINCT FROM (NEW.accepted_qty = e.qty) THEN
+        PERFORM public.phase07_refuse('ck_production_material_receipt_difference', 'INVALID',
+            'ACCEPTED is the issued quantity, every other count is DISPUTED');
     END IF;
     RETURN NEW;
 END;
 $fn$;
 CREATE TRIGGER trg_production_material_receipt_guard BEFORE INSERT OR UPDATE ON public.production_material_receipt
     FOR EACH ROW EXECUTE FUNCTION phase07_material_receipt_guard();
+
+-- a lower count leaves at least what was used, asked back or gone back, of the delivery and of its lot
+CREATE FUNCTION phase07_material_receipt_lowered() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    IF public.phase07_material_left(NEW.id) < 0 THEN
+        PERFORM public.phase07_refuse('ck_production_material_receipt_lowered', 'CONSUMPTION_EXCEEDS_ACCEPTED',
+            'less than what was used or sent back already');
+    END IF;
+    RETURN NULL;
+END;
+$fn$;
+CREATE TRIGGER trg_production_material_receipt_lowered AFTER UPDATE ON public.production_material_receipt
+    FOR EACH ROW WHEN (NEW.accepted_qty < OLD.accepted_qty) EXECUTE FUNCTION phase07_material_receipt_lowered();
+
+-- a correction starts from the count in force, is numbered without a gap, and is applied in its own transaction
+CREATE FUNCTION phase07_material_correction_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    r record;
+    n integer;
+BEGIN
+    IF TG_WHEN = 'AFTER' THEN
+        SELECT accepted_qty INTO r FROM public.production_material_receipt WHERE id = NEW.material_receipt_id;
+        SELECT max(correction_no) INTO n FROM public.production_material_count_correction
+         WHERE material_receipt_id = NEW.material_receipt_id;
+        IF n = NEW.correction_no AND r.accepted_qty IS DISTINCT FROM NEW.qty_after THEN
+            PERFORM public.phase07_refuse('ck_production_material_count_correction_applied', 'INVALID',
+                'the delivery does not carry its newest count');
+        END IF;
+        RETURN NULL;
+    END IF;
+    SELECT m.serial_id, m.state, m.accepted_qty, e.recorded_by_id, o.id AS order_id INTO r
+      FROM public.production_material_receipt m
+      JOIN public.warehouse_stock_ledger e ON e.id = m.stock_ledger_entry_id
+      LEFT JOIN public.production_work_order o ON o.serial_id = m.serial_id AND o.status <> 'CANCELLED'
+     WHERE m.id = NEW.material_receipt_id;
+    IF r.order_id IS NULL OR public.phase07_lock(r.order_id, NULL) = 'CLOSED' THEN
+        PERFORM public.phase07_refuse('ck_production_material_count_correction_open', 'WORK_ORDER_CLOSED', 'the order is closed');
+    END IF;
+    SELECT state, accepted_qty INTO r.state, r.accepted_qty FROM public.production_material_receipt
+     WHERE id = NEW.material_receipt_id FOR UPDATE;
+    SELECT COALESCE(max(correction_no), 0) INTO n FROM public.production_material_count_correction
+     WHERE material_receipt_id = NEW.material_receipt_id;
+    IF r.state = 'PENDING' THEN
+        PERFORM public.phase07_refuse('ck_production_material_count_correction_counted', 'MATERIAL_NOT_ACCEPTED', 'count first');
+    END IF;
+    IF NEW.corrected_by_id = r.recorded_by_id THEN
+        PERFORM public.phase07_refuse('ck_production_material_count_correction_other', 'RECEIVER_IS_SENDER',
+            'who issued the material does not count it');
+    END IF;
+    IF NEW.qty_before IS DISTINCT FROM r.accepted_qty OR NEW.correction_no <> n + 1 THEN
+        PERFORM public.phase07_refuse('ck_production_material_count_correction_before', 'INVALID',
+            'a correction starts from the count in force');
+    END IF;
+    NEW.corrected_at := now();
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_production_material_count_correction_guard BEFORE INSERT ON public.production_material_count_correction
+    FOR EACH ROW EXECUTE FUNCTION phase07_material_correction_guard();
+CREATE CONSTRAINT TRIGGER trg_production_material_count_correction_z_check AFTER INSERT ON public.production_material_count_correction
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION phase07_material_correction_guard();
 
 -- a counted delivery names at least one batch
 CREATE FUNCTION phase07_material_receipt_deferred() RETURNS trigger

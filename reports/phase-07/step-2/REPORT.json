@@ -1,13 +1,14 @@
 {
   "phase": "PHASE_07",
   "step": "07.2",
-  "commit_sha": "not committed yet",
+  "commit_sha": "9ed4494d",
   "status": "PARTIAL",
   "scope": [
-    "WORK AHEAD: PHASE_07 is not formally started; PHASE_06 is not accepted",
-    "Part A only: production schema, guards and matrix v7.0, without warehouse links",
-    "No service, API or UI",
-    "Commits: 3b38bf9 (part A), 5267ec3 (section 12, reviewed: REWORK), 568c0c6 (rework 1, unfinished), section 13: not committed yet"
+    "Reviewed state: 9ed4494d (round 7, step-4/REVIEW.md), code of 284707f2. Part 13 (step-4/REPORT.md, section 24) is on top of it and not committed",
+    "PHASE_06 was accepted and the formal start of PHASE_07 approved on 2026-12-30. Until then this was work ahead",
+    "51 tables (50 in the reviewed state): part A without links to the warehouse, part B material on the floor with foreign keys to warehouse_stock_ledger only; guards; matrix v7.0",
+    "No service, API or UI in this step",
+    "Commits: 3b38bf9 (part A), 5267ec3 (section 12), 568c0c6 (rework 1), dd86c8f (section 14), 48d022b (section 15), later changes in place with the parts of step 4: 31f55abd, 546f6521, a8efa262, 5d8d6863, 7bfb88d9, 284707f2 (part B)"
   ],
   "changes": [
     "NEW backend/platform_core/production/models.py (43 tables)",
@@ -16,12 +17,14 @@
     "CHANGED (additive) platform_core/models.py, ruff.toml, engine/events.py, event_catalogue.golden.json, devtools/engine_fixtures.py, 13 earlier test files, scripts/db_roundtrip.sh, ops/db/grants.sql, ops/db/roles_check.sh",
     "Engine unchanged; the database work found no engine error",
     "INTEGRATION (5267ec3): engine 0abc11f merged in 2bfe7d2; production_work_order_kit and the kit rule of the route in 0700/0701; guard and equivalence tests",
-    "REWORK 1 (568c0c6 and not committed yet): REV-0961 to 0971; production_work_order_separate_pair instead of production_work_order_kit; 0700, 0701, 0703 edited in place; start in a COMPLETED order allowed",
+    "REWORK 1 (568c0c6): REV-0961 to 0971; production_work_order_separate_pair instead of production_work_order_kit; 0700, 0701, 0703 edited in place; start in a COMPLETED order allowed",
     "DECISIONS: DEC-113, DEC-114, DEC-115 APPROVED (a) in policy.py, 0703, contract, discovery, decision inputs and packet",
     "SETTLEMENT (section 14, dd86c8f): RECEIPT_REVERSED and source_receipt_id in models, 0700, 0701; factories, mirror, equivalence, guards, races, ERD",
     "DEC-117 (section 15, 48d022b): 0703 grants production.ledger.reverse; tests",
-    "DEC-118 (section 16, not committed yet): 0701 guard on the receiver of a handover; no grant changed; tests, ERD",
-    "REV-0992 and DEC-146 (section 17, not committed yet): 0701 only; no change to production_qc_submission and production_fg_receipt"
+    "DEC-118 (section 16): 0701 guard on the receiver of a handover; no grant changed; tests, ERD",
+    "REV-0992 and DEC-146 (section 17): 0701 only; no change to production_qc_submission and production_fg_receipt",
+    "PART B (284707f2): production_material_receipt, _receipt_batch, _consumption, _return_request, production_measured_material",
+    "PART 13 (not committed): production_material_count_correction; phase07_material_pool, phase07_material_left and phase07_material_count_status (REV-2141, 2142, 2147); PHASE_07 in docs/db/ERD.md section 13"
   ],
   "migrations": [
     "0700_phase07_schema (temporary number)",
@@ -318,18 +321,49 @@
       "command": "section 17: round trip of all migrations",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-2/logs/100_dec146_roundtrip.log"
+    },
+    {
+      "command": "part 13: schema, matrix, engine, planned contract",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part13/15_engine_schema.log"
+    },
+    {
+      "command": "part 13: guards and equivalence",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part13/14_guards.log"
+    },
+    {
+      "command": "part 13: two sessions at once",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part13/16_races.log"
+    },
+    {
+      "command": "part 13: migrations",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part13/17_migrations.log"
+    },
+    {
+      "command": "part 13: round trip",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part13/30_roundtrip.log"
+    },
+    {
+      "command": "part 13: roles of the database",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part13/31_roles_check.log"
     }
   ],
   "security_evidence": [
     "DELETE, and UPDATE on append-only tables, revoked from the runtime user (roles check)",
     "Trigger functions with a fixed search_path",
-    "Matrix v7.0: 44 permissions, 9 withheld, no user assigned, owner_admin gets none",
+    "Matrix v7.0: 44 permissions, 4 withheld, no user assigned, owner_admin gets none",
     "No personal or factory data; nothing seeded; label codes only as hash; no device secret",
     "Secret scan"
   ],
   "decisions": [
-    "DEC-112, DEC-113, DEC-114, DEC-115, DEC-116, DEC-117, DEC-118 APPROVED (a); DEC-146 (a); offline part of DEC-018 (a)",
-    "Open: the SWU number (no SWU figure is shown), DEC-018 labels, devices and limits, DEC-119 to DEC-124"
+    "DEC-112 to DEC-118, DEC-121, DEC-122, DEC-124 APPROVED (a); DEC-119 (a) with DEC-165 (b); DEC-120 (c); DEC-146 (a); offline part of DEC-018 (a)",
+    "Asked, not approved: who corrects a wrong count of a delivery (the table is there, the service refuses)",
+    "Open: the SWU number (no SWU figure is shown), DEC-018 labels, devices and limits, DEC-123; final numbers of the four migrations"
   ],
   "risks": [
     "Order quantity against the serial, multiplier against the BOM and derived statuses are not checked by the database",
@@ -344,6 +378,6 @@
     "reports/phase-07/step-2/logs/",
     "docs/db/PHASE_07_ERD.md"
   ],
-  "rollback": "migrate platform_core 0057 (refused while production rows exist), then revert the files.",
+  "rollback": "migrate platform_core 0064 (refused while production rows exist), then revert the files.",
   "review_request": "PASS"
 }

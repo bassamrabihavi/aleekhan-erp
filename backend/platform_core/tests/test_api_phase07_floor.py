@@ -4,12 +4,14 @@ its release to its receipt (synthetic data, test doubles for the other phases)."
 from __future__ import annotations
 
 import uuid
+from dataclasses import replace
 from typing import Any
 
 import pytest
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 
+from platform_core.authz.policy import Caller
 from platform_core.identity.models import User
 from platform_core.production import interfaces, ports
 from platform_core.production import models as m
@@ -400,6 +402,16 @@ def test_from_release_to_receipt_over_http(doubles: Doubles) -> None:
         )
     b = store.get(h.batch())
     assert (b["fg_received_qty"], b["receivable_qty"], b["status"]) == (6, 0, "FG_RECEIVED")
+    for by in (
+        "serial_ids",
+        "qc_release_ids",
+    ):  # DEC-188: who counts there does not read it, nobody else is affected
+        counter = Counter(store.caller.user_id, by)
+        with ports.connected(replace(doubles.ports, stock_count=counter)):
+            for row in (store.get(h.batch()), *store.get("/production/batches")["items"]):
+                assert (row["fg_received_qty"], row["receivable_qty"], row["finished_qty"]) == (None, None, 6)
+            assert h.pm.get(h.batch())["fg_received_qty"] == 6
+        assert counter.asked == {"serial_ids": {h.p.serial.pk}, "qc_release_ids": {rel.qc_release_id}}
     done = h.pm.get(f"{order}/progress")
     assert (done["released_by_quality_qty"], done["short_qty"]) == (6, 0)
     o = h.pm.get(order)
@@ -414,6 +426,17 @@ def test_from_release_to_receipt_over_http(doubles: Doubles) -> None:
     day()
     at = f"/production/shift-handovers/{given['handover_id']}/accept"
     assert h.sup.do(at, {"counts": [], "note": ""}, v=given)["same_person"] is True
+
+
+class Counter:
+    """What PHASE_09 will connect: everything asked for is hidden from one person, by serial or by release."""
+
+    def __init__(self, user: uuid.UUID, by: str) -> None:
+        self.user, self.by, self.asked = user, by, dict[str, set[uuid.UUID]]()
+
+    def hidden_goods(self, caller: Caller, **of: Any) -> ports.HiddenGoods:
+        self.asked = {k: set(v) for k, v in of.items()}
+        return ports.HiddenGoods(**{self.by: frozenset(of[self.by])} if caller.user_id == self.user else {})
 
 
 def test_a_route_with_a_section_asks_where_the_lost_unit_stood(doubles: Doubles) -> None:

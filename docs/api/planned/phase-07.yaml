@@ -2894,7 +2894,8 @@ paths:
       description: >-
         Requires permission `production.material.read` (docs/discovery/PHASE_07_DISCOVERY.md section 9,
         DEC-112 (a) APPROVED). Deliveries of the orders that stand on a line of the caller. use_basis says
-        for each item whether its use is measured or calculated from the BOM (DEC-122).
+        for each item whether its use is measured or calculated from the BOM (DEC-122). count_status WAITS =
+        the deliveries somebody still has to count.
       x-aleekhan-permission: production.material.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2921,6 +2922,11 @@ paths:
           - PENDING
           - ACCEPTED
           - DISPUTED
+      - name: count_status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/MaterialCountStatus'
       responses:
         '200':
           description: Success
@@ -2954,7 +2960,7 @@ paths:
         Requires permission `production.material.accept` (docs/discovery/PHASE_07_DISCOVERY.md section 9,
         DEC-112 (a) APPROVED). If-Match = the row version (ETag) of the resource. DEC-122 (a) APPROVED: the
         supervisor counts every delivery once. Another count than issued_qty is DISPUTED, with a task for
-        the person who issued it; a wrong count is not changed here (ISSUE_ALREADY_ACCEPTED). The same
+        the person who issued it; a wrong count is not changed here (ISSUE_ALREADY_ACCEPTED) but with correctMaterialCount. The same
         accepted_qty again, without a note, with further batches adds those batches. Who issued the material
         does not count it (RECEIVER_IS_SENDER). No stock posting.
       x-aleekhan-permission: production.material.accept
@@ -2968,6 +2974,70 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AcceptMaterialRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/Idempotent-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductionMaterialReceipt'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /production/material-receipts/{material_receipt_id}/count-corrections:
+    x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
+    x-aleekhan-step: '07.4'
+    parameters:
+    - $ref: '#/components/parameters/MaterialReceiptId'
+    post:
+      tags:
+      - production-material
+      operationId: correctMaterialCount
+      summary: Correct a wrong count of a delivery (no stock posting)
+      description: >-
+        Requires permission `production.ledger.reverse` (docs/discovery/PHASE_07_DISCOVERY.md section 9,
+        DEC-112 (a) APPROVED). If-Match = the row version (ETag) of the resource. NOT APPROVED, asked on
+        2027-01-02 (DEC-122, wrong count of a delivery): switched off until the answer, every call for a
+        known delivery answers RULE_NOT_APPROVED. Built for option (a), as DEC-117 (a): the supervisor of
+        a line of the named batches until the end of the shift that holds the count, afterwards the
+        production manager (count_corrected_by; otherwise REVERSAL_WINDOW_CLOSED), always with a reason.
+        accepted_qty is what was really there when it was counted. Never below what was used, asked back or
+        gone back already (CONSUMPTION_EXCEEDS_ACCEPTED). Who issued the material does not correct its
+        count (RECEIVER_IS_SENDER). Every earlier count stays in count_corrections. No stock posting.
+      x-aleekhan-permission: production.ledger.reverse
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CorrectMaterialCountRequest'
       responses:
         '200':
           description: Success
@@ -3015,7 +3085,7 @@ paths:
         Requires permission `production.material.consume` (docs/discovery/PHASE_07_DISCOVERY.md section 9,
         DEC-112 (a) APPROVED). DEC-122 (a) APPROVED: only for the items the factory named as leather, lining
         or upper; for every other item 409 MATERIAL_NOT_MEASURED, its use is calculated from the BOM. That
-        list is empty until the employer fills it. WASTE needs a reason of the kind MATERIAL_WASTE; the
+        list is empty until the factory fills it (nameMeasuredMaterial). WASTE needs a reason of the kind MATERIAL_WASTE; the
         employer has given none yet, so waste answers REASON_CODE_NOT_ACTIVE until one is approved; USED has
         no reason. More than available_qty - CONSUMPTION_EXCEEDS_ACCEPTED. Not counted yet -
         MATERIAL_NOT_ACCEPTED. No stock posting.
@@ -3258,6 +3328,217 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MaterialReturnRequestRecord'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /production/material-return-requests/{return_request_id}/join:
+    x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
+    x-aleekhan-step: '07.4'
+    parameters:
+    - $ref: '#/components/parameters/ReturnRequestId'
+    post:
+      tags:
+      - production-material
+      operationId: joinMaterialReturnRequest
+      summary: Join an open return request to a RETURN the warehouse booked before it
+      description: >-
+        Requires permission `production.material.accept` (docs/discovery/PHASE_07_DISCOVERY.md section 9,
+        DEC-112 (a) APPROVED). If-Match = the row version (ETag) of the resource. The goods were brought
+        first and the request was written afterwards, so the quantity is taken off twice until somebody says
+        that both are the same. stock_ledger_entry_id = a RETURN of the same lot, form and quantity that
+        answers no request, for example unanswered_return_entry_id. Nothing is joined by itself. No stock
+        posting.
+      x-aleekhan-permission: production.material.accept
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinMaterialReturnRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/Idempotent-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialReturnRequestRecord'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /production/measured-materials:
+    x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
+    x-aleekhan-step: '07.4'
+    get:
+      tags:
+      - production-material
+      operationId: listMeasuredMaterials
+      summary: Items whose real use and waste are recorded (leather, lining, upper)
+      description: >-
+        Requires permission `production.material.read` (docs/discovery/PHASE_07_DISCOVERY.md section 9,
+        DEC-112 (a) APPROVED). The list is empty until the factory names its items (DEC-122); every item
+        that is not ACTIVE in it is calculated from the BOM.
+      x-aleekhan-permission: production.material.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageSize'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - ACTIVE
+          - RETIRED
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeasuredMaterialPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+      - production-material
+      operationId: nameMeasuredMaterial
+      summary: Name an item as leather, lining or upper
+      description: >-
+        Requires permission `production.station.manage` (docs/discovery/PHASE_07_DISCOVERY.md section 9,
+        DEC-112 (a) APPROVED), which only the production manager holds. Who names the items was NOT ASKED yet
+        (DEC-122, who names the measured items): he alone for now. An item that is ACTIVE already -
+        STATE_TRANSITION_NOT_ALLOWED.
+      x-aleekhan-permission: production.station.manage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeasuredMaterialCreateRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/Idempotent-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeasuredMaterialRecord'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /production/measured-materials/{measured_material_id}/retire:
+    x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
+    x-aleekhan-step: '07.4'
+    parameters:
+    - $ref: '#/components/parameters/MeasuredMaterialId'
+    post:
+      tags:
+      - production-material
+      operationId: retireMeasuredMaterial
+      summary: Take an item off the list; its use is calculated again
+      description: >-
+        Requires permission `production.station.manage` (docs/discovery/PHASE_07_DISCOVERY.md section 9,
+        DEC-112 (a) APPROVED), for now only the production manager (see nameMeasuredMaterial). If-Match = the
+        row version (ETag) of the resource. What was recorded stays and stays MEASURED.
+      x-aleekhan-permission: production.station.manage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/Idempotent-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeasuredMaterialRecord'
         '400':
           $ref: '#/components/responses/ValidationFailed'
         '401':
@@ -6045,6 +6326,13 @@ components:
       schema:
         type: string
         format: uuid
+    MeasuredMaterialId:
+      name: measured_material_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     OfflineConflictId:
       name: offline_conflict_id
       in: path
@@ -6433,6 +6721,7 @@ components:
       - parallel_operation_ids
       - replacement_qty
       - start_blockers
+      - start_warnings
       - standard_state
       - row_version
       properties:
@@ -6512,6 +6801,8 @@ components:
             type: string
             maxLength: 40
             pattern: ^[A-Z][A-Z0-9_-]{1,39}$
+        start_warnings:
+          $ref: '#/components/schemas/StartWarnings'
         standard_state:
           $ref: '#/components/schemas/StandardState'
         row_version:
@@ -6938,7 +7229,7 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        calculated_qty = BOM quantity of the order x planned pieces of the batch / pieces of the order, null while it is not known. used_qty and waste_qty are null for an item that is not measured.
+        calculated_qty = BOM quantity of the order x planned pieces of the batch / pieces of the order, null while it is not known; it contains the waste rate of the BOM (net x (1 + waste), BOM-02), so used_qty + waste_qty is compared with it. used_qty and waste_qty are null for an item that is not measured.
       required:
       - material_id
       - material_code
@@ -7039,6 +7330,19 @@ components:
           enum:
           - LINE
           - PRODUCTION_MANAGER
+    CorrectMaterialCountRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - accepted_qty
+      - reason
+      properties:
+        accepted_qty:
+          $ref: '#/components/schemas/StockQuantityText'
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 3
     ConsumptionRequest:
       type: object
       additionalProperties: false
@@ -7096,6 +7400,7 @@ components:
       - status
       - limiting_bom_node_id
       - start_blockers
+      - start_warnings
       properties:
         work_batch_id:
           type: string
@@ -7126,6 +7431,18 @@ components:
             type: string
             maxLength: 40
             pattern: ^[A-Z][A-Z0-9_-]{1,39}$
+        start_warnings:
+          $ref: '#/components/schemas/StartWarnings'
+    StartWarnings:
+      type: array
+      maxItems: 20
+      description: MATERIAL_NOT_COUNTED = a later delivery of the serial waits for its count. The work starts all the same, the
+        order does not close before the count (a reading, NOT ASKED - DEC-122, work while a delivery is not counted).
+        PLAN_NOT_COMMITTED is not looked up here; it stands in the answer to the start.
+      items:
+        type: string
+        maxLength: 40
+        pattern: ^[A-Z][A-Z0-9_-]{1,39}$
     DecimalText:
       type: string
       maxLength: 32
@@ -7230,13 +7547,14 @@ components:
       type: object
       additionalProperties: false
       description: lot_traceable false = the issue came from the unlotted opening lot (DEC-095 (c)); shown as incomplete
-        trace, never as a lot.
+        trace, never as a lot. went_back true = nothing of the delivery stayed in Production, so it is no material of the batch.
       required:
       - material_receipt_id
       - work_batch_id
       - stock_ledger_entry_id
       - material_lot_id
       - lot_traceable
+      - went_back
       properties:
         material_receipt_id:
           type: string
@@ -7251,6 +7569,8 @@ components:
           type: string
           format: uuid
         lot_traceable:
+          type: boolean
+        went_back:
           type: boolean
     GoodsSourceKind:
       type: string
@@ -7766,6 +8086,131 @@ components:
           $ref: '#/components/schemas/PageMeta'
         as_of:
           $ref: '#/components/schemas/UtcTimestamp'
+    JoinMaterialReturnRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - stock_ledger_entry_id
+      properties:
+        stock_ledger_entry_id:
+          type: string
+          format: uuid
+    MaterialCountStatus:
+      type: string
+      enum:
+      - WAITS
+      - COUNTED
+      - ORDER_CLOSED
+      - WENT_BACK
+      description: WAITS = somebody has to count it. WENT_BACK = the warehouse took all of it back before anybody counted; it
+        may still be counted with 0. ORDER_CLOSED = issued for an order that is closed, nobody can count it (WORK_ORDER_CLOSED);
+        who issued it has a task to take it back.
+    MaterialCountCorrection:
+      type: object
+      additionalProperties: false
+      description: One correction of a count. qty_before of the first one is the first count.
+      required:
+      - qty_before
+      - note_before
+      - qty_after
+      - reason
+      - corrected_by_user_id
+      - corrected_at
+      properties:
+        qty_before:
+          $ref: '#/components/schemas/StockQuantityText'
+        note_before:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+        qty_after:
+          $ref: '#/components/schemas/StockQuantityText'
+        reason:
+          type: string
+          maxLength: 500
+        corrected_by_user_id:
+          type: string
+          format: uuid
+        corrected_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+    MeasuredMaterialCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - material_id
+      - material_group
+      - reason
+      properties:
+        material_id:
+          type: string
+          format: uuid
+        material_group:
+          type: string
+          enum:
+          - LEATHER
+          - LINING
+          - UPPER
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 3
+    MeasuredMaterialRecord:
+      type: object
+      additionalProperties: false
+      required:
+      - measured_material_id
+      - material_id
+      - material_code
+      - material_name
+      - material_group
+      - reason
+      - status
+      - named_at
+      - row_version
+      properties:
+        measured_material_id:
+          type: string
+          format: uuid
+        material_id:
+          type: string
+          format: uuid
+        material_code:
+          type: string
+        material_name:
+          type: string
+        material_group:
+          type: string
+          enum:
+          - LEATHER
+          - LINING
+          - UPPER
+        reason:
+          type: string
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - RETIRED
+        named_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        row_version:
+          type: integer
+          minimum: 1
+    MeasuredMaterialPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/MeasuredMaterialRecord'
+        page:
+          $ref: '#/components/schemas/PageMeta'
     MaterialReturnRequestCreate:
       type: object
       additionalProperties: false
@@ -7786,6 +8231,8 @@ components:
     MaterialReturnRequestRecord:
       type: object
       additionalProperties: false
+      description: unanswered_return_entry_id = the oldest RETURN of the warehouse that fits an OPEN request and answers none, for
+        joinMaterialReturnRequest; null when there is none.
       required:
       - return_request_id
       - material_receipt_id
@@ -7801,6 +8248,7 @@ components:
       - reason
       - status
       - posted_entry_id
+      - unanswered_return_entry_id
       - requested_at
       - row_version
       properties:
@@ -7840,6 +8288,11 @@ components:
           - POSTED
           - CANCELLED
         posted_entry_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        unanswered_return_entry_id:
           type:
           - string
           - 'null'
@@ -8945,9 +9398,12 @@ components:
       additionalProperties: false
       description: 'Production side of one warehouse ISSUE entry, created PENDING exactly once from the warehouse event.
         Never a stock posting: the stock already left the warehouse with the ISSUE.
-        consumed_qty = used + wasted (waste_qty is its part). returned_qty = posted requests of this delivery. available_qty =
-        what is still free, never more than what the warehouse left here; null before the count. overdrawn_qty = taken back by
-        the warehouse beyond that. lot_traceable false = opening stock without lots (DEC-095 (c)).'
+        consumed_qty = used + wasted (waste_qty is its part), both null for an item that is not measured: nobody recorded it, it is
+        not 0. returned_qty = posted requests of this delivery. available_qty =
+        what is still free, never more than what the warehouse left here; null before the count. Deliveries of one lot to one
+        serial share their lot, so available_qty is what could be taken from this delivery alone and is never added up. overdrawn_qty = taken back by
+        the warehouse beyond that, shared in the same way. accepted_qty = the count in force, first_accepted_qty = the first one. count_corrected_by = whose turn a
+        correction is; null while that rule is not approved or nothing was counted. lot_traceable false = opening stock without lots (DEC-095 (c)).'
       required:
       - material_receipt_id
       - stock_ledger_entry_id
@@ -8962,6 +9418,10 @@ components:
       - issued_at
       - issued_qty
       - accepted_qty
+      - first_accepted_qty
+      - count_status
+      - count_corrected_by
+      - count_corrections
       - consumed_qty
       - waste_qty
       - return_open_qty
@@ -9014,10 +9474,33 @@ components:
           oneOf:
           - $ref: '#/components/schemas/StockQuantityText'
           - type: 'null'
+        first_accepted_qty:
+          oneOf:
+          - $ref: '#/components/schemas/StockQuantityText'
+          - type: 'null'
+        count_status:
+          $ref: '#/components/schemas/MaterialCountStatus'
+        count_corrected_by:
+          type:
+          - string
+          - 'null'
+          enum:
+          - LINE
+          - PRODUCTION_MANAGER
+          - null
+        count_corrections:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/MaterialCountCorrection'
         consumed_qty:
-          $ref: '#/components/schemas/StockQuantityText'
+          oneOf:
+          - $ref: '#/components/schemas/StockQuantityText'
+          - type: 'null'
         waste_qty:
-          $ref: '#/components/schemas/StockQuantityText'
+          oneOf:
+          - $ref: '#/components/schemas/StockQuantityText'
+          - type: 'null'
         return_open_qty:
           $ref: '#/components/schemas/StockQuantityText'
         returned_qty:
@@ -10868,6 +11351,7 @@ components:
       - remaining_qty
       - running_activity_id
       - start_blockers
+      - start_warnings
       properties:
         batch_operation_id:
           type: string
@@ -10903,6 +11387,8 @@ components:
             type: string
             maxLength: 40
             pattern: ^[A-Z][A-Z0-9_-]{1,39}$
+        start_warnings:
+          $ref: '#/components/schemas/StartWarnings'
     TransferReceiveRequest:
       type: object
       additionalProperties: false
@@ -10952,7 +11438,8 @@ components:
         finished_qty. receivable_qty = finished_qty - fg_received_qty - fg_settled_qty; fg_settled_qty = units of a reversed
         receipt that Quality sent to rework or scrap (source_kind RECEIPT_REVERSED), never receivable again under their old
         release. They count as dealt with, so an order can close although settled scrap was never delivered; this figure
-        shows it. source_receipt_id = the reversed receipt, set exactly for source_kind RECEIPT_REVERSED.
+        shows it. fg_received_qty and receivable_qty are null when they are hidden from the caller, who is counting the goods
+        in the store (DEC-188). null is never 0; the rules of every command stay the same. source_receipt_id = the reversed receipt, set exactly for source_kind RECEIPT_REVERSED.
       required:
       - work_batch_id
       - batch_kind
@@ -11036,11 +11523,15 @@ components:
         finished_qty:
           $ref: '#/components/schemas/PieceBalance'
         fg_received_qty:
-          $ref: '#/components/schemas/PieceBalance'
+          oneOf:
+          - $ref: '#/components/schemas/PieceBalance'
+          - type: 'null'
         fg_settled_qty:
           $ref: '#/components/schemas/PieceBalance'
         receivable_qty:
-          $ref: '#/components/schemas/PieceBalance'
+          oneOf:
+          - $ref: '#/components/schemas/PieceBalance'
+          - type: 'null'
         open_wip:
           type: boolean
         row_version:
@@ -11092,7 +11583,8 @@ components:
       additionalProperties: false
       description: Production of one serial. Package, BOM and OPC revision are pinned at release and never change (a new
         package needs a new work order). schedule_version_id null = released without a committed plan (DEC-116).
-        The three pinned ids are null before the release. warnings - PLAN_NOT_COMMITTED in every answer; the codes of the
+        The three pinned ids are null before the release. warnings - PLAN_NOT_COMMITTED in every answer; MATERIAL_NOT_COUNTED (a delivery
+        waits for its count, the order does not close before) and the codes of the
         route check (RouteCheckWarning) only in the answer for one order, not in the list.
       required:
       - work_order_id
@@ -11451,7 +11943,8 @@ x-aleekhan-conventions:
       LOT_ON_QUALITY_HOLD, QUALITY_HOLD_UNKNOWN (the hold read answers UNKNOWN), MACHINE_DOWN, MATERIAL_NOT_ACCEPTED, PACKAGE_NOT_RELEASED,
       OUTPUT_EXCEEDS_INPUT, WORK_ORDER_ON_HOLD, TRANSFER_NOT_RECEIVED. SKILL_NOT_VALID (expired, revoked or learner) blocks
       too. SKILL_NOT_APPROVED (no record) blocks and PLAN_NOT_COMMITTED
-      only warns: DEC-116 (a) APPROVED. Whose line it is: own_line_rule.'
+      only warns: DEC-116 (a) APPROVED. MATERIAL_NOT_COUNTED only warns too: enough was counted and a later delivery waits (a
+      reading, NOT ASKED). MATERIAL_NOT_ACCEPTED also when all of it went back before the work began. Whose line it is: own_line_rule.'
     own_line_rule: 'DEC-160 (a) APPROVED, 2026-12-30 (one line in production/policy.py switches it, without it OWN_LINE_RULE_NOT_APPROVED).
       An operator starts and resumes work only on his own lines - his home line in the list of people and every line he is
       assigned to today, all of them count. On any other line LINE_NOT_OWN; when no line is recorded for him, PERSON_HAS_NO_LINE. The
@@ -11602,6 +12095,7 @@ x-aleekhan-conventions:
       WORK_ORDER_ON_HOLD: STATE_TRANSITION_NOT_ALLOWED
       MATERIAL_NOT_ACCEPTED: STATE_TRANSITION_NOT_ALLOWED
       MATERIAL_NOT_MEASURED: STATE_TRANSITION_NOT_ALLOWED
+      MATERIAL_NOT_COUNTED: STATE_TRANSITION_NOT_ALLOWED
       TRANSFER_NOT_RECEIVED: STATE_TRANSITION_NOT_ALLOWED
       MACHINE_DOWN: STATE_TRANSITION_NOT_ALLOWED
       TOOL_NOT_READY: STATE_TRANSITION_NOT_ALLOWED

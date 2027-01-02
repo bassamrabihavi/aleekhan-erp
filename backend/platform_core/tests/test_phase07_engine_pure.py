@@ -1274,6 +1274,7 @@ READY = start.StartFacts(
     batch_hold=start.Hold.CLEAR,
     lot_holds=(start.Hold.CLEAR,),
     material_accepted=True,
+    delivery_uncounted=False,
     transfer_received=True,
     skill=start.Skill.VALID,
     plan_committed=True,
@@ -1326,12 +1327,19 @@ def test_dec_116_is_approved_as_a_and_still_a_policy_input() -> None:
         assert found.allowed and found.warnings == (R7.PLAN_NOT_COMMITTED,)
 
 
+def test_a_later_delivery_that_waits_for_its_count_only_warns() -> None:
+    """REV-2144, a reading that was not asked; ``MaterialRules.uncounted_stops_start`` is the strict one."""
+    found = start.start_check(replace(READY, delivery_uncounted=True), APPROVED)
+    assert found.allowed and found.warnings == (R7.MATERIAL_NOT_COUNTED,)
+
+
 def test_returned_goods_need_no_material_and_no_open_order() -> None:
     facts = replace(
         READY,
         returned_goods=True,
         order_state=OrderState.CLOSED,
         material_accepted=None,
+        delivery_uncounted=True,
         transfer_received=None,
         units_waiting=None,
         plan_committed=None,

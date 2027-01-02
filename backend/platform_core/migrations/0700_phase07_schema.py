@@ -6,8 +6,8 @@ the part after the number, ``platform_core.devtools.phase07_factories.migration`
 Until then the four files are also edited in place: a database that applied them is recreated, or goes back with
 its own files to the migration they were built on, 0063 until 2027-01-02, 0064 since (REV-0971; today only scratch databases did).
 
-50 tables (docs/discovery/PHASE_07_DISCOVERY.md section 6, docs/db/PHASE_07_ERD.md). The last five are part B, added here
-once PHASE_06 was accepted: ``production_material_receipt`` with its batches, ``production_material_consumption``,
+51 tables (docs/discovery/PHASE_07_DISCOVERY.md section 6, docs/db/PHASE_07_ERD.md). Six of them are part B, added here
+once PHASE_06 was accepted: ``production_material_receipt`` with its batches and count corrections, ``production_material_consumption``,
 ``production_material_return_request`` and ``production_measured_material``, the (empty) list of the items whose use is
 measured (DEC-122). They point to the ledger of the warehouse and never change it. Ids of PHASE_08 / PHASE_09 are UUID columns
 without a foreign key; their comment says so.
@@ -6291,6 +6291,69 @@ class Migration(migrations.Migration):
                     models.CheckConstraint(
                         condition=models.Q(("row_version__gte", 1)),
                         name="ck_production_measured_material_row_version_pos",
+                    ),
+                ],
+            },
+        ),
+        migrations.CreateModel(
+            name="MaterialCountCorrection",
+            fields=[
+                (
+                    "id",
+                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
+                ),
+                ("correction_no", models.IntegerField()),
+                ("qty_before", models.DecimalField(decimal_places=6, max_digits=24)),
+                ("note_before", models.CharField(blank=True, db_default="", max_length=500)),
+                ("qty_after", models.DecimalField(decimal_places=6, max_digits=24)),
+                ("reason", models.CharField(max_length=500)),
+                ("corrected_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+                (
+                    "corrected_by",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                (
+                    "material_receipt",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.productionmaterialreceipt",
+                    ),
+                ),
+            ],
+            options={
+                "db_table": "production_material_count_correction",
+                "indexes": [models.Index(fields=["corrected_by"], name="ix_pmcc_corrected_by")],
+                "constraints": [
+                    models.UniqueConstraint(
+                        fields=("material_receipt", "correction_no"),
+                        name="uq_production_material_count_correction_no",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("correction_no__gte", 1)),
+                        name="ck_production_material_count_correction_correction_no_pos",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("qty_after__gte", 0),
+                            ("qty_before__gte", 0),
+                            models.Q(("qty_before", models.F("qty_after")), _negated=True),
+                        ),
+                        name="ck_production_material_count_correction_qty",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            django.db.models.lookups.GreaterThanOrEqual(
+                                django.db.models.functions.text.Length("reason"), 3
+                            )
+                        ),
+                        name="ck_production_material_count_correction_reason",
                     ),
                 ],
             },

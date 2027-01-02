@@ -8,10 +8,10 @@ Source: `backend/platform_core/production/models.py` and the four migrations. Sp
 
 | File | Content | Reverse |
 |---|---|---|
-| `0700_phase07_schema` | 50 tables, CHECK, UNIQUE, indexes; on `platform_user` (PHASE_01) the kind DISPLAY and `ck_user_display_internal_only` (DEC-121), no row is rewritten | drops the tables; the earlier CHECK comes back |
+| `0700_phase07_schema` | 51 tables, CHECK, UNIQUE, indexes; on `platform_user` (PHASE_01) the kind DISPLAY and `ck_user_display_internal_only` (DEC-121), no row is rewritten | drops the tables; the earlier CHECK comes back |
 | `0701_phase07_db_guards` | trigger functions `phase07_*`, triggers, composite foreign keys, conventional names | drops them; names go back |
 | `0701` and the serial guard of 0020 | `identity_serial_guard` keeps every rule and gets one more step: ALLOCATED → IN_PRODUCTION, only when an activity exists on a batch of the serial | the exact text of 0020 comes back |
-| `0702_phase07_rollback_guard` | the six decided reasons of a line stop (F-3, DEC-119), ACTIVE, `outside_operator_control` true except for `QUALITY_PROBLEM` (DEC-165, employer 2026-12-30); the five reasons of a pause (F-3, employer 2027-01-02), `outside_operator_control` NULL | removes the eleven while nobody touched them; **refused** (`PHASE07_ROLLBACK_REFUSED`) while any of the 50 tables has another row |
+| `0702_phase07_rollback_guard` | the six decided reasons of a line stop (F-3, DEC-119), ACTIVE, `outside_operator_control` true except for `QUALITY_PROBLEM` (DEC-165, employer 2026-12-30); the five reasons of a pause (F-3, employer 2027-01-02), `outside_operator_control` NULL | removes the eleven while nobody touched them; **refused** (`PHASE07_ROLLBACK_REFUSED`) while any of the 51 tables has another row |
 | `0703_phase07_matrix_v70` | matrix v7.0 (DEC-112): 44 permissions, 40 of them granted, eleven roles to 7.0; new TECHNICAL role `hall_display` with one right (DEC-121) | removes them; roles back to their version; **refused** (`PHASE07_MATRIX_ROLLBACK_REFUSED`) while an account of a hall screen exists or anybody ever held its role |
 
 **The numbers are temporary.** To renumber: rename the four files, change the one dependency name in each, the first
@@ -197,11 +197,19 @@ In the same four migrations. The only foreign keys of PHASE_07 to the warehouse 
 
 | Table | Written | Rules in the database (`0701`, `MATERIAL_SQL`) |
 |---|---|---|
-| `production_material_receipt` | PENDING by the event; counted once | one row per ISSUE entry and only for its serial (`ck_production_material_receipt_issue`); who issued does not count (`_other`); ACCEPTED exactly when counted = issued (`_difference`); a counted delivery names a batch (deferred); no delete |
+| `production_material_receipt` | PENDING by the event; counted once, changed only by a correction | one row per ISSUE entry and only for its serial (`ck_production_material_receipt_issue`); who issued does not count (`_other`); ACCEPTED exactly when counted = issued (`_difference`); a counted delivery names a batch (deferred); a count changes only to what its newest correction says (`_corrected`) and never below what was used, asked or sent back (`_lowered`); no delete |
+| `production_material_count_correction` | append-only | numbered from 1 without a gap, starts from the count in force (`_before`), applied in its transaction (`_applied`), not by who issued (`_other`), order not closed (`_open`). The rule itself is asked and not approved; the service refuses it |
 | `production_material_receipt_batch` | append-only | live batch of the same serial |
 | `production_measured_material` | ACTIVE → RETIRED | one ACTIVE row per item; group LEATHER, LINING or UPPER; empty after the migration |
 | `production_material_consumption` | append-only, one posting each | item ACTIVE in the list above; delivery counted and named for the batch, its split and merge sources included; WASTE exactly with a `MATERIAL_WASTE` reason; not more than `phase07_material_left`; one mirror per entry |
 | `production_material_return_request` | OPEN → POSTED, CANCELLED | not more than is left; POSTED with one RETURN entry of the same serial, lot, form and quantity, each entry once; no delete |
+
+The balance is `phase07_material_pool(serial, lot)`: every ISSUE entry with what was issued, is usable (the smaller of issued and
+counted, 0 before the count), used, asked back, answered, and `gone`. A RETURN without a request first takes the part that was
+issued before it and never came, `gone` (the same quantity first, then counted short, then not counted); the rest is `lot_back`,
+taken from the floor. `phase07_material_left` is the smaller of the balance of the delivery and that of its lot.
+`phase07_material_count_status` says WAITS, COUNTED, WENT_BACK or ORDER_CLOSED. `occurred_at` of the ledger orders the entries: the
+warehouse sets it itself when it writes.
 
 `phase07_check_order` refuses to close an order with an OPEN return request. That no delivery waits for its count is checked by
 the service only (a switch, `MaterialRules.uncounted_stops_closing`).

@@ -10,25 +10,33 @@ from typing import Any
 
 import pytest
 from django.db import connection
+from django.db.models import DateTimeField, Func
 
 from platform_core.devtools import phase06_factories as f6
 from platform_core.devtools import phase07_factories as f7
 from platform_core.devtools.phase01_factories import user
 from platform_core.devtools.phase02_engine import holder
+from platform_core.engine.context import Actor, RequestContext
 from platform_core.integration import dispatcher
 from platform_core.production import batches, materials, ports
 from platform_core.production import models as m
 from platform_core.production.start import Hold
 from platform_core.warehouse import postings, separations
-from platform_core.warehouse.models import MaterialReservation, StockLedgerEntry
+from platform_core.warehouse.models import MaterialReservation, SeparationLine, StockLedgerEntry
 
 from . import phase06_world as w
-from .phase07_floor import Doubles, key
+from .phase07_floor import Doubles, as_owner, key
 from .phase07_plant import Plant
 from .test_phase07_floor_services import CHAIN
 
 WHY = "دلیل ساختگی آزمون"
 D = Decimal
+
+
+class StatementNow(Func):
+    """The moment the warehouse writes: ``clock_timestamp()``."""
+
+    function, template, output_field = "clock_timestamp", "%(function)s()", DateTimeField()
 
 
 class MaterialPlant(Plant):
@@ -65,6 +73,19 @@ class MaterialPlant(Plant):
             return done.entries[0]
         deliver_events()
         return m.ProductionMaterialReceipt.objects.get(stock_ledger_entry=done.entries[0])
+
+    def more(self, item: int = 0, qty: str = "1", deliver: bool = True) -> Any:
+        """More than the separation asked for, as the warehouse does for a shortage that is issued again."""
+        lot, by = self.lots[item], self.who.user
+        line = SeparationLine.objects.filter(separation=self.sep, material=self.items[item]).first()
+        assert line is not None
+        with as_owner():  # the line was issued in full already
+            e = f6.issue(f6.reserve(line, lot, self.bin, qty, by), qty, by)
+            StockLedgerEntry.objects.filter(pk=e.pk).update(occurred_at=StatementNow())
+        if not deliver:
+            return e
+        materials.issued(RequestContext(Actor.system()), e.transaction_id)
+        return m.ProductionMaterialReceipt.objects.get(stock_ledger_entry=e)
 
     def give_back(
         self, qty: str, item: int = 0, remnant: bool = False, deliver: bool = True

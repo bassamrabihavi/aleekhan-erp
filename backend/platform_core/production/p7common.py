@@ -231,6 +231,7 @@ _UNIQUE: Final[Mapping[str, R7]] = {
     "uq_production_reason_code": R7.CODE_ALREADY_USED,
     "uq_production_station_code": R7.CODE_ALREADY_USED,
     "uq_maintenance_instrument_no": R7.CODE_ALREADY_USED,
+    "uq_production_material_return_request_entry": R7.STATE_NOT_ALLOWED,
     "uq_maintenance_posting_key": R7.IDEMPOTENCY_PAYLOAD_MISMATCH,
 }
 

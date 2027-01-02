@@ -303,3 +303,28 @@ Evidence: `backend/platform_core/tests/test_phase05_step7_ops.py`.
   not retried (one attempt, then 503); the client's retry runs at top level.
 
 Evidence: `backend/platform_core/tests/test_phase06_step7_ops.py`.
+
+
+## 07.2 additions (material issued to Production)
+
+Every ISSUE of the warehouse becomes a delivery Production counts (consumer `production.material_receipts`). Issues from before
+that consumer existed, or whose dead letter was discarded, have none: nobody can count them and their order does not close.
+
+```bash
+python manage.py take_over_material_issues [--json]                                   # dry run: counts only
+python manage.py take_over_material_issues --apply --user <username> --reason "<why>"  # owner_admin or it_ops, audited
+```
+
+Numbers: `to_take_over` = `open_order` + `closed_order` + `no_order` (the order of the serial is not released yet); `on_the_way` =
+their event is still in the outbox and brings them by itself, they are left alone; `made` = deliveries made by this run. Repeatable: a
+second run makes nothing; a run that was broken off goes on. **No stock is posted, nothing is counted.** A delivery of a closed order is
+taken over as well, without a task for anybody. Run it once when Production starts to work with real orders, after the dispatcher
+has nothing left.
+
+`job_status` block `material_deliveries`, the same numbers.
+
+| Verdict | Reason code | Meaning / action |
+|---|---|---|
+| warn | `MATERIAL_DELIVERY_MISSING` | an issue of an order that is not closed has no delivery and no event on the way: run the command above, first as a dry run |
+
+Evidence: `backend/platform_core/tests/test_phase07_material_counts.py`.

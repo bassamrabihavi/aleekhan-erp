@@ -153,6 +153,7 @@ def read_start_facts(
         | Q(cliche_revision__isnull=False)
     )
     batch_id, package = row.work_batch_id, s.order.technical_package_id
+    material = ports.material_states([batch_id])[batch_id]
     return StartFacts(
         order_state=OrderState(s.order.status),
         returned_goods=b.kind == BatchKind.RETURNED_GOODS,
@@ -163,8 +164,9 @@ def read_start_facts(
         tools_ready=[_tool(t, serial) for t in tools],
         machine_up=_machine(machine, machines),
         batch_hold=ports.batch_hold(caller, batch_id),
-        lot_holds=ports.lot_holds(caller, batch_id),
-        material_accepted=ports.material_accepted(batch_id),
+        lot_holds=ports.lot_holds(caller, [material])(material),
+        material_accepted=material.accepted,
+        delivery_uncounted=material.uncounted,
         transfer_received=_received(s, i, row, rework=rework is not None),
         skill=_skill(members, required_classes(o, ResourceKind.SKILL)),
         plan_committed=_planned(serial, o),

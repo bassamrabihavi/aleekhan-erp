@@ -354,6 +354,7 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `production.line_split.withdrawn` | 1 | `platform_core.production` | `production.line_split` | `line_split_request_id`:uuid, `work_order_id`:uuid, `status`:code | request to run operations of one order on several lines: withdrawn |
 | `production.material.accepted` | 1 | `platform_core.production` | `production.material` | `material_receipt_id`:uuid, `status`:code, `stock_ledger_entry_id`:uuid | delivery of material to the floor (one ISSUE entry of the warehouse): accepted |
 | `production.material.batches_added` | 1 | `platform_core.production` | `production.material` | `material_receipt_id`:uuid, `status`:code, `stock_ledger_entry_id`:uuid | delivery of material to the floor (one ISSUE entry of the warehouse): batches added |
+| `production.material.count_corrected` | 1 | `platform_core.production` | `production.material` | `material_receipt_id`:uuid, `status`:code, `stock_ledger_entry_id`:uuid | delivery of material to the floor (one ISSUE entry of the warehouse): count corrected |
 | `production.material.disputed` | 1 | `platform_core.production` | `production.material` | `material_receipt_id`:uuid, `status`:code, `stock_ledger_entry_id`:uuid | delivery of material to the floor (one ISSUE entry of the warehouse): disputed |
 | `production.material.issued` | 1 | `platform_core.production` | `production.material` | `material_receipt_id`:uuid, `status`:code, `stock_ledger_entry_id`:uuid | delivery of material to the floor (one ISSUE entry of the warehouse): issued |
 | `production.material_consumption.recorded` | 1 | `platform_core.production` | `production.material_consumption` | `batch_operation_id`:uuid, `consumption_id`:uuid, `kind`:code, `material_receipt_id`:uuid | material really used or wasted at one operation: recorded |
@@ -465,6 +466,6 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `workforce.skill.rejected` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity rejected (approver != proposer, DEC-086 (a)) |
 | `workforce.skill.revoked` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity revoked (approver != proposer, DEC-086 (a)) |
 
-434 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
+435 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
 table + reviewed commit; a payload change that is not additive-compatible needs a new version with an upcaster from
 the previous one (consumers keep accepting N-1 for one release).

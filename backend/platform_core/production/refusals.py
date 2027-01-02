@@ -97,6 +97,9 @@ class R7(StrEnum):
     REPLACEMENT_EXCEEDS_SCRAP = "REPLACEMENT_EXCEEDS_SCRAP"
     ISSUE_ALREADY_ACCEPTED = "ISSUE_ALREADY_ACCEPTED"
     CONSUMPTION_EXCEEDS_ACCEPTED = "CONSUMPTION_EXCEEDS_ACCEPTED"
+    # a later delivery waits for its count: a warning, the work goes on and the order stays open (DEC-122, not
+    # asked)
+    MATERIAL_NOT_COUNTED = "MATERIAL_NOT_COUNTED"
     # the item is not in the list of those whose real use is measured (DEC-122): its use is calculated
     MATERIAL_NOT_MEASURED = "MATERIAL_NOT_MEASURED"
     COMPLETE_SETS_EXCEEDED = "COMPLETE_SETS_EXCEEDED"

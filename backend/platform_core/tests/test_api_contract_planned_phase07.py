@@ -74,6 +74,8 @@ PERSONAL = re.compile(
 MATERIAL_SCHEMAS = {
     "ProductionMaterialReceipt",
     "AcceptMaterialRequest",
+    "CorrectMaterialCountRequest",
+    "MaterialCountCorrection",
     "ConsumptionRequest",
     "MaterialReturnRequestCreate",
     "MaterialReturnRequestRecord",
@@ -182,7 +184,7 @@ def test_part_is_valid_openapi_and_marked_as_planned_work_ahead() -> None:
     assert part()["servers"] == oc.spec()["servers"]
     assert _conv()["formally_started"] is False and _conv()["step"] == STEP
     assert "not formally started" in part()["info"]["summary"]
-    assert (len(list(_ops())), len(part()["paths"])) == (117, 105)
+    assert (len(list(_ops())), len(part()["paths"])) == (122, 109)
     for path, item in part()["paths"].items():
         assert item[oc.PLANNED_MARKER] == oc.PLANNED_VALUE and item["x-aleekhan-step"] == STEP, path
         assert path.startswith(PREFIXES), path
@@ -317,7 +319,8 @@ def _decided() -> dict[str, str]:
             if not line.startswith("|"):
                 continue
             first = line.split("|")[1].strip()
-            if not re.match(r"(N7|DEC)-\d+\b", first):  # F-3, N7-13b: a later part of a decision, not its row
+            # F-3, N7-13b, "DEC-122, wrong count": a later part of a decision, not its row
+            if not re.match(r"(N7|DEC)-\d+\b(?!,)", first):
                 continue
             if m := re.search(r"\bDEC-(\d+)\b", first):
                 out[f"DEC-{int(m[1])}"] = line
@@ -655,7 +658,13 @@ def test_units_of_a_reversed_receipt_are_settled() -> None:
     batch = _schema("WorkBatch")
     assert "- fg_received_qty - fg_settled_qty" in batch["description"]
     assert {"fg_settled_qty", "source_receipt_id"} <= set(batch["required"])
-    assert batch["properties"]["fg_settled_qty"] == batch["properties"]["fg_received_qty"]
+    piece = {"$ref": "#/components/schemas/PieceBalance"}
+    assert batch["properties"]["fg_settled_qty"] == piece
+    for name in (
+        "fg_received_qty",
+        "receivable_qty",
+    ):  # null = hidden from who is counting (DEC-188), never 0
+        assert batch["properties"][name] == {"oneOf": [piece, {"type": "null"}]}
     assert batch["properties"]["source_receipt_id"] == {"type": ["string", "null"], "format": "uuid"}
 
 

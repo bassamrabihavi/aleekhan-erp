@@ -3,6 +3,7 @@ while the first is still open and is proven to wait, or it is proven to do nothi
 
 from __future__ import annotations
 
+from dataclasses import replace
 from functools import partial
 from typing import Any
 
@@ -11,7 +12,7 @@ from django.db import transaction
 
 from platform_core.devtools import phase07_factories as f7
 from platform_core.engine.context import Actor, RequestContext
-from platform_core.production import materials, orders, ports
+from platform_core.production import material_counts, materials, orders, ports
 from platform_core.production import models as m
 from platform_core.production.refusals import R7
 
@@ -110,6 +111,37 @@ def test_a_return_posts_the_request_or_it_is_cancelled(counted: Any) -> None:
     assert result == [], result
     q.refresh_from_db()
     assert q.status == "CANCELLED" and p.left(r) == 9  # the entry of the warehouse counts all the same
+
+
+def correction(p: MaterialPlant, r: Any, qty: str) -> Any:
+    r.refresh_from_db()
+    return partial(
+        material_counts.correct_material_count,
+        p.pm,
+        r.pk,
+        accepted_qty=qty,
+        reason=WHY,
+        expected_version=r.row_version,
+    )
+
+
+def test_a_count_is_corrected_once_from_one_version(counted: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    p, r = counted
+    monkeypatch.setattr(materials, "RULES", replace(materials.RULES, wrong_count_corrected=True))
+    result = race(correction(p, r, "10"), correction(p, r, "11"))
+    assert type(result).__name__ == "VersionConflict", result
+    r.refresh_from_db()
+    assert r.accepted_qty == 10 and m.MaterialCountCorrection.objects.count() == 1
+
+
+def test_a_lower_count_and_a_use_do_not_take_the_same_quantity(
+    counted: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    p, r = counted
+    monkeypatch.setattr(materials, "RULES", replace(materials.RULES, wrong_count_corrected=True))
+    refused(race(correction(p, r, "5"), partial(p.use, r, "6")), R7.CONSUMPTION_EXCEEDS_ACCEPTED)
+    refused(race(partial(p.use, r, "4"), correction(p, r, "3")), R7.CONSUMPTION_EXCEEDS_ACCEPTED)
+    assert p.left(r) == 1
 
 
 def test_an_order_does_not_close_beside_a_return_request(counted: Any) -> None:

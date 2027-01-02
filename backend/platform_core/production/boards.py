@@ -27,7 +27,7 @@ from .models import (
 from .ownline import lines_of, refused_lines
 from .p7common import policy_in_force
 from .policy import CorrectedBy
-from .preview import start_blockers
+from .preview import previews
 from .shiftread import shift_of, turn_of
 
 MAX_ROWS: Final = 500
@@ -173,6 +173,7 @@ class CuttingRow:
     transferred: int
     limiting_bom_node_id: uuid.UUID | None
     blockers: tuple[str, ...]
+    warnings: tuple[str, ...]
 
 
 def cutting_rows(caller: Caller, batches: Sequence[WorkBatch]) -> list[CuttingRow]:
@@ -185,7 +186,7 @@ def cutting_rows(caller: Caller, batches: Sequence[WorkBatch]) -> list[CuttingRo
         .select_related(*_FULL, "opc_operation")
         .order_by("route_position")
     )
-    blockers = start_blockers(caller, ops, figures)
+    before = previews(caller, ops, figures)
     named = {o.pk: o.opc_operation.bom_node_id for o in ops}
     sent = Counter[uuid.UUID]()
     for batch, n in counted(ids).values_list("work_batch_id", "sets"):
@@ -193,8 +194,10 @@ def cutting_rows(caller: Caller, batches: Sequence[WorkBatch]) -> list[CuttingRo
     out = []
     for b in batches:
         sets, scarce = complete_sets(parts.get(b.pk, ()))
-        why = dict.fromkeys(r for o in ops if o.work_batch_id == b.pk for r in blockers[o.pk])
-        out.append(CuttingRow(b, sets, sent[b.pk], named.get(scarce) if scarce else None, tuple(why)))
+        mine = [before[o.pk] for o in ops if o.work_batch_id == b.pk]
+        why = tuple(dict.fromkeys(r for p in mine for r in p.blockers))
+        but = tuple(dict.fromkeys(r for p in mine for r in p.warnings))
+        out.append(CuttingRow(b, sets, sent[b.pk], named.get(scarce) if scarce else None, why, but))
     return out
 
 
@@ -205,6 +208,7 @@ class WorkItem:
     remaining: int
     running_activity_id: uuid.UUID | None
     blockers: tuple[str, ...]
+    warnings: tuple[str, ...]
 
 
 def my_work(caller: Caller) -> tuple[list[WorkItem], bool]:
@@ -238,14 +242,16 @@ def my_work(caller: Caller) -> tuple[list[WorkItem], bool]:
             if len(chosen) > MAX_WORK:
                 break
     shown = chosen[:MAX_WORK]
-    blockers = start_blockers(caller, shown, figures)
+    before = previews(caller, shown, figures)
     refused = refused_lines(caller, {o.line_id for o in shown})
 
     def item(o: BatchOperation) -> WorkItem:
         f: OpFigures | None = figures.get(o.pk)
         done, left = (0, 0) if f is None else (f.out, f.ceiling - f.intake)
         no = [] if o.line_id not in refused else [str(refused[o.line_id])]
-        return WorkItem(o, done, left, running.get(o.pk), (*no, *blockers[o.pk]))
+        return WorkItem(
+            o, done, left, running.get(o.pk), (*no, *before[o.pk].blockers), before[o.pk].warnings
+        )
 
     return [item(o) for o in shown], len(chosen) > MAX_WORK
 

@@ -1,4 +1,5 @@
-"""What stops a start **now**, for many operations at once (``start_blockers`` of the contract).
+"""What stops a start **now**, for many operations at once (``start_blockers``, ``start_warnings`` of the
+contract).
 
 The judge is the same ``start.start_check``. What depends on the person or the machine (skill, machine stop)
 is not known before somebody starts, so it is left out here and checked by the start itself."""
@@ -8,6 +9,7 @@ from __future__ import annotations
 import uuid
 from collections import defaultdict
 from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from django.db.models import F, Q
@@ -109,23 +111,36 @@ def handed_over(ops: Sequence[BatchOperation]) -> dict[uuid.UUID, int]:
     return out
 
 
+@dataclass(frozen=True)
+class Preview:
+    blockers: tuple[str, ...]
+    warnings: tuple[str, ...]  # the work may start all the same
+
+
 def start_blockers(
     caller: Caller, ops: Sequence[BatchOperation], figures: Figures
 ) -> dict[uuid.UUID, tuple[str, ...]]:
-    """``ops`` with ``work_batch__work_order__technical_package`` and ``work_batch__serial`` loaded;
+    return {o: p.blockers for o, p in previews(caller, ops, figures).items()}
+
+
+def previews(caller: Caller, ops: Sequence[BatchOperation], figures: Figures) -> dict[uuid.UUID, Preview]:
+    """The material of a whole page is read at once (REV-2150); Quality is asked once per batch and once per
+    lot. Whether there is a committed plan is not looked up here, so that warning is missing.
+
+    ``ops`` with ``work_batch__work_order__technical_package`` and ``work_batch__serial`` loaded;
     ``figures`` of the whole batches."""
     if not ops:
         return {}
     batches = {o.work_batch_id for o in ops}
     hold = {b: ports.batch_hold(caller, b) for b in batches}
-    lots = {b: ports.lot_holds(caller, b) for b in batches}
-    material = {b: ports.material_accepted(b) for b in batches}
+    material = ports.material_states(batches)
+    lots = ports.lot_holds(caller, material.values())
     tools, handed, policy = _tools(ops), handed_over(ops), policy_in_force()
 
-    def of(o: BatchOperation) -> tuple[str, ...]:
+    def of(o: BatchOperation) -> Preview:
         b, order = o.work_batch, o.work_batch.work_order
         if o.state == "SKIPPED" or b.status in ("CANCELLED", "MERGED"):
-            return (str(R7.STATE_NOT_ALLOWED),)
+            return Preview((str(R7.STATE_NOT_ALLOWED),), ())
         figure, package = figures.get(o.pk), order.technical_package
         check = start_check(
             StartFacts(
@@ -137,8 +152,9 @@ def start_blockers(
                 tools_ready=tools.get(o.pk, []),
                 machine_up=True,
                 batch_hold=hold[b.pk],
-                lot_holds=lots[b.pk],
-                material_accepted=material[b.pk],
+                lot_holds=lots(material[b.pk]),
+                material_accepted=material[b.pk].accepted,
+                delivery_uncounted=material[b.pk].uncounted,
                 transfer_received=handed.get(o.pk, 1) > 0,
                 skill=Skill.NOT_REQUIRED,
                 plan_committed=True,
@@ -146,7 +162,7 @@ def start_blockers(
             policy,
         )
         first: list[Any] = [R7.OPERATION_HAS_NO_LINE] if o.line_id is None else []
-        return tuple(str(r) for r in (*first, *check.blockers))
+        return Preview(tuple(str(r) for r in (*first, *check.blockers)), tuple(map(str, check.warnings)))
 
     return {o.pk: of(o) for o in ops}
 

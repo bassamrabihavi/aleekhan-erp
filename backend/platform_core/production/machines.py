@@ -108,7 +108,14 @@ EDGES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
             "PROPOSED>WITHDRAWN",
             "ACCEPTED>SENT_BACK",
         ),
-        "production_material_receipt": (">PENDING", "PENDING>ACCEPTED", "PENDING>DISPUTED"),
+        "production_material_receipt": (
+            ">PENDING",
+            "PENDING>ACCEPTED",
+            "PENDING>DISPUTED",
+            # a corrected count
+            "ACCEPTED>DISPUTED",
+            "DISPUTED>ACCEPTED",
+        ),
         "production_material_return_request": (">OPEN", "OPEN>POSTED", "OPEN>CANCELLED"),
         "production_shift_instance": (
             ">OPEN",

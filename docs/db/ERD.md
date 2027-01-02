@@ -819,4 +819,29 @@ Privileges: `ops/db/grants.sql` revokes DELETE on `engineering_style_time_group`
 `test_group_names_and_triggers_follow_the_conventions`, `test_0064_reverse_restores_v63_and_forward_restores_v64`,
 `test_0064_rollback_is_refused_while_a_group_exists`) and `ops/backup/rollback_rehearsal.sh`. Newest migration of
 PHASE_06 and before: 0064. The head of the graph (`engine/events.py` `SCHEMA_MIGRATION_HEAD`) is the last one of
-PHASE_07, `PHASE_07_ERD.md`.
+PHASE_07 (section 13).
+
+## 13. PHASE_07 tables (migrations 0700-0703, steps 07.2 - 07.4)
+
+**The four numbers are temporary** until the merge with the other phases. Full text, every rule with the name of its constraint:
+`docs/db/PHASE_07_ERD.md`; rules of the work: `docs/discovery/PHASE_07_DISCOVERY.md` sections 6 - 9. 51 tables, `production_*` and
+`maintenance_*`.
+
+| Group | Tables | In one sentence |
+|---|---|---|
+| order and batch | `production_work_order`, `_work_order_separate_pair`, `_work_batch`, `_batch_operation`, `_batch_route_edge`, `_batch_link`, `_line_split_*`, `_bundle`, `_bundle_label` | one live order per serial, pinned to package, BOM and OPC; batches split, merge and move |
+| floor | `production_activity`, `_activity_participant`, `_posting`, `_quantity_ledger`, `_wip_balance` | the ledger is append-only, a wrong entry gets a mirror; the balance follows from it and is checked at the commit |
+| Quality and store | `production_qc_submission`, `_rework_order`, `_replacement_*`, `_fg_receipt` | results come through services of PHASE_08 and 09, whose ids are plain uuids |
+| material | `production_material_receipt`, `_receipt_batch`, `_count_correction`, `_consumption`, `_return_request`, `_measured_material` | mirrors the ISSUE and RETURN entries of `warehouse_stock_ledger`, the only foreign keys to the warehouse; no stock effect |
+| line | `production_batch_transfer`, `_shift_*`, `_downtime`, `_reason_code`, `_station`, `_terminal_device`, `_offline_*` | shifts, handover, stops; reasons are named by the factory |
+| maintenance | `maintenance_*` | repair orders, spare part needs, instruments and calibrations |
+
+| Migration | Forward | Backward |
+|---|---|---|
+| `0700_phase07_schema` | the tables; on `platform_user` the kind DISPLAY (DEC-121) | drops them |
+| `0701_phase07_db_guards` | functions and triggers `phase07_*`, fixed search path | drops them |
+| `0702_phase07_rollback_guard` | the decided reasons of a stop and of a pause | **refused** (`PHASE07_ROLLBACK_REFUSED`) while any of the tables has another row |
+| `0703_phase07_matrix_v70` | permission matrix 7.0 (DEC-112 (a)) | **refused** (`PHASE07_MATRIX_ROLLBACK_REFUSED`) while an account of a hall screen exists or anybody ever held its role |
+
+Proven by `test_phase07_schema.py`, `test_phase07_migrations.py`, `test_phase07_guards*.py`, `backend/scripts/db_roundtrip.sh` and
+`ops/db/roles_check.sh`.

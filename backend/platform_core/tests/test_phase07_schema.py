@@ -22,6 +22,7 @@ FILES = ("phase07_schema", "phase07_db_guards", "phase07_rollback_guard", "phase
 # warehouse links: part B, since PHASE_06 is accepted
 PART_B = {
     "production_material_receipt",
+    "production_material_count_correction",
     "production_material_consumption",
     "production_material_return_request",
 }
@@ -39,7 +40,7 @@ def _models() -> list[Any]:
 
 def test_the_tables_are_the_models_and_the_rollback_guard_covers_them() -> None:
     tables = {r[0] for r in _rows("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")}
-    assert len(TABLES) == len(set(TABLES)) == 50
+    assert len(TABLES) == len(set(TABLES)) == 51
     assert set(TABLES) == {x._meta.db_table for x in _models()} <= tables
     assert set(f7.migration("phase07_rollback_guard").DATA_TABLES) == set(TABLES)
     assert all(t.startswith(("production_", "maintenance_")) for t in TABLES)

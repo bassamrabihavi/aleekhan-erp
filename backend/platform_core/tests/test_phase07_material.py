@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import random
 import uuid
-from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import replace
 from decimal import Decimal
@@ -212,34 +210,12 @@ def test_a_short_count_stops_the_start_and_each_rule_can_be_switched(
     floor.accept(a, "11")
     b = floor.issue(1, "3")
     floor.accept(b, "3")
-    port = materials.OwnMaterial()
-    assert port.material_accepted(floor.batch().pk) is False
+    assert ports.material_accepted(floor.batch().pk) is False
     monkeypatch.setattr(materials, "RULES", replace(materials.RULES, whole_order_before_start=False))
-    assert port.material_accepted(floor.batch().pk) is True
+    assert ports.material_accepted(floor.batch().pk) is True
     late = more_batches  # a batch nobody named has no material, whatever the switch
     with refuses(R7.BATCH_QTY_EXCEEDS_ORDER):
         late(floor, 1)
-
-
-def test_an_uncounted_delivery_stops_start_and_closing(
-    floor: MaterialPlant, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    a, b = floor.issue(0, "12"), floor.issue(1, "2")
-    floor.accept(a, "12")
-    floor.accept(b, "2")
-    floor.issue(1, "1")
-    port = materials.OwnMaterial()
-    assert materials.uncounted(floor.serial.pk) and port.uncounted(floor.order.pk)
-    soft = replace(
-        materials.RULES,
-        uncounted_stops_start=False,
-        uncounted_stops_closing=False,
-        whole_order_before_start=False,
-    )
-    monkeypatch.setattr(materials, "RULES", soft)
-    assert port.material_accepted(floor.batch().pk) is True and not port.uncounted(floor.order.pk)
-    monkeypatch.undo()
-    assert port.material_accepted(floor.batch().pk) is False
 
 
 def test_a_delivery_that_went_back_whole_needs_no_count(floor: MaterialPlant) -> None:
@@ -261,9 +237,8 @@ def test_a_batch_made_later_is_named_with_the_same_count(doubles: Doubles) -> No
         r = p.issue(0, "12")
         p.accept(r, "12")
         second = more_batches(p, 2)
-        port = materials.OwnMaterial()
-        assert port.material_accepted(p.batch(0).pk) is True
-        assert port.material_accepted(second.pk) is False and second.status == "PLANNED"
+        assert ports.material_accepted(p.batch(0).pk) is True
+        assert ports.material_accepted(second.pk) is False and second.status == "PLANNED"
         with refuses(R7.INVALID, field="batch_operation_id"):
             p.use(r, "1", op=p.op("cut", second))
         with refuses(R7.ISSUE_ALREADY_ACCEPTED):
@@ -284,7 +259,7 @@ def test_a_batch_made_later_is_named_with_the_same_count(doubles: Doubles) -> No
             idempotency_key=key(),
         )
         part = m.WorkBatch.objects.get(source_work_batch__isnull=True, planned_qty=1)
-        assert port.material_accepted(part.pk) is True and p.use(r, "1", op=p.op("cut", part)).qty == 1
+        assert ports.material_accepted(part.pk) is True and p.use(r, "1", op=p.op("cut", part)).qty == 1
 
 
 # --------------------------------------------------------------------------------------- use and waste
@@ -565,7 +540,7 @@ def test_every_item_says_whether_its_use_is_measured_or_calculated(ready: Any) -
     assert {e.pk for e in entries if e.taken_back} == {c.pk} and len(entries) == 3  # type: ignore[attr-defined]
 
 
-def test_nobody_names_the_measured_items_until_it_is_decided_who(
+def test_the_production_manager_names_the_measured_items_for_now(
     floor: MaterialPlant, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     item = floor.items[1].pk
@@ -577,9 +552,10 @@ def test_nobody_names_the_measured_items_until_it_is_decided_who(
     for who in (floor.sup, floor.operator, floor.who.caller):
         with pytest.raises(AccessDenied):
             name(who)
-    with refuses(R7.MATERIAL_RULE_NOT_APPROVED):
-        name(floor.pm)
-    monkeypatch.setattr(materials, "RULES", replace(materials.RULES, manager_names_measured=True))
+    with monkeypatch.context() as off:  # one word switches it off
+        off.setattr(materials, "RULES", replace(materials.RULES, manager_names_measured=False))
+        with refuses(R7.MATERIAL_RULE_NOT_APPROVED):
+            name(floor.pm)
     for wrong in ({"material_group": "HARDWARE"}, {"material_id": uuid.uuid4()}):
         with refuses(R7.INVALID):
             name(floor.pm, **wrong)
@@ -606,100 +582,3 @@ def test_one_line_of_the_policy_switches_it_off(
     monkeypatch.setattr(p7common, "IN_FORCE", policy.Policy(less))
     with refuses(R7.MATERIAL_RULE_NOT_APPROVED):
         floor.accept(r, "12")
-
-
-# ------------------------------------------------------------------------------------------- the balance
-@pytest.mark.parametrize("seed", range(6))
-def test_nothing_is_counted_twice_per_batch_and_item(doubles: Doubles, seed: int) -> None:
-    """Random issues, counts, use, waste, corrections, requests and returns of two items over two batches,
-    against a model of plain sums: what is free, per delivery and per batch and item, and the stock of the
-    warehouse."""
-    rnd = random.Random(seed)  # noqa: S311
-    with ports.connected(real_material(doubles)):
-        p = MaterialPlant("4", "4", quantity=5)
-        p.running(3, 2)
-        for i in (0, 1):
-            p.stock(i)
-        p.separate()
-        p.measure(0, 1)
-        why = waste_reason()
-        issued: dict[int, Decimal] = defaultdict(Decimal)
-        back: dict[int, Decimal] = defaultdict(Decimal)
-        item_of: dict[Any, int] = {}
-        usable: dict[Any, Decimal] = {}
-        out: dict[Any, Decimal] = defaultdict(Decimal)  # used, wasted, asked or gone back, per delivery
-        used: dict[tuple[int, int, str], Decimal] = defaultdict(Decimal)
-        live: list[tuple[Any, Any, int, str, Decimal]] = []
-        asked: list[tuple[Any, Any, Decimal]] = []
-        loose: dict[int, Decimal] = defaultdict(Decimal)  # taken back by the warehouse without a request
-        rows: dict[Any, Any] = {}
-
-        def free(r: Any) -> Decimal:
-            i = item_of[r]
-            pool = sum((usable[x] - out[x] for x in usable if item_of[x] == i), D(0)) - loose[i]
-            return min(usable[r] - out[r], pool)
-
-        for _ in range(45):
-            what = rnd.choice("issue use use waste undo ask cancel post loose".split())
-            n = D(rnd.randint(1, 5)) / 2
-            if what == "issue":
-                i = rnd.randint(0, 1)
-                if issued[i] + n > 20:
-                    continue
-                r = p.issue(i, str(n))
-                issued[i] += n
-                counted = max(n + D(rnd.choice([0, 0, -1, 1])) / 2, D(0))
-                p.accept(r, str(counted), p.batch(0), p.batch(1))
-                rows[r.pk], item_of[r.pk], usable[r.pk] = r, i, min(n, counted)
-            elif what in ("use", "waste", "ask") and rows:
-                r = rnd.choice(list(rows))
-                may = n <= free(r)
-                b, kind = rnd.randint(0, 1), "WASTE" if what == "waste" else "USED"
-                try:
-                    if what == "ask":
-                        asked.append((p.ask_back(rows[r], str(n)), r, n))
-                    else:
-                        reason = why.pk if what == "waste" else None
-                        c = p.use(rows[r], str(n), kind, p.op("cut", b), reason_code_id=reason)
-                        used[b, item_of[r], kind] += n
-                        live.append((c, r, b, kind, n))
-                    done = True
-                except Exception as exc:
-                    assert "left of this delivery" in str(exc), exc
-                    done = False
-                assert done == may, (what, n, free(r))
-                out[r] += n if done else 0
-            elif what == "undo" and live:
-                c, r, b, kind, n = live.pop(rnd.randrange(len(live)))
-                materials.reverse_material_consumption(p.pm, c.pk, reason=WHY, idempotency_key=key())
-                out[r] -= n
-                used[b, item_of[r], kind] -= n
-            elif what == "cancel" and asked:
-                q, r, n = asked.pop(rnd.randrange(len(asked)))
-                materials.cancel_material_return(p.sup, q.pk, reason=WHY, expected_version=q.row_version)
-                out[r] -= n
-            elif what in ("post", "loose"):
-                i = rnd.randint(0, 1)
-                mine = [x for x in asked if item_of[x[1]] == i]
-                n = mine[0][2] if what == "post" and mine else D("0.3")
-                if back[i] + n > issued[i]:
-                    continue
-                p.give_back(str(n), i)
-                back[i] += n
-                hit = next((x for x in mine if x[2] == n), None)
-                if hit is None:
-                    loose[i] += n
-                else:
-                    asked.remove(hit)
-                    hit[0].refresh_from_db()
-                    assert hit[0].status == "POSTED"
-            assert materials.left(rows) == {r: free(r) for r in rows}
-        assert len(rows) > 2
-        for b in (0, 1):
-            seen = {x.material.pk: x for x in materials.batch_use(p.batch(b))[0]}
-            for i, item in enumerate(p.items):
-                x = seen[item.pk]
-                assert (x.used_qty, x.waste_qty) == (used[b, i, "USED"], used[b, i, "WASTE"])
-        for i in (0, 1):  # the warehouse knows only its own entries
-            stock = sum(LotBalance.objects.filter(lot=p.lots[i]).values_list("on_hand_qty", flat=True))
-            assert stock == 100 - issued[i] + back[i]

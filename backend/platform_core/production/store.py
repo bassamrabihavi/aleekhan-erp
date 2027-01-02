@@ -74,7 +74,7 @@ from .models import (
 from .p7common import doc_number, policy_in_force
 from .refusals import R7, refuse
 from .route import Decision, NodeFacts, OpFacts, Route, RouteFacts, build_route, single_gate_route
-from .status import BatchState, OrderState
+from .status import OrderState
 
 NUMBER: Final = {BatchKind.STANDARD: "WB", BatchKind.RETURNED_GOODS: "RG"}
 
@@ -479,7 +479,7 @@ class Store:
                 serial_id=self.order.serial_id,
                 opc_revision_id=_id(self.order.opc_revision_id),
                 planned_qty=b.planned,
-                status=str(self._state(b)),
+                status=str(status.batch_state(self.book, b.id)),
                 created_by_id=self.posting.recorded_by_id,
                 **data,
             )
@@ -789,16 +789,18 @@ class Store:
             )
 
     # ------------------------------------------------------------------------------------------ states
-    def _state(self, b: Batch) -> BatchState:
-        """The state that follows from the quantities. Material is asked only while nothing was made; once
-        accepted it stays accepted."""
-        early = b.kind == BatchKind.STANDARD and b.merged_into is None and not any(b.stock.values())
-        if not early:
-            return status.batch_state(self.book, b.id)
-        known = b.id < len(self.batches)
-        accepted = known and self.batches[b.id].status == "MATERIAL_READY"
-        accepted = accepted or (known and ports.material_accepted(self.batches[b.id].pk) is True)
-        return status.batch_state(self.book, b.id, material_accepted=accepted)
+    def _material_ready(self) -> set[int]:
+        """Batches with accepted material. It is asked only while nothing was made, for all of them at once;
+        once accepted it stays accepted."""
+        early = {
+            i: self.batches[i]
+            for i, b in enumerate(self.book.batches)
+            if b.kind == BatchKind.STANDARD and b.merged_into is None and not any(b.stock.values())
+        }
+        ready = {i for i, row in early.items() if row.status == "MATERIAL_READY"}
+        ask = {i: row.pk for i, row in early.items() if i not in ready}
+        states = ports.material_states(list(ask.values())) if ask else {}
+        return ready | {i for i, pk in ask.items() if states[pk].accepted is True}
 
     def save_states(self) -> None:
         """Batch, operation and order states follow from the quantities; also called by commands that post
@@ -809,9 +811,11 @@ class Store:
         if reopened:
             self._order_state(new)
         self._save_operation_states()
+        ready = self._material_ready()
         for i, b in enumerate(self.book.batches):
             row = self.batches[i]
-            state = "CANCELLED" if row.status == "CANCELLED" else str(self._state(b))
+            follows = status.batch_state(self.book, b.id, material_accepted=i in ready)
+            state = "CANCELLED" if row.status == "CANCELLED" else str(follows)
             merged = None if b.merged_into is None else self.batches[b.merged_into].pk
             if (row.status, row.planned_qty, row.merged_into_id) != (state, b.planned, merged):
                 WorkBatch.objects.filter(pk=row.pk).update(

@@ -6,7 +6,7 @@ PHASE_09 and the material receipts: **test doubles only**, nothing of it exists 
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import timedelta
 from functools import partial
@@ -99,6 +99,7 @@ class Doubles:
         self.returns: dict[uuid.UUID, ports.CustomerReturn] = {}
         self.hold: Hold = Hold.CLEAR
         self.material: bool | None = True
+        self.uncounted_waits = False
         self.returns_open: bool | None = False
         self.lot_holds: dict[uuid.UUID, Hold] = {}
         self.goods_decisions: dict[uuid.UUID, tuple[ports.GoodsDecision, ...]] = {}
@@ -123,11 +124,9 @@ class Doubles:
     def customer_return(self, return_id: uuid.UUID) -> ports.CustomerReturn | None:
         return self.returns.get(return_id)
 
-    def material_accepted(self, work_batch_id: uuid.UUID) -> bool | None:
-        return self.material
-
-    def lots(self, work_batch_id: uuid.UUID) -> list[uuid.UUID]:
-        return list(self.lot_holds)
+    def states(self, work_batch_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, ports.MaterialState]:
+        state = ports.MaterialState(self.material, self.uncounted_waits, frozenset(self.lot_holds))
+        return dict.fromkeys(work_batch_ids, state)
 
     def open_returns(self, work_order_id: uuid.UUID) -> bool | None:
         return self.returns_open

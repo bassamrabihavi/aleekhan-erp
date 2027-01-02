@@ -123,6 +123,18 @@ PHASE07_BODIES: Final[dict[str, dict[str, F]]] = {
         "accepted_qty": QTY_REQ,
         "difference_note": F("str", max_len=500),
     },
+    "CorrectMaterialCountRequest": {
+        "accepted_qty": QTY_REQ,
+        "reason": F("str", required=True, min_len=3, max_len=500),
+    },
+    "JoinMaterialReturnRequest": {
+        "stock_ledger_entry_id": F("uuid", required=True),
+    },
+    "MeasuredMaterialCreateRequest": {
+        "material_id": F("uuid", required=True),
+        "material_group": F("str", required=True, choices=("LEATHER", "LINING", "UPPER")),
+        "reason": F("str", required=True, min_len=3, max_len=500),
+    },
     "ConsumptionRequest": {
         "qty": QTY_REQ,
         "batch_operation_id": F("uuid", required=True),
