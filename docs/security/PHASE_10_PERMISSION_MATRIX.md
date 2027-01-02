@@ -203,6 +203,10 @@ No new permission in 10.3m. Possible until the day before the start date in Tehr
 Who approved the change may decide its cancellation: undoing is not a second stage of the same approval. The deputy sees the change again while the cancellation waits, and only then. The
 production manager, the HR manager and their deputies do not decide and are not told; the HR manager can read it, as all pay. Reason and note appear only in the logged view.
 
+## The list "decisions waiting for me" (10.3t, REV-1530, PROVISIONAL)
+`GET /me/decision-inbox` shows a pay change or a cancellation only to somebody who could decide it at that moment: the holder of the stage or the deputy, never the person concerned, the requester or an earlier
+decider. It opens without a fresh MFA, so it gives the request number and the time only, writes no access log and never answers 403. The same condition guards both decisions.
+
 ## Known limits
 - **Review of an offer.** The contract has one permission for drafting and reviewing (`costing.quote.manage`), so the
   commercial manager can draft too and a second commercial officer can review. The author never reviews or issues, and

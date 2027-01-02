@@ -109,6 +109,7 @@ def decide_cancellation(
         if row is None:
             refuse10(R10.STATE_NOT_ALLOWED, field="status", detail="nobody asked to cancel this change")
         not_maker(caller, req.requested_by_id, req.created_by_id, row.requested_by_id, row.created_by_id)
+        pay.require_decidable(caller, req, cancellation=True)
         approve = decision == PayDecision.APPROVE
         with pay._db_guard(_TOO_LATE):
             PayChangeCancellation.objects.filter(pk=row.pk).update(

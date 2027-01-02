@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan Factory Platform API
-  version: 0.24.0-draft
+  version: 0.25.0-draft
   summary: PHASE_00 + PHASE_01 platform contract + PHASE_02 identity/commercial + PHASE_03 engineering/supply/toolroom
     operations (all implemented; 03.4) + PHASE_04 materials/BOM/OPC/time/production-sheet operations (all implemented; 04.4)
     + PHASE_05 planning / resources / maintenance operations (implemented; 05.4) + PHASE_05 integration read models
@@ -403,6 +403,11 @@ info:
     `UNKNOWN_FIELD` names the enclosing known field or `body`, once, and never the name that was sent.
     `DemandStandardCoverage` + required `with_group_standard` (DEC-011 item 6): `listDemands` counts a standard that is
     reused from an APPROVED style time group, as the planning snapshot does.
+
+    0.25.0-draft (shared, asked by PHASE_10, REV-1530; PROVISIONAL by the DEC-068 default; additive within v1):
+    `listMyDecisionInbox` has the kinds `PAY_CHANGE_DECIDE` and `PAY_CANCELLATION_DECIDE` (entity `pay_change_request`, a
+    PR- number). `requested_by`, `requested_by_name` and `revision_no` are always null for them; the answer says nothing about
+    the person concerned, the amount, the reason or the stage.
 
     Stack: Django 5.2 LTS + DRF (DEC-001). Base path is versioned: every endpoint lives under `/api/v1`.
     A breaking change requires `/api/v2` (or an explicitly approved deprecation window); additive changes only
@@ -1340,14 +1345,16 @@ paths:
       tags:
       - me
       operationId: listMyDecisionInbox
-      summary: PHASE_02 decisions waiting for me (approval inbox feed, 02.5)
+      summary: Decisions waiting for me (approval inbox feed, 02.5; pay changes 10.3t)
       description: |
         Session-only, read-only (like getMyEffectivePermissions). Items: ORDER_CONFIRM (VALIDATED orders, needs
         `commercial.order.confirm`, never the creator), CHANGE_DECIDE (SUBMITTED change requests, needs
         `commercial.change.decide`, never the requester or the planning approver), CHANGE_PLANNING_DECISION
         (due-date changes without a planning decision, needs `commercial.change.planning_approve`, never the
         requester or the deciding manager), CODE_RULE_APPROVE (code rule revisions IN_REVIEW, needs
-        `identity.code_rule.approve`, never the maker). A caller without a deciding permission gets no item of
+        `identity.code_rule.approve`, never the maker), PAY_CHANGE_DECIDE and PAY_CANCELLATION_DECIDE (a pay change at a stage
+        the caller decides, or the open cancellation of one that has not started; also for a named deputy; never about himself, never
+        his own request, never one he decided at an earlier stage; no fresh MFA needed for this list, no pay is read). A caller without a deciding permission gets no item of
         that kind (never 403). At most 100 items per kind (`truncated` = more exist). The decision itself is
         the owning operation, which re-checks permission, fresh MFA, maker-checker, state and version.
       x-aleekhan-decided-by:
@@ -30165,7 +30172,7 @@ components:
           type: boolean
         items:
           type: array
-          maxItems: 400
+          maxItems: 600
           items:
             $ref: '#/components/schemas/DecisionInboxItem'
     DecisionInboxItem:
@@ -30189,19 +30196,24 @@ components:
           - CHANGE_DECIDE
           - CHANGE_PLANNING_DECISION
           - CODE_RULE_APPROVE
+          - PAY_CHANGE_DECIDE
+          - PAY_CANCELLATION_DECIDE
         entity_type:
           type: string
           enum:
           - customer_order
           - change_request
           - code_rule_revision
+          - pay_change_request
         entity_id:
           type: string
           format: uuid
         number:
-          description: SO-/CR- number of the order / change request; null for a code rule revision.
+          description: SO-/CR- number of the order / change request, PR- number of the pay change; null for a code rule revision.
           oneOf:
           - $ref: '#/components/schemas/TechnicalNumber'
+          - type: string
+            pattern: ^PR-[0-9]{4}-[0-9A-F]{10}$
           - type: 'null'
         revision_no:
           description: Revision number of a code rule revision; null otherwise.
@@ -30210,7 +30222,7 @@ components:
           - 'null'
           minimum: 1
         requested_by:
-          description: Maker (order creator, change requester, rule maker).
+          description: Maker (order creator, change requester, rule maker); always null for the two kinds of pay.
           type:
           - string
           - 'null'

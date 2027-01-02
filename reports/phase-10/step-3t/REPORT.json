@@ -1,0 +1,100 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.3",
+ "status": "COMPLETE",
+ "commit_sha": "working tree on c13be066",
+ "scope": [
+  "REV-1530: waiting pay decisions in the decision inbox"
+ ],
+ "changes": [
+  "ADD tests/test_phase10_pay_inbox.py",
+  "MOD hr/pay.py, hr/pay_cancel.py, api/phase02/inbox_views.py, api/views.py",
+  "MOD openapi-draft.yaml 0.25.0-draft, pins, API_RUNTIME, matrix document, checklist T17"
+ ],
+ "migrations": [
+  "none"
+ ],
+ "security_evidence": [
+  "the answer has the named fields only, tested against person, requester, value, reason, date and stage",
+  "list and decision compared for every person and every request"
+ ],
+ "decisions": [
+  "REV-1530 reminder, PROVISIONAL (DEC-068 default 2027-01-02 16:25 UTC)"
+ ],
+ "risks": [
+  "the page does not know the two kinds yet"
+ ],
+ "rollback": "revert",
+ "test_evidence": [
+  {
+   "command": "ruff, ruff format, mypy, makemigrations --check (clean)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3t/logs/static.log"
+  },
+  {
+   "command": "pytest new test, first run (3 failed, 14 passed)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3t/logs/first_run_inbox.log"
+  },
+  {
+   "command": "pytest new test, inbox of PHASE_02, HR services and races (83 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3t/logs/01_inbox.log"
+  },
+  {
+   "command": "pytest contracts general, 01, 02, 05, planned 10 (546 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3t/logs/02_contracts.log"
+  },
+  {
+   "command": "pytest deputies, cancellation, inactive (61 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3t/logs/03_pay_rules.log"
+  },
+  {
+   "command": "pytest contracts 03, 04 (560 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3t/logs/04_contracts.log"
+  },
+  {
+   "command": "pytest matrix, contract, access, pay API, security of PHASE_10, privacy 02 (80 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3t/logs/05_matrix_api.log"
+  },
+  {
+   "command": "pytest contract 06, flows 02 (159 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3t/logs/06_contract_flows.log"
+  },
+  {
+   "command": "pytest new test, final text (17 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3t/logs/07_inbox_final.log"
+  },
+  {
+   "command": "vitest phase06.gating.test.ts (9 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3t/logs/frontend_gating.log"
+  },
+  {
+   "command": "full suite",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "e2e",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "performance",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "general drill and rollback rehearsal",
+   "outcome": "SKIPPED"
+  }
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-3t/logs/"
+ ],
+ "review_request": "PASS"
+}

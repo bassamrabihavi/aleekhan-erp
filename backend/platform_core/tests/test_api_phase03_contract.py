@@ -166,7 +166,7 @@ def test_every_phase03_operation_is_implemented_and_nothing_is_planned() -> None
     ids = set(_ops())
     assert ADDED_IN_03_4 <= ids and ADDED_IN_03_6 <= ids and not REMOVED & ids
     # PHASE_04 DEC-011 item 6 (was 0.22.0: DEC-011; 0.21.0: 05.1 / 06.1; 05.6; 06.4; 06.6; 06.8 final + rw1)
-    assert oc.spec()["info"]["version"] == "0.24.0-draft"
+    assert oc.spec()["info"]["version"] == "0.25.0-draft"
 
 
 def test_contract_conventions_name_the_phase03_rules() -> None:

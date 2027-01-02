@@ -1,0 +1,73 @@
+..F.F.......F....                                                        [100%]
+=================================== FAILURES ===================================
+____________ test_the_answer_says_number_and_time_and_nothing_else _____________
+platform_core/tests/test_phase10_pay_inbox.py:108: in test_the_answer_says_number_and_time_and_nothing_else
+    assert (AuditEvent.objects.count(), PayAccessLog.objects.count()) == (rows, logged)
+E   assert (20, 0) == (18, 0)
+E     
+E     At index 0 diff: 20 != 18
+E     Use -v to get more diff
+___________ test_written_by_somebody_else_in_his_name_counts_as_his ____________
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:105: in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   psycopg.errors.RestrictViolation: immutable_column: hr_pay_change_request.created_by_id cannot change
+E   CONTEXT:  PL/pgSQL function public.platform_immutable_columns() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+platform_core/tests/test_phase10_pay_inbox.py:130: in test_written_by_somebody_else_in_his_name_counts_as_his
+    cur.execute(
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:105: in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   django.db.utils.IntegrityError: immutable_column: hr_pay_change_request.created_by_id cannot change
+E   CONTEXT:  PL/pgSQL function public.platform_immutable_columns() line 7 at RAISE
+___________ test_a_cancellation_is_gone_when_the_change_has_started ____________
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:105: in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   psycopg.errors.RestrictViolation: immutable_column: hr_pay_change_request.effective_from cannot change
+E   CONTEXT:  PL/pgSQL function public.platform_immutable_columns() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+platform_core/tests/test_phase10_pay_inbox.py:201: in test_a_cancellation_is_gone_when_the_change_has_started
+    cur.execute(
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:105: in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   django.db.utils.IntegrityError: immutable_column: hr_pay_change_request.effective_from cannot change
+E   CONTEXT:  PL/pgSQL function public.platform_immutable_columns() line 7 at RAISE
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase10_pay_inbox.py::test_the_answer_says_number_and_time_and_nothing_else
+FAILED platform_core/tests/test_phase10_pay_inbox.py::test_written_by_somebody_else_in_his_name_counts_as_his
+FAILED platform_core/tests/test_phase10_pay_inbox.py::test_a_cancellation_is_gone_when_the_change_has_started
+3 failed, 14 passed in 201.06s (0:03:21)
+exit 1
