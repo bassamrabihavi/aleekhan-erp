@@ -32,6 +32,8 @@ import { GapPage } from "./pages/GapPage";
 import { HallBoardPage } from "./pages/HallBoardPage";
 import { ImportsPage } from "./pages/ImportsPage";
 import { MaterialQaPage } from "./pages/MaterialQaPage";
+import { NonconformityPage } from "./pages/NonconformityPage";
+import { ProductQcPage } from "./pages/ProductQcPage";
 import { OperatorTerminalPage } from "./pages/OperatorTerminalPage";
 import { ProductionLinesPage } from "./pages/ProductionLinesPage";
 import { ReconciliationPage } from "./pages/ReconciliationPage";
@@ -42,6 +44,7 @@ import { DispatchPage } from "./pages/DispatchPage";
 import { FinishedGoodsPage } from "./pages/FinishedGoodsPage";
 import { StockPage } from "./pages/StockPage";
 import { DISPLAY_PAGE } from "./lib/nav";
+import { CASES, readCaseRoute, readPlace } from "./lib/qaLinks";
 import { useRoute } from "./lib/router";
 
 /** PHASE_00 public smoke page (public probes only; no login needed). */
@@ -86,6 +89,8 @@ const TITLES: Record<string, string> = {
   "/supply/requirements": "نیازسنجی و تأمین تجمیعی",
   "/qa": "کیفیت مواد",
   "/qa/materials": "تضمین کیفیت مواد و قرنطینه",
+  "/qa/products": "کنترل کیفیت نهایی و درجه‌بندی",
+  "/qa/nonconformity": "عدم انطباق، CAPA و مجوز انحراف",
   "/integration": "یکپارچگی داده راهکاران",
   "/integration/imports": "ورود اطلاعات راهکاران",
   "/integration/reconciliation": "مغایرت و تطبیق",
@@ -128,7 +133,10 @@ function Phase06Route({ route }: { route: string }) {
   if (route.startsWith("/warehouse/separations")) return <SeparationPage separationId={idAfter(route, "/warehouse/separations")} />;
   if (route.startsWith("/warehouse/gaps")) return <GapPage gapId={idAfter(route, "/warehouse/gaps")} />;
   if (route.startsWith("/supply/requirements")) return <RequirementsPage runId={idAfter(route, "/supply/requirements")} />;
-  if (route === "/qa" || route.startsWith("/qa/materials")) return <MaterialQaPage />;
+  // a case leads back to the decision that waits: the address names it, and another address is another page
+  if (route.startsWith("/qa/products")) return <ProductQcPage key={route} at={readPlace(route)} />;
+  if (route.startsWith(CASES)) return <NonconformityPage key={route} at={readCaseRoute(route)} />;
+  if (route === "/qa" || route.startsWith("/qa/materials")) return <MaterialQaPage key={route} at={readPlace(route)} />;
   if (route === "/integration" || route.startsWith("/integration/imports")) return <ImportsPage batchId={idAfter(route, "/integration/imports")} />;
   if (route.startsWith("/integration/reconciliation")) return <ReconciliationPage reconId={idAfter(route, "/integration/reconciliation")} />;
   return (
@@ -234,7 +242,8 @@ function Routed() {
     document.title = `${TITLES[route] ?? TITLES[two] ?? TITLES[base] ?? "سامانه"} — سراجی سنتی عالیخان`;
     if (mainRef.current !== route) {
       mainRef.current = route;
-      document.getElementById("main")?.focus(); // keyboard / screen reader users land on the new page
+      // keyboard / screen reader users land on the new page; in its dialog when the address opens one (08.5d)
+      if (!document.activeElement?.closest('[role="dialog"]')) document.getElementById("main")?.focus();
     }
   }, [route]);
 

@@ -1,0 +1,5 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08_matrix.py
+tree: 08.5c working tree on 003fc4c9; database test_imp_c1
+............................                                             [100%]
+28 passed in 391.53s (0:06:31)
+EXIT 0

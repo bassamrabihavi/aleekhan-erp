@@ -1,0 +1,3 @@
+$ pytest platform_core/tests/test_phase08_schema.py platform_core/tests/test_phase08_product_engine_returns.py
+........................................................................ [100%]
+72 passed in 117.65s (0:01:57)

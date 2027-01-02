@@ -1,0 +1,55 @@
+{
+ "phase": "PHASE_08",
+ "step": "08.5",
+ "commit_sha": "f84afcce",
+ "status": "PARTIAL",
+ "scope": [
+  "WORK-AHEAD: PHASE_08 not formally started",
+  "08.5a: page 24 only; pages 25 and 50 follow",
+  "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+ ],
+ "changes": [
+  "frontend/src/pages/MaterialQaPage.tsx, pages/lotInspection.tsx, api/phase08.ts, lib/labels08qa.ts, lib/queries08.ts, styles/phase08.css, main.tsx",
+  "frontend/src/phase08.qa.test.tsx, phase06.wiring.test.tsx",
+  "frontend/e2e/phase08.spec.ts, phase08-seed.ts, phase06.spec.ts, phase07-helpers.ts",
+  "frontend/e2e/fidelity: spec of page 24, its generator, seed, README",
+  "docs/discovery/PHASE_08_INTEGRATION_NOTES.md sections 55, 56"
+ ],
+ "migrations": [
+  "none"
+ ],
+ "test_evidence": [
+  {
+   "command": "tsc, eslint, build; related vitest: 131 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5a/logs/01_unit.log"
+  },
+  {
+   "command": "Playwright page 24 and PHASE_06, --trace off: 16 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5a/logs/02_e2e.log"
+  },
+  {
+   "command": "fidelity page 24 enforced at 95% on four widths",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5a/logs/03_fidelity.log"
+  }
+ ],
+ "security_evidence": [
+  "No new grant; actions of other roles are disabled with the reason",
+  "Synthetic fixtures only; logs redacted, no trace kept"
+ ],
+ "decisions": [
+  "DEC-163 (mockup of page 24) APPROVED",
+  "DEC-162 stays PROVISIONAL and is named so on the page"
+ ],
+ "risks": [
+  "The fidelity margin at 390 is small (95.3%)",
+  "The page joins up to 5000 inspections itself"
+ ],
+ "evidence_paths": [
+  "reports/phase-08/step-5a/"
+ ],
+ "rollback": "revert the commit; no data change",
+ "review_request": "PASS"
+}

@@ -22,6 +22,8 @@ PRODUCT_ROLLBACK_GUARD: Final = "0806_phase08_product_quality_rollback_guard"
 INCOMING: Final = "0807_phase08_incoming_inspection"  # 08.3c: inspection of a material lot (DEC-151)
 MATRIX_V81: Final = "0808_phase08_matrix_v81"  # 08.4: rights of inspection, decision and release
 COUNT_RAISE: Final = "0809_phase08_count_raises_released_lot"  # 08.4c: DEC-162, PROVISIONAL
+REMNANTS: Final = "0810_phase08_remnants_stop_with_the_lot"  # 08.5c: DEC-170
+MATRIX_V82: Final = "0811_phase08_matrix_v82"  # 08.5e: read rights, PROVISIONAL
 MIGRATIONS: Final = (
     CORE,
     GUARDS,
@@ -33,19 +35,27 @@ MIGRATIONS: Final = (
     INCOMING,
     MATRIX_V81,
     COUNT_RAISE,
+    REMNANTS,
+    MATRIX_V82,
 )
-HEAD: Final = (APP, COUNT_RAISE)
+HEAD: Final = (APP, MATRIX_V82)
 TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{GUARDS}").PHASE08_TABLES
 PRODUCT_TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{PRODUCT_GUARDS}").PRODUCT_TABLES
 LOT_TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{INCOMING}").LOT_TABLES
 V80: Final = import_module(f"{APP}.migrations.{MATRIX}")
 V81: Final = import_module(f"{APP}.migrations.{MATRIX_V81}")
+V82: Final = import_module(f"{APP}.migrations.{MATRIX_V82}")
 PERMISSIONS: Final[dict[str, tuple[str, bool, bool, bool]]] = {**V80.PERMISSIONS, **V81.PERMISSIONS}
 MOVED_ON: Final[dict[str, str]] = {
     **dict.fromkeys(V80.PREVIOUS_VERSIONS, V80.MATRIX_VERSION),
     **dict.fromkeys(V81.PREVIOUS_VERSIONS, V81.MATRIX_VERSION),
+    **dict.fromkeys(V82.PREVIOUS_VERSIONS, V82.MATRIX_VERSION),
 }
-_BEFORE_P08: Final[dict[str, str]] = {**V81.PREVIOUS_VERSIONS, **V80.PREVIOUS_VERSIONS}
+_BEFORE_P08: Final[dict[str, str]] = {
+    **V82.PREVIOUS_VERSIONS,
+    **V81.PREVIOUS_VERSIONS,
+    **V80.PREVIOUS_VERSIONS,
+}
 
 
 def versions(expected: dict[str, str]) -> dict[str, str]:
@@ -55,9 +65,9 @@ def versions(expected: dict[str, str]) -> dict[str, str]:
 
 def holders(expected: dict[str, set[str]]) -> dict[str, set[str]]:
     """``expected`` holders per permission of an earlier phase, with the cells that the quality matrix gave or
-    took (``EXTRA_GRANTS``, ``TAKEN``)."""
+    took (``EXTRA_GRANTS``, ``CELLS``, ``TAKEN``)."""
     out = {action: set(codes) for action, codes in expected.items()}
-    for code, action in V80.EXTRA_GRANTS:
+    for code, action in (*V80.EXTRA_GRANTS, *V82.CELLS):
         if action in out:
             out[action].add(code)
     for code, action in V80.TAKEN:

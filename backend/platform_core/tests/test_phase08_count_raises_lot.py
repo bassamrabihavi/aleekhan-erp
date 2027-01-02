@@ -18,6 +18,7 @@ from platform_core.devtools.phase01_factories import user
 from platform_core.devtools.phase02_engine import holder
 from platform_core.models import AuditEvent, OutboxEvent
 from platform_core.quality.refusals import R8
+from platform_core.quality.services import lots
 from platform_core.warehouse import holds as wh
 from platform_core.warehouse import ports, postings, separations
 from platform_core.warehouse.models import (
@@ -33,7 +34,7 @@ from platform_core.warehouse.refusals import R6
 
 from . import phase06_world as w6
 from .phase08_world import NOTE, World, refused, world
-from .test_phase08_lot_inspection import decide, inspect, refused6, release, settle, status
+from .test_phase08_lot_inspection import decide, inspect, refused6, release, settle, start, status
 from .test_phase08_schema import _catalogue as _catalogue  # pytest fixture (autouse)
 
 pytestmark = pytest.mark.django_db
@@ -204,6 +205,32 @@ def test_a_hold_on_a_remnant_for_another_reason_needs_an_inspection_too(w: World
     piece, _at = remnant(released(w)[0])
     h = wh.apply_quality_hold(p.qa.caller, lot_id=piece.pk, reason=NOTE)
     refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_MISSING")
+
+
+# REV-1391: each condition of ``phase08_lot_under_inspection`` alone, seen from a remnant. An inspection of a
+# lot needs a hold, and that hold stops the remnants itself since DEC-170 (test_phase08_remnants_stop.py)
+def test_the_quarantine_of_the_parent_alone_is_enough(w: World, p: w6.People) -> None:
+    """Old rows: the parent was released from quarantine without an inspection."""
+    lt, _place, _e = f6.received_lot("5")
+    with connection.cursor() as cur:
+        cur.execute("SET LOCAL session_replication_role = replica")
+        lf.lift(lf.hold(lt), user())
+        cur.execute("SET LOCAL session_replication_role = origin")
+    assert status(lt) == "RELEASED"
+    piece, at = remnant(lt)
+    approve(p, counted(p, piece, {at: "3"}))
+    assert status(piece) == "ON_HOLD"
+
+
+def test_a_cancelled_inspection_of_the_parent_counts_for_nothing(w: World, p: w6.People) -> None:
+    lt, _place, _e = f6.received_lot("5")
+    h = wh.apply_quality_hold(p.qa.caller, lot_id=lt.pk, reason=NOTE)
+    w.do(lots.cancel_lot_inspection, w.m, start(w, lt), reason=NOTE)
+    release(w.a, h)  # no inspection is asked for the parent
+    assert status(lt) == "RELEASED"
+    piece, at = remnant(lt)
+    approve(p, counted(p, piece, {at: "3"}))  # but the hold itself counts for what was cut from it (DEC-170)
+    assert status(piece) == "ON_HOLD"
 
 
 def test_a_remnant_of_a_free_lot_stays_free(w: World, p: w6.People) -> None:

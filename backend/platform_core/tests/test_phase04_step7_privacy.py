@@ -43,6 +43,7 @@ from platform_core.identity.models import Permission, RolePermission
 from platform_core.models import AuditEvent
 
 from . import openapi_contract as oc
+from . import phase08_names
 from .phase01_api import code, session_client, with_roles
 from .test_api_phase04_contract import ALL_OPS, FORBIDDEN_PROPERTY, _probe
 from .test_api_phase04_contract import GRID_ROLES as GRID_ROLES_044
@@ -83,7 +84,8 @@ def test_migrated_phase04_grants_equal_the_seed_constant() -> None:
         "role__code", "permission__action"
     )
     db: dict[str, set[str]] = {r: set() for r in ROLES}
-    for role, action in rows:
+    later = set(phase08_names.V82.CELLS)  # names of materials for the quality roles: test_phase08_matrix
+    for role, action in set(rows) - later:
         db[role].add(action)
     assert {r: frozenset(a) for r, a in db.items()} == MATRIX
     flagged = set(

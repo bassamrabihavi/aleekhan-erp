@@ -307,7 +307,7 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
     # device), and moved eleven to 7.0, the two warehouse roles and the two of 6.3 among them (PHASE_07
     # section 9); v8.0 (DEC-143) added two BUSINESS roles and moved owner_admin, commercial_manager,
     # qa_inspector and operator_terminal to 8.0; v8.1 (0808, DEC-143) moved all of these but
-    # operator_terminal, and the two warehouse roles, to 8.1
+    # operator_terminal, and the two warehouse roles, to 8.1; v8.2 (0811) the three quality roles to 8.2
     changed = {c: r.matrix_version for c, r in roles.items() if r.matrix_version != "1.0"}
     assert changed == {
         **{code: "2.0" for code in PHASE02_ROLE_COLUMNS.values()},
@@ -315,8 +315,8 @@ def test_roles_seeded_active_v1_and_technical_roles_have_no_business_approval() 
         **{code: "4.0" for code in phase04_roles},
         **{code: "5.0" for code in phase05_roles},
         **{code: "6.0" for code in phase06_roles},
-        **{code: "8.1" for code in phase08_roles},
-        "qa_inspector": "8.1",
+        **{code: "8.2" for code in phase08_roles},
+        "qa_inspector": "8.2",
         "operator_terminal": "8.0",
         "engineering_officer": "4.0",
         "engineering_approver": "4.0",

@@ -368,8 +368,12 @@ def test_a_case_from_report_to_closure(w: World) -> None:
         out: dict[str, Any] = who.do(f"{one}/{verb}", sent, n[NCR], now["row_version"])
         return out
 
-    step(m, "contain", {"containment_note": NOTE, "no_hold_reason": NOTE})
-    step(m, "investigate", {"root_cause_fa": NOTE, "evidence_document_revision_ids": files(w.m)})
+    # 08.5e: who did it, and when, so that the page can warn this person before he tries to check or close
+    assert {n[k] for k in ("contained_by", "contained_at", "investigated_by", "investigated_at")} == {None}
+    n = step(m, "contain", {"containment_note": NOTE, "no_hold_reason": NOTE})
+    assert (n["contained_by"], n["investigated_by"]) == (str(w.m.pk), None) and n["contained_at"]
+    n = step(m, "investigate", {"root_cause_fa": NOTE, "evidence_document_revision_ids": files(w.m)})
+    assert n["investigated_by"] == str(w.m.pk) and n["investigated_at"]
     plan = {"kind": "CORRECTIVE", "description_fa": NOTE, "owner_user_id": str(w.op.pk)}
     acts = [m.do(f"{one}/capa-actions", plan, n[NCR]) for _ in range(3)]
     acts[1] = m.do(A, {"kind": "PREVENTIVE"}, acts[1][ACTION], acts[1]["row_version"], "patch")

@@ -1,0 +1,5 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08_count_raises_lot.py platform_core/tests/test_phase08_migrations.py
+tree: working tree on 39896d35; database test_imp_a
+.........................                                                [100%]
+25 passed in 232.89s (0:03:52)
+EXIT 0

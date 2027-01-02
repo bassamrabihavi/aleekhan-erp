@@ -52,7 +52,8 @@ NEW_WRITES = {
     op["operationId"]
     for path, method, op in OPS
     if method != "get" and op["x-aleekhan-build-order"] != "INDEPENDENT"
-}
+    and not path.endswith("/files")  # test_api_phase08_uploads.py
+}  # fmt: skip
 PROVED: dict[str, frozenset[str]] = {}
 
 
@@ -499,7 +500,7 @@ def _registered(owner: str, record: str) -> str:
 def test_a_document_controller_registers_the_file_of_a_reversal_and_a_correction(
     d: Desk, settings: Any, tmp_path: Any
 ) -> None:
-    """REV-1371: both need a file, and no quality role may upload one (question to the employer)."""
+    """REV-1371: the way through document control stays; the own one: test_api_phase08_uploads.py."""
     settings.ALEEKHAN_DOCUMENT_STORAGE_ROOT = str(tmp_path)
     about = {"document_type": "syn_doc", "title_fa": "مدرک ساختگی", "sensitivity": "S2"}
     for who in (d.qm, d.qci, d.qai):
@@ -777,7 +778,7 @@ class _without:
 def test_blocked_goods_are_decided_and_the_rest_is_ended_by_another_person(d: Desk) -> None:
     plant = Plant(d.w)
     of = f"{REC}/blocked-goods-dispositions"
-    with with_store():
+    with with_store() as store:
         rec, foreign = _stored(plant, 6), _stored(plant, 3)
         h = plant.hold(rec)
         cut: dict[str, Any] = {"product_hold_id": str(h.pk), "kind": "SCRAP", "quantity": 4, **reason}
@@ -799,6 +800,9 @@ def test_blocked_goods_are_decided_and_the_rest_is_ended_by_another_person(d: De
         d.qm.no(f"{BLOCKED}/end", reason, GONE, pk, at)
         at = d.qm.get(BLOCKED, pk)["row_version"]
         d.qm.no(f"{BLOCKED}/end", reason, (*SELF, "APPROVER_IS_MAKER"), pk, at)
+        store.gone = False  # PHASE_09 still has a piece of the release
+        d.qm2.no(f"{BLOCKED}/end", reason, (*CONFLICT, "BLOCKED_GOODS_STILL_IN_STORE"), pk, at)
+        store.gone = True
         out, _ = d.prove(d.qm2, f"{BLOCKED}/end", reason, pk, at, again=(*CONFLICT, None))
         assert (out["state"], out["issued_quantity"]) == ("ENDED", 1)
 

@@ -1,0 +1,90 @@
+{
+ "phase": "PHASE_08",
+ "step": "08.5",
+ "commit_sha": "PENDING",
+ "status": "PARTIAL",
+ "scope": [
+  "WORK-AHEAD: PHASE_08 not formally started",
+  "08.5e: REV-1410 to REV-1415, matrix 8.2, who worked on a case; uncommitted",
+  "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+ ],
+ "changes": [
+  "backend: warehouse/holds.py, quality/services/uploads.py, api/phase08/serializers.py, engine/events.py, devtools/phase08_factories.py, tests",
+  "frontend/src: pages 24, 25, 50 and their parts, pages/notRead.tsx, lib, styles/phase08.css, tests",
+  "frontend/e2e: phase08.spec.ts, phase08qc.spec.ts",
+  "ops/db/roles_check.sh",
+  "docs/api/planned/phase-08.yaml; docs/discovery/PHASE_08_INTEGRATION_NOTES.md sections 67 to 69 and corrections"
+ ],
+ "migrations": [
+  "0811_phase08_matrix_v82 (new, reversible, four grants)",
+  "0810_phase08_remnants_stop_with_the_lot (changed in place, unmerged)"
+ ],
+ "test_evidence": [
+  {
+   "command": "ruff, mypy, makemigrations --check, secret scan",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5e/logs/01_static.log"
+  },
+  {
+   "command": "related backend tests, first runs: failures in tests, corrected",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-08/step-5e/logs/02_backend_first_runs.log"
+  },
+  {
+   "command": "related backend tests, reruns: every failed test passed afterwards",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5e/logs/03_backend_reruns.log"
+  },
+  {
+   "command": "three rules switched off: their tests fail",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5e/logs/04_weakened_rules.log"
+  },
+  {
+   "command": "migration round trip to 0703 and 0057: 0 lines of difference",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5e/logs/05_migrate_roundtrip.log"
+  },
+  {
+   "command": "roles_check.sh: 441 passed, 0 failed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5e/logs/06_roles_check.log"
+  },
+  {
+   "command": "tsc, eslint, build, unit tests: 484 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5e/logs/07_frontend.log"
+  },
+  {
+   "command": "Playwright phase08, phase08ncr, phase08qc: 15 passed; phase06: 12 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5e/logs/08_playwright.log"
+  },
+  {
+   "command": "fidelity pages 24, 25, 49, 50, enforced: minimum 95.1%",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5e/logs/09_fidelity.log"
+  }
+ ],
+ "security_evidence": [
+  "Four read grants, none to write or decide; broader rights refused and named",
+  "No file name, grade criterion or person in logs or events",
+  "Synthetic data only; logs redacted"
+ ],
+ "decisions": [
+  "material_names PROVISIONAL (DEC-068 default), DEC number follows",
+  "instruments: employer card OPEN",
+  "DEC-143, DEC-147, DEC-169, DEC-170 applied; DEC-162 provisional; N8-8 open"
+ ],
+ "risks": [
+  "Fidelity margin of 0.1 to 0.3 points on pages 24, 25, 49 and 50",
+  "The product inspector sees short ids of serials and batches until two fields are approved"
+ ],
+ "evidence_paths": [
+  "reports/phase-08/step-5e/logs/",
+  "reports/phase-08/step-5e/screenshots/",
+  "reports/phase-08/step-5e/fidelity/"
+ ],
+ "rollback": "reverse 0811 (four grants) and 0810; revert the files",
+ "review_request": "PASS"
+}

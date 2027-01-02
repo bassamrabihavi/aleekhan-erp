@@ -5,7 +5,7 @@ info:
   version: 0.7.0-planned
   summary: PLANNED and work-ahead operations of PHASE_08 (QA / QC / NCR / CAPA).
   description: 'Work-ahead draft of step 08.1 (2026-12-22). PHASE_08 is NOT formally started. Every operation is a proposal
-    for step 08.4. Paths with x-aleekhan-status implemented-work-ahead are routed (107 operations); who may use them says
+    for step 08.4. Paths with x-aleekhan-status implemented-work-ahead are routed (113 operations); who may use them says
     the permission matrix of the quality core (DEC-143). The other paths are
     not routed. No grade criterion, defect code, sample size, AQL figure, tolerance or severity threshold is contained
     in this file. Sources and open questions: docs/discovery/PHASE_08_DISCOVERY.md and PHASE_08_DECISION_INPUTS.md.'
@@ -2151,7 +2151,7 @@ paths:
       description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.read` (N8-1
         decided, matrix 8.1; a record outside the caller''s scope answers 404).
         Only files of this record: attached to it, or registered in the documents module with this record as owner entity.
-        Only scan CLEAN and at most sensitivity S2. The quality roles hold no right on the documents module (REV-1280).'
+        Only scan CLEAN and at most sensitivity S2, and the own uploads of the caller that the scan has not passed (scan_status). The quality roles hold no right on the documents module (REV-1280).'
       x-aleekhan-permission: quality.inspection.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2175,6 +2175,57 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-build-order: WAITS_PHASE_06
+    post:
+      tags:
+      - quality-inspection
+      operationId: uploadInspectionFile
+      summary: Bring one file for an inspection
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.evidence.upload` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). evidence_upload_rule (DEC-169): only who worked on the inspection while it is a DRAFT, and who may decide on it while it is SUBMITTED (INSPECTION_NOT_DRAFT); for a material lot also `qa.material_hold.read`;
+        anybody else gets ACCESS_DENIED with RECORD_NOT_YOURS. The answer is the line of the file in the list.'
+      x-aleekhan-permission: quality.evidence.upload
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/QualityFileForm'
+      responses:
+        '202':
+          description: Accepted into quarantine
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/Idempotent-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualityRecordFile'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-build-order: WAITS_PHASE_06
@@ -2587,7 +2638,7 @@ paths:
       description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.inspection.read` (N8-1
         decided, matrix 8.1; a record outside the caller''s scope answers 404).
         Only files of this record: attached to it, or registered in the documents module with this record as owner entity.
-        Only scan CLEAN and at most sensitivity S2. The quality roles hold no right on the documents module (REV-1280).'
+        Only scan CLEAN and at most sensitivity S2, and the own uploads of the caller that the scan has not passed (scan_status). The quality roles hold no right on the documents module (REV-1280).'
       x-aleekhan-permission: quality.inspection.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2611,6 +2662,57 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-build-order: WAITS_PHASE_07
+    post:
+      tags:
+      - quality-inspection
+      operationId: uploadDispositionFile
+      summary: Bring one file for the reversal of a decision
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.evidence.upload` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). evidence_upload_rule (DEC-169): only who may take the decision back, until that is done (DISPOSITION_ALREADY_REVERSED);
+        anybody else gets ACCESS_DENIED with RECORD_NOT_YOURS. The answer is the line of the file in the list.'
+      x-aleekhan-permission: quality.evidence.upload
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/QualityFileForm'
+      responses:
+        '202':
+          description: Accepted into quarantine
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/Idempotent-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualityRecordFile'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-build-order: WAITS_PHASE_07
@@ -2967,7 +3069,7 @@ paths:
       description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.product_hold.read` (N8-1
         decided, matrix 8.1; a record outside the caller''s scope answers 404).
         Only files of this record: attached to it, or registered in the documents module with this record as owner entity.
-        Only scan CLEAN and at most sensitivity S2. The quality roles hold no right on the documents module (REV-1280).'
+        Only scan CLEAN and at most sensitivity S2, and the own uploads of the caller that the scan has not passed (scan_status). The quality roles hold no right on the documents module (REV-1280).'
       x-aleekhan-permission: quality.product_hold.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2991,6 +3093,57 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-build-order: WAITS_PHASE_07
+    post:
+      tags:
+      - quality-release
+      operationId: uploadProductHoldFile
+      summary: Bring one file for a product hold
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.evidence.upload` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). evidence_upload_rule (DEC-169): only who applied the hold and who may lift it, while it is ACTIVE (RELEASE_NOT_ON_HOLD);
+        anybody else gets ACCESS_DENIED with RECORD_NOT_YOURS. The answer is the line of the file in the list.'
+      x-aleekhan-permission: quality.evidence.upload
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/QualityFileForm'
+      responses:
+        '202':
+          description: Accepted into quarantine
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/Idempotent-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualityRecordFile'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-build-order: WAITS_PHASE_07
@@ -3059,7 +3212,8 @@ paths:
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Decided: N8-5 = DEC-150 (employer card,
         2026-12-24 04:36 UTC).
-        Refused while a blocked-goods disposition of the record is OPEN (BLOCKED_GOODS_STILL_OPEN).'
+        Refused while a blocked-goods disposition of the record is OPEN (BLOCKED_GOODS_STILL_OPEN) and while goods of the
+        record are back for a wrong grade, from the notice of PHASE_09 until the decision (GRADED_RETURN_STILL_OPEN).'
       x-aleekhan-permission: quality.product_hold.release
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -3217,7 +3371,7 @@ paths:
       description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.release_status.read` (N8-1
         decided, matrix 8.1; a record outside the caller''s scope answers 404).
         Only files of this record: attached to it, or registered in the documents module with this record as owner entity.
-        Only scan CLEAN and at most sensitivity S2. The quality roles hold no right on the documents module (REV-1280).'
+        Only scan CLEAN and at most sensitivity S2, and the own uploads of the caller that the scan has not passed (scan_status). The quality roles hold no right on the documents module (REV-1280).'
       x-aleekhan-permission: quality.release_status.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3241,6 +3395,57 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-build-order: WAITS_PHASE_07
+    post:
+      tags:
+      - quality-release
+      operationId: uploadReleaseRecordFile
+      summary: Bring one file for a withdrawal or a correction
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.evidence.upload` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). evidence_upload_rule (DEC-169): only who may withdraw or correct the record, until both are done (RELEASE_RECORD_WITHDRAWN);
+        anybody else gets ACCESS_DENIED with RECORD_NOT_YOURS. The answer is the line of the file in the list.'
+      x-aleekhan-permission: quality.evidence.upload
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/QualityFileForm'
+      responses:
+        '202':
+          description: Accepted into quarantine
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/Idempotent-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualityRecordFile'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-build-order: WAITS_PHASE_07
@@ -3803,7 +4008,8 @@ paths:
         2026-12-24 04:36 UTC).
         If-Match = the row version of the product hold; every such decision raises it (412 on a stale version).
         Goods come back or are blocked in the store only once PHASE_09 is connected. Takes the row lock of the release record. The sum of all such dispositions
-        never exceeds what was received and is still there. A decision is never taken back; only the part that cannot be posted out can be ended (endBlockedGoodsDisposition). After PHASE_09 has posted goods out, Quality calls production.services.qc.open_returned_goods_rework
+        never exceeds what was received and is still there, and what PHASE_09 has in the store unpicked once it is connected
+        (BLOCKED_GOODS_QUANTITY_EXCEEDED). A decision is never taken back; only the part that cannot be posted out can be ended (endBlockedGoodsDisposition). After PHASE_09 has posted goods out, Quality calls production.services.qc.open_returned_goods_rework
         with source_kind STORE_BLOCKED, source_id = the id of this disposition and returned_qty = its quantity.
         The hold belongs to the release record of the path (SUBJECT_REFERENCE_MISMATCH otherwise). The ETag is the row version of the disposition.'
       x-aleekhan-permission: quality.qc_disposition.decide
@@ -3908,7 +4114,8 @@ paths:
         (403 SELF_APPROVAL_FORBIDDEN otherwise). Nothing is booked: posted pieces stay posted, the ended ones are neither released
         nor reworked, and the release stays ON_HOLD. Whoever ended the rest does not lift that hold.
         If-Match = the row version of the disposition; every posting raises it (412 on a stale version). 409
-        STATE_NOT_ALLOWED when it is ISSUED or ENDED already. PHASE_09 confirms first that the pieces are not in its store.
+        STATE_NOT_ALLOWED when it is ISSUED or ENDED already. PHASE_09 confirms first that no piece of the release lies in its
+        store (BLOCKED_GOODS_STILL_IN_STORE otherwise, also while one is picked; UPSTREAM_PHASE_NOT_AVAILABLE while PHASE_09 is not connected).
         Goods come back or are blocked in the store only once PHASE_09 is connected.'
       x-aleekhan-permission: quality.qc_disposition.decide
       x-aleekhan-mfa-step-up: true
@@ -4159,7 +4366,7 @@ paths:
       description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.ncr.read` (N8-1
         decided, matrix 8.0; a record outside the caller''s scope answers 404).
         Only files of this record: attached to it, or registered in the documents module with this record as owner entity.
-        Only scan CLEAN and at most sensitivity S2. The quality roles hold no right on the documents module (REV-1280).'
+        Only scan CLEAN and at most sensitivity S2, and the own uploads of the caller that the scan has not passed (scan_status). The quality roles hold no right on the documents module (REV-1280).'
       x-aleekhan-permission: quality.ncr.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -4183,6 +4390,57 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-build-order: INDEPENDENT
+    post:
+      tags:
+      - quality-ncr
+      operationId: uploadNcrFile
+      summary: Bring one file for a case
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.evidence.upload` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). evidence_upload_rule (DEC-169): only who opened, edited, contained or analysed the case or has an action in it, and who verifies it; until the case is CLOSED (STATE_NOT_ALLOWED);
+        anybody else gets ACCESS_DENIED with RECORD_NOT_YOURS. The answer is the line of the file in the list.'
+      x-aleekhan-permission: quality.evidence.upload
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/QualityFileForm'
+      responses:
+        '202':
+          description: Accepted into quarantine
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/Idempotent-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualityRecordFile'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-build-order: INDEPENDENT
@@ -5129,7 +5387,7 @@ paths:
       description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.deviation.read` (N8-1
         decided, matrix 8.0; a record outside the caller''s scope answers 404).
         Only files of this record: attached to it, or registered in the documents module with this record as owner entity.
-        Only scan CLEAN and at most sensitivity S2. The quality roles hold no right on the documents module (REV-1280).'
+        Only scan CLEAN and at most sensitivity S2, and the own uploads of the caller that the scan has not passed (scan_status). The quality roles hold no right on the documents module (REV-1280).'
       x-aleekhan-permission: quality.deviation.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -5153,6 +5411,57 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-aleekhan-build-order: INDEPENDENT
+    post:
+      tags:
+      - quality-deviation
+      operationId: uploadDeviationPermitFile
+      summary: Bring one file for a permit
+      description: 'ROUTED as work-ahead (PHASE_08 is not started). Requires permission `quality.evidence.upload` (N8-1
+        decided, matrix 8.1; a record outside the caller''s scope answers 404). evidence_upload_rule (DEC-169): only who wrote the request while it is a DRAFT, and the quality manager while it waits for approval (STATE_NOT_ALLOWED);
+        anybody else gets ACCESS_DENIED with RECORD_NOT_YOURS. The answer is the line of the file in the list.'
+      x-aleekhan-permission: quality.evidence.upload
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/QualityFileForm'
+      responses:
+        '202':
+          description: Accepted into quarantine
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/Idempotent-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualityRecordFile'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
       x-aleekhan-build-order: INDEPENDENT
@@ -9187,7 +9496,11 @@ components:
       - affected_quantity_text
       - affected_uom
       - containment_note
+      - contained_by
+      - contained_at
       - root_cause_fa
+      - investigated_by
+      - investigated_at
       - action_plan_approved_by
       - action_plan_approved_at
       - verification
@@ -9273,12 +9586,32 @@ components:
           - 'null'
           minLength: 3
           maxLength: 1000
+        contained_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Who contained the case; he does not check, verify or close it (08.5e).
+        contained_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
         root_cause_fa:
           type:
           - string
           - 'null'
           minLength: 3
           maxLength: 2000
+        investigated_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Who analysed the case; he does not check, verify or close it (08.5e).
+        investigated_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
         action_plan_approved_by:
           type:
           - string
@@ -9715,6 +10048,7 @@ components:
       - sha256
       - uploaded_at
       - attached
+      - scan_status
       properties:
         document_revision_id:
           type: string
@@ -9738,6 +10072,20 @@ components:
           $ref: '#/components/schemas/UtcTimestamp'
         attached:
           type: boolean
+        scan_status:
+          type: string
+          enum: [QUARANTINED, SCANNING, CLEAN, REJECTED]
+          description: Only a CLEAN file can be opened or attached. The others are shown to whoever uploaded them.
+    QualityFileForm:
+      type: object
+      additionalProperties: false
+      required:
+      - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: One file of an allowed type (DEC-053).
     QualityRecordFilePage:
       type: object
       additionalProperties: false
@@ -10609,6 +10957,11 @@ components:
         type: string
         format: uuid
   headers:
+    Idempotent-Replayed:
+      description: '`true` when the response is the stored response of an earlier request with the same key.'
+      schema:
+        type: string
+        const: 'true'
     X-Request-ID:
       description: Correlation id of this request (echoed or generated).
       schema:
@@ -10714,6 +11067,24 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    PayloadTooLarge:
+      description: PAYLOAD_TOO_LARGE
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/X-Request-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UnsupportedMediaType:
+      description: FILE_TYPE_NOT_ALLOWED (allowlist + magic bytes + no macros, DEC-053 APPROVED)
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/X-Request-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     PreconditionRequired:
       description: If-Match or Idempotency-Key missing
       headers:
@@ -10769,8 +11140,8 @@ x-aleekhan-conventions:
     - quality-ncr
     - quality-deviation
     - quality-overview
-    operation_count: 110
-    routed_operation_count: 107
+    operation_count: 116
+    routed_operation_count: 113
     path_count: 91
     permissions:
     - quality.actual_grade.propose
@@ -10787,6 +11158,7 @@ x-aleekhan-conventions:
     - quality.deviation.read
     - quality.deviation.request
     - quality.deviation.revoke
+    - quality.evidence.upload
     - quality.grade.approve
     - quality.grade.manage
     - quality.grade.read
@@ -10814,8 +11186,8 @@ x-aleekhan-conventions:
     - quality.spec.manage
     - quality.spec.read
     - quality.summary.read
-    permission_without_operation: 'quality.blocked_goods.hand_over (matrix 8.1; its holders are a proposal of PHASE_08, not an employer
-      decision): Production asks it of whoever carries out a decision on goods that were in the store: the officer who posts them out,
+    permission_without_operation: 'quality.blocked_goods.hand_over (matrix 8.1; its holders are APPROVED by the employer, 2026-12-30
+      16:14 UTC): Production asks it of whoever carries out a decision on goods that were in the store: the officer who posts them out,
       and the quality manager for a return he decides.'
     mfa_permissions:
     - quality.capa.verify_effectiveness
@@ -10840,6 +11212,7 @@ x-aleekhan-conventions:
     - defects
     - capa-actions
     - blocked-goods-dispositions
+    - files
     side_effect_free_operations: []
     blocked_by_decisions:
       getEffectiveQualitySpec:
@@ -10879,6 +11252,12 @@ x-aleekhan-conventions:
       more); recordInspectionMeasurement, recordInspectionDefect, attachInspectionEvidence, submitInspection and cancelInspection
       serve both kinds, the id tells which. The schema Inspection serves both: a lot has decimal text in its unit, a disposition and
       no serial or required grade.'
+    evidence_upload_rule: 'DEC-169, APPROVED by the employer (card, 2027-01-02 07:19 UTC), option (a): inspectors and the quality
+      manager upload photos and evidence themselves, only for their own quality records; documents of other departments stay closed
+      to them. One own permission for all six operations, and under the row lock the record must be one that this person works on, or
+      decides on without having worked on it. The file goes through the documents module unchanged (type, size, encryption, quarantine,
+      virus scan, audit) and becomes a new document of this record, S2. The right opens, lists and changes no other document. An
+      operation that takes evidence accepts the file once scan_status is CLEAN (EVIDENCE_NOT_CLEAN before).'
     material_without_standard_rule: 'DEC-156, APPROVED by the employer (2026-12-30), option (b): a
       material without an approved standard may be released after a recorded inspection with a written result. submitInspection of
       such a lot needs written_result (3 to 2000 characters), decideIncomingInspection needs without_standard_reason for RELEASE;
@@ -10938,6 +11317,8 @@ x-aleekhan-conventions:
       - RELEASE_NOT_ON_HOLD
       - BLOCKED_GOODS_STILL_OPEN
       - BLOCKED_GOODS_QUANTITY_EXCEEDED
+      - BLOCKED_GOODS_STILL_IN_STORE
+      - GRADED_RETURN_STILL_OPEN
       - RETURN_ALREADY_DECIDED
       - RETURN_REQUEST_CONTENT_DIFFERS
       - PRODUCT_ON_HOLD
@@ -10987,6 +11368,7 @@ x-aleekhan-conventions:
       ACCESS_DENIED:
       - QC_RESULT_NOT_BY_PLANNING
       - DEVIATION_CAPACITY_NOT_HELD
+      - RECORD_NOT_YOURS
       RULE_NOT_APPROVED:
       - PRODUCT_GRADE_NOT_DECIDED
       - DEVIATION_KIND_NOT_DECIDED
@@ -11001,6 +11383,34 @@ x-aleekhan-conventions:
       - EVIDENCE_NOT_CLEAN
     refusal_reasons_added_to_phase06:
       LOT_INSPECTION_REQUIRED: STATE_TRANSITION_NOT_ALLOWED
+    hold_release_causes:
+      rule: releaseQualityHold has one reason for several things that can be missing. The second entry of errors (field hold) names
+        which one; the page translates it. detail stays English and for the log only.
+      causes:
+      - INSPECTION_MISSING
+      - INSPECTION_NOT_SUBMITTED
+      - INSPECTION_WAITS
+      - INSPECTION_KEEPS_HOLD
+      - INSPECTION_OUTDATED
+      - RELEASED_BY_INSPECTOR
+      - REJECTED_BY_INSPECTOR
+      - CRITICAL_DEFECT
+      - NCR_REQUIRED
+      - PARENT_STOPPED_LATER
+      - STANDARD_CAME_LATER
+      - STANDARD_ENDED
+      - LOT_EMPTY
+      - MEASUREMENTS_INCOMPLETE
+      - MEASUREMENT_OUTSIDE_LIMITS
+      - QUALITY_NOT_CONNECTED
+    fields_added_to_phase06:
+      MaterialLot:
+        without_standard:
+          type:
+          - boolean
+          - 'null'
+          description: 'DEC-156: released without an approved standard of its material, and none is in force yet. Shown to everybody who
+            may read the lot. null only when the quality module is not connected.'
     warehouse_rule: PHASE_08 writes no warehouse table and offers no stock posting. A lot is released, held or rejected only
       by the PHASE_06 services apply_quality_hold / release_quality_hold; the lot grade text only by set_lot_grade.
     production_rule: 'PHASE_08 posts no production ledger entry. decideQcDisposition calls production.services.qc.apply_quality_disposition(caller,
@@ -11257,6 +11667,7 @@ x-aleekhan-conventions:
     - X-Request-ID
     - ETag
     - Retry-After
+    - Idempotent-Replayed
     responses:
     - ValidationFailed
     - AuthenticationRequired
@@ -11267,5 +11678,7 @@ x-aleekhan-conventions:
     - IdempotencyKeyReused
     - PreconditionRequired
     - RateLimited
+    - PayloadTooLarge
+    - UnsupportedMediaType
     securitySchemes:
     - sessionCookie

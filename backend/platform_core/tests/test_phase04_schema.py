@@ -55,7 +55,7 @@ from platform_core.engineering.time_models import (
 from platform_core.identity.models import Permission, Role, RoleAssignment, RolePermission, User
 from platform_core.integration.models import IntegrationSource
 from platform_core.material.models import MaterialAlias, MaterialItem, MaterialUom, MaterialUomConversion
-from platform_core.tests.phase08_names import MOVED_ON
+from platform_core.tests.phase08_names import MOVED_ON, holders
 
 pytestmark = pytest.mark.django_db
 GUARDS = import_module("platform_core.migrations.0040_phase04_db_guards")
@@ -293,7 +293,7 @@ def test_dec074_matrix_v40_is_seeded_as_approved() -> None:
         effective[a] -= set(codes)
     for a, codes in v63.GRANTS.items():
         effective[a] |= set(codes)
-    assert seeded == effective
+    assert seeded == holders(effective)  # matrix 8.2: the quality roles read the names of materials
     owner = {a for a, codes in v40.GRANTS.items() if "owner_admin" in codes}
     assert "engineering.time_standard.publish" not in owner  # DEC-074 (a) APPROVED: owner never publishes
     assert seeded["engineering.time_standard.publish"] == {"planning_manager"}

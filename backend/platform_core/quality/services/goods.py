@@ -79,6 +79,11 @@ def net_received(release_record_id: uuid.UUID) -> int:
     return int(sql("SELECT public.phase08_net_received(%s)", release_record_id)[0])
 
 
+def wrong_grade_open(release_record_id: uuid.UUID) -> bool:
+    """Goods of the record are back for QC because of a wrong grade: from the notice until the decision."""
+    return bool(sql("SELECT public.phase08_wrong_grade_open(%s)", release_record_id)[0])
+
+
 def in_use(r: QualityReleaseRecord) -> bool:
     """P08-INV-23: goods are received under the record, a return holds it, or a decision that went on with the
     goods names it. INTERIM: goods that came back from a customer are in the store already."""

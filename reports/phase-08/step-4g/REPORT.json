@@ -1,0 +1,67 @@
+{
+ "phase": "PHASE_08",
+ "step": "08.4",
+ "commit_sha": "PENDING",
+ "status": "PARTIAL",
+ "scope": [
+  "WORK-AHEAD: PHASE_08 not formally started",
+  "08.4g: REV-1390, REV-1391, REV-1392 and plain Persian texts on page 24",
+  "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+ ],
+ "changes": [
+  "docs/discovery/PHASE_08_INTEGRATION_NOTES.md sections 47 and 54, header of 0809",
+  "backend/platform_core/tests/test_phase08_count_raises_lot.py",
+  "frontend/src: pages/MaterialQaPage.tsx, pages/lotInspection.tsx, pages/phase06Shared.tsx, components/ActionError.tsx, components/Form.tsx, phase08.plain.test.ts (new), phase06.wiring.test.tsx",
+  "frontend/e2e/phase06.spec.ts"
+ ],
+ "migrations": [
+  "No new one; only the header text of 0809 changed"
+ ],
+ "test_evidence": [
+  {
+   "command": "ruff, format, mypy, makemigrations --check, secret scan: clean",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4g/logs/01_static.log"
+  },
+  {
+   "command": "tsc, eslint, unit tests: 86 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4g/logs/02_frontend.log"
+  },
+  {
+   "command": "count and migration tests: 25 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4g/logs/03_pytest_count.log"
+  },
+  {
+   "command": "mutation: 3 weakened rules, all detected",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4g/logs/04_mutation.log"
+  },
+  {
+   "command": "Playwright PHASE_06 and PHASE_08: 16 passed, backend-down 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4g/logs/05_playwright.log"
+  },
+  {
+   "command": "fidelity page 24 at four widths: 96.23, 95.77, 96.27, 95.37",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4g/logs/06_fidelity_page24.md"
+  }
+ ],
+ "security_evidence": [
+  "No new grant",
+  "Synthetic fixtures only; logs redacted"
+ ],
+ "decisions": [
+  "DEC-162 stays PROVISIONAL"
+ ],
+ "risks": [
+  "A remnant stays free when its parent lot is held or rejected later (REV-1390, question for the employer)"
+ ],
+ "evidence_paths": [
+  "reports/phase-08/step-4g/logs/"
+ ],
+ "rollback": "revert the commit",
+ "review_request": "PASS"
+}

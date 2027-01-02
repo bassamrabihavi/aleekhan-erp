@@ -1,4 +1,4 @@
-# DEC-061 UI fidelity harness (PHASE_02 pages 1, 2, 4, 29, 33; PHASE_03 pages 7–14, 17; PHASE_04 pages 5, 6, 15, 16; PHASE_05 pages 3, 30, 31, 32, 51; PHASE_06 pages 18, 19, 20, 24, 43, 44, 49; PHASE_07 pages 22, 23, 28, 48; PHASE_09 pages 26, 27)
+# DEC-061 UI fidelity harness (PHASE_02 pages 1, 2, 4, 29, 33; PHASE_03 pages 7–14, 17; PHASE_04 pages 5, 6, 15, 16; PHASE_05 pages 3, 30, 31, 32, 51; PHASE_06 pages 18, 19, 20, 24, 43, 44, 49; PHASE_07 pages 22, 23, 28, 48; PHASE_08 pages 25, 50; PHASE_09 pages 26, 27)
 
 DEC-061 is the employer's rule of 2026-11-17. A page is accepted only when this test shows **at least 95 %**
 match with its design-catalogue mockup at **every** width: 1440, 1180, 768 and 390. The threshold is
@@ -231,7 +231,7 @@ unchanged (DEC-061).
 | 18 | `13_20_engineering_supply/previews/contact_release_warehouse_supply.jpg` (top-right render) | `/warehouse/separations/{separation_id}` | hand |
 | 19 | same sheet, bottom-left render | `/warehouse/gaps/{gap_case_id}` | hand |
 | 20 | same sheet, bottom-right render | `/supply/requirements` | hand |
-| 24 | `21_28_production_quality/previews/contact_21_24.jpg` (bottom-right render; PHASE_06 part: quarantine / hold / release / reject / lot grade) | `/qa/materials` | hand |
+| 24 | `21_28_production_quality/previews/contact_21_24.jpg` (bottom-right render; whole page since 08.5: seed `phase08-seed.ts`, the viewer is material inspector) | `/qa/materials` | hand |
 | 43 | `37_44_hr_workflow_docs_data/index.html?page=43` (`MOCKUPS_P06`) | `/integration/imports` | extracted |
 | 44 | `37_44_hr_workflow_docs_data/index.html?page=44` | `/integration/reconciliation` | extracted |
 | 49 | `45_52_ai_security_pilot/index.html?page=49` | `/warehouse/stock` | extracted |
@@ -494,3 +494,14 @@ region that has no marker is reported as MISSING. That missing region is on the 
   screenshots.
 - `extract.config.ts`: the mockup-only Playwright config.
 - `specs/page-XX.json`: the targets.
+
+## PHASE_08 page (08.5)
+
+| Page | Target | Route | Spec |
+|---|---|---|---|
+| 25 | `21_28_production_quality/previews/contact_25_28.jpg` (top-left render) | `/qa/products` | hand |
+| 50 | `45_52_ai_security_pilot/index.html?page=50` | `/qa/nonconformity` | extracted |
+
+Hand spec: `tools/p08_hand_specs.py`. Template, forms and stack are those of page 24; boxes and labels are its own. Seed:
+`phase08qc-seed.ts`; the viewer is product inspector. Known loss: at 1440 and 1180 the four grade cards do not count as
+cards, because a card counts from 80 px and those of the mockup are about 74 px wide. The spec still asks for them.

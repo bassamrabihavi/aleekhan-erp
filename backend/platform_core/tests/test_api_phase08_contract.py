@@ -20,6 +20,7 @@ from typing import Any
 
 import pytest
 from django.core.cache import cache
+from django.core.files.base import ContentFile
 from django.test import Client
 
 from platform_core.api import permissions
@@ -63,6 +64,10 @@ def _refs(op: dict[str, Any]) -> set[str]:
     return {p["$ref"].rsplit("/", 1)[-1] for p in op["parameters"] if "$ref" in p}
 
 
+def _is_file(op: dict[str, Any]) -> bool:
+    return "multipart/form-data" in op.get("requestBody", {}).get("content", {})
+
+
 def _body_name(op: dict[str, Any]) -> str:
     ref: str = op["requestBody"]["content"]["application/json"]["schema"]["$ref"]
     return ref.rsplit("/", 1)[-1]
@@ -79,6 +84,8 @@ def _url(path: str) -> str:
 def _call(c: Client, path: str, method: str, **headers: Any) -> Any:
     if method == "get":
         return c.get(_url(path), **headers)
+    if path.endswith("/files"):
+        return c.post(_url(path), {"file": ContentFile(b"%PDF-1.4 synthetic", "syn.pdf")}, **headers)
     return getattr(c, method)(_url(path), "{}", content_type="application/json", **headers)
 
 
@@ -110,7 +117,7 @@ def test_lists_read_exactly_the_query_parameters_of_the_contract() -> None:
 
 def test_request_body_specs_equal_the_request_schemas(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(oc, "spec", lambda: SPEC)  # ``_check_field`` follows $ref in the main contract
-    names = {_body_name(op) for _p, _m, op in WRITES} | NESTED
+    names = {_body_name(op) for _p, _m, op in WRITES if not _is_file(op)} | NESTED
     assert set(PHASE08_BODIES) <= names <= set(BODIES)
     for name in sorted(names):
         schema = SPEC["components"]["schemas"][name]
@@ -126,6 +133,9 @@ def test_each_view_uses_the_body_of_its_operation() -> None:
     routed = {_template(r): v for r, v in production_routes()}
     for path, method, op in WRITES:
         source = inspect.getsource(getattr(routed[path], method))
+        if _is_file(op):
+            assert "file_upload(" in source and "MultiPartParser" in str(routed[path].parser_classes)
+            continue
         assert f'"{_body_name(op)}"' in source, op["operationId"]
     for module in (standard_views, case_views, inspection_views, release_views):
         assert "objects." not in inspect.getsource(module)  # reads and writes only through the engine
@@ -243,8 +253,8 @@ def test_an_unknown_record_is_404_and_a_closed_gate_409_and_nothing_is_500() -> 
         if "{" not in path:
             continue
         op_id = op["operationId"]
-        if method == "get":
-            r = _call(c, path, method)
+        if method == "get" or _is_file(op):
+            r = _call(c, path, method, **({} if method == "get" else idem()))
         else:
             r = getattr(c, method)(
                 _url(path), _sample(_body_name(op)), content_type="application/json", **if_match(1)

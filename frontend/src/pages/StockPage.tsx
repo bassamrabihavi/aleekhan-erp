@@ -25,6 +25,7 @@ import { COUNT_KIND, countOf, COUNT_STATUS, FRESHNESS, LEDGER_KIND, LOCATION_KIN
 import { fetchAllOptions } from "../lib/paging";
 import { locationCode, materialOf, useAllPages, useLocations, useMaterials, usePaging, useSnapshotBanner } from "../lib/queries06";
 import { useAction } from "../lib/useAction";
+import { StandardMark } from "./lotInspection";
 import { Section, ToggleBar } from "./phase05Shared";
 import { GateNote, MaterialRef, P6Pager, P6Tabs, SnapshotFreshness } from "./phase06Shared";
 import { lotQuery, type StockFilter } from "./stockFilters";
@@ -161,7 +162,7 @@ function StockWorkspace() {
                         <td>{qty(l.on_hand_qty, l.uom)}</td>
                         <td>{l.grade_text ?? "بدون گرید"}</td>
                         <td>{l.balances.length === 0 ? "—" : l.balances.map((x) => locationCode(locs.data?.items, x.location_id)).join("، ")}</td>
-                        <td><StatusChip {...toneLabel(LOT_STATUS, l.quality_status)} />{l.expiry_date ? <small className="cell-sub">انقضا {formatJalaliDate(l.expiry_date)}</small> : null}</td>
+                        <td><StatusChip {...toneLabel(LOT_STATUS, l.quality_status)} /><StandardMark lot={l} />{l.expiry_date ? <small className="cell-sub">انقضا {formatJalaliDate(l.expiry_date)}</small> : null}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -260,7 +261,7 @@ function LotDialog({ lot, onClose }: { lot: MaterialLot; onClose: () => void }) 
       <dl className="meta meta--rows">
         <div><dt>ماده</dt><dd><MaterialRef id={lot.material_id} withName /></dd></div>
         <div><dt>نوع</dt><dd>{LOT_KIND[lot.lot_kind] ?? lot.lot_kind}</dd></div>
-        <div><dt>کیفیت</dt><dd><StatusChip {...toneLabel(LOT_STATUS, lot.quality_status)} /></dd></div>
+        <div><dt>کیفیت</dt><dd><StatusChip {...toneLabel(LOT_STATUS, lot.quality_status)} /><StandardMark lot={lot} /></dd></div>
         <div><dt>موجود / رزرو</dt><dd>{qty(lot.on_hand_qty, lot.uom)} / {qty(lot.reserved_qty, lot.uom)}</dd></div>
         <div><dt>آزاد (DEC-015)</dt><dd data-testid="lot-available">{lot.available_qty !== null ? qty(lot.available_qty, lot.uom) : gateOpen("getWarehouseAvailability") ? "نامشخص" : `نامشخص — قاعده ${(GATED6.getWarehouseAvailability ?? []).join("، ")} بسته است`}</dd></div>
         <div><dt>Nominal / مفید</dt><dd>{qty(lot.nominal_qty, lot.uom)} / {qty(lot.usable_qty, lot.uom)}</dd></div>

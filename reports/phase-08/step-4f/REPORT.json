@@ -1,0 +1,84 @@
+{
+ "phase": "PHASE_08",
+ "step": "08.4",
+ "commit_sha": "e9623476",
+ "status": "PARTIAL",
+ "scope": [
+  "WORK-AHEAD: PHASE_08 not formally started",
+  "08.4f: two requests of PHASE_09 (its notes section 36); grants of notes section 42 marked APPROVED",
+  "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+ ],
+ "changes": [
+  "backend/platform_core/quality/ports.py (new), refusals.py, commands.py, services/blocked.py, goods.py, holds.py",
+  "tests: test_phase08_store_port.py (new), phase08_product_world.py, test_api_phase08_products.py, test_phase08_matrix.py, golden/phase08_refusals.golden.json",
+  "docs/api/planned/phase-08.yaml, docs/discovery/PHASE_08_DISCOVERY.md, PHASE_08_INTEGRATION_NOTES.md sections 42, 57, 58",
+  "frontend/src/lib/labels08.ts"
+ ],
+ "migrations": [
+  "No new one; 0805 (new constraint and function) and 0808 (comments, constant name) changed in place: create every database anew"
+ ],
+ "test_evidence": [
+  {
+   "command": "ruff, format, mypy, makemigrations --check, secret scan: clean",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4f/logs/01_static.log"
+  },
+  {
+   "command": "tsc, eslint, label tests: 10 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4f/logs/02_frontend.log"
+  },
+  {
+   "command": "store port, product API, contract: 145 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4f/logs/03_pytest_api.log"
+  },
+  {
+   "command": "store port with one later test: 11 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4f/logs/03b_pytest_store_port.log"
+  },
+  {
+   "command": "product engine: 102 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4f/logs/04_pytest_engine.log"
+  },
+  {
+   "command": "schema, rework, races, matrix, migrations: 144 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4f/logs/05_pytest_database.log"
+  },
+  {
+   "command": "migration round trip: 0 lines of difference",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4f/logs/06_migrate_roundtrip.log"
+  },
+  {
+   "command": "ops/db/roles_check.sh: 437 passed, 0 failed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4f/logs/07_roles_check.log"
+  },
+  {
+   "command": "mutation: 7 weakened rules, all detected",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4f/logs/08_mutation.log"
+  }
+ ],
+ "security_evidence": [
+  "No new grant",
+  "Synthetic fixtures only; logs redacted"
+ ],
+ "decisions": [
+  "Grants of notes section 42 APPROVED 2026-12-30 16:14 UTC as passed on by the coordinator; DEC number pending, 0808 keeps DEC-068 until then"
+ ],
+ "risks": [
+  "Until PHASE_09 is connected a decision on blocked goods cannot be finished",
+  "Tested with a double only, not with the store of PHASE_09",
+  "An open notice without a receipt is read as a wrong grade"
+ ],
+ "evidence_paths": [
+  "reports/phase-08/step-4f/logs/"
+ ],
+ "rollback": "revert the commit; create the database anew",
+ "review_request": "PASS"
+}

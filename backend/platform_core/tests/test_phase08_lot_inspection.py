@@ -43,7 +43,7 @@ from platform_core.warehouse.refusals import REASON_CODE as R6_CODE
 
 from . import phase06_world as w6
 from .phase08_names import V81
-from .phase08_world import NOTE, World, refused, world
+from .phase08_world import NOTE, World, planned_block, refused, world
 from .test_phase08_schema import _catalogue as _catalogue  # pytest fixture (autouse)
 
 pytestmark = pytest.mark.django_db
@@ -126,7 +126,9 @@ def refused6(fn: Callable[[], Any], reason: R6, why: str = "") -> None:
     before = StockLedgerEntry.objects.count(), AuditEvent.objects.count(), OutboxEvent.objects.count()
     with pytest.raises(AleekhanError) as exc:
         fn()
-    assert [e.code for e in exc.value.errors] == [reason.value], exc.value.errors
+    assert exc.value.errors[0].code == reason.value, exc.value.errors
+    for cause in exc.value.errors[1:]:  # which of the things behind that reason (REV-1401)
+        assert cause.field == "hold" and cause.code in planned_block()["hold_release_causes"]["causes"]
     assert str(exc.value.code) == str(R6_CODE[reason])
     assert why in str(exc.value.detail)
     assert before == (
@@ -799,6 +801,7 @@ def test_every_refusal_names_whose_rule_it_is(w: World, lot: LotAndHold) -> None
         "RELEASED_BY_INSPECTOR": "DEC-143",
         "CRITICAL_DEFECT": "DEC-149",
         "NCR_REQUIRED": "DEC-153",
+        "PARENT_STOPPED_LATER": "DEC-170",
     }
     interim = {
         "REJECTED_BY_INSPECTOR",

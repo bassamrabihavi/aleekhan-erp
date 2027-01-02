@@ -186,7 +186,7 @@ describe("PHASE_06 gating table vs contract 0.22.0-draft", () => {
     expect(ops.postOpeningBalance?.permission).toBe(PERM6.openingPost);
     // granted since matrix v8.0 (0803, DEC-143); the contract text above still says withheld until the integration
     expect(withheldReason(PERM6.holdRelease)).toBeNull();
-    expect(withheldReason(PERM6.requirementRun)).toMatch(/v6\.2.*WITHHELD/);
+    expect(withheldReason(PERM6.requirementRun)).toBe("این کار هنوز به هیچ نقشی واگذار نشده است.");
     expect(ops.startRequirementRun?.permission).toBe(PERM6.requirementRun);
   });
 });

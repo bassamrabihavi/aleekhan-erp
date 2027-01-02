@@ -12,20 +12,20 @@ import { DECISION7 } from "../lib/labels07";
 type Names = Readonly<Record<string, string>>;
 
 /** `fields`: Persian names of the fields of the page, instead of their machine names. `says`: a whole sentence of the page
- * for a refusal, by "field:CODE" or by "CODE" alone, where the general text would not tell the person what to do.
- * `reasons`: texts of the page that replace the shared text of the same reason code, after the name of the field; `title`
- * replaces the general message of the server where the page knows the case better. */
-export function ActionError({ error, fields, says, reasons, title }: { error: unknown; fields?: Names | undefined; says?: Names | undefined; reasons?: Names | undefined; title?: string | undefined }) {
+ * for a refusal, by "field:CODE" or by "CODE" alone, where the general text would not tell the person what to do. `plain`: no
+ * decision number (pages that people of the factory use). `reasons`: texts of the page that replace the shared text of the same
+ * reason code, after the name of the field; `title` replaces the general message of the server where the page knows the case better. */
+export function ActionError({ error, fields, says, reasons, title, plain = false }: { error: unknown; fields?: Names | undefined; says?: Names | undefined; reasons?: Names | undefined; title?: string | undefined; plain?: boolean }) {
   if (!error) return null;
   const e = error instanceof ApiError ? error : new ApiError({ kind: "network", status: null });
   if (e.code === "RULE_NOT_APPROVED") {
     const topic = e.decisionId ? (DECISION_FA[e.decisionId] ?? DECISION7[e.decisionId]) : undefined;
     return (
       <div className="notice notice--blocked" role="alert" data-testid="rule-blocked">
-        <strong>این قاعده هنوز تصویب نشده است{e.decisionId ? ` (${e.decisionId})` : ""}.</strong>{" "}
+        <strong>این قاعده هنوز تصویب نشده است{e.decisionId && !plain ? ` (${e.decisionId})` : ""}.</strong>{" "}
         {topic ? <span data-testid="rule-blocked-topic">موضوع تصمیم: {topic}. </span> : null}
         <span>اقدام تا تصمیم کارفرما مسدود است؛ سامانه آن را حدس نمی‌زند.</span>
-        <FieldList e={e} reasons={reasons} />
+        <FieldList e={e} fields={fields} says={says} reasons={reasons} />
         <RequestRef e={e} />
       </div>
     );

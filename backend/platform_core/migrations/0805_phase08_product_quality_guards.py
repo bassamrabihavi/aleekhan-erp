@@ -341,6 +341,16 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
                     WHERE r.release_record_id = p_record AND n.ended_at IS NULL)
 $fn$;
 
+-- A return for a wrong grade is open. The notice has no origin, the request has. Without a request it is one exactly when
+-- it names no receipt: PHASE_09 announces shipped goods in the transaction that also requests their inspection.
+CREATE FUNCTION phase08_wrong_grade_open(p_record uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT EXISTS (SELECT 1 FROM public.quality_return_notice_record r JOIN public.quality_return_notice n ON n.id = r.notice_id
+                     LEFT JOIN public.quality_return_reinspection q ON q.notice_id = n.id
+                    WHERE r.release_record_id = p_record AND n.ended_at IS NULL AND n.receipt_id IS NULL
+                      AND coalesce(q.origin, 'GRADE_ERROR') = 'GRADE_ERROR')
+$fn$;
+
 -- Where the pieces of a record went; read under its row lock (REV-1290, -1291, -1292). An undecided return counts with
 -- its whole count (a wrong receipt from its notice on), so the room it needs is still there when it is decided.
 --   gone     left the good stock: blocked goods, wrong grade, shipped (known only under a permit) or sent back
@@ -1039,6 +1049,11 @@ BEGIN
     IF NEW.status <> 'ACTIVE' AND EXISTS (
         SELECT 1 FROM public.quality_blocked_goods_disposition WHERE release_record_id = NEW.release_record_id AND state = 'OPEN') THEN
         RAISE EXCEPTION 'ck_quality_product_hold_blocked_open: BLOCKED_GOODS_STILL_OPEN, the hold stays while blocked goods are not posted out (P08-INV-25)'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    -- the wrongly graded goods are counted and decided while their release is held (P08-INV-23)
+    IF NEW.status = 'RELEASED' AND public.phase08_wrong_grade_open(NEW.release_record_id) THEN
+        RAISE EXCEPTION 'ck_quality_product_hold_graded_return_open: GRADED_RETURN_STILL_OPEN, the hold stays until the return for a wrong grade is decided'
             USING ERRCODE = 'check_violation';
     END IF;
     IF NEW.status <> 'ACTIVE' AND (NEW.status = 'RECORD_WITHDRAWN') <> (st = 'WITHDRAWN') THEN

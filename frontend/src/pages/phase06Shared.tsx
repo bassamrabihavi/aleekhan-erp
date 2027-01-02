@@ -25,22 +25,21 @@ function bannerDecisions(ids: readonly string[]): string {
   ].filter(Boolean).join(" · ");
 }
 
-/** The banner itself (pure; used by the pages and the unit tests). */
-export function FreshnessBanner({ banner, compact = false }: { banner: SnapshotBanner; compact?: boolean }) {
+/** The banner itself (pure; used by the pages and the unit tests). `plain`: no decision number and no machine word. */
+export function FreshnessBanner({ banner, compact = false, plain = false }: { banner: SnapshotBanner; compact?: boolean; plain?: boolean }) {
   const f = toneLabel(FRESHNESS, banner.freshness);
   const cls = banner.freshness === "STALE" ? "snapbanner snapbanner--stale" : banner.freshness === "UNKNOWN" ? "snapbanner snapbanner--unknown" : "snapbanner";
   return (
-    <div className={compact ? `${cls} snapbanner--compact` : cls} role="status" data-testid="snapshot-banner" data-freshness={banner.freshness} title={compact && banner.blocked_by_decisions.length > 0 ? bannerDecisions(banner.blocked_by_decisions) : undefined}>
+    <div className={compact ? `${cls} snapbanner--compact` : cls} role="status" data-testid="snapshot-banner" data-freshness={banner.freshness} title={compact && !plain && banner.blocked_by_decisions.length > 0 ? bannerDecisions(banner.blocked_by_decisions) : undefined}>
       <span className="snapbanner__main">
-        آخرین Snapshot راهکاران: {banner.as_of ? <time dateTime={banner.as_of}>{formatJalaliDateTime(banner.as_of)}</time> : "ثبت‌شده‌ای نیست"}{" "}
+        {plain ? "آخرین موجودی دریافتی از راهکاران" : "آخرین Snapshot راهکاران"}: {banner.as_of ? <time dateTime={banner.as_of}>{formatJalaliDateTime(banner.as_of)}</time> : "ثبت‌شده‌ای نیست"}{" "}
         <StatusChip tone={f.tone} label={f.label} testId="snapshot-freshness" />
       </span>
       <span className="snapbanner__meta" data-testid="snapshot-basis" data-basis={banner.threshold_basis}>
         {compact ? null : <>آستانه تازگی: {banner.threshold_hours ? `${toFaDigits(banner.threshold_hours)} ساعت` : "نامعلوم"} · </>}{BASIS[banner.threshold_basis] ?? banner.threshold_basis}
-        {banner.threshold_basis === "TECHNICAL_DEFAULT" ? <bdi dir="ltr"> (TECHNICAL_DEFAULT)</bdi> : null}
       </span>
       {banner.flags.map((x) => (
-        <span key={x} className="chip chip--warning chip--inline" data-testid={`snapshot-flag-${x.toLowerCase()}`}>{SNAPSHOT_FLAG[x] ?? x}</span>
+        <span key={x} className="chip chip--warning chip--inline" data-testid={`snapshot-flag-${x.toLowerCase()}`}>{plain ? (x === "SAME_AS_OF" ? "هم‌تاریخ با دریافت دیگر" : "نیاز به بررسی") : SNAPSHOT_FLAG[x] ?? x}</span>
       ))}
       {banner.blocked_by_decisions.length > 0 && !compact ? (
         <span className="snapbanner__meta" data-testid="snapshot-decisions">{bannerDecisions(banner.blocked_by_decisions)}</span>
@@ -50,15 +49,15 @@ export function FreshnessBanner({ banner, compact = false }: { banner: SnapshotB
 }
 
 /** The banner of the current ACCOUNTED snapshot (listSourceSnapshots), with its loading / error / permission states. */
-export function SnapshotFreshness({ compact = false }: { compact?: boolean }) {
+export function SnapshotFreshness({ compact = false, plain = false }: { compact?: boolean; plain?: boolean }) {
   const { can } = useAuth();
   const q = useSnapshotBanner();
   if (!can(PERM6.snapshotRead)) {
-    return <p className="snapbanner snapbanner--unknown" role="status" data-testid="snapshot-banner" data-freshness="NO_ACCESS">تازگی Snapshot راهکاران برای نقش شما قابل مشاهده نیست (warehouse.snapshot.read).</p>;
+    return <p className="snapbanner snapbanner--unknown" role="status" data-testid="snapshot-banner" data-freshness="NO_ACCESS">تازگی Snapshot راهکاران برای نقش شما قابل مشاهده نیست.</p>;
   }
   if (q.isPending) return <p className="snapbanner snapbanner--unknown state--loading" role="status" data-testid="snapshot-banner-loading">در حال دریافت تازگی Snapshot…</p>;
   if (!q.data) return <p className="snapbanner snapbanner--stale" role="alert" data-testid="snapshot-banner" data-freshness="ERROR">تازگی Snapshot دریافت نشد؛ داده موجودی را بدون تاریخ معتبر فرض نکنید.</p>;
-  return <FreshnessBanner banner={q.data.banner} compact={compact} />;
+  return <FreshnessBanner banner={q.data.banner} compact={compact} plain={plain} />;
 }
 
 /** «در انتظار تصمیم DEC-xxx» next to an action whose rule gate is closed (the server answers 409 RULE_NOT_APPROVED).
@@ -88,7 +87,7 @@ export function PlannedState({ title, reason, testId = "planned-state" }: { titl
  * the caller holds the permission (the page renders the real action instead). */
 export function WithheldAction({ label, perm, testId, primary = false }: { label: string; perm: string; testId?: string; primary?: boolean }) {
   const { can } = useAuth();
-  const why = can(perm) ? null : (withheldReason(perm) ?? `مجوز ${perm} به نقش شما داده نشده است.`);
+  const why = can(perm) ? null : (withheldReason(perm) ?? "نقش شما اجازه این کار را ندارد.");
   return why ? <DisabledAction label={label} reason={why} primary={primary} {...(testId ? { testId } : {})} /> : null;
 }
 
@@ -100,7 +99,7 @@ export function MaterialRef({ id, withName = false }: { id: string | null | unde
   return (
     <>
       <bdi dir="ltr">{it.code}</bdi>
-      {withName ? <small className="cell-sub">{it.canonical_name_fa}</small> : null}
+      {withName ? <small className="cell-sub" title={it.canonical_name_fa}>{it.canonical_name_fa}</small> : null}
     </>
   );
 }
@@ -136,14 +135,14 @@ const PROD_CHIPS: readonly (readonly [string, string, string | null, string])[] 
   ["22", "مدیریت اجرای خطوط تولید", "#/production/lines", ""],
   ["23", "ترمینال اپراتور — ثبت سریع عملیات", "#/production/terminal", ""],
   ["24", "تضمین کیفیت مواد و قرنطینه (QA)", "#/qa/materials", ""],
-  ["25", "کنترل کیفیت نهایی و درجه‌بندی (QC)", null, "فاز ۸"],
+  ["25", "کنترل کیفیت نهایی و درجه‌بندی (QC)", "#/qa/products", ""],
   ["26", "انبار محصول نهایی و تحویل از پروژه", "#/fg/store", ""],
   ["27", "ارسال، حواله و تحویل مشتری", "#/dispatch/shipments", ""],
   ["28", "نمای سرپرست", "#/production/supervisor", ""],
 ];
 
 /** Page chips 21-28 (catalogue «pagechips» of 21_28): pages of later phases are visibly disabled with their phase. */
-export function ProductionChips({ active }: { active: "22" | "23" | "24" | "26" | "27" | "28" }) {
+export function ProductionChips({ active }: { active: "22" | "23" | "24" | "25" | "26" | "27" | "28" }) {
   return (
     <nav className="p3chips" aria-label="صفحات ۲۱ تا ۲۸" data-fid="page-chips">
       {PROD_CHIPS.map(([n, label, href, phase]) =>

@@ -291,7 +291,7 @@ test("QA-01 (page 24): hold applied by QA; the inspector neither releases nor re
   const p = qa.page;
   await go(p, "/qa/materials", "qa-page");
   await expect(p.getByTestId("qa-row").first()).toBeVisible();
-  await expect(p.getByTestId("qa-alert-decision")).toContainText("DEC-143");
+  await expect(p.getByTestId("qa-alert-decision")).toContainText("بازرسی نکرده");
   await expect(p.getByTestId("qa-alert-decision")).not.toContainText("DEC-015");
   const holdsBefore = await p.getByTestId("qa-alert").count();
   await p.getByTestId("qa-row").filter({ hasText: seed.w6.quarantine_lot_no }).getByTestId("qa-open").click();
@@ -305,7 +305,7 @@ test("QA-01 (page 24): hold applied by QA; the inspector neither releases nor re
   await expect(d.getByTestId("qa-lot-holds")).toContainText(`توقف کیفی ساختگی ${RUN}`);
   for (const id of ["qa-release-withheld", "qa-reject-withheld"]) {
     await expect(d.getByTestId(id)).toBeDisabled();
-    await expect(d.getByTestId(id)).toHaveAttribute("title", /qa\.material_hold\.release به نقش شما داده نشده/);
+    await expect(d.getByTestId(id)).toHaveAttribute("title", /پایان دادن به توقف با مدیر کیفیت است/);
   }
   // matrix 8.0 (DEC-143): the inspector no longer sets the lot grade, the quality manager does
   await expect(d.getByTestId("qa-grade-disabled")).toBeDisabled();
@@ -321,7 +321,8 @@ test("QA-01 (page 24): hold applied by QA; the inspector neither releases nor re
   expect((await graded).status()).toBe(200);
   await expect(g.getByTestId("action-error")).toHaveCount(0, { timeout: 15_000 });
   await expect(g.getByTestId("rule-blocked")).toHaveCount(0);
-  await p.keyboard.press("Escape");
+  // another person set the grade: the open page of the inspector shows it after a reload, not by itself
+  await go(p, "/qa/materials", "qa-page");
   await expect(p.getByTestId("qa-row").filter({ hasText: seed.w6.quarantine_lot_no })).toContainText(`SYN-A-${RUN}`, { timeout: 15_000 });
   await expect(p.getByTestId("qa-alert")).toHaveCount(holdsBefore + 1, { timeout: 15_000 });
   await expectNoAxeViolations(p);
@@ -432,7 +433,7 @@ test("SNAP-01 (page 43): a STAGED Rahkaran export accounted by a manager who is 
   await expectNoAxeViolations(p);
 });
 
-test("[simulated] WH-01 banner: STALE / UNKNOWN with TECHNICAL_DEFAULT and SAME_AS_OF shown visibly (real response rewritten)", async ({ browser }) => {
+test("[simulated] WH-01 banner: STALE / UNKNOWN with the technical default and SAME_AS_OF shown visibly (real response rewritten)", async ({ browser }) => {
   const p = (await who("whm", browser)).page;
   for (const [freshness, flags] of [["STALE", ["SAME_AS_OF"]], ["UNKNOWN", []]] as const) {
     await p.route("**/api/v1/warehouse/source-snapshots?**", async (route) => {
@@ -445,7 +446,7 @@ test("[simulated] WH-01 banner: STALE / UNKNOWN with TECHNICAL_DEFAULT and SAME_
     const b = p.getByTestId("snapshot-banner").first();
     await expect(b).toHaveAttribute("data-freshness", freshness);
     await expect(b.getByTestId("snapshot-freshness")).toBeVisible();
-    await expect(b.getByTestId("snapshot-basis")).toContainText("TECHNICAL_DEFAULT");
+    await expect(b.getByTestId("snapshot-basis")).toContainText("پیش‌فرض فنی");
     if (flags.length > 0) await expect(b.getByTestId("snapshot-flag-same_as_of")).toBeVisible();
     else await expect(b.getByTestId("snapshot-flag-same_as_of")).toHaveCount(0);
     await p.unroute("**/api/v1/warehouse/source-snapshots?**");

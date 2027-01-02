@@ -3,11 +3,11 @@ PHASE_09 posts them out and tells :func:`goods_issued` how many, inside its own 
 posted pieces then go to rework or scrap in Production (source STORE_BLOCKED, this decision). The hold cannot
 be lifted while a decision is not posted out completely.
 
-A decision covers at most what Quality can still see in the store (REV-1332). Shipments without a permit are
-known to PHASE_09 only, so it can name pieces that left already: :func:`end_blocked` ends the part that cannot
-be posted out (REV-1341). It books nothing: posted pieces stay posted, the ended ones get no release, no room
-and no rework, and the hold stays its own step. PHASE_09 refuses to take a receipt back while pieces of it are
-in an open decision."""
+A decision covers at most what Quality can still see in the store (REV-1332) and what PHASE_09 has there
+unpicked (:mod:`..ports`). Pieces can still be missing afterwards: :func:`end_blocked` ends the part that
+cannot be posted out (REV-1341), and only when PHASE_09 says that no piece of the release lies there. It
+books nothing: posted pieces stay posted, the ended ones get no release, no room and no rework, and the hold
+stays its own step. PHASE_09 refuses to take a receipt back while pieces of it are in an open decision."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from django.db.models.functions import Now
 from platform_core.authz.policy import Caller
 from platform_core.production import interfaces as production
 
-from .. import inputs, machines
+from .. import inputs, machines, ports
 from ..commands import Command, Outcome, run
 from ..product_models import (
     BlockedGoodsKind,
@@ -81,6 +81,9 @@ def decide_blocked(
             goods.case_opened(case, "ncr_id", serial_id=r.serial_id)
         if qty > goods.in_store(r.pk):
             refuse(R8.BLOCKED_GOODS_QUANTITY_EXCEEDED, field="quantity", detail="more than the store holds")
+        free = ports.free_in_store(r.pk)  # None: PHASE_09 is not connected
+        if free is not None and qty > free:
+            refuse(R8.BLOCKED_GOODS_QUANTITY_EXCEEDED, field="quantity", detail="the rest left or is picked")
         b = c.create(
             QualityBlockedGoodsDisposition,
             release_record=r,
@@ -111,8 +114,9 @@ def end_blocked(
     request_id: uuid.UUID | None = None,
 ) -> Outcome:
     """End the part that is not posted out and cannot be, because the pieces are not in the store. INTERIM
-    (REV-1341): not the person who decided, and nobody who inspected or handed in the pieces. The version is
-    that of the decision, which every posting raises. Who ends it does not lift the hold (``holds``)."""
+    (REV-1341): PHASE_09 confirms that nothing is there; not the person who decided, and nobody who
+    inspected or handed in the pieces. The version is that of the decision, which every posting raises.
+    Who ends it does not lift the hold (``holds``)."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
@@ -130,6 +134,12 @@ def end_blocked(
                 detail="another person ends the rest of a decision",
             )
         goods.of_record(c, r)
+        if not ports.blocked_pieces_gone(b.pk):
+            refuse(
+                R8.BLOCKED_GOODS_STILL_IN_STORE,
+                field="blocked_goods_disposition_id",
+                detail="pieces of the release lie in the store: they are posted out first",
+            )
         c.step(machines.BLOCKED, b, "ENDED", ended_by_id=c.by, ended_at=Now(), end_reason=why)
         c.update(h)
         _event(c, b, "end", "ended", why)

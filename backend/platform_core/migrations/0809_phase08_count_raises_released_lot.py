@@ -6,14 +6,14 @@ material lot puts the whole lot on hold until a new inspection is recorded and d
 an employer decision.** To take it back: reverse this migration and let ``HoldGuard.raised_by_count`` answer nothing.
 Lots that are on hold by then stay on hold until they are inspected.
 
-**This is the last migration of PHASE_08 now (before: 0808).**
-
 * ``phase08_lots_raised_by_count`` is the one place of the rule, read by the services too: the RELEASED lots whose
   adjustments of this count add up to more than zero. Pieces found at one place and missing at another of the same lot
   are no surplus.
 * INTERIM rule 7 (integration notes, section 34) stands: a lot that never was in quarantine and was never inspected is
-  free, so it is not held. A remnant follows the lot that it was cut from (REV-1380): both sides ask
-  ``phase08_lot_under_inspection`` of 0807, so what is held here is not freed there without an inspection.
+  free, so it is not held. A remnant counts as inspected goods when a lot that it was cut from does (REV-1380), for
+  a count on the remnant and for the end of its own hold: both sides ask ``phase08_lot_under_inspection`` of 0807, so
+  what is held here is not freed there without an inspection. A remnant whose parent was ever stopped is under the rule too
+  (DEC-170, 0810).
 * The trigger looks at commit: the hold must exist by then, whoever wrote the entries. The release of that hold is
   already guarded by 0807 (a hold that came after the inspection, and more in the lot than was inspected).
 

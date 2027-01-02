@@ -1,0 +1,21 @@
+08.4g working tree on 39896d35
+$ tsc --noEmit
+exit 0
+$ eslint src e2e
+exit 0
+$ vitest phase08 phase06 errorLabels components
+ RUN  v5.0.5 ~/aleekhan-erp/frontend
+
+······stderr | src/phase08.qa.test.tsx > page 24: the inspector > chooses the lot from the header button and starts its inspection
+Encountered two children with the same key, `e8000000-0000-4000-8000-000000000001`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.
+
+················································································
+
+ Test Files  9 passed (9)
+      Tests  86 passed (86)
+   Start at  06:21:09
+   Duration  5.47s (tests 58%, environment 23%, import 9%, transform 6%, setup 4%, worker 1%)
+
+    Isolate  9 workers spawned · ~476ms startup each (spawn + environment, per file)
+             at least ~953ms faster with isolate: false — reuses workers across files instead of one per file
+

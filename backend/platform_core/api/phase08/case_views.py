@@ -13,6 +13,7 @@ import uuid
 
 from django.db.models import Q
 from django.http import HttpResponse
+from rest_framework.parsers import MultiPartParser
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -27,12 +28,12 @@ from platform_core.quality.models import (
     QualityDeviationPermit,
     QualityNcr,
 )
-from platform_core.quality.services import capa, defects, ncr, permits, reads
+from platform_core.quality.services import capa, defects, ncr, permits, reads, uploads
 
 from ..phase01.common import query_choice, query_uuid
 from ..phase03.common import query_bool
 from . import serializers as S
-from .common import Phase08View, command, file_content, file_page, one, page
+from .common import UPLOAD, Phase08View, command, file_content, file_page, file_upload, one, page
 
 AFFECTED = {"affected_quantity_text": "affected_quantity"}  # contract field -> engine argument
 LATER_SUBJECT = ("work_batch_id", "qc_submission_id", "inspection_id")
@@ -121,9 +122,14 @@ class NcrFilesView(Phase08View):
     """Only what belongs to this record; the quality roles have no right on ``/documents`` (REV-1280)."""
 
     required_action = "quality.ncr.read"
+    write_action = UPLOAD
+    parser_classes = [MultiPartParser]
 
     def get(self, request: Request, ncr_id: uuid.UUID) -> Response:
         return file_page(self, "ncr", ncr_id)
+
+    def post(self, request: Request, ncr_id: uuid.UUID) -> Response:
+        return file_upload(self, uploads.upload_ncr_file, "ncr", ncr_id)
 
 
 class NcrFileContentView(Phase08View):
@@ -320,9 +326,14 @@ class PermitFilesView(Phase08View):
     """Only what belongs to this record; the quality roles have no right on ``/documents`` (REV-1280)."""
 
     required_action = "quality.deviation.read"
+    write_action = UPLOAD
+    parser_classes = [MultiPartParser]
 
     def get(self, request: Request, deviation_permit_id: uuid.UUID) -> Response:
         return file_page(self, "deviation_permit", deviation_permit_id)
+
+    def post(self, request: Request, deviation_permit_id: uuid.UUID) -> Response:
+        return file_upload(self, uploads.upload_permit_file, "deviation_permit", deviation_permit_id)
 
 
 class PermitFileContentView(Phase08View):

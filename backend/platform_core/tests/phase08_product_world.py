@@ -24,9 +24,10 @@ from platform_core.engine.context import db_now
 from platform_core.production import interfaces as production
 from platform_core.production import ports
 from platform_core.production.models import QcSubmission
+from platform_core.quality import ports as store_ports
 from platform_core.quality import product_models as q
 from platform_core.quality.production_port import QualityOfProduction
-from platform_core.quality.services import dispositions, holds, inspections, returns
+from platform_core.quality.services import dispositions, goods, holds, inspections, returns
 
 from .phase07_floor import Doubles
 from .phase08_world import NOTE, World
@@ -174,13 +175,21 @@ class Plant:
 
 
 def goods_open(sub: QcSubmission) -> tuple[int, int]:
-    from platform_core.quality.services import goods
-
     return goods.open_quantity(sub.pk)
 
 
 class Store(Doubles):
-    """PHASE_09 and the material receipts for a test; Quality is the real port."""
+    """PHASE_09 and the material receipts for a test; Quality is the real port. ``free``: what the store has
+    unpicked, None = what Quality counts itself. ``gone``: no piece of a blocked release is there."""
+
+    free: int | None = None
+    gone = True
+
+    def free_in_store(self, release_record_id: uuid.UUID) -> int:
+        return goods.in_store(release_record_id) if self.free is None else self.free
+
+    def blocked_pieces_gone(self, blocked_goods_disposition_id: uuid.UUID) -> bool:
+        return self.gone
 
     @property
     def ports(self) -> ports.Ports:
@@ -190,7 +199,7 @@ class Store(Doubles):
 @contextmanager
 def with_store() -> Iterator[Store]:
     s = Store()
-    with ports.connected(s.ports):
+    with ports.connected(s.ports), store_ports.connected(s):
         yield s
 
 

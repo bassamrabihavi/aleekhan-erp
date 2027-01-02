@@ -1,0 +1,507 @@
+/* PHASE_08, pages 24 and 25 (08.5): inspections, decisions, releases. Tokens of tokens.css only. */
+.p8facts {
+  display: grid;
+  gap: 0 16px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  margin: 0 0 8px;
+  font-size: var(--font-size-sm);
+}
+.p8facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 6px;
+  border-block-end: 1px solid var(--color-line);
+}
+.p8facts dt {
+  color: var(--color-muted);
+  flex: none;
+}
+.p8facts dd {
+  margin: 0;
+  font-weight: var(--font-weight-bold);
+  overflow-wrap: anywhere;
+}
+.p8part {
+  margin-block-start: 12px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--color-line);
+}
+.p8form {
+  display: grid;
+  gap: 8px 12px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: start;
+}
+.p8form__wide {
+  grid-column: 1 / -1;
+}
+.p8choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.p8choice label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+.p8old {
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+.p8ends {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-inline-start: 6px;
+}
+.p8check {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--color-success-tint);
+  color: var(--color-success);
+}
+.p8event {
+  flex: 1;
+  min-width: 0;
+}
+.p8count {
+  margin-inline-start: auto;
+  align-self: flex-end;
+  font-size: var(--font-size-xs);
+}
+/* G-1 (employer 2026-12-03): title, number and note of a KPI card are centred, also where the mockup shows them at the edge */
+.p6qa.p3page--p24 .p3kpi {
+  align-items: center;
+  text-align: center;
+}
+/* every waiting decision and active hold is in the list; the panel keeps the height of the mockup and scrolls inside */
+.p8alerts {
+  max-height: 108px;
+  overflow: auto;
+}
+@media (max-width: 900px) {
+  .p8alerts {
+    max-height: 150px;
+  }
+}
+@media (max-width: 600px) {
+  .p8alerts {
+    max-height: 116px;
+  }
+}
+/* desktop: the snapshot box is not in the mockup, so the rows of the standard panel are denser to keep its height */
+@media (min-width: 901px) {
+  .p6qa.p3page--p24 [data-fid="standard"] .p6facts {
+    margin-block-start: 4px;
+  }
+  .p6qa.p3page--p24 [data-fid="standard"] .p6facts > div {
+    padding-block: 3px;
+  }
+  .p6qa.p3page--p24 [data-fid="standard"] .p6grades__card {
+    min-height: 60px;
+  }
+}
+/* the lot table uses the free height of its panel (more rows than the value of phase06-fit.css, same panel height) */
+.p6qa.p3page--p24 [data-fid="table"] .p3tablewrap {
+  max-height: max(160px, calc(27.3cqw - 151px));
+}
+@media (max-width: 1200px) {
+  .p6qa.p3page--p24 [data-fid="table"] .p3tablewrap {
+    max-height: max(160px, calc(34cqw - 151px));
+  }
+}
+@media (max-width: 900px) {
+  .p6qa.p3page--p24 [data-fid="table"] .p3tablewrap {
+    max-height: max(160px, calc(58.2cqw - 151px));
+  }
+}
+@media (max-width: 600px) {
+  .p6qa.p3page--p24 [data-fid="table"] .p3tablewrap {
+    max-height: max(160px, calc(106.8cqw - 199px));
+  }
+}
+/* as in the mockup: panel heads are ruled off, event rows are separated, the two visible alerts fill their panel */
+.p6qa.p3page--p24 :is([data-fid="flow"], [data-fid="table"], [data-fid="standard"], [data-fid="alerts"], [data-fid="tasks"], [data-fid="rules"]) .p3panel__head {
+  padding-block-end: 8px;
+  border-block-end: 1px solid var(--color-line);
+}
+.p6qa.p3page--p24 [data-fid="tasks"] .p3tasks__item + .p3tasks__item {
+  border-block-start: 1px solid var(--color-line);
+}
+/* the rows of the two bottom panels take the free height of their panel */
+.p6qa.p3page--p24 :is([data-fid="tasks"], [data-fid="rules"], [data-fid="alerts"]) {
+  display: flex;
+  flex-direction: column;
+}
+.p6qa.p3page--p24 :is([data-fid="tasks"], [data-fid="rules"]) .p3tasks {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.p6qa.p3page--p24 :is([data-fid="tasks"], [data-fid="rules"]) .p3tasks__item {
+  flex: 1;
+  align-items: center;
+}
+@media (max-width: 900px) {
+  .p8alerts {
+    margin-block-start: 12px;
+  }
+  .p8alerts .p6alerts {
+    gap: 14px;
+  }
+  .p8alerts .p6alerts__item {
+    min-height: 58px;
+  }
+  .p8alerts {
+    max-height: 130px;
+  }
+}
+@media (max-width: 600px) {
+  .p8alerts {
+    max-height: 130px;
+  }
+  .p6qa.p3page--p24 [data-fid="rules"] .p3tasks__item {
+    padding-inline-end: 0;
+  }
+  /* one or two lines of text: the numbers of the four cards stay on one line */
+  .p6qa.p3page--p24 .p3kpi__label {
+    display: flex;
+    align-items: center;
+    min-height: 3.2em;
+  }
+  .p6qa.p3page--p24 .p3kpi__note {
+    min-height: 4.6em;
+  }
+}
+/* the source line of the flow panel is small print, as in the mockup */
+.p6qa.p3page--p24 [data-fid="flow"] .p3panel__head > .muted {
+  font-size: 11px;
+}
+.p8small {
+  font-size: 11px;
+}
+.p6qa.p3page--p24 [data-fid="tasks"] .p3panel__head .btn--link {
+  padding-inline: 0;
+}
+.p6qa.p3page--p24 :is([data-fid="tasks"], [data-fid="rules"]) {
+  padding-block-end: 4px;
+}
+@media (max-width: 600px) {
+  .p6qa.p3page--p24 :is([data-fid="tasks"], [data-fid="rules"]) .p3panel__head {
+    padding-block: 6px 12px;
+  }
+}
+/* as in the mockup: the rules under the heads and the table run from edge to edge, the note is a plain
+ * framed box, each fact stands in the middle of its row, and the count of the alerts stays beside its heading */
+.p6qa.p3page--p24 {
+  --p8pad: 14px;
+}
+@media (max-width: 900px) {
+  .p6qa.p3page--p24 {
+    --p8pad: 10px;
+  }
+}
+.p6qa.p3page--p24 .p3panel__head {
+  margin-inline: calc(-1 * var(--p8pad));
+  padding-inline: var(--p8pad);
+}
+.p6qa.p3page--p24 [data-fid="table"] .p6qa__filters {
+  margin: -8px calc(-1 * var(--p8pad)) 0;
+  padding: 8px var(--p8pad);
+}
+.p6qa.p3page--p24 [data-fid="table"] .p3tablewrap {
+  width: auto;
+  max-width: none;
+  margin-inline: calc(-1 * var(--p8pad));
+}
+.p6qa.p3page--p24 [data-fid="table"] .p3table {
+  width: 100%;
+}
+.p6qa.p3page--p24 [data-fid="standard"] .p6warn {
+  border-inline-start: 1px solid var(--color-line);
+}
+.p6qa.p3page--p24 [data-fid="standard"] .p6facts > div {
+  flex: 1;
+  align-items: center;
+}
+.p6qa.p3page--p24 [data-fid="alerts"] .p3panel__head {
+  flex-wrap: nowrap;
+}
+.p6qa.p3page--p24 [data-fid="alerts"] .p3pill {
+  flex: none;
+  font-size: 11px;
+  white-space: nowrap;
+}
+/* the link of the tasks head makes its panel no taller than its neighbour, and the rows are ruled from edge to edge */
+@media (min-width: 901px) {
+  .p6qa.p3page--p24 [data-fid="tasks"] .p3panel__head .btn--link {
+    min-height: 0;
+    padding-block: 0;
+  }
+}
+.p6qa.p3page--p24 :is([data-fid="tasks"], [data-fid="rules"]) .p3tasks {
+  margin-inline: calc(-1 * var(--p8pad));
+}
+.p6qa.p3page--p24 :is([data-fid="tasks"], [data-fid="rules"]) .p3tasks__item {
+  padding-inline-start: var(--p8pad);
+}
+.p6qa.p3page--p24 [data-fid="tasks"] .p3tasks__item {
+  padding-inline-end: var(--p8pad);
+}
+.p6qa.p3page--p24 [data-fid="rules"] .p3tasks__item + .p3tasks__item {
+  border-block-start: 1px solid var(--color-line);
+}
+/* rows as tall as in the mockup */
+@media (min-width: 901px) {
+  .p6qa.p3page--p24 [data-fid="table"] .p3table td {
+    padding-block: 4px;
+    line-height: 1.4;
+  }
+}
+/* the second line of a row stays one line, so the table shows as many rows as the mockup; the whole name is its tooltip and
+ * stands in the window of the lot */
+.p6qa.p3page--p24 [data-fid="table"] td .cell-sub {
+  max-width: 170px;
+  margin-inline: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* ---------- page 25: split of a counted quantity, grades, files of a record ---------- */
+.p8split {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.p8split__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+}
+.p8split__row .chip {
+  margin-block-end: 8px;
+}
+.p8split__qty {
+  display: grid;
+  gap: 4px;
+  width: 150px;
+  font-size: var(--font-size-sm);
+}
+.p8split__more {
+  display: grid;
+  flex: 1 1 200px;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--font-size-sm);
+}
+.p8grade {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.p8choice--list {
+  flex-direction: column;
+}
+.p8confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.p8below {
+  display: grid;
+  gap: 16px;
+  margin-block-start: 16px;
+}
+.p8grades__card--2 {
+  background: var(--color-warning-tint);
+}
+.p8grades__card--3 {
+  background: var(--color-danger-tint);
+}
+/* the grade cards of page 25 are as tall as in its mockup; the facts below are denser, so the panel keeps its height */
+@media (min-width: 901px) {
+  .p6qa.p3page--p25 [data-fid="standard"] .p6grades__card {
+    min-height: 99px;
+  }
+  .p6qa.p3page--p25 [data-fid="standard"] .p6facts > div {
+    padding-block: 1px;
+  }
+}
+/* the two buttons of the table head are 37 px tall in the mockup */
+@media (min-width: 901px) {
+  .p6qa.p3page--p25 [data-fid="table"] .p3panel__head .btn {
+    min-height: 37px;
+    padding-block: 6px;
+  }
+}
+/* a file of the record itself (DEC-169) */
+.p8upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin-block-start: 8px;
+}
+.p8upload .field {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.p8upload .notice {
+  flex: 1 1 100%;
+}
+
+/* the native file input is unseen but keeps the keyboard; its button and its text are ours and Persian */
+.p8file {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.p8file > input:focus-visible + .btn {
+  box-shadow: var(--focus-ring);
+}
+
+/* ---- page 50 (08.5d): 45_52 shell; heights of the mockup, a longer list scrolls inside its panel ---- */
+.p8link {
+  display: inline-block;
+  margin-block-start: 4px;
+  font-size: var(--font-size-xs);
+}
+.p50text {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.p50tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+/* G-1: texts of tables and cards are centred */
+.p6fit--p50 .kpi,
+.p6fit--p50 .table th,
+.p6fit--p50 .table td,
+.p6fit--p50 .bullet,
+.p50callout {
+  text-align: center;
+}
+.p6fit--p50 .cell-sub {
+  margin-inline: auto;
+}
+.p50callout {
+  margin-block-end: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-surface-muted);
+  font-size: var(--font-size-xs);
+}
+.p50permit .form__actions {
+  margin-block-start: 10px;
+}
+.p50callout p {
+  margin: 6px 0 0;
+  line-height: 1.8;
+}
+@media (min-width: 1391px) {
+  .p6fit--p50 [data-fid="kpis"] {
+    min-height: 6.4cqw;
+  }
+  .p6fit--p50 [data-fid="cases"] {
+    min-height: 32.1cqw;
+  }
+  .p6fit--p50 [data-fid="case-flow"] {
+    min-height: 32.1cqw;
+  }
+  .p6fit--p50 [data-fid="permit"] {
+    min-height: 15.2cqw;
+  }
+  .p6fit--p50 [data-fid="cases"] .p3tablewrap {
+    max-height: max(120px, calc(32.1cqw - 244px));
+    overflow: auto;
+  }
+}
+@media (min-width: 1101px) and (max-width: 1390px) {
+  .p6fit--p50 [data-fid="kpis"] {
+    min-height: 7.9cqw;
+  }
+  .p6fit--p50 [data-fid="cases"] {
+    min-height: 39.6cqw;
+  }
+  .p6fit--p50 [data-fid="case-flow"] {
+    min-height: 39.6cqw;
+  }
+  .p6fit--p50 [data-fid="permit"] {
+    min-height: 24.3cqw;
+  }
+  .p6fit--p50 [data-fid="cases"] .p3tablewrap {
+    max-height: max(120px, calc(39.6cqw - 244px));
+    overflow: auto;
+  }
+}
+@media (min-width: 641px) and (max-width: 1100px) {
+  .p6fit--p50 [data-fid="kpis"] {
+    min-height: 24.5cqw;
+  }
+  .p6fit--p50 [data-fid="cases"] {
+    min-height: 55.9cqw;
+  }
+  .p6fit--p50 [data-fid="case-flow"] {
+    min-height: 49.9cqw;
+  }
+  .p6fit--p50 [data-fid="permit"] {
+    min-height: 35.4cqw;
+  }
+  .p6fit--p50 [data-fid="cases"] .p3tablewrap {
+    max-height: max(120px, calc(55.9cqw - 244px));
+    overflow: auto;
+  }
+}
+@media (max-width: 640px) {
+  .p6fit--p50 [data-fid="kpis"] {
+    min-height: 44.3cqw;
+  }
+  .p6fit--p50 [data-fid="cases"] {
+    min-height: 109cqw;
+  }
+  .p6fit--p50 [data-fid="case-flow"] {
+    min-height: 111cqw;
+  }
+  .p6fit--p50 [data-fid="permit"] {
+    min-height: 80.1cqw;
+  }
+  .p6fit--p50 [data-fid="cases"] .p3tablewrap {
+    max-height: max(120px, calc(109cqw - 244px));
+    overflow: auto;
+  }
+}
+/* the filter and the three notes leave the height of the mockup to the rows of the table */
+@media (min-width: 641px) {
+  .p6fit--p50 [data-fid="cases"] .togglebar5 .btn {
+    min-height: 26px;
+    padding-block: 1px;
+  }
+  .p6fit--p50 [data-fid="cases"] .bullet {
+    padding-block: 3px;
+  }
+}

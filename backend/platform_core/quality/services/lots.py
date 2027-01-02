@@ -58,6 +58,9 @@ OPEN: Final = inspections.OPEN
 RAISED_BY_COUNT: Final = (
     "شمارش تأییدشده موجودی این لات آزادشده را بیشتر کرد؛ آزادسازی فقط پس از بازرسی تازه و تصمیم کنترل کیفیت"
 )
+STOPPED_WITH_LOT: Final = (
+    "لات اصلی این باقیمانده متوقف یا رد شد؛ آزادسازی فقط پس از بازرسی تازه و تصمیم کنترل کیفیت"
+)
 _WHY: Final[dict[str, tuple[R8, str]]] = {
     "INSPECTION_MISSING": (
         R8.INSPECTION_NOT_SUBMITTED,
@@ -81,6 +84,10 @@ _WHY: Final[dict[str, tuple[R8, str]]] = {
     "INSPECTION_OUTDATED": (
         R8.INSPECTION_OUTDATED,
         "interim rule: the inspection does not cover this hold, or the lot grew after it",
+    ),
+    "PARENT_STOPPED_LATER": (
+        R8.INSPECTION_OUTDATED,
+        "DEC-170: the lot that this remnant was cut from was stopped after the inspection; inspect it again",
     ),
     "STANDARD_CAME_LATER": (
         R8.INSPECTION_OUTDATED,
@@ -529,7 +536,8 @@ class HoldGuard:
             if not empty:
                 return warehouse_ports.Refusal(
                     f"inspection {newest.pk} of this lot is open; the hold ends with the decision on it "
-                    "(INSPECTION_WAITS)"
+                    "(INSPECTION_WAITS)",
+                    cause="INSPECTION_WAITS",
                 )
         why = None if rejects else _release_refusal(material_lot_id, quality_hold_id, person)
         if rejects and newest is not None and _worked_on(newest.pk, person):
@@ -540,7 +548,16 @@ class HoldGuard:
         if why is None:
             return None
         reason, text = _WHY[why]
-        return warehouse_ports.Refusal(f"{text} ({why})", own_work=reason == R8.APPROVER_IS_MAKER)
+        return warehouse_ports.Refusal(f"{text} ({why})", own_work=reason == R8.APPROVER_IS_MAKER, cause=why)
+
+    def without_standard(self, material_lot_ids: Iterable[uuid.UUID]) -> frozenset[uuid.UUID]:
+        return without_standard(material_lot_ids)
+
+    def remnants_to_stop(self, material_lot_id: uuid.UUID) -> dict[uuid.UUID, str]:
+        """DEC-170 APPROVED (a); the rule stands in 0810."""
+        with connection.cursor() as cur:
+            cur.execute("SELECT public.phase08_lot_remnants_to_stop(%s)", [material_lot_id])
+            return dict.fromkeys((pk for (pk,) in cur.fetchall()), STOPPED_WITH_LOT)
 
     def raised_by_count(self, cycle_count_id: uuid.UUID) -> dict[uuid.UUID, str]:
         """DEC-162, PROVISIONAL (option a) by DEC-068, no employer decision. The rule stands in 0809; a

@@ -143,7 +143,7 @@ describe("REV-0651: PHASE_06 KPIs, tables and pickers read past the first page",
     await waitFor(() => { expect(screen.getByTestId("kpi-qa-waiting")).toHaveTextContent(fa(130)); });
     await waitFor(() => { expect(screen.getByTestId("kpi-qa-holds")).toHaveTextContent(fa(70)); });
     // REV-0653: the label says what is counted
-    expect(screen.getByTestId("kpi-qa-holds")).toHaveTextContent("Hold فعال");
+    expect(screen.getByTestId("kpi-qa-holds")).toHaveTextContent("توقف فعال");
     expect(screen.getByTestId("kpi-qa-released")).toHaveTextContent(fa(20));
     expect(screen.getByTestId("kpi-qa-released")).toHaveTextContent("از ۰۰:۰۰ امروز (تهران)");
     expect(calls.filter((c) => c.path === "/qa/material-holds").map((c) => c.params.get("cursor"))).toEqual(expect.arrayContaining([null, btoa("100")]));

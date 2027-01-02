@@ -1,7 +1,8 @@
 """PHASE_08 (WORK-AHEAD): permission matrix of the routed quality operations (N8-1, employer card 2026-12-23
-06:06 UTC, DEC-143), versions 8.0 (0803) and 8.1 (0808) on top of the production matrix 7.0.
+06:06 UTC, DEC-143), versions 8.0 (0803), 8.1 (0808) and 8.2 (0811, only read
+rights) on top of the production matrix 7.0.
 
-* the 28 + 12 permissions are exactly those of the routed operations of
+* the 28 + 13 permissions are exactly those of the routed operations of
   ``docs/api/planned/phase-08.yaml``, with the same MFA flag; 8.1 adds
   the hand-over of blocked goods, which only Production asks. What no routed
   operation asks is listed as ``LATER`` and not seeded;
@@ -49,7 +50,7 @@ from .test_api_phase08_contract import OPS, _call
 from .test_phase04_migrations import _applied, _catalogue, _leaf, _migrate, _rows, _snapshot
 from .test_phase04_migrations import phase04_tx as phase04_tx  # pytest fixture
 
-M, M81 = names.V80, names.V81
+M, M81, M82 = names.V80, names.V81, names.V82
 DAY = timedelta(days=1)
 V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
 V70 = import_module(f"platform_core.migrations.{names.BEFORE}")
@@ -102,8 +103,10 @@ GRID: dict[str, str] = {
     "product_hold.apply": "qc_inspector quality_manager",
     "product_hold.release": "quality_manager",
     "blocked_goods.hand_over": "warehouse_officer warehouse_manager quality_manager",
+    "evidence.upload": "qa_inspector qc_inspector quality_manager",
 }
 HAND_OVER = "quality.blocked_goods.hand_over"
+UPLOAD = "quality.evidence.upload"  # DEC-169
 CELLS = {(f"quality.{a}", r.rstrip("*"), "OWN" if r[-1] == "*" else "SCOPE")
          for a, roles in GRID.items() for r in roles.split()}  # fmt: skip
 HELD: dict[str, set[str]] = {
@@ -121,6 +124,10 @@ GIVEN = {
         "production.batch.read",  # PHASE_07 refuses his disposition without it
     )
 }
+# matrix 8.2 (0811), two blocks; written out a second time as well
+NAMES = {(r, "material.master.read", "SCOPE", "") for r in (QAI, QCI, QM)}
+TOOLS = {(QCI, "maintenance.instrument.read", "SCOPE", "")}
+GIVEN |= NAMES | TOOLS
 TAKEN = {(QAI, "qa.material_grade.set", "SCOPE", "")}
 DECIDES = {a for a, v in names.PERMISSIONS.items() if v[2]} | {"quality.defect_report.triage"}
 PREPARES = {
@@ -134,7 +141,8 @@ SHOWN_BY = {  # the read right of a record that has none of its own name
     "quality.qc_disposition": "quality.inspection",
     "quality.release_record": "quality.release_status",
 }
-NEITHER = {"quality.product_hold.apply", HAND_OVER}  # stops or moves goods, says nothing about their quality
+# stops or moves goods, or brings a file: says nothing about their quality
+NEITHER = {"quality.product_hold.apply", HAND_OVER, UPLOAD}
 
 
 # --------------------------------------------------------------------------- constants vs contract (no DB)
@@ -142,11 +150,11 @@ def test_the_permissions_are_those_of_the_routed_operations_with_the_same_mfa_fl
     routed: dict[str, set[bool]] = {}
     for _p, _m, op in OPS:
         routed.setdefault(op["x-aleekhan-permission"], set()).add(bool(op.get("x-aleekhan-mfa-step-up")))
-    assert (len(M.PERMISSIONS), len(M81.PERMISSIONS)) == (28, 13)
-    assert routed == {a: {v[1]} for a, v in names.PERMISSIONS.items() if a != HAND_OVER} and len(routed) == 40
+    assert (len(M.PERMISSIONS), len(M81.PERMISSIONS)) == (28, 14)
+    assert routed == {a: {v[1]} for a, v in names.PERMISSIONS.items() if a != HAND_OVER} and len(routed) == 41
     block = planned_block()
     assert set(M81.LATER) == set(block["permissions"]) - set(routed) == {"quality.summary.read"}
-    assert set(M.LATER) - set(M81.LATER) == set(M81.PERMISSIONS) - {HAND_OVER}
+    assert set(M.LATER) - set(M81.LATER) == set(M81.PERMISSIONS) - {HAND_OVER, UPLOAD}
     assert HAND_OVER in block["permission_without_operation"] and not names.PERMISSIONS[HAND_OVER][1]
     assert {a for a, v in names.PERMISSIONS.items() if v[1]} == set(block["mfa_permissions"])
     # MFA, business approval and maker != checker come together or not at all (DB CHECK, DEC-032)
@@ -160,7 +168,7 @@ def test_no_role_prepares_and_decides_and_the_quality_manager_decides_everything
         assert not (held & DECIDES and held & PREPARES), role
         # nobody works with a record that he cannot open
         for action in held - {"quality.capa.manage", "quality.capa.complete",
-                              "quality.capa.verify_effectiveness", HAND_OVER}:  # fmt: skip
+                              "quality.capa.verify_effectiveness", HAND_OVER, UPLOAD}:  # fmt: skip
             record = action.rsplit(".", 1)[0]
             assert SHOWN_BY.get(record, record) + ".read" in held, (role, action)
         if {a for a in held if a.startswith("quality.capa.")}:
@@ -179,12 +187,14 @@ def test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned() -> None:
     seeded = {p.action: (p.description_fa, p.mfa_step_up, p.business_approval, p.maker_checker) for p in rows}
     assert seeded == names.PERMISSIONS
     assert {p.module for p in rows} == {"quality"}
-    # REV-1373: DEC-143 stands only on what it settles, the proposals do not claim a decision on the cell
+    # REV-1373: DEC-143 stands only on what it settles; the other approval has its own number
     settled = {"quality.inspection.record", "quality.incoming_inspection.decide"}
     settled |= {"quality.qc_disposition.decide", "quality.qc_disposition.reverse"}
     decided = {p.action for p in rows if p.decision_id == "DEC-143" and p.matrix_version == "8.1"}
     assert decided == settled == set(M81.SETTLED)
-    assert {p.decision_id for p in rows if p.action in set(M81.PERMISSIONS) - settled} == {M81.PROPOSAL}
+    others = set(M81.PERMISSIONS) - settled - {UPLOAD}
+    assert {p.decision_id for p in rows if p.action in others} == {M81.LISTED} == {"DEC-166"}
+    assert rows.get(action=UPLOAD).decision_id == "DEC-169"
     assert {p.action for p in rows if p.matrix_version == "8.1"} == set(M81.PERMISSIONS)
     assert {p.action for p in rows if p.matrix_version == "8.0"} == set(M.PERMISSIONS)
     grants = RolePermission.objects.filter(permission__action__startswith="quality.")
@@ -192,7 +202,7 @@ def test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned() -> None:
     assert set(grants.values_list("max_sensitivity", flat=True)) == {""}
     new = Role.objects.filter(code__in=(QCI, QM))
     assert {(r.code, r.name_fa, r.kind, r.status, r.matrix_version, r.provenance) for r in new} == {
-        (c, n, "BUSINESS", "ACTIVE", "8.1", "MIGRATION_SEED") for c, n in M.ROLES.items()
+        (c, n, "BUSINESS", "ACTIVE", "8.2", "MIGRATION_SEED") for c, n in M.ROLES.items()
     }
     # outside quality exactly the given cells; no user holds the new roles (DEC-003)
     outside = RolePermission.objects.exclude(permission__action__startswith="quality.")
@@ -206,7 +216,7 @@ def test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned() -> None:
     assert not RoleAssignment.objects.filter(role__in=new).exists()
     assert dict(Role.objects.filter(code__in=M.PREVIOUS_VERSIONS).values_list("code", "matrix_version")) == {
         OWNER: "8.1",
-        QAI: "8.1",
+        QAI: "8.2",
         CM: "8.1",
         OPERATOR: "8.0",
     }
@@ -265,8 +275,11 @@ def test_every_role_reaches_exactly_the_operations_of_its_cells(role: str, setti
     user = with_roles(*codes)
     fresh, stale = session_client(user), session_client(user, mfa=False)
     allowed = 0
+    reading = {path: op["x-aleekhan-permission"] for path, method, op in OPS if method.upper() == "GET"}
     for path, method, op in OPS:
         op_id, mine = op["operationId"], op["x-aleekhan-permission"] in held
+        if op["x-aleekhan-permission"] == "quality.evidence.upload":  # DEC-169: nobody brings a file blindly
+            mine = mine and reading[path] in held
         r = _call(fresh, path, method, **if_match(1))
         if mine:
             assert r.status_code not in (401, 403, 500), (op_id, r.content)
@@ -282,7 +295,13 @@ def test_every_role_reaches_exactly_the_operations_of_its_cells(role: str, setti
         else:
             assert (r.status_code, code(r)) == (403, "ACCESS_DENIED"), (op_id, r.content)
         oc.validate_response(path, method, r)
-    assert allowed == sum(op["x-aleekhan-permission"] in held for _p, _m, op in OPS)
+    unread = sum(
+        op["x-aleekhan-permission"] == "quality.evidence.upload" and reading[p] not in held
+        for p, _m, op in OPS
+        if op["x-aleekhan-permission"] in held
+    )
+    assert allowed == sum(op["x-aleekhan-permission"] in held for _p, _m, op in OPS) - unread
+    assert unread == (3 if role == QAI else 0)  # permits, releases and product holds are not his
     assert (allowed > 0) is (role not in (NO_CELL, *STORE))  # the hand-over has no operation here
 
 
@@ -601,12 +620,45 @@ def test_the_reverse_of_v81_restores_v80_also_with_people_in_the_roles() -> None
         assert _versions() == {OWNER: "8.0", QAI: "8.0", CM: "8.0", QCI: "8.0", QM: "8.0"} | dict.fromkeys(
             STORE, "7.0"
         )
-        assert _cells() == {c for c in before if c[1] not in M81.PERMISSIONS}
+        assert _cells() == {c for c in before if c[1] not in M81.PERMISSIONS} - NAMES - TOOLS  # 0811 too
         assert _snapshot() == rows_only
         assert not _rows("SELECT tgname FROM pg_trigger WHERE tgname LIKE 'trg_role%%' AND tgenabled = 'D'")
     finally:
         _migrate(_leaf())
     assert (_snapshot(), _catalogue(), _cells()) == (whole, catalogue, before)
+    assert not _rows("SELECT tgname FROM pg_trigger WHERE tgname LIKE 'trg_role%%' AND tgenabled = 'D'")
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("phase04_tx")
+def test_v82_has_two_independent_blocks_and_its_reverse_restores_v81() -> None:
+    assert set(M82.BLOCKS) == {"material_names", "instruments"}
+    assert {(*cell, "SCOPE", "") for cell in M82.MATERIAL_NAMES} == NAMES
+    assert {(*cell, "SCOPE", "") for cell in M82.INSTRUMENTS} == TOOLS
+    # only reading, only existing rights, and none of those that open more than was asked for
+    assert all(a.endswith(".read") for _r, a in M82.CELLS) and not hasattr(M82, "PERMISSIONS")
+    wide = {
+        "warehouse.snapshot.read",
+        "identity.serial.read",
+        "identity.customer.read",
+        "commercial.order.read",
+    }
+    for role in (QAI, QCI, QM):
+        held = set(RolePermission.objects.filter(role__code=role).values_list("permission_id", flat=True))
+        assert not held & wide, role
+        assert role != QCI or not {a for a in held if a.startswith(("production.", "warehouse."))}
+    schema, catalogue, before = _snapshot(), _catalogue(), _cells()
+    try:
+        _migrate((names.APP, names.REMNANTS))
+        assert names.MATRIX_V82 not in _applied()
+        assert _cells() == before - NAMES - TOOLS
+        assert {c: v for c, v in _versions().items() if c in (QAI, QCI, QM)} == dict.fromkeys(
+            (QAI, QCI, QM), "8.1"
+        )
+        assert _snapshot() == schema
+    finally:
+        _migrate(_leaf())
+    assert (_snapshot(), _catalogue(), _cells()) == (schema, catalogue, before)
     assert not _rows("SELECT tgname FROM pg_trigger WHERE tgname LIKE 'trg_role%%' AND tgenabled = 'D'")
 
 

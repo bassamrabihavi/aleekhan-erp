@@ -16,6 +16,7 @@ from datetime import UTC, datetime, timedelta
 from importlib import import_module
 from typing import Any
 
+from django.apps import apps
 from django.db import connection
 from django.db.models.functions import Now
 
@@ -84,6 +85,11 @@ def ensure_phase08_catalogue() -> None:
     later = import_module("platform_core.migrations.0808_phase08_matrix_v81")
     if not Permission.objects.filter(action__in=list(later.PERMISSIONS)).exists():
         _ensure_matrix_v30(later)
+    reads = import_module("platform_core.migrations.0811_phase08_matrix_v82")
+    moved = Role.objects.filter(code__in=list(reads.PREVIOUS_VERSIONS))
+    if moved.exclude(matrix_version=reads.MATRIX_VERSION).exists():
+        with connection.schema_editor() as editor:
+            reads.seed(apps, editor)
 
 
 def step(obj: Any, by: User, state: str, **cols: Any) -> Any:

@@ -1,0 +1,51 @@
+# server lines (WebServer, Applying) left out
+$ E2E_SPECS="e2e/phase08.spec.ts e2e/phase06.spec.ts --trace off" bash scripts/e2e.sh
+== e2e environment
+PGHOST=/tmp PGPORT=55438 PGPASSWORD set: no (value never printed)
+PG_BIN set: yes | E2E_DB=test_imp_e2e | E2E_PYTHON: python
+E2E_BROWSER_CHANNEL=(unset: bundled chromium)
+E2E_SCREENSHOT_DIR set: yes | E2E_HTML_REPORT set: yes | E2E_OUTPUT_DIR set: yes
+playwright: 1.64.1
+node: v24.24.0 (linux/x64)
+browser channel: (bundled chromium)
+PLAYWRIGHT_BROWSERS_PATH set: yes
+browser version: 159.0.8154.112
+== server: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+== create throw-away database test_imp_e2e
+NOTICE:  database "test_imp_e2e" does not exist, skipping
+== migrate (ALEEKHAN_ENV=dev, db=test_imp_e2e)
+Operations to perform:
+  Apply all migrations: platform_core
+Running migrations:
+== playwright: real backend (build commit f03f7f93d562) specs: e2e/phase08.spec.ts e2e/phase06.spec.ts --trace off
+
+Running 16 tests using 1 worker
+
+  ✓   1 [chromium] › e2e/phase06.spec.ts:77:1 › STOCK-01 (page 49): stock, FRESH banner, cycle count counted by one manager and approved by another (MFA) (20.4s)
+  ✓   2 [chromium] › e2e/phase06.spec.ts:190:1 › SEP-01 (page 18): separation lines; reserve is a real call (DEC-017 (b) / DEC-096 (a) APPROVED); issue after it (2.6s)
+  ✓   3 [chromium] › e2e/phase06.spec.ts:223:1 › GAP-01 (page 19): receipt -> «تخصیص رسید» -> the GAP closes automatically (DEC-098 (a)); only the manager cancels, with a reason (2.7s)
+  ✓   4 [chromium] › e2e/phase06.spec.ts:269:1 › REQ-01 (page 20): no run can exist (WITHHELD): honest empty table, PLANNED list, disabled actions (3.8s)
+  ✓   5 [chromium] › e2e/phase06.spec.ts:289:1 › QA-01 (page 24): hold applied by QA; the inspector neither releases nor rejects (DEC-143); grade set by the quality manager after MFA (DEC-096 (a)) (11.7s)
+  ✓   6 [chromium] › e2e/phase06.spec.ts:334:1 › IMP-01 (page 43): mapping revision proposed by data integration, approved by the warehouse manager (MFA); raw cells listed (DEC-101 (a)) (9.7s)
+  ✓   7 [chromium] › e2e/phase06.spec.ts:371:1 › REC-01 (page 44): findings decided, sign-off by a manager who is not the creator (MFA); a new reconciliation is created (7.3s)
+  ✓   8 [chromium] › e2e/phase06.spec.ts:414:1 › SNAP-01 (page 43): a STAGED Rahkaran export accounted by a manager who is not its uploader (DEC-016 (c), MFA) (5.8s)
+  ✓   9 [chromium] › e2e/phase06.spec.ts:436:1 › [simulated] WH-01 banner: STALE / UNKNOWN with TECHNICAL_DEFAULT and SAME_AS_OF shown visibly (real response rewritten) (1.6s)
+  ✓  10 [chromium] › e2e/phase06.spec.ts:456:1 › [simulated failure] loading and error states (stock list delayed, then failing) (1.7s)
+  ✓  11 [chromium] › e2e/phase06.spec.ts:478:1 › keyboard: the page tabs and a dialog work with the keyboard only (Tab / Enter / Escape) (2.2s)
+  ✓  12 [chromium] › e2e/phase06.spec.ts:497:1 › denied roles: the viewer sees read-only pages, disabled actions and the honest forbidden state (5.8s)
+  ✓  13 [chromium] › e2e/phase08.spec.ts:101:1 › QM-01: a lot with a standard is inspected, sent and released by the quality manager (MFA) (26.5s)
+  ✓  14 [chromium] › e2e/phase08.spec.ts:148:1 › QM-02: after a critical defect every decision needs a case (NCR) (16.1s)
+  ✓  15 [chromium] › e2e/phase08.spec.ts:186:1 › QM-03: a material without a standard is released with a written result, a reason and the mark (8.0s)
+  ✓  16 [chromium] › e2e/phase08.spec.ts:205:1 › QM-04: open inspections, the tools of the page, the keyboard and a role that only reads (4.7s)
+
+  16 passed (2.5m)
+== playwright: backend stopped (E2E_MODE=backend-down)
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › e2e/system-status.spec.ts:247:3 › system status page - backend stopped › real failure: Django is not running, the page shows the network error state @backend-down (1.3s)
+
+  1 passed (3.1s)
+== results: real-backend rc=0, backend-down rc=0
+== drop throw-away database test_imp_e2e
+EXIT 0

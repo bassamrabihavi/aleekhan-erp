@@ -34,7 +34,7 @@ from platform_core.supply.material_models import (
     RequirementRun,
     SupplyOrderLine,
 )
-from platform_core.warehouse import gates
+from platform_core.warehouse import gates, ports
 from platform_core.warehouse.models import (
     CycleCount,
     CycleCountLine,
@@ -341,6 +341,8 @@ def lots(items: Sequence[MaterialLot]) -> list[dict[str, Any]]:
     for b in LotBalance.objects.filter(lot_id__in=ids).order_by("location_id"):
         balances[b.lot_id].append(b)
     stock_open = gates.is_open("DEC-015")
+    quality = ports.inspection()  # DEC-156: the mark belongs to the lot, whoever reads it (REV-1402)
+    marked = quality.without_standard(ids) if quality is not None and ids else frozenset()
     out = []
     for lt in items:
         rows = [b for b in balances.get(lt.pk, []) if b.on_hand_qty or b.reserved_qty]
@@ -356,6 +358,7 @@ def lots(items: Sequence[MaterialLot]) -> list[dict[str, Any]]:
                 "parent_lot_id": sid(lt.parent_lot_id),
                 "uom": lt.uom_id,
                 "quality_status": lt.quality_status,
+                "without_standard": None if quality is None else lt.pk in marked,
                 "grade_text": lt.grade_text,
                 "expiry_date": lt.expiry_date.isoformat() if lt.expiry_date else None,
                 "owner_kind": lt.owner_kind,

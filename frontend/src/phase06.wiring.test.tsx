@@ -234,6 +234,7 @@ describe("REV-1323 page 24: ending a hold in the lot dialog", () => {
     const calls = stub(signedIn(["qa.material_hold.read", "warehouse.stock.read", ...extra], {
       "GET /warehouse/lots": page([{ ...lot, quality_status: "ON_HOLD" }]),
       "GET /qa/material-holds": page([hold]),
+      [`POST /qa/material-holds/${hold.quality_hold_id}/release`]: () => json({ ...hold, status: "LOT_REJECTED", row_version: 2 }, 200, 2),
     }));
     const user = userEvent.setup();
     renderAt("#/qa/materials");
@@ -244,15 +245,18 @@ describe("REV-1323 page 24: ending a hold in the lot dialog", () => {
     return { calls, user, dialog };
   }
 
-  it("the quality manager sees both ends disabled because the page has no action yet, not because of a missing right", async () => {
+  it("the quality manager ends the hold with a note, If-Match and an Idempotency-Key (built in 08.5)", async () => {
     const { calls, user, dialog } = await lotDialog(["qa.material_hold.release"]);
-    for (const id of ["qa-release-withheld", "qa-reject-withheld"]) {
-      const end = within(dialog).getByTestId(id);
-      expect(end).toBeDisabled();
-      expect(end).toHaveAccessibleDescription("آزادسازی و رد لات در این صفحه هنوز ساخته نشده است.");
-      await user.click(end);
-    }
-    expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
+    await user.click(within(dialog).getByTestId("qa-reject"));
+    const ask = await screen.findByTestId("qa-end-dialog");
+    await user.type(within(ask).getByTestId("reason-input"), "دلیل ساختگی");
+    await user.click(within(ask).getByTestId("reason-submit"));
+    await waitFor(() => { expect(calls.filter((c) => c.method !== "GET")).toHaveLength(1); });
+    const sent = calls.find((c) => c.method === "POST");
+    expect(sent?.path).toBe(`/qa/material-holds/${hold.quality_hold_id}/release`);
+    expect(sent?.body).toEqual({ disposition: "REJECT_LOT", note: "دلیل ساختگی" });
+    expect(sent?.headers["if-match"]).toBe('"1"');
+    expect(sent?.headers["idempotency-key"]).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it("another role sees the same buttons disabled with the reason of the missing right", async () => {
@@ -260,7 +264,7 @@ describe("REV-1323 page 24: ending a hold in the lot dialog", () => {
     for (const id of ["qa-release-withheld", "qa-reject-withheld"]) {
       const end = within(dialog).getByTestId(id);
       expect(end).toBeDisabled();
-      expect(end).toHaveAccessibleDescription("مجوز qa.material_hold.release به نقش شما داده نشده است.");
+      expect(end).toHaveAccessibleDescription("پایان دادن به توقف با مدیر کیفیت است.");
     }
   });
 });

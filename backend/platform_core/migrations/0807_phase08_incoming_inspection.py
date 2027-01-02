@@ -161,7 +161,8 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
 $fn$;
 
 -- Is the lot under the rule of DEC-151: it, or a lot that it was cut from, is or was in quarantine or was inspected?
--- INTERIM rule 7: every other lot is free. The parents count by PROVISIONAL choice, part of DEC-162 (REV-1380).
+-- INTERIM rule 7: every other lot is free. The parents count by PROVISIONAL choice, part of DEC-162 (REV-1380). A parent that
+-- was ever held or rejected counts too: what stopped with it is inspected before it is free again (DEC-170 APPROVED).
 CREATE FUNCTION phase08_lot_under_inspection(p_lot uuid) RETURNS boolean
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
     WITH RECURSIVE up(id, parent, quality_status) AS (
@@ -170,8 +171,20 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
         SELECT l.id, l.parent_lot_id, l.quality_status FROM public.warehouse_material_lot l JOIN up ON l.id = up.parent
     )
     SELECT EXISTS (SELECT 1 FROM up WHERE quality_status = 'QUARANTINE'
-        OR EXISTS (SELECT 1 FROM public.warehouse_quality_hold WHERE lot_id = up.id AND kind = 'INCOMING_QUARANTINE')
+        OR EXISTS (SELECT 1 FROM public.warehouse_quality_hold WHERE lot_id = up.id AND (kind = 'INCOMING_QUARANTINE' OR up.id <> p_lot))
         OR EXISTS (SELECT 1 FROM public.quality_lot_inspection WHERE material_lot_id = up.id AND status <> 'CANCELLED'))
+$fn$;
+
+-- When a lot that this one was cut from was last put on hold or rejected, or NULL (DEC-170).
+CREATE FUNCTION phase08_lot_stopped_at(p_lot uuid) RETURNS timestamptz
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    WITH RECURSIVE up(id) AS (
+        SELECT parent_lot_id FROM public.warehouse_material_lot WHERE id = p_lot
+        UNION
+        SELECT l.parent_lot_id FROM public.warehouse_material_lot l JOIN up ON l.id = up.id
+    )
+    SELECT max(greatest(h.applied_at, CASE WHEN h.status = 'LOT_REJECTED' THEN h.released_at END))
+      FROM up JOIN public.warehouse_quality_hold h ON h.lot_id = up.id
 $fn$;
 
 -- DEC-151. Why this person may not lift this hold of the lot (p_hold NULL: any); NULL = he may. p_decided: the decision must stand already (the triggers); the services ask before
@@ -207,6 +220,9 @@ BEGIN
     IF EXISTS (SELECT 1 FROM public.quality_lot_defect d WHERE d.inspection_id = i.id AND d.severity = 'CRITICAL'
                   AND NOT EXISTS (SELECT 1 FROM public.quality_lot_defect WHERE supersedes_id = d.id)) THEN
         RETURN 'CRITICAL_DEFECT';
+    END IF;
+    IF public.phase08_lot_stopped_at(p_lot) > i.submitted_at THEN  -- DEC-170: inspected and decided again after the stop
+        RETURN 'PARENT_STOPPED_LATER';
     END IF;
     IF (p_hold IS NOT NULL AND NOT p_hold = ANY (i.covered_holds)) OR public.phase08_lot_quantity(p_lot) > i.lot_quantity THEN
         RETURN 'INSPECTION_OUTDATED';

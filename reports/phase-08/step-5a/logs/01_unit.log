@@ -1,0 +1,19 @@
+$ npx tsc -b --noEmit; npx eslint src e2e; npx vitest run (related files)
+tsc clean
+eslint clean
+
+ RUN  v5.0.5 ~/aleekhan-erp/frontend
+
+
+ Test Files  9 passed (9)
+      Tests  131 passed (131)
+   Start at  05:00:09
+   Duration  5.50s (tests 60%, environment 21%, import 9%, transform 7%, setup 3%)
+
+    Isolate  9 workers spawned · ~435ms startup each (spawn + environment, per file)
+             at least ~871ms faster with isolate: false — reuses workers across files instead of one per file
+
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 610ms

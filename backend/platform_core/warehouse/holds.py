@@ -14,6 +14,8 @@ Warehouse alone").
   employer: the inspection covers this hold and the quantity, has every value and none outside its limits; a
   lot that was inspected without a quarantine falls under it too; an open inspection is decided there, not
   here. The database refuses the same.
+* The remnants of a lot stop with it (DEC-170 APPROVED, employer card 2027-01-02 07:26 UTC; built by PHASE_08
+  / 08.5c): :func:`_stop_remnants`.
 * ``set_lot_grade`` (``qa.material_grade.set``, MFA + BA + four-eyes; maker = the person who created the lot,
   PROVISIONAL with DEC-096): the grade text is evidence for the exact-match eligibility (DEC-096 (a)); a lot
   with active reservations keeps its grade (re-grading would silently change their eligibility).
@@ -33,6 +35,7 @@ from typing import Any, Final
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
+from platform_core.engine.errors import FieldError
 from platform_core.engine.uow import UnitOfWork, unit_of_work
 
 from . import gates, ports
@@ -134,18 +137,36 @@ def _apply(uow: UnitOfWork, caller: Caller, lt: MaterialLot, kind: str, why: str
                 payload=reservation_payload(r),
             )
         _lot_status(uow, caller, lt, LotQualityStatus.ON_HOLD)
+    _stop_remnants(uow, caller, lt)
     return h
+
+
+def _stop_remnants(uow: UnitOfWork, caller: Caller, lt: MaterialLot) -> None:
+    """DEC-170: what was cut from a lot that is held or rejected is held with it, in the same transaction, and
+    its reservations are suspended as those of the lot. It follows from the stop of the lot, so nobody is
+    asked for another right. The person of the stop applied these holds too, so another one ends them. Not
+    connected: nothing is asked, and the database (0810) refuses to stop a lot past a free remnant."""
+    port = ports.inspection()
+    for lot_id, why in sorted(port.remnants_to_stop(lt.pk).items()) if port is not None else ():
+        piece = lock(MaterialLot, lot_id)
+        # a remnant of a remnant stopped with the one it was cut from
+        if piece.quality_status == LotQualityStatus.RELEASED:
+            _apply(uow, caller, piece, QualityHoldKind.QUALITY_HOLD, why)
 
 
 def hold_raised_lots(uow: UnitOfWork, caller: Caller, cycle_count_id: uuid.UUID) -> None:
     """After the entries of an approved count, in its transaction: Quality names the released lots that
     it made larger, and each is put on hold (DEC-162, PROVISIONAL by DEC-068). It follows from the count, so
-    nobody is asked for the right to apply a hold; the approver of the count applied it and cannot lift it."""
+    nobody is asked for the right to apply a hold; the approver of the count applied it and cannot lift it.
+    The list is older than the holds: a remnant that stopped with its lot a moment ago has its one hold
+    already (REV-1410)."""
     port = ports.inspection()
     if port is None:
         refuse(R6.LOT_INSPECTION_REQUIRED, field="count", detail="Quality is not connected")
     for lot_id, why in sorted(port.raised_by_count(cycle_count_id).items()):
-        _apply(uow, caller, lock(MaterialLot, lot_id), QualityHoldKind.QUALITY_HOLD, why)
+        lt = lock(MaterialLot, lot_id)
+        if lt.quality_status == LotQualityStatus.RELEASED:
+            _apply(uow, caller, lt, QualityHoldKind.QUALITY_HOLD, why)
 
 
 def release_quality_hold(
@@ -202,6 +223,7 @@ def release_quality_hold(
         h.refresh_from_db()
         if disposition == "REJECT_LOT":
             _lot_status(uow, caller, lt, LotQualityStatus.REJECTED)
+            _stop_remnants(uow, caller, lt)
             return h
         if QualityHold.objects.filter(lot=lt, status=QualityHoldStatus.ACTIVE).exists():
             return h  # another hold still stops the lot
@@ -221,7 +243,12 @@ def _ask_quality(caller: Caller, h: QualityHold, lt: MaterialLot, disposition: s
     """Under the locks of the hold and of the lot. Quality names the rule, DEC-151 or another one."""
     port = ports.inspection()
     if port is None:
-        refuse(R6.LOT_INSPECTION_REQUIRED, field="hold", detail="Quality is not connected")
+        refuse(
+            R6.LOT_INSPECTION_REQUIRED,
+            field="hold",
+            detail="Quality is not connected",
+            extra=_cause("QUALITY_NOT_CONNECTED"),
+        )
     no = port.refusal(
         material_lot_id=lt.pk, quality_hold_id=h.pk, disposition=disposition, person=caller.user_id
     )
@@ -230,7 +257,13 @@ def _ask_quality(caller: Caller, h: QualityHold, lt: MaterialLot, disposition: s
             R6.APPROVER_IS_MAKER if no.own_work else R6.LOT_INSPECTION_REQUIRED,
             field="hold",
             detail=no.detail,
+            extra=_cause(no.cause),
         )
+
+
+def _cause(name: str) -> tuple[FieldError, ...]:
+    """One reason stands for several things that can be missing: the page needs to know which (REV-1401)."""
+    return (FieldError("hold", name),) if name else ()
 
 
 def set_lot_grade(

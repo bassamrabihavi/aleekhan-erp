@@ -53,6 +53,7 @@ from platform_core.quality.services import (
     records,
     returns,
     standards,
+    uploads,
 )
 
 from .phase07_floor import new_line, supervisor
@@ -292,7 +293,8 @@ def test_no_role_without_a_cell_reaches_the_product_part() -> None:
     from .phase08_names import V81
 
     lots = {"startIncomingInspection", "decideIncomingInspection"}  # test_phase08_lot_inspection
-    assert set(calls) == {op for op, action in PERMISSION.items() if action in V81.PERMISSIONS} - lots
+    files = {op for op, action in PERMISSION.items() if action == uploads.RIGHT}  # test_api_phase08_uploads
+    assert set(calls) == {op for op, action in PERMISSION.items() if action in V81.PERMISSIONS} - lots - files
     for kind in ("inspection", "release_record", "product_hold", "return_reinspection", "blocked_goods"):
         calls[kind] = partial(reads.get_record, who, kind, x)
     calls["submissions"] = lambda: product_reads.submissions_to_inspect(who)

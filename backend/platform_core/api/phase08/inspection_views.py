@@ -12,18 +12,30 @@ from __future__ import annotations
 import uuid
 
 from django.http import HttpResponse
+from rest_framework.parsers import MultiPartParser
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from platform_core.quality.commands import Outcome
 from platform_core.quality.product_models import InspectionKind, InspectionStatus
 from platform_core.quality.refusals import R8
-from platform_core.quality.services import both_kinds, inspections, lots, product_reads
+from platform_core.quality.services import both_kinds, inspections, lots, product_reads, uploads
 from platform_core.quality.services.product_reads import INCOMING
 
 from ..phase01.common import etag_response, query_choice, query_uuid
 from . import product_serializers as P
-from .common import Answer, Phase08View, command_as, file_content, file_page, merged_page, one, page
+from .common import (
+    UPLOAD,
+    Answer,
+    Phase08View,
+    command_as,
+    file_content,
+    file_page,
+    file_upload,
+    merged_page,
+    one,
+    page,
+)
 
 READ, RECORD = "quality.inspection.read", "quality.inspection.record"
 RECORDED = ("recorded_at", "id")
@@ -165,9 +177,19 @@ class InspectionFilesView(Phase08View):
     """The decider sees the evidence here; the quality roles have no right on ``/documents`` (REV-1280)."""
 
     required_action = READ
+    write_action = UPLOAD
+    parser_classes = [MultiPartParser]
 
     def get(self, request: Request, inspection_id: uuid.UUID) -> Response:
         return file_page(self, both_kinds.kind_of(self.caller(), inspection_id), inspection_id)
+
+    def post(self, request: Request, inspection_id: uuid.UUID) -> Response:
+        return file_upload(
+            self,
+            uploads.upload_inspection_file,
+            both_kinds.kind_of(self.caller(), inspection_id),
+            inspection_id,
+        )
 
 
 class InspectionFileContentView(Phase08View):

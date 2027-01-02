@@ -38,9 +38,10 @@ describe("WH-01 snapshot banner", () => {
     render(<FreshnessBanner banner={{ ...base, freshness: "STALE", threshold_basis: "TECHNICAL_DEFAULT", threshold_configured: false, flags: ["SAME_AS_OF"], blocked_by_decisions: ["DEC-016"] }} />);
     expect(screen.getByTestId("snapshot-banner")).toHaveAttribute("data-freshness", "STALE");
     expect(screen.getByTestId("snapshot-freshness")).toHaveTextContent("کهنه");
-    expect(screen.getByTestId("snapshot-basis")).toHaveTextContent("TECHNICAL_DEFAULT");
+    expect(screen.getByTestId("snapshot-basis")).toHaveTextContent("پیش‌فرض فنی");
+    expect(screen.getByTestId("snapshot-basis")).not.toHaveTextContent("TECHNICAL_DEFAULT");
     expect(screen.getByTestId("snapshot-basis")).toHaveAttribute("data-basis", "TECHNICAL_DEFAULT");
-    expect(screen.getByTestId("snapshot-flag-same_as_of")).toHaveTextContent("SAME_AS_OF");
+    expect(screen.getByTestId("snapshot-flag-same_as_of")).toHaveTextContent("هم‌تاریخ با Snapshot دیگر");
     expect(screen.getByTestId("snapshot-decisions")).toHaveTextContent("DEC-016");
   });
   it("UNKNOWN without any snapshot says so (never a made-up date)", () => {
@@ -60,7 +61,8 @@ describe("WH-01 snapshot banner", () => {
   });
   it("compact: the basis stays visible, the decisions move to the tooltip", () => {
     render(<FreshnessBanner compact banner={{ ...base, threshold_basis: "TECHNICAL_DEFAULT", blocked_by_decisions: ["DEC-016"] }} />);
-    expect(screen.getByTestId("snapshot-basis")).toHaveTextContent("TECHNICAL_DEFAULT");
+    expect(screen.getByTestId("snapshot-basis")).toHaveTextContent("پیش‌فرض فنی");
+    expect(screen.getByTestId("snapshot-basis")).not.toHaveTextContent("TECHNICAL_DEFAULT");
     expect(screen.queryByTestId("snapshot-decisions")).toBeNull();
     expect(screen.getByTestId("snapshot-banner")).toHaveAttribute("title", expect.stringContaining("DEC-016") as string);
   });
