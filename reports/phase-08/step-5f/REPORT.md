@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_08 (NOT formally started)
 STEP: 08.5, small addition (DEC-189, PROVISIONAL)
-COMMIT SHA: PENDING (working tree on f4f63b15)
+COMMIT SHA: f0bc738d (working tree on f4f63b15)
 STATUS: complete
 LAST MIGRATION: unchanged, 0811. No grant, no file of PHASE_07 changed
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
