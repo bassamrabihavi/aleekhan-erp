@@ -1,0 +1,18 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.1.1, pluggy-1.7.0 -- F:\aleekhan\wt-golden\.venv\Scripts\python.exe
+hypothesis profile 'aleekhan' -> database=None, deadline=None, max_examples=200, derandomize=True
+django: version: 5.2.20, settings: aleekhan.settings_test (from ini)
+rootdir: F:\aleekhan\wt-golden\backend
+configfile: pyproject.toml
+plugins: hypothesis-6.170.4, platformdirs-4.16.0, django-4.14.0
+collecting ... collected 2 items
+
+platform_core/tests/test_phase03_golden_import.py::test_tracker_import_golden_run_and_activation_from_the_server_reader Creating test database for alias 'default'...
+PHASE03_GOLDEN_IMPORT tracker {"golden": {"checkable": 1049, "complete": true, "first_mismatch_indexes": [], "formula_codes": 1049, "formula_invalid_code_rows": 12, "formula_matched": 1049, "formula_rows": 1061, "not_reproduced": 0, "reproduces_all_checkable": true, "rows": 2676, "scope": "PRODUCT", "skipped": 0}, "import": {"applied": 7130, "codes_disputed": 3, "codes_exception.PRODUCT_MISMATCH": 122, "codes_exception.TYPE_SEGMENT_00": 2, "codes_legacy": 2391, "codes_registered": 2394, "conflict.legacy_die_code_conflicting_rows": 3, "conflict.tracker_code_invalid": 12, "conflicts": 15, "duplicate_register_codes": 69, "error_row_count": 199, "rahkaran_entries": 1463, "register_entries": 2676, "row_count": 4736, "supply_entries": 597}, "rule": {"golden_formula_rows": 1061, "golden_invalid_code_rows": 12, "golden_matched": 1049, "golden_skipped": 0, "golden_total": 1049}, "types": 1}
+PASSED
+platform_core/tests/test_phase03_golden_import.py::test_cliche_import_blocks_conflicting_codes PHASE03_GOLDEN_IMPORT cliche {"cliches": 297, "disputed": 24, "import": {"applied": 297, "cliche_conflicts_raised": 12, "cliche_rows": 303, "cliches_disputed": 24, "cliches_imported": 297, "conflict.cliche_code_format": 5, "conflict.cliche_row_without_code": 1, "conflict.value_too_long": 1, "conflicts": 19, "error_row_count": 0, "row_count": 303}, "open_conflicts": 12, "platform_conflicts": {"cliche_code_format": 5, "cliche_row_without_code": 1, "value_too_long": 1}}
+PASSEDDestroying test database for alias 'default'...
+
+
+======================== 2 passed in 128.43s (0:02:08) ========================
+PYTEST_EXIT=0

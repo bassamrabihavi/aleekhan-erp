@@ -110,7 +110,7 @@ def test_dec056_exception_counts_only_for_the_owner_ba_grants() -> None:
             "engineering.opc.approve",
             "engineering.time_standard.approve",
             "engineering.time_policy.approve",
-            # DEC-084 (N5-1 (a) PROVISIONAL, matrix v5.0, 0049): seven PHASE_05 decisions
+            # DEC-084 (N5-1 (a) APPROVED, matrix v5.0, 0049): seven PHASE_05 decisions
             "planning.program.approve",
             "planning.scenario.approve",
             "planning.transfer.approve",
@@ -118,6 +118,14 @@ def test_dec056_exception_counts_only_for_the_owner_ba_grants() -> None:
             "resource.calendar.approve",
             "resource.skill.approve",
             "maintenance.machine.approve",
+            # DEC-094 (N6-1 (a) APPROVED, matrix v6.0, 0054): five PHASE_06 decisions
+            "warehouse.snapshot.account",
+            "integration.import_profile.approve",
+            "integration.reconciliation.signoff",
+            "warehouse.count.approve",
+            "supply.requisition.approve",
+            # DEC-015 (a) APPROVED (matrix v6.1, 0060): the opening balance (section-14 OA cell)
+            "warehouse.opening.post",
         }
     )
     for action in P.OWNER_BA_ACTIONS:

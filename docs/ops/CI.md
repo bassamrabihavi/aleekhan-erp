@@ -17,9 +17,9 @@ first GitHub run.
 | 7 | `authz` | deny-by-default route parity, log redaction, Persian redaction tests |
 | 8 | `frontend` | `npm ci`, eslint, tsc, vitest, `vite build` |
 | 9 | `e2e` | `frontend/scripts/e2e.sh` (real Django + PostgreSQL + Vite, Playwright; screenshots in `<out>/screenshots`) |
-| 10 | `perf` | `pytest -m perf`: PHASE_00 smoke (`perf.json`), PHASE_01 (`perf_phase01.json`), PHASE_02 (`perf_phase02.json`), PHASE_03 (`perf_phase03.json`, 03.7), PHASE_04 (`perf_phase04.json`, 04.7), PHASE_05 (`perf_phase05.json`, 05.7); TECHNICAL DEFAULT budgets |
+| 10 | `perf` | `pytest -m perf`: PHASE_00 smoke (`perf.json`), PHASE_01 (`perf_phase01.json`), PHASE_02 (`perf_phase02.json`), PHASE_03 (`perf_phase03.json`, 03.7), PHASE_04 (`perf_phase04.json`, 04.7), PHASE_05 (`perf_phase05.json`, 05.7), PHASE_06 (`perf_phase06.json`, 06.7); TECHNICAL DEFAULT budgets |
 | 11 | `security` | secret scan (tree + history), lock check, licence check (`tools/licence_check.py`, 05.7), `pip-audit` (runtime lock = gate; whole venv = informational), `npm audit --omit=dev` |
-| 12 | `ops` | `ops/db/roles_check.sh` (least privilege) + `ops/backup/drill.sh` (backup/restore drill) + `ops/backup/rollback_rehearsal.sh` (scenarios A-J) |
+| 12 | `ops` | `ops/db/roles_check.sh` (least privilege) + `ops/backup/drill.sh` (backup/restore drill) + `ops/backup/rollback_rehearsal.sh` (scenarios A-L; K / L = PHASE_06 0051-0059, 06.7) |
 | 13 | `artifacts` | commit id, CycloneDX SBOMs (python runtime, frontend prod), sha256 of `frontend/dist` |
 
 Secret scan: the working tree includes untracked, non-ignored files (caught before `git add`); history findings in
@@ -88,3 +88,11 @@ secrets; the workflow defines no secrets and never uses `pull_request_target`. H
   date (or immediately if an advisory appears).
 - Vulnerability in a runtime dependency = security stage FAIL (pip-audit `--strict` on the lock; `npm audit
   --omit=dev --audit-level=low`).
+
+## Logged commands (06.7, REV-0663)
+
+`tools/run_logged.sh <log> <command...>` runs one command and writes a log whose first line is the exact command
+line (`# command:` shell-quoted argv), then the working directory, the non-secret environment variables that select
+the database (`PGHOST`, `PGPORT`, `PGUSER`, `ALEEKHAN_ENV`, `ALEEKHAN_TEST_DB_NAME`, ...; a password is only reported
+as set / not set), the start time, the output, the exit code and the end time. The output is passed through
+`tools/redact_paths.py`; the exit status is the command's own. Step logs of pytest runs are produced with it.

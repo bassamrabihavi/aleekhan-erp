@@ -86,7 +86,7 @@ export interface ExtractionRun {
   warnings: { code: string; count: number }[];
   coverage_note: string | null;
   error_code: string | null;
-  /** DEC-073 (a) PROVISIONAL: attempt 1..3; the FAILED run this attempt re-queues (null for attempt 1). */
+  /** DEC-073 (a) APPROVED: attempt 1..3; the FAILED run this attempt re-queues (null for attempt 1). */
   attempt_no?: number;
   retry_of_id?: string | null;
   requested_at: string;

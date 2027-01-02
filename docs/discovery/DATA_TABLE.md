@@ -876,3 +876,10 @@ SWU value is seeded** — every such row is entered by its owner after the decis
   `TOOL_PROMISE` in `unverified_constraints` (C-167).
 - INV-05-20 Every commitment lists the constraints not verified by PHASE_05 (MATERIAL, QUALITY_HOLD, WIP_PROGRESS,
   TOOL_PROMISE); the UI never presents such a date as fully checked (C-164, C-165).
+
+## PHASE_06 / 06.1 additions
+The proposed PHASE_06 tables (import profiles, raw cells, Rahkaran source snapshots, locations, lots and balances,
+append-only stock ledger, receipts, quality holds, separations and reservations, cycle counts, GAP cases and receipt
+allocations, suppliers, requisitions, supply orders, ETA revisions, requirement runs, reconciliations) and the
+invariants **INV-06-01 … INV-06-14** are in `docs/discovery/PHASE_06_DISCOVERY.md` §7; the re-use of PHASE_00 … PHASE_05
+tables is in §6. The rows of section "Warehouse / Supply — PHASE_06" above stay the contract-level summary.

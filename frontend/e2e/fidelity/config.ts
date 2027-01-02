@@ -634,6 +634,78 @@ export const MOCKUPS_P05: MockupDef[] = [
 ];
 MOCKUPS.push(...MOCKUPS_P05);
 
+// ------------------------------------------------------------------------------------------------ PHASE_06 (06.5)
+// Pages 43, 44 (37_44 catalogue) and 49 (45_52 catalogue): the same shell markup and helpers as 29_36 / page 51
+// (MOCK_UI_BINDING §11). Pages 18 / 19 / 20 / 24 are hand pages (HAND_PAGES; tools/p06_hand_specs.py). Not regions:
+// the catalogue captions / page chips / demo badges, the demo rows of every table and the demo numbers of the KPI
+// cards (only headings and labels are required).
+const P37_44 = `${CATALOG}/37_44_hr_workflow_docs_data`;
+const P37_44_FILES = ["index.html", "assets/styles.css", "assets/app.js"].map((f) => `${P37_44}/${f}`);
+const pv6 = (dir: string, page: string) => ["desktop", "laptop", "tablet", "mobile"].map((w) => `${dir}/previews/page${page}_${w}.png`);
+const P6_EXCLUDED = [
+  "nav.pagechips (catalogue navigation between mockup pages), .captionline / footer / .demo badge, #modal / .toast",
+  "demo records of every table / list and the demo numbers of the KPI cards (only headings and labels are required)",
+];
+
+export const MOCKUPS_P06: MockupDef[] = [
+  {
+    page: "43",
+    title_fa: "مرکز ورود فایل‌های راهکاران",
+    route: "/integration/imports",
+    ready_testid: "mapping-table",
+    html: `${P37_44}/index.html`,
+    query: "?page=43",
+    files: [...P37_44_FILES, ...pv6(P37_44, "43")],
+    content_selector: "main.content",
+    excluded: [...P6_EXCLUDED, "the demo button «شبیه‌سازی خواندن فایل» (prototype action) and the demo profile names of the select"],
+    regions: [
+      ...SHELL_29_36,
+      ...INTRO_29_36,
+      { id: "wizard", label_fa: "جادوگر ورود Excel به Staging", kind: "panel", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(1)", children: [".panelhead h2", ".step", "label.field > span"] },
+      { id: "mapping", label_fa: "نگاشت هدرهای راهکاران", kind: "table", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(2)", children: [".panelhead h2", "th"] },
+      { id: "load-control", label_fa: "کنترل بارگذاری و تکرار", kind: "side-panel", frame: "content", selector: "#dashboard > .grid.g22 > section.panel:nth-of-type(1)", children: [".panelhead h2", ".bullet strong"] },
+      { id: "data-flow", label_fa: "منبع حقیقت و گردش داده", kind: "chart", frame: "content", selector: "#dashboard > .grid.g22 > section.panel:nth-of-type(2)", items: ".step", children: [".panelhead h2", ".step"] },
+    ],
+  },
+  {
+    page: "44",
+    title_fa: "مرکز مغایرت و تطبیق اطلاعات",
+    route: "/integration/reconciliation",
+    ready_testid: "control-table",
+    html: `${P37_44}/index.html`,
+    query: "?page=44",
+    files: [...P37_44_FILES, ...pv6(P37_44, "44")],
+    content_selector: "main.content",
+    excluded: P6_EXCLUDED,
+    regions: [
+      ...SHELL_29_36,
+      ...INTRO_29_36,
+      { id: "findings", label_fa: "فهرست مغایرت و منبع داده", kind: "table", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(1)", children: [".panelhead h2", ".togglebar button", "th"] },
+      { id: "control", label_fa: "کنترل مجموع و امضای ورود داده", kind: "side-panel", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(2)", children: [".panelhead h2", "th"] },
+      { id: "authority", label_fa: "مرجع رسمی و حدود اختیار", kind: "panel", frame: "content", selector: "#dashboard > section.panel", children: [".panelhead h2", ".bullet strong"] },
+    ],
+  },
+  {
+    page: "49",
+    title_fa: "موجودی، شمارش دوره‌ای و مرجوعی مواد",
+    route: "/warehouse/stock",
+    ready_testid: "stock-table",
+    html: `${P45_52}/index.html`,
+    query: "?page=49",
+    files: [...P45_52_FILES, ...pv6(P45_52, "49")],
+    content_selector: "main.content",
+    excluded: P6_EXCLUDED,
+    regions: [
+      ...SHELL_29_36,
+      ...INTRO_29_36,
+      { id: "stock", label_fa: "موجودی فیزیکی با مکان و کیفیت", kind: "table", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(1)", children: [".panelhead h2", ".togglebar button", "th"] },
+      { id: "counts", label_fa: "شمارش، بازگشت و Remnant چرم", kind: "side-panel", frame: "content", selector: "#dashboard > .grid.g2 > section.panel:nth-of-type(2)", children: [".panelhead h2", "th", ".bullet strong"] },
+      { id: "flow", label_fa: "گردش رزرو و مکان انبار", kind: "chart", frame: "content", selector: "#dashboard > section.panel", items: ".step", children: [".panelhead h2", ".step"] },
+    ],
+  },
+];
+MOCKUPS.push(...MOCKUPS_P06);
+
 /** Hand-authored pages (concept PNGs / contact sheets only). Their spec files are never overwritten by the extractor. */
 export const HAND_PAGES = [
   { page: "01", title_fa: "مرکز کنترل سریال — نمای خلاصه", route: "/serials/{serial_id}", ready_testid: "serial-summary" },
@@ -647,6 +719,12 @@ export const HAND_PAGES = [
   // tools/p04_hand_specs.py)
   { page: "15", title_fa: "ویرایشگر BOM و کنترل معنایی", route: "/engineering/bom/{bom_revision_id}", ready_testid: "bom-page" },
   { page: "16", title_fa: "مسیر عملیات و OPC", route: "/engineering/opc/{opc_revision_id}", ready_testid: "opc-page" },
+  // PHASE_06 (06.5): 18 / 19 / 20 of the same 13_20 contact sheet as 17; 24 of 21_28 (no assets/ either)
+  // (tools/p06_hand_specs.py)
+  { page: "18", title_fa: "جداسازی و رزرو مواد", route: "/warehouse/separations/{separation_id}", ready_testid: "separation-page" },
+  { page: "19", title_fa: "کسری‌ها و پرونده GAP", route: "/warehouse/gaps/{gap_case_id}", ready_testid: "gap-page" },
+  { page: "20", title_fa: "نیازسنجی و تأمین تجمیعی", route: "/supply/requirements", ready_testid: "requirements-page" },
+  { page: "24", title_fa: "تضمین کیفیت مواد و قرنطینه (QA)", route: "/qa/materials", ready_testid: "qa-page" },
 ] as const;
 
 /**
@@ -670,4 +748,10 @@ export const SHEET_FRAMES: Record<string, SheetFrame> = {
   // PHASE_04 (04.8): bottom-left (15) and bottom-right (16) of contact_engineering.jpg (tools/p04_hand_specs.py)
   "15": { file: `${SHEETS}/contact_engineering.jpg`, content: { x: 50, y: 1247, w: 977 }, origin: { x: 50, y: 1203 }, page_w: 993 },
   "16": { file: `${SHEETS}/contact_engineering.jpg`, content: { x: 1293, y: 1244, w: 877 }, origin: { x: 1293, y: 1193 }, page_w: 917 },
+  // PHASE_06 (06.5): 18 top-right, 19 bottom-left, 20 bottom-right of contact_release_warehouse_supply.jpg; 24 the
+  // bottom-right render of 21_28's contact_21_24.jpg (tools/p06_hand_specs.py)
+  "18": { file: `${SHEETS}/contact_release_warehouse_supply.jpg`, content: { x: 1294, y: 197, w: 974 }, origin: { x: 1294, y: 152 }, page_w: 1019 },
+  "19": { file: `${SHEETS}/contact_release_warehouse_supply.jpg`, content: { x: 53, y: 1250, w: 984 }, origin: { x: 53, y: 1193 }, page_w: 1032 },
+  "20": { file: `${SHEETS}/contact_release_warehouse_supply.jpg`, content: { x: 1293, y: 1248, w: 984 }, origin: { x: 1293, y: 1193 }, page_w: 1032 },
+  "24": { file: `${CATALOG}/21_28_production_quality/previews/contact_21_24.jpg`, content: { x: 866, y: 621, w: 557.5 }, origin: { x: 866, y: 601 }, page_w: 578 },
 };

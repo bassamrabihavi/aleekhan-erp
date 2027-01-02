@@ -1,6 +1,6 @@
 """``applyScenarioRun``: an APPROVED run becomes the COMMITTED schedule version (PHASE_05 / 05.3;
 STATE_TRANSITIONS 8.5 / 8.6; Gate (b) / (d) / (e); INV-05-02, -03, -04, -07, -15, -17, -20; DEC-085 (a) /
-DEC-013 (a) PROVISIONAL).
+DEC-013 (a) APPROVED).
 
 One transaction (``planning.schedule.apply``, fresh MFA):
 
@@ -69,6 +69,17 @@ from .snapshot import build_snapshot, demand_rows, snapshot_hash
 APPLY: Final = "planning.schedule.apply"
 SV_RES: Final = "planning.schedule_version"
 CM_RES: Final = "planning.commitment"
+
+
+def _standards_firm(ids: set[str]) -> bool:
+    """DEC-011 items 7 / 8, checked again at apply (a standard may be flagged between the run and the apply):
+    every standard is MEASURED and not flagged for re-study - an estimate «تخمین» is never a FIRM
+    commitment."""
+    from platform_core.engineering.time_models import StandardBasis, TimeStandard
+
+    return TimeStandard.objects.filter(
+        pk__in=list(ids), basis=StandardBasis.MEASURED, revalidation_required=False
+    ).count() == len(ids)
 
 
 def _min_of(snap: dict[str, Any], t: dt.datetime) -> int:
@@ -312,6 +323,7 @@ def apply_scenario_run(
                     ops[k]["time_source"] == "PUBLISHED_STANDARD" and ops[k]["time_standard_id"]
                     for k in by_serial[sid]
                 )
+                and _standards_firm({ops[k]["time_standard_id"] for k in by_serial[sid]})
             )
             from platform_core.commercial.models import CustomerOrderLine
 

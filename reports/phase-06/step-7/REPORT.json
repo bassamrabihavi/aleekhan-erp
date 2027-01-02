@@ -1,0 +1,92 @@
+{
+  "phase": "PHASE_06",
+  "step": "06.7",
+  "status": "COMPLETE",
+  "commit_sha": "8e328ce",
+  "migrations": [],
+  "decisions": [
+    "No decision opened. Proposed: 'material labels hidden from warehouse roles' not found in matrix v6.0 / contract - employer decides as a new DEC if wanted",
+    "REV-0661 failure record written after the rollback (not on a second connection: audit-chain lock would deadlock) - engineering choice, reversible"
+  ],
+  "risks": [
+    "import workbook has no cell-count / uncompressed-size bound before parsing (proposal)",
+    "getWarehouseAvailability is one unpaged list (812.9 ms p95 at 5000 balances, within TECHNICAL DEFAULT budget)",
+    "successful import retries leave no record; only give-ups are visible",
+    "perf budgets and the 15 min backlog threshold are TECHNICAL DEFAULTS",
+    "psycopg LGPL-3.0 reviewed exception still needs auditor sign-off (carried)"
+  ],
+  "review_request": "PASS",
+  "scope": [
+    "secret / dependency / licence scan, PHASE_06 threat analysis, permission grid for all 30 seeded roles x every PHASE_06 operation, WITHHELD, MFA, four-eyes over HTTP, field privacy (blind count, raw cells, sensitive column), perf, drill + rollback rehearsal 0051-0059, warehouse_inputs job monitoring, PHASE_06 security checklist",
+    "REV-0661, REV-0662, REV-0663 fixed (reports/phase-06/step-6/REVIEW.md)"
+  ],
+  "changes": [
+    "backend/platform_core/integration/phase06_import.py",
+    "backend/platform_core/api/phase06/import_views.py",
+    "backend/platform_core/ops/monitoring.py",
+    "backend/platform_core/management/commands/job_status.py",
+    "backend/platform_core/devtools/phase06_engine.py",
+    "backend/platform_core/tests/test_phase06_step7_ops.py",
+    "backend/platform_core/tests/test_phase06_step7_privacy.py",
+    "backend/platform_core/tests/test_perf_phase06.py",
+    "ops/db/grants.sql",
+    "ops/db/roles_check.sh",
+    "ops/backup/drill.sh",
+    "ops/backup/drill_seed.py",
+    "ops/backup/drill_verify_phase06.py",
+    "ops/backup/rollback_rehearsal.sh",
+    "tools/run_logged.sh",
+    "tools/ci_local.sh",
+    "docs/security/PHASE_06_SECURITY_CHECKLIST.md",
+    "docs/ops/JOB_MONITORING.md",
+    "docs/ops/BACKUP_RESTORE.md",
+    "docs/ops/ROLLBACK.md",
+    "docs/ops/DB_ROLES.md",
+    "docs/ops/CI.md",
+    "CHANGELOG.md"
+  ],
+  "test_evidence": [
+    {
+      "command": "PATH=/opt/node24/bin:$PATH CI_APPEND=1 tools/ci_local.sh reports/phase-06/step-7/logs/ci security",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-7/logs/ci/11_security.log"
+    },
+    {
+      "command": "CI_APPEND=1 PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres ROLES_DB=aleekhan_roles_s67 DRILL_PREFIX=aleekhan_drill_s67 REHEARSAL_PREFIX=test_aleekhan_drill_s67 tools/ci_local.sh reports/phase-06/step-7/logs/ci ops (roles 290/0, drill PASS, rehearsal A-L 0 failures)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-7/logs/ci/12_ops.log"
+    },
+    {
+      "command": "tools/run_logged.sh ... ALEEKHAN_TEST_DB_NAME=test_067_rel pytest --create-db -m 'not perf' (17 related files): 327 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-7/logs/pytest_related.log"
+    },
+    {
+      "command": "tools/run_logged.sh ... ALEEKHAN_TEST_DB_NAME=test_067_perf ALEEKHAN_PERF_OUT=reports/phase-06/step-7/logs/perf_phase06.json pytest --create-db -m perf test_perf_phase06.py: 3 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-7/logs/perf_phase06.log"
+    },
+    {
+      "command": "ruff check .; ruff format --check . (805 files); cd backend && mypy platform_core (497 files); manage.py makemigrations --check --dry-run; OpenAPI draft validate",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-7/logs/"
+    },
+    {
+      "command": "python -m unittest discover -s tools/tests: 52 OK",
+      "outcome": "PASS",
+      "log_path": "reports/phase-06/step-7/logs/tools_unittest.log"
+    }
+  ],
+  "security_evidence": [
+    "secret scan findings=0",
+    "licence check 32/30 pass/2 reviewed/0 fail",
+    "pip-audit runtime 0",
+    "npm audit 0",
+    "roles check 290/0"
+  ],
+  "evidence_paths": [
+    "reports/phase-06/step-7/logs/",
+    "docs/security/PHASE_06_SECURITY_CHECKLIST.md"
+  ],
+  "rollback": "no migration; revert the step commit (COMMIT SHA 8e328ce); re-apply ops/db/grants.sql of the previous revision"
+}

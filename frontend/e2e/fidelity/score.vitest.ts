@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { EXTRA_PENALTY, FORM_TOL, STRUCTURE, THRESHOLD, WEIGHTS } from "./config";
-import { extraAbove, formChecks, iou, labelPresent, normalize, pageResult, renderMarkdown, rgb, scoreRegion, scoreWidth, type BuiltPage, type BuiltRegion, type FormFeatures, type PageSpec } from "./score";
+import { baselineHeading, extraAbove, formChecks, iou, labelPresent, normalize, pageResult, renderMarkdown, rgb, scoreRegion, scoreWidth, type BuiltPage, type BuiltRegion, type FormFeatures, type PageSpec } from "./score";
 import { capturePlan, clampToView, downsample, gaussianBlur, gridFor, normaliseContrast, ssim, structureScore, structureSimilarity, type Gray } from "./structure";
 
 const box = { x: 0.1, y: 0.1, w: 0.5, h: 0.2 };
@@ -320,9 +320,11 @@ describe("structure crop coordinates of a horizontally overflowing RTL page (RTL
 });
 
 describe("baseline header (REV-0481)", () => {
-  it("names all three phases and records the measured tree and runtime", () => {
+  it("names every measured phase (02-06) with the page count and records the measured tree and runtime", () => {
     const md = renderMarkdown([], { commit: "abc123def456", date: "2026-12-18", channel: "chromium", tree: "clean", env: "node v24.0.0, browser 1.0" });
-    expect(md.split("\n")[0]).toBe("# UI fidelity baseline (DEC-061) — PHASE_02/03/04 pages");
+    expect(md.split("\n")[0]).toBe("# UI fidelity baseline (DEC-061) — PHASE_02/03/04/05/06 pages (0 pages)");
+    expect(md).not.toContain("PHASE_02/03/04 pages");
+    expect(baselineHeading(30)).toBe("# UI fidelity baseline (DEC-061) — PHASE_02/03/04/05/06 pages (30 pages)");
     expect(md).toContain("Commit `abc123def456`");
     expect(md).toContain("Working tree: clean.");
     expect(md).toContain("Environment: node v24.0.0, browser 1.0.");

@@ -175,3 +175,27 @@ archiving above and is not demonstrated by one dump. Repeat on staging with prod
 - Extra checks: migrations `0046`-`0050` recorded; `job_status` reads the `capacity_solve` block after the restore
   (no queued run, no lost input, the open repair needs visible).
 - Rollback rehearsal of the PHASE_05 migrations: docs/ops/ROLLBACK.md section 3e.
+
+## 11. PHASE_06 / 06.7 drill additions
+
+- The seed also writes a labelled PHASE_06 row set (`platform_core.devtools.phase06_engine.seed_phase06`; synthetic
+  only, year 2030, no factory value): an APPLIED synthetic item import (PHASE_04 engine path), an import profile and
+  a mapping revision proposed by a data integration officer and approved by a warehouse manager, a synthetic Rahkaran
+  stock workbook imported through `import_stock_workbook_with_retry` (VALIDATED batch, raw cells - the price column
+  mapped `IGNORED_SENSITIVE` is never stored -, staging rows, a STAGED snapshot, a conflict item for the code that is
+  not in the master), a location tree created through the engine, two received lots (the receipt operation is gated
+  by DEC-017: builder ledger rows, the 0052 triggers post the balances), a move and a QA hold through the engine, a
+  blind cycle count approved by another person (one `COUNT_ADJUSTMENT_OUT` entry) and - after draining the outbox -
+  the warehouse input signals of the 06.6 consumer. `DRILL_SKIP_PHASE06=1` leaves the set out;
+  `DRILL_SKIP_PHASE06_SIGNALS=1` does not drain the outbox; `DRILL_SKIP_PHASE06_V60_ROLES=1` writes builder rows only
+  (no v6.0 role holder); `DRILL_WAREHOUSE_CONSUMER=0` drains the PHASE_05 seed without the warehouse consumer.
+- `ops/backup/drill_verify_phase06.py` (read-only, `[test_]aleekhan_drill_*` only, counts and booleans only) runs
+  before the dump and after the restore: every lot balance equals its ledger sum; no negative stock, no reservation
+  beyond stock; the Rahkaran sources are READ_ONLY; one Rahkaran batch per file hash and every snapshot of a
+  VALIDATED batch; raw cells kept while no cell carries the price header; APPROVED profile revisions and counts
+  decided by another person; input signals point to outbox events and needs to signals; matrix v6.0 = 37
+  permissions, the five WITHHELD permissions granted to nobody, no warehouse role releases a QA hold. Counts
+  identical before / after (`VERIFY_EXPECT_SIGNALS=0`, `VERIFY_SCOPE=stock` for builder-only seeds).
+- Extra checks: migrations `0051`-`0059` recorded; `job_status` reads the `warehouse_inputs` block after the restore
+  (no lost input, no import failure).
+- Rollback rehearsal of the PHASE_06 migrations: docs/ops/ROLLBACK.md section 3f.

@@ -5,8 +5,8 @@ violations, committed schedule versions with operation instances and committed a
 FastTrack requests.
 
 Design: docs/discovery/DATA_TABLE.md "PHASE_05 / 05.1 additions" sections 2 and 5 (INV-05-01 ... INV-05-20),
-STATE_TRANSITIONS.md section 8, docs/db/ERD.md section 10. Decisions (PROVISIONAL, DEC-068 default,
-2026-12-19):
+STATE_TRANSITIONS.md section 8, docs/db/ERD.md section 10. Decisions (applied as the DEC-068 default
+2026-12-19, all APPROVED by the employer by 2026-12-24 08:23 UTC):
 DEC-085 (= N5-2 (a)) firm-commit rule, DEC-088 (N5-5) rule set, DEC-089 (N5-6) consumption, DEC-090 (N5-7)
 programs, DEC-091 (N5-8) transfers, DEC-014 (a) FastTrack, DEC-012 (b) no SWU in PHASE_05.
 

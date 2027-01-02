@@ -92,6 +92,10 @@ REVOKE DELETE ON material_uom, material_uom_conversion, material_item, material_
 REVOKE DELETE ON engineering_bom_import_column_map FROM :"app";
 -- append-only evidence: corrections of raw time observations (TC/02 "no tampering with raw data", INV-04-11)
 REVOKE UPDATE, DELETE ON engineering_time_observation_correction FROM :"app";
+-- DEC-011 signed sheet item 6 (migration 0064): a style time group revision is never hard-deleted (no-delete
+-- trigger; it is evidence of an engineering approval); its member rows are append-only
+REVOKE DELETE ON engineering_style_time_group FROM :"app";
+REVOKE UPDATE, DELETE ON engineering_style_time_group_member FROM :"app";
 
 -- PHASE_05 / 05.2 (migrations 0046-0049). Defence in depth on top of the 0047 triggers.
 -- no hard delete of any line, calendar, calendar revision, roster member, skill validity, absence, shift
@@ -113,6 +117,26 @@ REVOKE UPDATE, DELETE ON planning_forecast_consumption, planning_constraint_viol
 -- RESOLVED | DISMISSED is final; touch / terminal / immutable / lifecycle triggers)
 REVOKE UPDATE, DELETE ON planning_input_signal FROM :"app";
 REVOKE DELETE ON planning_repair_need FROM :"app";
+
+-- PHASE_06 / 06.2 (migrations 0051-0053). Defence in depth on top of the 0052 triggers.
+-- no hard delete of any location, lot, balance, quality hold, separation (+ lines), reservation, cycle count
+-- (+ lines), source snapshot, GAP case, supplier, requisition, supply order (+ lines), import profile (+ revisions)
+-- or reconciliation (+ findings): status / validity ends instead
+REVOKE DELETE ON warehouse_location, warehouse_material_lot, warehouse_lot_balance, warehouse_quality_hold,
+    warehouse_separation, warehouse_separation_line, warehouse_reservation, warehouse_cycle_count,
+    warehouse_cycle_count_line, warehouse_source_snapshot, warehouse_gap_case, supply_supplier,
+    supply_purchase_requisition, supply_order, supply_order_line, integration_import_profile,
+    integration_import_profile_revision, integration_reconciliation, integration_reconciliation_finding FROM :"app";
+-- append-only: stock ledger (INV-06-01, corrections are REVERSAL entries), receipts, imported raw cells and
+-- snapshot lines (WH-05), GAP receipt allocations, ETA revisions, requirement runs and rows
+REVOKE UPDATE, DELETE ON warehouse_stock_ledger, warehouse_receipt, integration_source_cell,
+    warehouse_source_snapshot_line, warehouse_gap_receipt_allocation, supply_eta_revision, supply_requirement_run,
+    supply_requirement_row FROM :"app";
+-- PHASE_06 / 06.6 (migration 0058, gap found and closed in 06.7): the warehouse input signals are append-only
+-- staging (one row per delivered / dead-lettered upstream event) and an input need is never hard-deleted
+-- (OPEN -> RESOLVED | DISMISSED is final; touch / terminal / immutable / lifecycle triggers)
+REVOKE UPDATE, DELETE ON warehouse_input_signal FROM :"app";
+REVOKE DELETE ON warehouse_input_need FROM :"app";
 
 -- migration bookkeeping and the schema contract are owned by the deploy step, never written at runtime
 REVOKE INSERT, UPDATE, DELETE ON django_migrations FROM :"app";

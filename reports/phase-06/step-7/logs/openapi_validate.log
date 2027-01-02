@@ -1,0 +1,9 @@
+# command: .venv/bin/python -c import\ yaml\;\ from\ openapi_spec_validator\ import\ validate\;\ validate\(yaml.safe_load\(open\(\"docs/api/openapi-draft.yaml\"\,\ encoding=\"utf-8\"\)\)\)\;\ print\(\"openapi-draft.yaml\ valid\"\)
+# cwd: ~/aleekhan-erp
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-23T07:23:30Z
+# ---- output
+openapi-draft.yaml valid
+# exit code: 0
+# finished (UTC): 2026-12-23T07:23:39Z

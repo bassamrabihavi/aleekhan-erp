@@ -66,7 +66,9 @@ def integration_source(**over: Any) -> IntegrationSource:
         "code": f"synthetic_{uuid.uuid4().hex[:12]}",
         "name_fa": "منبع ساختگی آزمایشی",
         "kind": "EXCEL_FILE",
-        "policy_decision_id": "DEC-016",
+        # an OPEN decision, so the source's gated transitions stay RULE_NOT_APPROVED (06.8: DEC-016 and,
+        # in the final wiring, DEC-017 are APPROVED; DEC-099 is an open P1)
+        "policy_decision_id": "DEC-099",
         "staleness_threshold": timedelta(hours=24),
     }
     data.update(over)

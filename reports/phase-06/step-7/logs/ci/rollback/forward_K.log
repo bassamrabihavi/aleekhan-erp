@@ -1,0 +1,4 @@
+Operations to perform:
+  Apply all migrations: platform_core
+Running migrations:
+  Applying platform_core.0059_phase06_profile_revision_decision_guard... OK

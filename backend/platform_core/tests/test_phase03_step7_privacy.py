@@ -77,10 +77,27 @@ def expected_matrix_versions() -> dict[str, str]:
     # 0042 (04.3, DEC-074 (a) APPROVED) moved the PHASE_04 re-used roles on to 4.0 and added two roles
     out.update(dict.fromkeys(_V40.PREVIOUS_VERSIONS, _V40.MATRIX_VERSION))
     out.update(dict.fromkeys(_V40.ROLES, _V40.MATRIX_VERSION))
-    # 0049 (05.2, DEC-084 (a) PROVISIONAL) moved the PHASE_05 re-used roles on to 5.0 (its new roles are not
+    # 0049 (05.2, DEC-084 (a) APPROVED) moved the PHASE_05 re-used roles on to 5.0 (its new roles are not
     # PHASE_03 / 04 roles and are checked by the PHASE_05 schema tests)
     v50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
     out.update(dict.fromkeys(v50.PREVIOUS_VERSIONS, v50.MATRIX_VERSION))
+    # 0054 (06.2, DEC-094 (a) APPROVED) moved the PHASE_06 re-used roles on to 6.0 (its new roles are not
+    # PHASE_03 / 04 roles and are checked by the PHASE_06 matrix tests)
+    v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
+    out.update(dict.fromkeys(v60.PREVIOUS_VERSIONS, v60.MATRIX_VERSION))
+    # 0060 (06.8, DEC-015 (a) APPROVED) moved owner_admin (and the two PHASE_06 warehouse roles) on to 6.1
+    v61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
+    out.update({r: v61.MATRIX_VERSION for r in v61.ROLES if r in out})
+    # 0061 (06.8 final wiring, DEC-017 (b) APPROVED) moved the two PHASE_06 warehouse roles on to 6.2
+    v62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")
+    out.update({r: v62.MATRIX_VERSION for r in v62.ROLES if r in out})
+    # 0062 (DEC-011 signed sheet, matrix v6.3) moved production_manager (and planning_manager) on to 6.3
+    v63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")
+    out.update({r: v63.MATRIX_VERSION for r in v63.ROLES if r in out})
+    # 0064 (DEC-011 item 6, style time groups, matrix v6.4) moved the two engineering roles,
+    # production_manager and planning_manager on to 6.4
+    v64 = import_module("platform_core.migrations.0064_dec011_style_time_groups")
+    out.update({r: v64.MATRIX_VERSION for r in v64.ROLES if r in out})
     return out
 
 
@@ -130,7 +147,12 @@ def test_migrated_grants_equal_the_seed_constants() -> None:
     # the two PHASE_04 roles of 0042 hold no PHASE_03 permission (checked by the matrix above)
     # the three PHASE_05 roles of 0049 (matrix v5.0, DEC-084) exist too
     v50_roles = set(import_module("platform_core.migrations.0049_dec084_matrix_v50").ROLES)
-    assert set(Role.objects.values_list("code", flat=True)) == set(ROLES) | set(_V40.ROLES) | v50_roles
+    # and the five PHASE_06 roles of 0054 (matrix v6.0, DEC-094)
+    v60_roles = set(import_module("platform_core.migrations.0054_dec094_matrix_v60").ROLES)
+    assert (
+        set(Role.objects.values_list("code", flat=True))
+        == set(ROLES) | set(_V40.ROLES) | v50_roles | v60_roles
+    )
     assert not RolePermission.objects.filter(
         role__code__in=list(_V40.ROLES), permission__action__in=PHASE03_ACTIONS
     ).exists()

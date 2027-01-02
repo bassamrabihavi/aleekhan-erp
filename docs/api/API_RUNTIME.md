@@ -598,3 +598,145 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
 - `CONTRACT_VERSION` = `0.15.0-draft`. Tests: `test_api_phase05_contract.py` (counts, grid),
   `test_phase05_integration.py` (HTTP contract of the 4 operations), `test_api_phase05_flows.py` (stale consumption).
 
+
+## 23. PHASE_06 / 06.1 (contract 0.16.0-draft, planned only)
+- 81 PLANNED operations on 68 paths (tags `warehouse-stock` 20, `supply-material` 16, `integration-import` 13,
+  `warehouse-reservation` 9, `integration-reconciliation` 7, `warehouse-gap` 6, `warehouse-snapshot` 5,
+  `material-quality` 5; `x-aleekhan-step: '06.4'`); none is routed (route parity covers implemented paths only;
+  `test_api_contract_planned_phase06.py` pins the rules for 06.4). Prefixes `/warehouse/`, `/supply/`, `/qa/`,
+  `/integration/`. Permission ids (37) are proposals (PERMISSION_MATRIX_DRAFT §14, v6.0, N6-1): no role holds them before
+  the PHASE_06 matrix decision. The two PHASE_05 operations kept planned in 05.4 are unchanged.
+- Blocked → 409 `RULE_NOT_APPROVED` with `decision_id`: DEC-015 (`getWarehouseAvailability`, `postMaterialReceipt`,
+  `postMaterialReturn`, `postOpeningBalance`, `approveCountAdjustment`, `releaseQualityHold`, `reserveSeparation`,
+  `issueSeparation`, `createReconciliation`, `startRequirementRun`), DEC-016 (`accountSourceSnapshot`,
+  `createReconciliation`), DEC-017 (`postMaterialReceipt`, `reserveSeparation`, `startRequirementRun`). Waiting for a
+  NEW proposal (`x-aleekhan-pending-proposal`, a list; also 409): 19 operations under N6-2 … N6-13.
+- Rules visible in the contract: only `postMaterialReceipt` (`warehouse.receipt.post`) creates a receipt / lot / RECEIPT
+  entry; no `supply.*` operation returns stock schemas; ETA revisions and delivery notices never close a GAP (WH-04);
+  no operation writes to Rahkaran (`requestErpAdjustment` opens a task); snapshots and availability always carry
+  `as_of` / freshness (stale banner); operational quantities are `StockQuantityText` (non-negative decimal text) with a
+  unit, snapshot values and variances signed `DecimalText`; raw cells keep formula text and cached value apart (WH-05);
+  no price / cost / tax / salary field. 8 MFA permissions (one flag per permission). No DELETE.
+- Refusal reasons proposed for 06.3: `x-aleekhan-conventions.planned_phase06.refusal_reasons` (30, under existing
+  top-level codes); `ErrorCode` and `planned_error_codes` unchanged. `CONTRACT_VERSION` = `0.16.0-draft`
+  (`GET /version`); no implemented operation changed.
+
+## 24. PHASE_06 implemented (contract 0.17.0-draft, step 06.4)
+- 63 of the 81 PHASE_06 operations are routed (`platform_core/api/phase06/`, 62 URL routes under `/integration/`,
+  `/warehouse/`, `/qa/`, `/supply/requirement-runs/{id}`) on the 06.3 engine; their planned markers are gone and
+  `x-aleekhan-conventions.implemented_phase06` replaces `planned_phase06` (`phase06_refusal_reasons` = the engine
+  catalogue under the existing top-level codes; `ErrorCode` unchanged). 18 stay PLANNED (not routed) with
+  `x-aleekhan-planned-reason`: the 13 supply operations (suppliers, requisitions, supply orders, ETA, delivery
+  notice: no engine yet, DEC-104), `listRequirementRuns` / `startRequirementRun` (no input assembly from the
+  database), `validateImportBatch` (the import validates in one step), `requestErpAdjustment` (no task engine
+  path), `updateWarehouseLocation` (no rename / move rule). `CONTRACT_VERSION` = `0.17.0-draft`.
+- Same runtime as 05.4: `ScopedPermission` per action (matrix v6.0, DEC-094 APPROVED = `x-aleekhan-decided-by`,
+  GLOBAL scope: object 404, list empty), fresh MFA on the 7 MFA permissions, problem+json with the R6 refusal
+  reasons in `errors[].code`, request id, per-principal throttling, cursor pagination (`page_size` <= 100), `ETag` =
+  `row_version`, `If-Match` on every action on an existing record (428 / 412 / 400), `Idempotency-Key` on every
+  POST (replay = the stored response with `Idempotent-Replayed: true`, another body 422 `IDEMPOTENCY_KEY_REUSED`).
+  The five postings (`postMaterialReceipt`, `moveStock`, `postMaterialReturn`, `postOpeningBalance`,
+  `issueSeparation`) pass the HTTP key to the engine as its idempotency key (their response has no ETag).
+- Rule gates = `warehouse/gates.py OPERATION_GATES`: `x-aleekhan-blocked-by` lists the CLOSED decisions of the
+  operation (409 `RULE_NOT_APPROVED` with `decision_id`, nothing written), `x-aleekhan-provisional-by` DEC-015 (a)
+  - PROVISIONAL (DEC-068 default, decision log 2026-12-22 12:31 UTC) and open in the reviewed registry
+  `engine/rules._APPROVED_RULE_DECISIONS` (REV-0636). Usable through DEC-015 alone: `getWarehouseAvailability`,
+  `postMaterialReturn`, `approveCountAdjustment`, `releaseQualityHold`, `issueSeparation`, and - with DEC-095
+  APPROVED - `postOpeningBalance`. Still closed: DEC-016 (`accountSourceSnapshot`, `createReconciliation`),
+  DEC-017 (`postMaterialReceipt`, `reserveSeparation`), DEC-096 (`setLotGrade`, `reserveSeparation`), DEC-097 (`reserveSeparation`), DEC-098
+  (`closeGapCase`, `cancelGapCase`), DEC-101 (`listRawCells`). P1 / P2 options not yet asked are named by
+  `x-aleekhan-recommended-option` (DEC-099, 100, 102, 103, 105).
+- DEC-095 (N6-2) APPROVED option (c) by the employer (2026-12-22 13:33 UTC; `x-aleekhan-decided-by: [DEC-094,
+  DEC-095]`, convention `opening_rule`, migration `0056_phase06_unlotted_opening`): `postOpeningBalance`
+  `SNAPSHOT_UNLOTTED` (`source_snapshot_id` of the ACCOUNTED snapshot + a WAREHOUSE-level `location_id`) opens,
+  once, one `UNLOTTED` lot per material from the matched, balanced closing totals in the base unit (other
+  materials are left out and named in the audit record `warehouse.stock_transaction.unlotted_opening`); the lots
+  start in QUARANTINE with a hold, carry no grade and never serve a line with a grade requirement; poster !=
+  snapshot accountant. `PHYSICAL_COUNT` of an APPROVED OPENING count that names its material group and no single
+  place replaces the group: the unlotted lot is closed out by `COUNT_ADJUSTMENT_OUT` (never deleted) and every lot
+  of the group ends at exactly its counted quantity; other opening counts are refused while a counted material
+  still holds unlotted stock. Posting results carry `entry_count` / `lot_count` (lists capped at 200); ledger
+  entries carry `source_snapshot_id`.
+  - REV-0641 (migration `0057_phase06_count_entry_mark`): the replacement is refused 409
+    `STATE_TRANSITION_NOT_ALLOWED` / `COUNT_STALE` (nothing written; count again) when any ledger entry of a group
+    material was recorded after the count was submitted (`warehouse_cycle_count.scope_entry_mark` = the group's
+    entry count at submit, append-only ledger). Every ledger posting takes the per-material stock lock
+    (`w6common.lock_materials`, advisory, 256 stripes) that the submit and the replacement take for the group.
+  - Engineering choices PENDING the employer (not part of the (c) approval): waves by material group only;
+    unlotted lots start in QUARANTINE (DEC-099 (a)); the group count is the truth for every lot of the group
+    (received lots corrected, uncounted (lot, place) pairs set to 0); the unlotted opening runs once for the whole
+    system (a material left out enters only by a physical count).
+- Five permissions of matrix v6.0 were WITHHELD (granted to nobody by 0054): `warehouse.receipt.post`,
+  `warehouse.issue.post`, `warehouse.opening.post`, `qa.material_hold.release`, `supply.requirement.run`. 06.8:
+  matrix v6.1 (0060, DEC-015 (a) APPROVED) grants `warehouse.issue.post` (warehouse officer / manager) and
+  `warehouse.opening.post` (owner, warehouse manager); `warehouse.receipt.post` and `supply.requirement.run`
+  (DEC-017 open) and `qa.material_hold.release` (DEC-143: the PHASE_08 `quality_manager` role) stay withheld - their
+  operations answer 403 to every role.
+- 06.8 rule gates (`CONTRACT_VERSION` = `0.19.0-draft`): DEC-015 (a), DEC-016 (c) and DEC-097 (a) are APPROVED and open
+  (`x-aleekhan-decided-by`; reservation stays 409 for DEC-017 / DEC-096):
+  snapshot accounting (`accountSourceSnapshot`) and reconciliation (`createReconciliation`, sign-off) work; the
+  snapshot banner keeps the labelled 24 h `TECHNICAL_DEFAULT` (and names DEC-016 in `blocked_by_decisions`) until the
+  employer gives the allowed age.
+- 06.8 final wiring (`CONTRACT_VERSION` = `0.20.0-draft`): DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a) and
+  DEC-106 (a) are APPROVED and open (`x-aleekhan-decided-by`; `blocked_by_decisions` is empty): receipt
+  (`postMaterialReceipt`, matrix v6.2 / 0061 grants `warehouse.receipt.post` to warehouse officer / manager),
+  reservation (`reserveSeparation`), lot grade (`setLotGrade`), GAP close / cancel and raw cells (`listRawCells`) are
+  served. `startRequirementRun` / `listRequirementRuns` stay PLANNED (not routed) and `supply.requirement.run` stays
+  withheld; `qa.material_hold.release` stays withheld (DEC-143).
+- 06.8 rework 1 (`CONTRACT_VERSION` = `0.21.0-draft`, REV-1100): the employer approved every PROVISIONAL item on
+  2026-12-24 08:23 UTC. The six PHASE_05 `x-aleekhan-provisional-by` markers (DEC-034, DEC-090, DEC-087 x2, DEC-091,
+  DEC-014) are now `x-aleekhan-decided-by`; no operation carries `x-aleekhan-provisional-by`
+  (`test_api_contract.py::test_no_provisional_marker_names_an_approved_decision`). Behaviour unchanged:
+  `approveFastTrackRequest` still answers 409 `RULE_NOT_APPROVED` (FASTTRACK_RULE_NOT_APPROVED) because the DEC-014
+  FastTrack limit and freeze period are still open; DEC-088 parameter values stay open (TECHNICAL_DEFAULT rule set);
+  DEC-034 overtime is not counted until its rule is given (`implemented_phase05.open_parts`).
+- PHASE_04 engine, DEC-011 signed method sheet (`CONTRACT_VERSION` = `0.22.0-draft`): time policy approval and
+  standard approval / publication are open (DEC-011 in the reviewed rule registry); new `submitTimePolicy`; matrix
+  v6.3 (migration 0062) moves `engineering.time_standard.publish` to planning_manager; observations carry the
+  study-local `operator_no`; a standard draft names `allowance_class` (and `basis` MEASURED / ESTIMATE «تخمین»); a
+  re-study flag names its cause (MATERIAL refused). PHASE_05 never makes an ESTIMATE or a flagged standard FIRM.
+- PHASE_04 engine, DEC-011 signed method sheet item 6 (`CONTRACT_VERSION` = `0.23.0-draft`; migration
+  `0064_dec011_style_time_groups`, matrix v6.4): style time groups under `/api/v1/engineering/style-time-groups`.
+  `listStyleTimeGroups` (GET, optional `status` filter, paged, newest first), `getStyleTimeGroup` (GET `/{style_time_group_id}`,
+  member styles with style number and name only) and `listStyleTimeGroupStyleOptions` (GET
+  `/engineering/style-time-group-styles`, the styles a group may name) need `engineering.style_time_group.read`
+  (engineering_officer, engineering_approver, planning_manager, production_manager). `createStyleTimeGroup` (POST,
+  Idempotency-Key; `group_code` `^[A-Z][A-Z0-9_-]{1,31}$`, `name_fa`, 2..200 distinct `style_ids`, `change_reason`
+  required from revision 2) and `submitStyleTimeGroup` (POST `/{id}/submit`, If-Match + Idempotency-Key) need
+  `engineering.style_time_group.manage` (engineering_officer). `approveStyleTimeGroup` / `rejectStyleTimeGroup` (POST
+  `/{id}/approve` | `/{id}/reject`, If-Match + Idempotency-Key, reject needs a reason) need
+  `engineering.style_time_group.approve` (engineering_approver; fresh MFA step-up -> 401 `MFA_REQUIRED`; the maker or
+  the submitter -> 403 `SELF_APPROVAL_FORBIDDEN` `APPROVER_IS_MAKER`). One open (DRAFT / SUBMITTED) revision per code
+  (409 `OPEN_REVISION_EXISTS`); approving a new revision supersedes the APPROVED one of the same code in the same
+  transaction; there is no retire / delete operation. Approval is refused with 409 `RULE_NOT_APPROVED`
+  `TIME_METHOD_NOT_APPROVED` if DEC-011 is removed from the reviewed rule registry. owner_admin holds no
+  style-time-group permission (DEC-003).
+- `resolveTimeStandard`: the answer carries the required field `reuse` (`null` for the exact scope, else
+  `TimeStandardReuse`: `style_time_group_id`, `group_code`, `source_style_revision_id`, `source_opc_operation_id`; UI
+  label «زمان استاندارد گروه»). A reused value is returned only when the exact scope has no PUBLISHED standard at all,
+  the two styles share an APPROVED group, the operations carry the same template `operation_code`, no re-study cause
+  differs (resource requirements, operation kind, min / max persons, part shape = PART node pattern DXF SHA-256 + die
+  revision, both on record) and the output unit is the same; per source style the newest qualifying style revision
+  counts and exactly one source must remain - otherwise 409 `NO_APPROVED_STANDARD` (never an average). PHASE_05
+  snapshots carry `time_reuse` on such an operation; it is FIRM only when the source standard is MEASURED and not
+  flagged for re-study.
+- Rahkaran stays import only: `createImportBatch` reads a CLEAN xlsx document revision (sha256 must match) from the
+  encrypted store; raw cells are an offset page (`offset` >= 0, 1 <= `limit` <= 100, `next_offset`); the snapshot
+  list and the availability carry the stale banner (`as_of`, `freshness`, `threshold_hours`, `threshold_basis`
+  incl. `TECHNICAL_DEFAULT`, `flags` incl. `SAME_AS_OF`, `blocked_by_decisions`). No price / cost / tax field.
+- Tests: `test_api_phase06_contract.py` (static rules, gate parity with the engine, body parity, routing parity,
+  seeded permissions and holders = matrix v6.0, Idempotency-Key / If-Match per write, unknown record 404, role x
+  operation grid), `test_api_phase06_flows.py` (DB-backed flows); successor of
+  `test_api_contract_planned_phase06.py`.
+
+## 25. PHASE_06 / 06.6 integration (contract 0.18.0-draft)
+- 4 operations added (PHASE_06 total 85, 67 routed): `getWarehouseInputFreshness` (`GET
+  /warehouse/input-freshness`, `warehouse.stock.read`, `Cache-Control: no-store`, no ETag), `listWarehouseInputNeeds`
+  / `getWarehouseInputNeed` (`warehouse.stock.read`, filters status / reason / target_type / serial_id, ETag =
+  `row_version`), `resolveWarehouseInputNeed` (`POST /warehouse/input-needs/{id}/resolve`,
+  `warehouse.reservation.confirm`, If-Match + Idempotency-Key, body outcome RESOLVED / DISMISSED + reason; a closed
+  need -> 409 `STATE_NOT_ALLOWED`). No new permission (matrix v6.0 unchanged).
+- `createImportBatch` may answer 503 `DEPENDENCY_UNAVAILABLE` after the transient retries are used up.
+- `listMaterialLots` (REV-0655): `held=true|false` (ON_HOLD and QUARANTINE), `has_expiry=true|false`, `sort=newest|expiry`
+  (expiry ascending, lots without expiry last) — server-side, so the filter and the order hold across pages.
+- `CONTRACT_VERSION` = `0.18.0-draft`. Tests: `test_api_phase06_contract.py`, `test_phase06_integration.py`.

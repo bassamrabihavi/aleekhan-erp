@@ -6,8 +6,9 @@ are invented test inputs, never a factory value (DEC-013 / DEC-034 / DEC-086 / D
   -> RELEASED_TO_PLAN) - the rows of ``planning_demand_v``;
 * engineering: package / BOM through the PHASE_04 engine (test helpers of 04.3), an OPC with the requested
   operations, resource requirements and finish-start edges, approved and released (pins); PUBLISHED time
-  standards are written row by row with three distinct people (the DEC-011 method sheet is not signed, so
-  the engine path to a published standard stays closed - same ORM path as the 04.2 schema tests);
+  standards are written row by row with three distinct people (same ORM path as the 04.2 schema tests; the
+  engine path under the signed DEC-011 sheet is tested in ``test_phase04_dec011``); ``OpSpec.basis``
+  ESTIMATE writes a published estimate «تخمین» (DEC-011 item 7);
 * resources: lines (product type link, APPROVED calendar 08:00-12:00 local every day from 2030-03-01),
   members with ACTIVE shift assignments and APPROVED TRAINED skills, machines homed on a line.
 """
@@ -29,6 +30,7 @@ from platform_core.devtools import phase04_factories as f4
 from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools.phase02_engine import Who, chain, holder
 from platform_core.engineering import opc, release
+from platform_core.engineering.bom_models import BomNode
 from platform_core.engineering.models import TechnicalPackage
 from platform_core.engineering.opc_models import OpcOperation, OpcRevision, ResourceClass
 from platform_core.engineering.time_models import TimePolicy, TimeStandard, TimeStudy
@@ -89,6 +91,9 @@ class OpSpec:
     wait_min: str | None = None
     after: tuple[str, ...] = ()  # predecessor seq labels
     publish: bool = True
+    basis: str = "MEASURED"  # DEC-011 item 7: "ESTIMATE" = a published «تخمین» (never FIRM)
+    template: Any = None  # DEC-011 item 6: the operation template (its code = the stable operation key)
+    on_part: bool = False  # DEC-011 item 6: the operation works on the world's PART node (part shape)
 
 
 @dataclass
@@ -164,6 +169,7 @@ def _published(
         std_person_min_per_unit=Decimal(spec.person_min) if spec.person_min else None,
         std_machine_min_per_unit=Decimal(spec.machine_min) if spec.machine_min else None,
         wait_calendar_min=Decimal(spec.wait_min) if spec.wait_min else None,
+        basis=spec.basis,
         created_by=maker,
     )
     TimeStandard.objects.filter(pk=std.pk).update(
@@ -180,11 +186,17 @@ def _published(
 
 
 def engineering(
-    p: dict[str, Who], sr: Any, specs: list[OpSpec], classes: dict[str, ResourceClass]
+    p: dict[str, Who],
+    sr: Any,
+    specs: list[OpSpec],
+    classes: dict[str, ResourceClass],
+    *,
+    pattern: Any = None,
 ) -> tuple[TechnicalPackage, OpcRevision, dict[str, OpcOperation], dict[str, TimeStandard]]:
     engo = p["engo"]
     pkg = _approved_package(p, sr)
-    _approved_bom(p, sr)
+    b = _approved_bom(p, sr, **({"pattern_dxf_artifact_id": pattern.pk} if pattern is not None else {}))
+    part = BomNode.objects.filter(bom_revision=b, node_kind="PART").order_by("id").first()
     r = opc.create_opc_revision(engo.caller, style_revision_id=sr.pk)
     ops: dict[str, OpcOperation] = {}
     for spec in specs:
@@ -199,6 +211,8 @@ def engineering(
             op_kind=spec.kind,
             min_persons=persons,
             max_persons=persons,
+            template_id=spec.template.pk if spec.template is not None else None,
+            bom_node_id=part.pk if spec.on_part and part is not None else None,
         )
         reqs: dict[str, int] = {}
         for name in (*spec.skills, *spec.machines):
@@ -327,12 +341,13 @@ def world(
     skills: tuple[str, ...] = ("K",),
     machine_classes: tuple[str, ...] = (),
     tool_classes: tuple[str, ...] = (),
+    pattern: Any = None,
 ) -> World:
     f5.ensure_phase05_catalogue()
     classes = {k: f5.resource_class("SKILL") for k in skills}
     classes.update({k: f5.resource_class("MACHINE_CLASS") for k in machine_classes})
     classes.update({k: f5.resource_class("TOOL_KIND") for k in tool_classes})
     s, sr, lines = released_demand(p, n=n, due=due)
-    pkg, r, ops, stds = engineering(p, sr, specs, classes)
+    pkg, r, ops, stds = engineering(p, sr, specs, classes, pattern=pattern)
     serials = [Serial.objects.get(pk=ln.serial_id or uuid.uuid4()) for ln in lines]
     return World(p, s, sr, lines, serials, pkg, r, ops, stds, classes=classes)

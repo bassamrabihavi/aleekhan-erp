@@ -706,3 +706,8 @@ components) and are listed for the employer's look-and-feel confirmation in 05.5
 | 45_52 `GetMachineCalendar`, `RecordMachineDowntime`, `ReleaseMachineToProduction` | `getMachineCalendar`, `recordDowntime`, `releaseMachineToProduction` |
 | 45_52 `GetMaintenanceQueue`, `GetCalibrationAlerts`, `OpenMaintenanceOrder` | not in 0.13.0 (PHASE_07) |
 | 29_36 `GET /change/requests/{id}/impact` (page 33) | PHASE_02 `getChangeRequestImpact` (capacity section added in 05.4) |
+
+## 11. PHASE_06 binding sheets (06.1, DRAFT — reviewed with the page owners before 06.5)
+Pages 18, 19, 20, 24 (PHASE_06 part), 43 (PHASE_06 part), 44 (PHASE_06 part) and 49, the shared elements (snapshot
+`as_of` and freshness chip, G-1 centre alignment) and the catalogue API names → 0.16.0 operations are in
+`docs/discovery/PHASE_06_DISCOVERY.md` §9. None of these mockups has a sign-off row in `docs/ui/MOCKUP_SIGNOFF.md` yet.

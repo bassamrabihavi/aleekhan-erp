@@ -41,6 +41,14 @@
       "code": "VALIDATION_FAILED",
       "decision": null
     },
+    "RATING_NOT_ALLOWED": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
+    "MATERIAL_CHANGE_NEEDS_NO_RESTUDY": {
+      "code": "VALIDATION_FAILED",
+      "decision": null
+    },
     "STATE_NOT_ALLOWED": {
       "code": "STATE_TRANSITION_NOT_ALLOWED",
       "decision": null
@@ -130,6 +138,14 @@
       "decision": null
     },
     "STANDARD_SAMPLE_STALE": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "SAMPLE_RULE_NOT_MET": {
+      "code": "STATE_TRANSITION_NOT_ALLOWED",
+      "decision": null
+    },
+    "ESTIMATE_CANNOT_REPLACE_MEASURED": {
       "code": "STATE_TRANSITION_NOT_ALLOWED",
       "decision": null
     },

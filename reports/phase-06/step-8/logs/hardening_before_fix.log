@@ -1,0 +1,643 @@
+# command: ../.venv/bin/python -m pytest platform_core/tests/test_api_hardening_rev0956.py --create-db -q -p no:cacheprovider -k warehouse_location\ or\ location_list
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_068h_b
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-23T22:56:26Z
+# ---- output
+FFFFFFFF                                                                 [100%]
+=================================== FAILURES ===================================
+_ test_create_warehouse_location_with_unstorable_text_is_400[{"code": "SYN-WA-\\ud800", "name_fa": "x", "kind": "WAREHOUSE", "parent_id": null}-code] _
+
+p = People(who=Who(user=<User: syn.user.ed94b39f [ACTIVE]>, caller=Caller(user_id=UUID('f0990c3d-bd2c-47d3-82b0-bec818dac2...k_zone='INTERNAL', mfa_verified_at=datetime.datetime(2026, 12, 23, 22, 57, 24, 576405, tzinfo=datetime.timezone.utc))))
+raw = '{"code": "SYN-WA-\\ud800", "name_fa": "x", "kind": "WAREHOUSE", "parent_id": null}'
+field = 'code'
+
+    @http
+    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.parametrize(
+        ("raw", "field"),
+        [
+            ('{"code": "SYN-WA-\\ud800", "name_fa": "x", "kind": "WAREHOUSE", "parent_id": null}', "code"),
+            ('{"code": "SYN-WA-AAAAAA", "name_fa": "\\udc00", "kind": "WAREHOUSE", "parent_id": null}', "name_fa"),
+            ('{"code": "SYN-WA-AAAAAB", "name_fa": "a\\u0000b", "kind": "WAREHOUSE", "parent_id": null}', "name_fa"),
+            ('{"\\ud800": 1, "code": "SYN-WA-AAAAAC"}', "body"),
+        ],
+    )
+    def test_create_warehouse_location_with_unstorable_text_is_400(p: People, raw: str, field: str) -> None:
+        c = session_client(p.who.user)
+        before = _counts()
+>       _bad_request(_raw_post(c, raw, **idem()), "post", field, "INVALID")
+
+platform_core/tests/test_api_hardening_rev0956.py:167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+r = <Response status_code=400, "application/problem+json">, method = 'post'
+field = 'code', err_code = 'INVALID'
+
+    def _bad_request(r: Any, method: str, field: str, err_code: str) -> None:
+        assert r.status_code == 400, (r.status_code, r.content[:400])
+        assert r["Content-Type"] == "application/problem+json"
+        assert code(r) == "VALIDATION_FAILED"
+        out = body(r)
+>       assert {"field": field, "code": err_code} in out["errors"], out
+E       AssertionError: {'type': 'https://errors.aleekhan.invalid/VALIDATION_FAILED', 'title': 'Validation failed', 'status': 400, 'code': 'VALIDATION_FAILED', ...}
+E       assert {'field': 'code', 'code': 'INVALID'} in [{'field': 'code', 'code': 'PATTERN_MISMATCH'}]
+
+platform_core/tests/test_api_hardening_rev0956.py:144: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-23T22:57:25.343+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8b66d120-66ab-4c6f-ac67-1f7be6540597", "event": "http_request", "method": "POST", "path": "/api/v1/warehouse/locations", "status": 400, "duration_ms": 735.1, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-23T22:57:25.343+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/warehouse/locations", "request_id": "8b66d120-66ab-4c6f-ac67-1f7be6540597"}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/warehouse/locations
+_ test_create_warehouse_location_with_unstorable_text_is_400[{"code": "SYN-WA-AAAAAA", "name_fa": "\\udc00", "kind": "WAREHOUSE", "parent_id": null}-name_fa] _
+
+p = People(who=Who(user=<User: syn.user.5ac0fd2d [ACTIVE]>, caller=Caller(user_id=UUID('21079547-71df-4cab-8ff0-623586f58d...k_zone='INTERNAL', mfa_verified_at=datetime.datetime(2026, 12, 23, 22, 57, 28, 726390, tzinfo=datetime.timezone.utc))))
+raw = '{"code": "SYN-WA-AAAAAA", "name_fa": "\\udc00", "kind": "WAREHOUSE", "parent_id": null}'
+field = 'name_fa'
+
+    @http
+    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.parametrize(
+        ("raw", "field"),
+        [
+            ('{"code": "SYN-WA-\\ud800", "name_fa": "x", "kind": "WAREHOUSE", "parent_id": null}', "code"),
+            ('{"code": "SYN-WA-AAAAAA", "name_fa": "\\udc00", "kind": "WAREHOUSE", "parent_id": null}', "name_fa"),
+            ('{"code": "SYN-WA-AAAAAB", "name_fa": "a\\u0000b", "kind": "WAREHOUSE", "parent_id": null}', "name_fa"),
+            ('{"\\ud800": 1, "code": "SYN-WA-AAAAAC"}', "body"),
+        ],
+    )
+    def test_create_warehouse_location_with_unstorable_text_is_400(p: People, raw: str, field: str) -> None:
+        c = session_client(p.who.user)
+        before = _counts()
+>       _bad_request(_raw_post(c, raw, **idem()), "post", field, "INVALID")
+
+platform_core/tests/test_api_hardening_rev0956.py:167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+r = <Response status_code=500, "application/problem+json">, method = 'post'
+field = 'name_fa', err_code = 'INVALID'
+
+    def _bad_request(r: Any, method: str, field: str, err_code: str) -> None:
+>       assert r.status_code == 400, (r.status_code, r.content[:400])
+E       AssertionError: (500, b'{"type":"https://errors.aleekhan.invalid/INTERNAL_ERROR","title":"Internal error","status":500,"code":"INTERNA...\xb6\xd9\x88\xd8\xb9 \xd8\xab\xd8\xa8\xd8\xaa \xd8\xb4\xd8\xaf.","request_id":"42825378-fd80-401c-b1fb-24c997577edb"}')
+E       assert 500 == 400
+E        +  where 500 = <Response status_code=500, "application/problem+json">.status_code
+
+platform_core/tests/test_api_hardening_rev0956.py:140: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-23T22:57:28.770+00:00", "level": "ERROR", "logger": "aleekhan.api", "msg": "unhandled error", "request_id": "42825378-fd80-401c-b1fb-24c997577edb", "event": "api_error", "error_code": "INTERNAL_ERROR", "exc_type": "builtins.UnicodeEncodeError", "stack": ["~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/views.py:523:dispatch", "~/aleekhan-erp/backend/platform_core/api/phase06/stock_views.py:99:post", "~/aleekhan-erp/backend/platform_core/api/phase03/common.py:57:write", "~/aleekhan-erp/backend/platform_core/api/idempotent.py:57:idempotent_response", "~/aleekhan-erp/backend/platform_core/engine/idempotency.py:294:run_idempotent", "~/aleekhan-erp/backend/platform_core/engine/idempotency.py:97:request_hash", "~/aleekhan-erp/backend/platform_core/engine/idempotency.py:91:canonical_request"]}
+{"ts": "2026-12-23T22:57:28.772+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "42825378-fd80-401c-b1fb-24c997577edb", "event": "http_request", "method": "POST", "path": "/api/v1/warehouse/locations", "status": 500, "duration_ms": 20.0, "error_code": "INTERNAL_ERROR"}
+{"ts": "2026-12-23T22:57:28.772+00:00", "level": "ERROR", "logger": "django.request", "msg": "Internal Server Error: /api/v1/warehouse/locations", "request_id": "42825378-fd80-401c-b1fb-24c997577edb"}
+------------------------------ Captured log call -------------------------------
+ERROR    aleekhan.api:problems.py:93 unhandled error
+Traceback (most recent call last):
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/backend/platform_core/api/phase06/stock_views.py", line 99, in post
+    return write(self, run)
+           ^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/backend/platform_core/api/phase03/common.py", line 57, in write
+    return idempotent_response(view.request, endpoint=view.request.path, handler=run, require_event=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/backend/platform_core/api/idempotent.py", line 57, in idempotent_response
+    result = run_idempotent(
+             ^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/backend/platform_core/engine/idempotency.py", line 294, in run_idempotent
+    req_hash=request_hash(method, endpoint, body),
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/backend/platform_core/engine/idempotency.py", line 97, in request_hash
+    return hashlib.sha256(canonical_request(method, endpoint, body)).hexdigest()
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/backend/platform_core/engine/idempotency.py", line 91, in canonical_request
+    return json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'utf-8' codec can't encode character '\udc00' in position 62: surrogates not allowed
+INFO     aleekhan.access:request_id.py:63 request
+ERROR    django.request:log.py:293 Internal Server Error: /api/v1/warehouse/locations
+_ test_create_warehouse_location_with_unstorable_text_is_400[{"code": "SYN-WA-AAAAAB", "name_fa": "a\\u0000b", "kind": "WAREHOUSE", "parent_id": null}-name_fa] _
+
+p = People(who=Who(user=<User: syn.user.28e38067 [ACTIVE]>, caller=Caller(user_id=UUID('e92b3a62-e3c5-418b-98d4-40f31fb933...k_zone='INTERNAL', mfa_verified_at=datetime.datetime(2026, 12, 23, 22, 57, 31, 731094, tzinfo=datetime.timezone.utc))))
+raw = '{"code": "SYN-WA-AAAAAB", "name_fa": "a\\u0000b", "kind": "WAREHOUSE", "parent_id": null}'
+field = 'name_fa'
+
+    @http
+    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.parametrize(
+        ("raw", "field"),
+        [
+            ('{"code": "SYN-WA-\\ud800", "name_fa": "x", "kind": "WAREHOUSE", "parent_id": null}', "code"),
+            ('{"code": "SYN-WA-AAAAAA", "name_fa": "\\udc00", "kind": "WAREHOUSE", "parent_id": null}', "name_fa"),
+            ('{"code": "SYN-WA-AAAAAB", "name_fa": "a\\u0000b", "kind": "WAREHOUSE", "parent_id": null}', "name_fa"),
+            ('{"\\ud800": 1, "code": "SYN-WA-AAAAAC"}', "body"),
+        ],
+    )
+    def test_create_warehouse_location_with_unstorable_text_is_400(p: People, raw: str, field: str) -> None:
+        c = session_client(p.who.user)
+        before = _counts()
+>       _bad_request(_raw_post(c, raw, **idem()), "post", field, "INVALID")
+
+platform_core/tests/test_api_hardening_rev0956.py:167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+r = <Response status_code=500, "application/problem+json">, method = 'post'
+field = 'name_fa', err_code = 'INVALID'
+
+    def _bad_request(r: Any, method: str, field: str, err_code: str) -> None:
+>       assert r.status_code == 400, (r.status_code, r.content[:400])
+E       AssertionError: (500, b'{"type":"https://errors.aleekhan.invalid/INTERNAL_ERROR","title":"Internal error","status":500,"code":"INTERNA...\xb6\xd9\x88\xd8\xb9 \xd8\xab\xd8\xa8\xd8\xaa \xd8\xb4\xd8\xaf.","request_id":"eee88959-bcb3-4aed-ae30-8e5b4b0bc70b"}')
+E       assert 500 == 400
+E        +  where 500 = <Response status_code=500, "application/problem+json">.status_code
+
+platform_core/tests/test_api_hardening_rev0956.py:140: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-23T22:57:31.796+00:00", "level": "ERROR", "logger": "aleekhan.api", "msg": "unhandled error", "request_id": "eee88959-bcb3-4aed-ae30-8e5b4b0bc70b", "event": "api_error", "error_code": "INTERNAL_ERROR", "exc_type": "django.db.utils.DataError", "stack": ["~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/views.py:523:dispatch", "~/aleekhan-erp/backend/platform_core/api/phase06/stock_views.py:99:post", "~/aleekhan-erp/backend/platform_core/api/phase03/common.py:57:write", "~/aleekhan-erp/backend/platform_core/api/idempotent.py:57:idempotent_response", "~/aleekhan-erp/backend/platform_core/engine/idempotency.py:305:run_idempotent", "~/aleekhan-erp/backend/platform_core/api/phase03/common.py:55:run", "~/aleekhan-erp/backend/platform_core/api/phase06/stock_views.py:88:run", "~/aleekhan-erp/backend/platform_core/warehouse/postings.py:449:create_location", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/manager.py:87:manager_method", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py:665:create", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/base.py:902:save", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/base.py:1008:save_base", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/base.py:1169:_save_table", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/base.py:1210:_do_insert", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/manager.py:87:manager_method", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py:1873:_insert", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/sql/compiler.py:1882:execute_sql", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py:79:execute", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py:92:_execute_with_wrappers", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py:100:_execute", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/utils.py:91:__exit__", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py:105:_execute", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/psycopg/cursor.py:117:execute"]}
+{"ts": "2026-12-23T22:57:31.804+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "eee88959-bcb3-4aed-ae30-8e5b4b0bc70b", "event": "http_request", "method": "POST", "path": "/api/v1/warehouse/locations", "status": 500, "duration_ms": 45.5, "error_code": "INTERNAL_ERROR"}
+{"ts": "2026-12-23T22:57:31.804+00:00", "level": "ERROR", "logger": "django.request", "msg": "Internal Server Error: /api/v1/warehouse/locations", "request_id": "eee88959-bcb3-4aed-ae30-8e5b4b0bc70b"}
+------------------------------ Captured log call -------------------------------
+ERROR    aleekhan.api:problems.py:93 unhandled error
+Traceback (most recent call last):
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.DataError: PostgreSQL text fields cannot contain NUL (0x00) bytes
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/backend/platform_core/api/phase06/stock_views.py", line 99, in post
+    return write(self, run)
+           ^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/backend/platform_core/api/phase03/common.py", line 57, in write
+    return idempotent_response(view.request, endpoint=view.request.path, handler=run, require_event=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/backend/platform_core/api/idempotent.py", line 57, in idempotent_response
+    result = run_idempotent(
+             ^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/backend/platform_core/engine/idempotency.py", line 305, in run_idempotent
+    response = handler(uow)
+               ^^^^^^^^^^^^
+  File "~/aleekhan-erp/backend/platform_core/api/phase03/common.py", line 55, in run
+    return handler(caller, rid, uow)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/backend/platform_core/api/phase06/stock_views.py", line 88, in run
+    loc = post.create_location(
+          ^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/backend/platform_core/warehouse/postings.py", line 449, in create_location
+    loc = WarehouseLocation.objects.create(
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/manager.py", line 87, in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py", line 665, in create
+    obj.save(force_insert=True, using=self.db)
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/base.py", line 902, in save
+    self.save_base(
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/base.py", line 1008, in save_base
+    updated = self._save_table(
+              ^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/base.py", line 1169, in _save_table
+    results = self._do_insert(
+              ^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/base.py", line 1210, in _do_insert
+    return manager._insert(
+           ^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/manager.py", line 87, in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py", line 1873, in _insert
+    return query.get_compiler(using=using).execute_sql(returning_fields)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/sql/compiler.py", line 1882, in execute_sql
+    cursor.execute(sql, params)
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+django.db.utils.DataError: PostgreSQL text fields cannot contain NUL (0x00) bytes
+INFO     aleekhan.access:request_id.py:63 request
+ERROR    django.request:log.py:293 Internal Server Error: /api/v1/warehouse/locations
+_ test_create_warehouse_location_with_unstorable_text_is_400[{"\\ud800": 1, "code": "SYN-WA-AAAAAC"}-body] _
+
+p = People(who=Who(user=<User: syn.user.a824fd7b [ACTIVE]>, caller=Caller(user_id=UUID('bf0bf9ed-cc85-4f31-8749-d28ab973c8...k_zone='INTERNAL', mfa_verified_at=datetime.datetime(2026, 12, 23, 22, 57, 34, 719482, tzinfo=datetime.timezone.utc))))
+raw = '{"\\ud800": 1, "code": "SYN-WA-AAAAAC"}', field = 'body'
+
+    @http
+    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.parametrize(
+        ("raw", "field"),
+        [
+            ('{"code": "SYN-WA-\\ud800", "name_fa": "x", "kind": "WAREHOUSE", "parent_id": null}', "code"),
+            ('{"code": "SYN-WA-AAAAAA", "name_fa": "\\udc00", "kind": "WAREHOUSE", "parent_id": null}', "name_fa"),
+            ('{"code": "SYN-WA-AAAAAB", "name_fa": "a\\u0000b", "kind": "WAREHOUSE", "parent_id": null}', "name_fa"),
+            ('{"\\ud800": 1, "code": "SYN-WA-AAAAAC"}', "body"),
+        ],
+    )
+    def test_create_warehouse_location_with_unstorable_text_is_400(p: People, raw: str, field: str) -> None:
+        c = session_client(p.who.user)
+        before = _counts()
+>       _bad_request(_raw_post(c, raw, **idem()), "post", field, "INVALID")
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+platform_core/tests/test_api_hardening_rev0956.py:167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+platform_core/tests/test_api_hardening_rev0956.py:136: in _raw_post
+    return c.post(f"{API}{L}", raw, content_type="application/json", **headers)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/django/test/client.py:1156: in post
+    response = super().post(
+../.venv/lib/python3.12/site-packages/django/test/client.py:499: in post
+    return self.generic(
+../.venv/lib/python3.12/site-packages/django/test/client.py:671: in generic
+    return self.request(**r)
+           ^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/django/test/client.py:1090: in request
+    self.check_exception(response)
+../.venv/lib/python3.12/site-packages/django/test/client.py:805: in check_exception
+    raise exc_value
+../.venv/lib/python3.12/site-packages/django/core/handlers/exception.py:55: in inner
+    response = get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/django/core/handlers/base.py:220: in _get_response
+    response = response.render()
+               ^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/django/template/response.py:114: in render
+    self.content = self.rendered_content
+                   ^^^^^^^^^^^^^^^^^^^^^
+../.venv/lib/python3.12/site-packages/rest_framework/response.py:74: in rendered_content
+    ret = renderer.render(self.data, accepted_media_type, context)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <rest_framework.renderers.JSONRenderer object at 0x7ff4911503b0>
+data = {'type': 'https://errors.aleekhan.invalid/VALIDATION_FAILED', 'title': 'Validation failed', 'status': 400, 'code': 'VALIDATION_FAILED', ...}
+accepted_media_type = 'application/json'
+renderer_context = {'view': <platform_core.api.phase06.stock_views.LocationsView object at 0x7ff490ac4200>, 'args': (), 'kwargs': {}, 'request': <rest_framework.request.Request: POST '/api/v1/warehouse/locations'>, ...}
+
+    def render(self, data, accepted_media_type=None, renderer_context=None):
+        """
+        Render `data` into JSON, returning a bytestring.
+        """
+        if data is None:
+            return b''
+    
+        renderer_context = renderer_context or {}
+        indent = self.get_indent(accepted_media_type, renderer_context)
+    
+        if indent is None:
+            separators = SHORT_SEPARATORS if self.compact else LONG_SEPARATORS
+        else:
+            separators = INDENT_SEPARATORS
+    
+        ret = json.dumps(
+            data, cls=self.encoder_class,
+            indent=indent, ensure_ascii=self.ensure_ascii,
+            allow_nan=not self.strict, separators=separators
+        )
+    
+        # We always fully escape \u2028 and \u2029 to ensure we output JSON
+        # that is a strict javascript subset.
+        # See: https://gist.github.com/damncabbage/623b879af56f850a6ddc
+        ret = ret.replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
+>       return ret.encode()
+               ^^^^^^^^^^^^
+E       UnicodeEncodeError: 'utf-8' codec can't encode character '\ud800' in position 239: surrogates not allowed
+
+../.venv/lib/python3.12/site-packages/rest_framework/renderers.py:107: UnicodeEncodeError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-23T22:57:34.762+00:00", "level": "ERROR", "logger": "django.request", "msg": "Internal Server Error: /api/v1/warehouse/locations", "request_id": "b5aedc65-e903-4b86-8085-f9a6fc72603d", "exc_type": "builtins.UnicodeEncodeError", "stack": ["~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/core/handlers/exception.py:55:inner", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/core/handlers/base.py:220:_get_response", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/template/response.py:114:render", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/response.py:74:rendered_content", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/renderers.py:107:render"]}
+{"ts": "2026-12-23T22:57:34.765+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b5aedc65-e903-4b86-8085-f9a6fc72603d", "event": "http_request", "method": "POST", "path": "/api/v1/warehouse/locations", "status": 500, "duration_ms": 18.5, "error_code": "INTERNAL_ERROR"}
+------------------------------ Captured log call -------------------------------
+ERROR    django.request:log.py:293 Internal Server Error: /api/v1/warehouse/locations
+Traceback (most recent call last):
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/core/handlers/exception.py", line 55, in inner
+    response = get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/core/handlers/base.py", line 220, in _get_response
+    response = response.render()
+               ^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/template/response.py", line 114, in render
+    self.content = self.rendered_content
+                   ^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/response.py", line 74, in rendered_content
+    ret = renderer.render(self.data, accepted_media_type, context)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/renderers.py", line 107, in render
+    return ret.encode()
+           ^^^^^^^^^^^^
+UnicodeEncodeError: 'utf-8' codec can't encode character '\ud800' in position 239: surrogates not allowed
+INFO     aleekhan.access:request_id.py:63 request
+_________ test_create_warehouse_location_with_deep_nesting_is_400[65] __________
+
+p = People(who=Who(user=<User: syn.user.727baefd [ACTIVE]>, caller=Caller(user_id=UUID('476954a5-3195-470d-999b-ed77da2c2e...k_zone='INTERNAL', mfa_verified_at=datetime.datetime(2026, 12, 23, 22, 57, 37, 157074, tzinfo=datetime.timezone.utc))))
+depth = 65
+
+    @http
+    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.parametrize("depth", [MAX_JSON_DEPTH + 1, 100_000])
+    def test_create_warehouse_location_with_deep_nesting_is_400(p: People, depth: int) -> None:
+        c = session_client(p.who.user)
+        before = _counts()
+        raw = '{"code": "SYN-WA-AAAAAD", "name_fa": ' + _nested(depth) + "}"
+>       _bad_request(_raw_post(c, raw, **idem()), "post", "body", "INVALID")
+
+platform_core/tests/test_api_hardening_rev0956.py:178: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+r = <Response status_code=400, "application/problem+json">, method = 'post'
+field = 'body', err_code = 'INVALID'
+
+    def _bad_request(r: Any, method: str, field: str, err_code: str) -> None:
+        assert r.status_code == 400, (r.status_code, r.content[:400])
+        assert r["Content-Type"] == "application/problem+json"
+        assert code(r) == "VALIDATION_FAILED"
+        out = body(r)
+>       assert {"field": field, "code": err_code} in out["errors"], out
+E       AssertionError: {'type': 'https://errors.aleekhan.invalid/VALIDATION_FAILED', 'title': 'Validation failed', 'status': 400, 'code': 'VALIDATION_FAILED', ...}
+E       assert {'field': 'body', 'code': 'INVALID'} in [{'field': 'name_fa', 'code': 'INVALID_TYPE'}, {'field': 'kind', 'code': 'REQUIRED'}, {'field': 'parent_id', 'code': 'REQUIRED'}]
+
+platform_core/tests/test_api_hardening_rev0956.py:144: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-23T22:57:37.200+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ec987f43-5f4f-4c00-b13a-8466abd0c0f7", "event": "http_request", "method": "POST", "path": "/api/v1/warehouse/locations", "status": 400, "duration_ms": 17.6, "error_code": "VALIDATION_FAILED"}
+{"ts": "2026-12-23T22:57:37.200+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/warehouse/locations", "request_id": "ec987f43-5f4f-4c00-b13a-8466abd0c0f7"}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/warehouse/locations
+_______ test_create_warehouse_location_with_deep_nesting_is_400[100000] ________
+
+p = People(who=Who(user=<User: syn.user.111dfa89 [ACTIVE]>, caller=Caller(user_id=UUID('724fbe61-1ff1-4cc0-90db-4e599d7aed...k_zone='INTERNAL', mfa_verified_at=datetime.datetime(2026, 12, 23, 22, 57, 39, 674664, tzinfo=datetime.timezone.utc))))
+depth = 100000
+
+    @http
+    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.parametrize("depth", [MAX_JSON_DEPTH + 1, 100_000])
+    def test_create_warehouse_location_with_deep_nesting_is_400(p: People, depth: int) -> None:
+        c = session_client(p.who.user)
+        before = _counts()
+        raw = '{"code": "SYN-WA-AAAAAD", "name_fa": ' + _nested(depth) + "}"
+>       _bad_request(_raw_post(c, raw, **idem()), "post", "body", "INVALID")
+
+platform_core/tests/test_api_hardening_rev0956.py:178: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+r = <Response status_code=500, "application/problem+json">, method = 'post'
+field = 'body', err_code = 'INVALID'
+
+    def _bad_request(r: Any, method: str, field: str, err_code: str) -> None:
+>       assert r.status_code == 400, (r.status_code, r.content[:400])
+E       AssertionError: (500, b'{"type":"https://errors.aleekhan.invalid/INTERNAL_ERROR","title":"Internal error","status":500,"code":"INTERNA...\xb6\xd9\x88\xd8\xb9 \xd8\xab\xd8\xa8\xd8\xaa \xd8\xb4\xd8\xaf.","request_id":"5b2988cb-94cc-4d79-a806-4c710be9df33"}')
+E       assert 500 == 400
+E        +  where 500 = <Response status_code=500, "application/problem+json">.status_code
+
+platform_core/tests/test_api_hardening_rev0956.py:140: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-23T22:57:39.718+00:00", "level": "ERROR", "logger": "aleekhan.api", "msg": "unhandled error", "request_id": "5b2988cb-94cc-4d79-a806-4c710be9df33", "event": "api_error", "error_code": "INTERNAL_ERROR", "exc_type": "builtins.RecursionError", "stack": ["~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/views.py:523:dispatch", "~/aleekhan-erp/backend/platform_core/api/phase06/stock_views.py:85:post", "~/aleekhan-erp/backend/platform_core/api/phase01/common.py:462:body_of", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/request.py:225:data", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/request.py:288:_load_data_and_files", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/request.py:367:_parse", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/parsers.py:89:parse", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/utils/json.py:31:load", "/usr/lib/python3.12/json/__init__.py:293:load", "/usr/lib/python3.12/json/__init__.py:359:loads", "/usr/lib/python3.12/json/decoder.py:337:decode", "/usr/lib/python3.12/json/decoder.py:353:raw_decode"]}
+{"ts": "2026-12-23T22:57:39.721+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5b2988cb-94cc-4d79-a806-4c710be9df33", "event": "http_request", "method": "POST", "path": "/api/v1/warehouse/locations", "status": 500, "duration_ms": 21.2, "error_code": "INTERNAL_ERROR"}
+{"ts": "2026-12-23T22:57:39.721+00:00", "level": "ERROR", "logger": "django.request", "msg": "Internal Server Error: /api/v1/warehouse/locations", "request_id": "5b2988cb-94cc-4d79-a806-4c710be9df33"}
+------------------------------ Captured log call -------------------------------
+ERROR    aleekhan.api:problems.py:93 unhandled error
+Traceback (most recent call last):
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/backend/platform_core/api/phase06/stock_views.py", line 85, in post
+    data = body_of(request, "WarehouseLocationCreateRequest")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/backend/platform_core/api/phase01/common.py", line 462, in body_of
+    data = request.data
+           ^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/request.py", line 225, in data
+    self._load_data_and_files()
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/request.py", line 288, in _load_data_and_files
+    self._data, self._files = self._parse()
+                              ^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/request.py", line 367, in _parse
+    parsed = parser.parse(stream, media_type, self.parser_context)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/parsers.py", line 89, in parse
+    return json.load(decoded_stream, parse_constant=parse_constant)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/utils/json.py", line 31, in load
+    return json.load(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/json/__init__.py", line 293, in load
+    return loads(fp.read(),
+           ^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/json/__init__.py", line 359, in loads
+    return cls(**kw).decode(s)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/json/decoder.py", line 337, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/json/decoder.py", line 353, in raw_decode
+    obj, end = self.scan_once(s, idx)
+               ^^^^^^^^^^^^^^^^^^^^^^
+RecursionError: maximum recursion depth exceeded while decoding a JSON array from a unicode string
+INFO     aleekhan.access:request_id.py:63 request
+ERROR    django.request:log.py:293 Internal Server Error: /api/v1/warehouse/locations
+______________ test_location_list_cursor_with_nul_is_400[SYN\x00] ______________
+
+p = People(who=Who(user=<User: syn.user.3fc9b352 [ACTIVE]>, caller=Caller(user_id=UUID('4cd1d4f6-36ca-4cf0-a136-cca71b7efb...k_zone='INTERNAL', mfa_verified_at=datetime.datetime(2026, 12, 23, 22, 57, 42, 158470, tzinfo=datetime.timezone.utc))))
+position = 'SYN\x00'
+
+    @http
+    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.parametrize("position", ["SYN\x00", "\x00"])
+    def test_location_list_cursor_with_nul_is_400(p: People, position: str) -> None:
+        c = session_client(p.who.user)
+        token = base64.b64encode(f"p={position}".encode("ascii")).decode("ascii")
+>       _bad_request(get(c, L, {"cursor": token}), "get", "cursor", "INVALID_CURSOR")
+
+platform_core/tests/test_api_hardening_rev0956.py:188: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+r = <Response status_code=500, "application/problem+json">, method = 'get'
+field = 'cursor', err_code = 'INVALID_CURSOR'
+
+    def _bad_request(r: Any, method: str, field: str, err_code: str) -> None:
+>       assert r.status_code == 400, (r.status_code, r.content[:400])
+E       AssertionError: (500, b'{"type":"https://errors.aleekhan.invalid/INTERNAL_ERROR","title":"Internal error","status":500,"code":"INTERNA...\xb6\xd9\x88\xd8\xb9 \xd8\xab\xd8\xa8\xd8\xaa \xd8\xb4\xd8\xaf.","request_id":"e1420826-709e-4ef3-872e-224eb63482ee"}')
+E       assert 500 == 400
+E        +  where 500 = <Response status_code=500, "application/problem+json">.status_code
+
+platform_core/tests/test_api_hardening_rev0956.py:140: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-23T22:57:42.197+00:00", "level": "ERROR", "logger": "aleekhan.api", "msg": "unhandled error", "request_id": "e1420826-709e-4ef3-872e-224eb63482ee", "event": "api_error", "error_code": "INTERNAL_ERROR", "exc_type": "django.db.utils.DataError", "stack": ["~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/views.py:523:dispatch", "~/aleekhan-erp/backend/platform_core/api/phase06/stock_views.py:82:get", "~/aleekhan-erp/backend/platform_core/api/phase03/common.py:95:paginate_batch", "~/aleekhan-erp/backend/platform_core/api/pagination.py:72:paginate_queryset", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/pagination.py:584:paginate_queryset", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py:386:__iter__", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py:1954:_fetch_all", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py:93:__iter__", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/sql/compiler.py:1623:execute_sql", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py:79:execute", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py:92:_execute_with_wrappers", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py:100:_execute", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/utils.py:91:__exit__", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py:105:_execute", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/psycopg/cursor.py:117:execute"]}
+{"ts": "2026-12-23T22:57:42.198+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e1420826-709e-4ef3-872e-224eb63482ee", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/locations", "status": 500, "duration_ms": 20.7, "error_code": "INTERNAL_ERROR"}
+{"ts": "2026-12-23T22:57:42.198+00:00", "level": "ERROR", "logger": "django.request", "msg": "Internal Server Error: /api/v1/warehouse/locations", "request_id": "e1420826-709e-4ef3-872e-224eb63482ee"}
+------------------------------ Captured log call -------------------------------
+ERROR    aleekhan.api:problems.py:93 unhandled error
+Traceback (most recent call last):
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.DataError: PostgreSQL text fields cannot contain NUL (0x00) bytes
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/backend/platform_core/api/phase06/stock_views.py", line 82, in get
+    return paginate_batch(request, self, qs, S.rows_of(S.location), ordering=("code", "id"))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/backend/platform_core/api/phase03/common.py", line 95, in paginate_batch
+    page = paginator.paginate_queryset(qs, request, view)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/backend/platform_core/api/pagination.py", line 72, in paginate_queryset
+    return super().paginate_queryset(queryset, request, view)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/pagination.py", line 584, in paginate_queryset
+    results = list(queryset[offset:offset + self.page_size + 1])
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py", line 386, in __iter__
+    self._fetch_all()
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py", line 1954, in _fetch_all
+    self._result_cache = list(self._iterable_class(self))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py", line 93, in __iter__
+    results = compiler.execute_sql(
+              ^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/sql/compiler.py", line 1623, in execute_sql
+    cursor.execute(sql, params)
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+django.db.utils.DataError: PostgreSQL text fields cannot contain NUL (0x00) bytes
+INFO     aleekhan.access:request_id.py:63 request
+ERROR    django.request:log.py:293 Internal Server Error: /api/v1/warehouse/locations
+_______________ test_location_list_cursor_with_nul_is_400[\x00] ________________
+
+p = People(who=Who(user=<User: syn.user.56d5bc74 [ACTIVE]>, caller=Caller(user_id=UUID('703ad79d-054b-43b1-8942-855926ccae...k_zone='INTERNAL', mfa_verified_at=datetime.datetime(2026, 12, 23, 22, 57, 44, 700176, tzinfo=datetime.timezone.utc))))
+position = '\x00'
+
+    @http
+    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.parametrize("position", ["SYN\x00", "\x00"])
+    def test_location_list_cursor_with_nul_is_400(p: People, position: str) -> None:
+        c = session_client(p.who.user)
+        token = base64.b64encode(f"p={position}".encode("ascii")).decode("ascii")
+>       _bad_request(get(c, L, {"cursor": token}), "get", "cursor", "INVALID_CURSOR")
+
+platform_core/tests/test_api_hardening_rev0956.py:188: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+r = <Response status_code=500, "application/problem+json">, method = 'get'
+field = 'cursor', err_code = 'INVALID_CURSOR'
+
+    def _bad_request(r: Any, method: str, field: str, err_code: str) -> None:
+>       assert r.status_code == 400, (r.status_code, r.content[:400])
+E       AssertionError: (500, b'{"type":"https://errors.aleekhan.invalid/INTERNAL_ERROR","title":"Internal error","status":500,"code":"INTERNA...\xb6\xd9\x88\xd8\xb9 \xd8\xab\xd8\xa8\xd8\xaa \xd8\xb4\xd8\xaf.","request_id":"275dcbc3-796a-4a34-b7a0-5dee2ee663da"}')
+E       assert 500 == 400
+E        +  where 500 = <Response status_code=500, "application/problem+json">.status_code
+
+platform_core/tests/test_api_hardening_rev0956.py:140: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-23T22:57:44.746+00:00", "level": "ERROR", "logger": "aleekhan.api", "msg": "unhandled error", "request_id": "275dcbc3-796a-4a34-b7a0-5dee2ee663da", "event": "api_error", "error_code": "INTERNAL_ERROR", "exc_type": "django.db.utils.DataError", "stack": ["~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/views.py:523:dispatch", "~/aleekhan-erp/backend/platform_core/api/phase06/stock_views.py:82:get", "~/aleekhan-erp/backend/platform_core/api/phase03/common.py:95:paginate_batch", "~/aleekhan-erp/backend/platform_core/api/pagination.py:72:paginate_queryset", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/pagination.py:584:paginate_queryset", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py:386:__iter__", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py:1954:_fetch_all", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py:93:__iter__", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/sql/compiler.py:1623:execute_sql", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py:79:execute", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py:92:_execute_with_wrappers", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py:100:_execute", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/utils.py:91:__exit__", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py:105:_execute", "~/aleekhan-erp/.venv/lib/python3.12/site-packages/psycopg/cursor.py:117:execute"]}
+{"ts": "2026-12-23T22:57:44.748+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "275dcbc3-796a-4a34-b7a0-5dee2ee663da", "event": "http_request", "method": "GET", "path": "/api/v1/warehouse/locations", "status": 500, "duration_ms": 24.1, "error_code": "INTERNAL_ERROR"}
+{"ts": "2026-12-23T22:57:44.749+00:00", "level": "ERROR", "logger": "django.request", "msg": "Internal Server Error: /api/v1/warehouse/locations", "request_id": "275dcbc3-796a-4a34-b7a0-5dee2ee663da"}
+------------------------------ Captured log call -------------------------------
+ERROR    aleekhan.api:problems.py:93 unhandled error
+Traceback (most recent call last):
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.DataError: PostgreSQL text fields cannot contain NUL (0x00) bytes
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/views.py", line 523, in dispatch
+    response = handler(request, *args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/backend/platform_core/api/phase06/stock_views.py", line 82, in get
+    return paginate_batch(request, self, qs, S.rows_of(S.location), ordering=("code", "id"))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/backend/platform_core/api/phase03/common.py", line 95, in paginate_batch
+    page = paginator.paginate_queryset(qs, request, view)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/backend/platform_core/api/pagination.py", line 72, in paginate_queryset
+    return super().paginate_queryset(queryset, request, view)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/rest_framework/pagination.py", line 584, in paginate_queryset
+    results = list(queryset[offset:offset + self.page_size + 1])
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py", line 386, in __iter__
+    self._fetch_all()
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py", line 1954, in _fetch_all
+    self._result_cache = list(self._iterable_class(self))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/query.py", line 93, in __iter__
+    results = compiler.execute_sql(
+              ^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/models/sql/compiler.py", line 1623, in execute_sql
+    cursor.execute(sql, params)
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/aleekhan-erp/.venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+django.db.utils.DataError: PostgreSQL text fields cannot contain NUL (0x00) bytes
+INFO     aleekhan.access:request_id.py:63 request
+ERROR    django.request:log.py:293 Internal Server Error: /api/v1/warehouse/locations
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_hardening_rev0956.py::test_create_warehouse_location_with_unstorable_text_is_400[{"code": "SYN-WA-\\ud800", "name_fa": "x", "kind": "WAREHOUSE", "parent_id": null}-code]
+FAILED platform_core/tests/test_api_hardening_rev0956.py::test_create_warehouse_location_with_unstorable_text_is_400[{"code": "SYN-WA-AAAAAA", "name_fa": "\\udc00", "kind": "WAREHOUSE", "parent_id": null}-name_fa]
+FAILED platform_core/tests/test_api_hardening_rev0956.py::test_create_warehouse_location_with_unstorable_text_is_400[{"code": "SYN-WA-AAAAAB", "name_fa": "a\\u0000b", "kind": "WAREHOUSE", "parent_id": null}-name_fa]
+FAILED platform_core/tests/test_api_hardening_rev0956.py::test_create_warehouse_location_with_unstorable_text_is_400[{"\\ud800": 1, "code": "SYN-WA-AAAAAC"}-body]
+FAILED platform_core/tests/test_api_hardening_rev0956.py::test_create_warehouse_location_with_deep_nesting_is_400[65]
+FAILED platform_core/tests/test_api_hardening_rev0956.py::test_create_warehouse_location_with_deep_nesting_is_400[100000]
+FAILED platform_core/tests/test_api_hardening_rev0956.py::test_location_list_cursor_with_nul_is_400[SYN\x00]
+FAILED platform_core/tests/test_api_hardening_rev0956.py::test_location_list_cursor_with_nul_is_400[\x00]
+8 failed, 22 deselected in 79.11s (0:01:19)
+# exit code: 1
+# finished (UTC): 2026-12-23T22:57:46Z

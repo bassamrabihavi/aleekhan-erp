@@ -1,0 +1,4 @@
+# 06.3 R1 rework: PHASE_06 schema / db races / matrix / migrations / planned contract (PG 16, --create-db, DB test_rw0631_c)
+...........................................................              [100%]
+59 passed in 196.54s (0:03:16)
+exit=0

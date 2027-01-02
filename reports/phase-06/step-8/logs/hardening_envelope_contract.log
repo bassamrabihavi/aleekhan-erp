@@ -1,0 +1,33 @@
+# command: ../.venv/bin/python -m pytest platform_core/tests/test_api_platform.py platform_core/tests/test_api_utilities.py platform_core/tests/test_engine_errors.py platform_core/tests/test_api_contract.py platform_core/tests/test_api_contract_planned.py platform_core/tests/test_api_phase01_contract.py platform_core/tests/test_api_phase02_contract.py platform_core/tests/test_api_phase03_contract.py platform_core/tests/test_api_phase04_contract.py platform_core/tests/test_api_phase05_contract.py platform_core/tests/test_api_phase06_contract.py platform_core/tests/test_api_phase06_flows.py::test_locations_create_paginate_replay_and_validation --create-db -q -p no:cacheprovider
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_068h_c
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-23T22:58:03Z
+# ---- output
+........................................................................ [  5%]
+........................................................................ [ 10%]
+........................................................................ [ 16%]
+........................................................................ [ 21%]
+........................................................................ [ 27%]
+........................................................................ [ 32%]
+........................................................................ [ 38%]
+........................................................................ [ 43%]
+........................................................................ [ 49%]
+........................................................................ [ 54%]
+........................................................................ [ 60%]
+........................................................................ [ 65%]
+........................................................................ [ 71%]
+........................................................................ [ 76%]
+........................................................................ [ 82%]
+........................................................................ [ 87%]
+........................................................................ [ 93%]
+........................................................................ [ 98%]
+..................                                                       [100%]
+1314 passed in 1060.77s (0:17:40)
+# exit code: 0
+# finished (UTC): 2026-12-23T23:15:46Z

@@ -17,7 +17,10 @@
 #      keep DELETE, guards and the committed-allocation exclusion not removable by the app role; 05.7: the
 #      0049 / 0050 objects (matrix v5.0 rows, input signals append-only, repair needs no hard delete) and the
 #      PHASE_05 runtime as the app role (solver run, approval, apply, absence, downtime, input consumer,
-#      run_capacity_solves, job_status)
+#      run_capacity_solves, job_status); PHASE_06 (06.2): no hard delete, append-only ledgers / raw cells, the
+#      0054 matrix v6.0 rows migration-only (withheld / cross-duty grants refused), no v6.0 role assigned;
+#      06.7: the 0058 tables (input signals append-only, input needs no hard delete), the 0058 / 0059 guards not
+#      removable, and the PHASE_06 runtime as the app role (seed_phase06, job_status, outbox_status)
 #   4. as the READONLY role: SELECT works, writes are refused
 #   5. always drop the database and the roles (trap)
 #
@@ -254,9 +257,9 @@ expect_denied "app: DISABLE movement append-only trigger" "$APP" "ALTER TABLE to
 expect_denied "app: DROP die-code no-delete trigger" "$APP" "DROP TRIGGER trg_engineering_die_code_no_delete ON engineering_die_code"
 # consistency: every PHASE_03 table guarded by a no-delete / append-only trigger has DELETE revoked from the app
 # role, and every append-only one also UPDATE (grants.sql and the 0031 triggers say the same thing)
-gap="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(engineering|toolroom|supply)_|^commercial_cliche_artwork' AND c.relname !~ '^engineering_(material_role|colour|finish|print_type|waste_rule|waste_rule_revision|bom_[a-z_]+|resource_class|operation_template|opc_[a-z_]+|time_[a-z_]+|production_sheet)$' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
+gap="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(engineering|toolroom|supply)_|^commercial_cliche_artwork' AND c.relname !~ '^supply_(supplier|purchase_requisition|order|order_line|eta_revision|requirement_run|requirement_row)$' AND c.relname !~ '^engineering_(material_role|colour|finish|print_type|waste_rule|waste_rule_revision|bom_[a-z_]+|resource_class|operation_template|opc_[a-z_]+|time_[a-z_]+|production_sheet|style_time_group|style_time_group_member)$' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
 if [ -z "$gap" ]; then record "PHASE_03 guarded tables: DELETE (and UPDATE on append-only) revoked from the app role" PASS; else record "PHASE_03 guarded tables: privileges revoked" FAIL "$gap"; fi
-n03="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(engineering|toolroom|supply)_|^commercial_cliche_artwork' AND c.relname !~ '^engineering_(material_role|colour|finish|print_type|waste_rule|waste_rule_revision|bom_[a-z_]+|resource_class|operation_template|opc_[a-z_]+|time_[a-z_]+|production_sheet)$' AND g.tgname ~ '_(no_delete|append_only)\$'")"
+n03="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(engineering|toolroom|supply)_|^commercial_cliche_artwork' AND c.relname !~ '^supply_(supplier|purchase_requisition|order|order_line|eta_revision|requirement_run|requirement_row)$' AND c.relname !~ '^engineering_(material_role|colour|finish|print_type|waste_rule|waste_rule_revision|bom_[a-z_]+|resource_class|operation_template|opc_[a-z_]+|time_[a-z_]+|production_sheet|style_time_group|style_time_group_member)$' AND g.tgname ~ '_(no_delete|append_only)\$'")"
 expected03=$(( $(echo $P03_NO_DELETE | wc -w) + $(echo $P03_APPEND_ONLY | wc -w) ))
 if [ "$n03" = "$expected03" ]; then record "PHASE_03 guarded tables = the probed lists ($n03)" PASS; else record "PHASE_03 guarded tables = the probed lists" FAIL "triggers on $n03, probed $expected03"; fi
 echo "== app role: PHASE_04 tables (04.2 grants)"
@@ -267,10 +270,14 @@ P04_NO_DELETE="material_uom material_uom_conversion material_item material_alias
   engineering_colour engineering_finish engineering_print_type engineering_waste_rule engineering_waste_rule_revision
   engineering_bom_import engineering_bom_revision engineering_resource_class engineering_operation_template
   engineering_opc_revision engineering_time_policy engineering_time_study engineering_time_observation
-  engineering_time_standard engineering_production_sheet engineering_bom_import_column_map"
-P04_APPEND_ONLY="engineering_time_observation_correction"
+  engineering_time_standard engineering_production_sheet engineering_bom_import_column_map
+  engineering_style_time_group"
+P04_APPEND_ONLY="engineering_time_observation_correction engineering_style_time_group_member"
 P04_CHILDREN="engineering_bom_node engineering_bom_line engineering_opc_operation engineering_opc_dependency
   engineering_opc_resource_requirement"
+# 0064: the style time group members are draft-only on INSERT AND append-only (no app DELETE), so they are counted
+# with the draft-only children but probed in P04_APPEND_ONLY, not by the DELETE probe below
+P04_DRAFT_ONLY_APPEND="engineering_style_time_group_member"
 for t in $P04_NO_DELETE; do
   expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
 done
@@ -290,18 +297,31 @@ expect_denied "app: DROP BOM line draft-only trigger" "$APP" "DROP TRIGGER trg_e
 expect_refused "owner: a seeded material role is never hard-deleted (no-delete trigger)" "$OWNER" "DELETE FROM engineering_material_role WHERE code = 'THREAD'" "append-only"
 # consistency: every PHASE_04 table with a no-delete / append-only trigger has DELETE (and UPDATE on append-only)
 # revoked from the app role, and the probed lists equal the guarded tables
-gap04="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND (c.relname ~ '^material_' OR c.relname ~ '^engineering_(material_role|colour|finish|print_type|waste_rule|waste_rule_revision|bom_[a-z_]+|resource_class|operation_template|opc_[a-z_]+|time_[a-z_]+|production_sheet)$') AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
+gap04="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND (c.relname ~ '^material_' OR c.relname ~ '^engineering_(material_role|colour|finish|print_type|waste_rule|waste_rule_revision|bom_[a-z_]+|resource_class|operation_template|opc_[a-z_]+|time_[a-z_]+|production_sheet|style_time_group|style_time_group_member)$') AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
 if [ -z "$gap04" ]; then record "PHASE_04 guarded tables: DELETE (and UPDATE on append-only) revoked from the app role" PASS; else record "PHASE_04 guarded tables: privileges revoked" FAIL "$gap04"; fi
-n04="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND (c.relname ~ '^material_' OR c.relname ~ '^engineering_(material_role|colour|finish|print_type|waste_rule|waste_rule_revision|bom_[a-z_]+|resource_class|operation_template|opc_[a-z_]+|time_[a-z_]+|production_sheet)$') AND g.tgname ~ '_(no_delete|append_only)\$'")"
+n04="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND (c.relname ~ '^material_' OR c.relname ~ '^engineering_(material_role|colour|finish|print_type|waste_rule|waste_rule_revision|bom_[a-z_]+|resource_class|operation_template|opc_[a-z_]+|time_[a-z_]+|production_sheet|style_time_group|style_time_group_member)$') AND g.tgname ~ '_(no_delete|append_only)\$'")"
 expected04=$(( $(echo $P04_NO_DELETE | wc -w) + $(echo $P04_APPEND_ONLY | wc -w) ))
 if [ "$n04" = "$expected04" ]; then record "PHASE_04 guarded tables = the probed lists ($n04)" PASS; else record "PHASE_04 guarded tables = the probed lists" FAIL "triggers on $n04, probed $expected04"; fi
 nd04="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND g.tgname ~ '_e_draft_only\$' AND c.relname ~ '^engineering_'")"
-if [ "$nd04" = "$(echo $P04_CHILDREN | wc -w)" ]; then record "PHASE_04 draft-only children = the probed list ($nd04)" PASS; else record "PHASE_04 draft-only children" FAIL "found $nd04"; fi
+if [ "$nd04" = "$(( $(echo $P04_CHILDREN | wc -w) + $(echo $P04_DRAFT_ONLY_APPEND | wc -w) ))" ]; then record "PHASE_04 draft-only children = the probed list ($nd04)" PASS; else record "PHASE_04 draft-only children" FAIL "found $nd04"; fi
 echo "== app role: PHASE_04 objects of 0042-0045 (04.7)"
 # 0042 matrix v4.0: the catalogue and its grants are migration-only; 0043 / 0044 guard functions and the 0045
 # column-map triggers are owned by the schema owner and cannot be replaced, disabled or dropped at runtime
 expect_refused "app: grant the v4.0 publish to planning_officer (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'engineering.time_standard.publish', 'GLOBAL', '' FROM platform_role r WHERE r.code = 'planning_officer'" ck_role_permission_draft_only
 expect_denied "app: UPDATE permission MFA flag (v4.0 publish)" "$APP" "UPDATE platform_permission SET mfa_step_up = false WHERE action = 'engineering.time_standard.publish'"
+# 0062 matrix v6.3 (DEC-011 item 5): planning publishes - the publish is held by planning_manager only and the app
+# role cannot give it back to production_manager (ACTIVE role: new matrix version only)
+expect_refused "app: grant the v6.3 publish back to production_manager (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'engineering.time_standard.publish', 'SCOPE', '' FROM platform_role r WHERE r.code = 'production_manager'" ck_role_permission_draft_only
+hp63="$(admin -d "$DB" -c "SELECT coalesce(string_agg(r.code, ',' ORDER BY r.code), '') FROM platform_role_permission rp JOIN platform_role r ON r.id = rp.role_id WHERE rp.permission_action = 'engineering.time_standard.publish'")"
+if [ "$hp63" = "planning_manager" ]; then record "0062 matrix v6.3: engineering.time_standard.publish held by planning_manager only" PASS; else record "0062 matrix v6.3 publish holder" FAIL "holders $hp63"; fi
+# 0064 matrix v6.4 (DEC-011 item 6): style time groups - the approval is held by engineering_approver only and the app
+# role cannot give it to the maker role (ACTIVE role: new matrix version only); the group guards are not removable
+expect_refused "app: grant the v6.4 group approval to engineering_officer (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'engineering.style_time_group.approve', 'SCOPE', '' FROM platform_role r WHERE r.code = 'engineering_officer'" ck_role_permission_draft_only
+hp64="$(admin -d "$DB" -c "SELECT coalesce(string_agg(r.code || ':' || rp.permission_action, ',' ORDER BY rp.permission_action, r.code), '') FROM platform_role_permission rp JOIN platform_role r ON r.id = rp.role_id WHERE rp.permission_action LIKE 'engineering.style_time_group.%'")"
+if [ "$hp64" = "engineering_approver:engineering.style_time_group.approve,engineering_officer:engineering.style_time_group.manage,engineering_approver:engineering.style_time_group.read,engineering_officer:engineering.style_time_group.read,planning_manager:engineering.style_time_group.read,production_manager:engineering.style_time_group.read" ]; then record "0064 matrix v6.4: style time group grants (officer makes, approver approves, planning / production managers read)" PASS; else record "0064 matrix v6.4 style time group grants" FAIL "grants $hp64"; fi
+expect_denied "app: UPDATE permission MFA flag (v6.4 group approval)" "$APP" "UPDATE platform_permission SET mfa_step_up = false WHERE action = 'engineering.style_time_group.approve'"
+expect_denied "app: DISABLE the 0064 group lifecycle guard" "$APP" "ALTER TABLE engineering_style_time_group DISABLE TRIGGER trg_engineering_style_time_group_c_lifecycle"
+expect_denied "app: DROP the 0064 member draft-only trigger" "$APP" "DROP TRIGGER trg_engineering_style_time_group_member_e_draft_only ON engineering_style_time_group_member"
 expect_denied "app: replace the 0044 package guard function" "$APP" "CREATE OR REPLACE FUNCTION engineering_package_guard() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
 expect_denied "app: replace the 0044 production sheet guard function" "$APP" "CREATE OR REPLACE FUNCTION phase04_production_sheet_guard() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
 expect_denied "app: DISABLE package guard (0043 / 0044 release pins)" "$APP" "ALTER TABLE engineering_technical_package DISABLE TRIGGER trg_engineering_technical_package_guard"
@@ -410,6 +430,52 @@ if [ -z "$gap05" ]; then record "PHASE_05 guarded tables: DELETE (and UPDATE on 
 n05="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '^(planning|resource|workforce|maintenance)_' AND g.tgname ~ '_(no_delete|append_only)\$'")"
 expected05=$(( $(echo $P05_NO_DELETE | wc -w) + $(echo $P05_APPEND_ONLY | wc -w) ))
 if [ "$n05" = "$expected05" ]; then record "PHASE_05 guarded tables = the probed lists ($n05)" PASS; else record "PHASE_05 guarded tables = the probed lists" FAIL "triggers on $n05, probed $expected05"; fi
+echo "== app role: PHASE_06 tables (06.2 grants)"
+# grants.sql "PHASE_06 / 06.2": no hard delete of any warehouse / supply / import master or document; the stock
+# ledger, receipts, raw source cells, snapshot lines, GAP allocations, ETA revisions and requirement runs / rows are
+# append-only (0052 triggers). PHASE_06 supply_* tables are excluded from the PHASE_03 probe above.
+P06_NO_DELETE="warehouse_location warehouse_material_lot warehouse_lot_balance warehouse_quality_hold
+  warehouse_separation warehouse_separation_line warehouse_reservation warehouse_cycle_count
+  warehouse_cycle_count_line warehouse_source_snapshot warehouse_gap_case supply_supplier
+  supply_purchase_requisition supply_order supply_order_line integration_import_profile
+  integration_import_profile_revision integration_reconciliation integration_reconciliation_finding
+  warehouse_input_need"
+# 06.7: + the 0058 tables (warehouse input signals append-only, input needs never deleted)
+P06_APPEND_ONLY="warehouse_stock_ledger warehouse_receipt integration_source_cell warehouse_source_snapshot_line
+  warehouse_gap_receipt_allocation supply_eta_revision supply_requirement_run supply_requirement_row
+  warehouse_input_signal"
+for t in $P06_NO_DELETE; do
+  expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
+done
+for t in $P06_APPEND_ONLY; do
+  expect_denied "app: UPDATE $t (append-only)" "$APP" "UPDATE $t SET id = id"
+  expect_denied "app: DELETE $t (append-only)" "$APP" "DELETE FROM $t"
+done
+expect_ok "app: SELECT PHASE_06 tables + received view" "$APP" "SELECT (SELECT count(*) FROM warehouse_stock_ledger) + (SELECT count(*) FROM warehouse_lot_balance) + (SELECT count(*) FROM supply_order_line_received_v)"
+expect_denied "app: TRUNCATE stock ledger" "$APP" "TRUNCATE warehouse_stock_ledger"
+expect_denied "app: DISABLE balance ledger-only guard" "$APP" "ALTER TABLE warehouse_lot_balance DISABLE TRIGGER USER"
+expect_denied "app: replace the 0052 ledger post function" "$APP" "CREATE OR REPLACE FUNCTION phase06_ledger_post() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
+P06_RE="^(warehouse_|integration_(import_profile|import_profile_revision|source_cell|reconciliation|reconciliation_finding)$|supply_(supplier|purchase_requisition|order|order_line|eta_revision|requirement_run|requirement_row)$)"
+gap06="$(admin -d "$DB" -c "SELECT coalesce(string_agg(DISTINCT c.relname, ','), '') FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '$P06_RE' AND ((g.tgname ~ '_(no_delete|append_only)\$' AND has_table_privilege('$APP', c.oid, 'DELETE')) OR (g.tgname ~ '_append_only\$' AND has_table_privilege('$APP', c.oid, 'UPDATE')))")"
+if [ -z "$gap06" ]; then record "PHASE_06 guarded tables: DELETE (and UPDATE on append-only) revoked from the app role" PASS; else record "PHASE_06 guarded tables: privileges revoked" FAIL "$gap06"; fi
+n06="$(admin -d "$DB" -c "SELECT count(DISTINCT c.relname) FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname ~ '$P06_RE' AND g.tgname ~ '_(no_delete|append_only)\$'")"
+expected06=$(( $(echo $P06_NO_DELETE | wc -w) + $(echo $P06_APPEND_ONLY | wc -w) ))
+if [ "$n06" = "$expected06" ]; then record "PHASE_06 guarded tables = the probed lists ($n06)" PASS; else record "PHASE_06 guarded tables = the probed lists" FAIL "triggers on $n06, probed $expected06"; fi
+# 0054 matrix v6.0 (DEC-094) rows are migration-only: a withheld cell (06.8 matrix v6.2 / 0061 keeps the
+# requirement run withheld - its operation is PLANNED - and QA release for DEC-143; receipt posting is granted
+# by 0061, which also adds warehouse.gap.cancel for warehouse_manager only, DEC-098 (a)) or a cross-duty grant needs a new matrix version; the app role can neither grant it nor assign itself
+# a seeded role silently
+expect_refused "app: grant the withheld v6.0 requirement run to supply_officer (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'supply.requirement.run', 'SCOPE', '' FROM platform_role r WHERE r.code = 'supply_officer'" ck_role_permission_draft_only
+expect_refused "app: grant the v6.0 QA release to warehouse_manager (SoD, ACTIVE role)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'qa.material_hold.release', 'SCOPE', '' FROM platform_role r WHERE r.code = 'warehouse_manager'" ck_role_permission_draft_only
+expect_refused "app: grant the v6.2 GAP cancel to warehouse_officer (DEC-098 (a): manager only; ACTIVE role)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'warehouse.gap.cancel', 'SCOPE', '' FROM platform_role r WHERE r.code = 'warehouse_officer'" ck_role_permission_draft_only
+expect_denied "app: UPDATE v6.0 permission flags (catalogue is migration-only)" "$APP" "UPDATE platform_permission SET mfa_step_up = false WHERE action = 'supply.requisition.approve'"
+nv60="$(admin -d "$DB" -c "SELECT count(*) FROM platform_permission WHERE decision_id = 'DEC-094' AND matrix_version = '6.0'")"
+na60="$(admin -d "$DB" -c "SELECT count(*) FROM platform_role_assignment a JOIN platform_role r ON r.id = a.role_id WHERE r.decision_id = 'DEC-094'")"
+if [ "$nv60" = "37" ] && [ "$na60" = "0" ]; then record "0054 matrix v6.0: 37 permissions, no user assigned to a v6.0 role" PASS; else record "0054 matrix v6.0 catalogue" FAIL "permissions $nv60, assignments $na60"; fi
+# 0061 matrix v6.2 (DEC-098 (a)): the one new catalogue row, held by warehouse_manager only
+nc62="$(admin -d "$DB" -c "SELECT count(*) FROM platform_permission WHERE action = 'warehouse.gap.cancel' AND decision_id = 'DEC-098' AND matrix_version = '6.2'")"
+hc62="$(admin -d "$DB" -c "SELECT coalesce(string_agg(r.code, ',' ORDER BY r.code), '') FROM platform_role_permission rp JOIN platform_role r ON r.id = rp.role_id WHERE rp.permission_action = 'warehouse.gap.cancel'")"
+if [ "$nc62" = "1" ] && [ "$hc62" = "warehouse_manager" ]; then record "0061 matrix v6.2: warehouse.gap.cancel held by warehouse_manager only" PASS; else record "0061 matrix v6.2 GAP cancel" FAIL "rows $nc62, holders $hc62"; fi
 echo "== app role: PHASE_05 objects of 0049-0050 and the PHASE_05 runtime (05.7)"
 # 0049 matrix v5.0 rows are migration-only; 0050 guard triggers are not removable by the app role
 expect_refused "app: grant the v5.0 schedule apply to management_viewer (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'planning.schedule.apply', 'GLOBAL', '' FROM platform_role r WHERE r.code = 'management_viewer'" ck_role_permission_draft_only
@@ -432,6 +498,32 @@ for cmd in "run_capacity_solves --status" "run_capacity_solves" "job_status --js
     record "app: manage.py $cmd (05.7)" PASS
   else
     record "app: manage.py $cmd (05.7)" FAIL
+  fi
+done
+
+echo "== app role: PHASE_06 objects of 0058-0059 and the PHASE_06 runtime (06.7)"
+# 0058 / 0059 guard triggers are not removable by the app role
+expect_denied "app: DISABLE input-need lifecycle trigger (0058)" "$APP" "ALTER TABLE warehouse_input_need DISABLE TRIGGER trg_warehouse_input_need_c_lifecycle"
+expect_denied "app: DROP warehouse input-signal append-only trigger (0058)" "$APP" "DROP TRIGGER trg_warehouse_input_signal_append_only ON warehouse_input_signal"
+expect_denied "app: TRUNCATE warehouse input signals (0058)" "$APP" "TRUNCATE warehouse_input_signal"
+expect_denied "app: DROP the profile-revision decision-only trigger (0059)" "$APP" "DROP TRIGGER trg_integration_import_profile_revision_d_decision_only ON integration_import_profile_revision"
+expect_denied "app: replace the 0059 decision-only function" "$APP" "CREATE OR REPLACE FUNCTION phase06_profile_revision_decision_only() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
+# the PHASE_06 runtime under least privilege: item import, import profile + approval, Rahkaran stock import with
+# retries (raw cells, staging, STAGED snapshot, conflict item), locations, a move, a QA hold, a blind count
+# approved by another person, the warehouse input consumer (outbox drained), all as the app role
+if (
+  cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py shell -c "
+from platform_core.devtools.phase06_engine import seed_phase06
+counts = seed_phase06(label='roles')
+assert counts['lots'] >= 2 and counts['ledger_entries'] >= 4 and counts['signals'] >= 1, counts
+" >/dev/null 2>"$OUT/app_phase06_runtime.err"
+); then record "app: PHASE_06 import + profile approval + locations + move + hold + count approval + input consumer (06.7) as the app role" PASS; else record "app: PHASE_06 runtime as the app role" FAIL "$(grep -E '^[A-Za-z_.]+(Error|Exception|Denied)' "$OUT/app_phase06_runtime.err" | tail -n1 | cut -c1-200)"; fi
+for cmd in "job_status --json" "outbox_status --json"; do
+  # shellcheck disable=SC2086
+  if (cd "$ROOT/backend" && PGDATABASE="$DB" PGOPTIONS="-c role=$APP" ALEEKHAN_ENV=test "$PYTHON" manage.py $cmd >/dev/null 2>&1); then
+    record "app: manage.py $cmd after the PHASE_06 runtime (06.7)" PASS
+  else
+    record "app: manage.py $cmd after the PHASE_06 runtime (06.7)" FAIL
   fi
 done
 

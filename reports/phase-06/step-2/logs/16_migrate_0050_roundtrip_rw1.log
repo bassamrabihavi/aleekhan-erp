@@ -1,0 +1,21 @@
+# fresh DB p06_rt_rw1: migrate head -> dump A; migrate platform_core 0050 -> checks; migrate head -> dump B; diff
+NOTICE:  database "p06_rt_rw1" does not exist, skipping
+  Applying platform_core.0050_phase05_integration... OK
+  Applying platform_core.0051_phase06_schema... OK
+  Applying platform_core.0052_phase06_db_guards... OK
+  Applying platform_core.0053_phase06_rollback_guard... OK
+  Applying platform_core.0054_dec094_matrix_v60... OK
+head:  [X] 0054_dec094_matrix_v60
+REV-0611 guard present at head: 1
+  Unapplying platform_core.0054_dec094_matrix_v60... OK
+  Unapplying platform_core.0053_phase06_rollback_guard... OK
+  Unapplying platform_core.0052_phase06_db_guards... OK
+  Unapplying platform_core.0051_phase06_schema... OK
+PHASE_06 tables at 0050: 2 (pattern warehouse_% | supply_% | 5 integration names; the 2 are the pre-existing PHASE_03 tables supply_fabrication_follow_up, supply_supplier_promise - checked against PHASE06_TABLES of 0052 and dump A: 0 PHASE_06 tables)
+phase06 functions at 0050: 0
+  Applying platform_core.0051_phase06_schema... OK
+  Applying platform_core.0052_phase06_db_guards... OK
+  Applying platform_core.0053_phase06_rollback_guard... OK
+  Applying platform_core.0054_dec094_matrix_v60... OK
+schema diff A B: 0 lines (36987 lines compared); sha256 A 2fd1698cb166a2c5 B 2fd1698cb166a2c5
+exit 0

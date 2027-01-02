@@ -1,0 +1,20 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.1.1, pluggy-1.7.0 -- F:\aleekhan\wt-golden\.venv\Scripts\python.exe
+hypothesis profile 'aleekhan' -> database=None, deadline=None, max_examples=200, derandomize=True
+django: version: 5.2.20, settings: aleekhan.settings_test (from ini)
+rootdir: F:\aleekhan\wt-golden\backend
+configfile: pyproject.toml
+plugins: hypothesis-6.170.4, platformdirs-4.16.0, django-4.14.0
+collecting ... collected 7 items
+
+platform_core/tests/test_phase02_golden_harness.py::test_harness_accepts_a_synthetic_baseline PASSED
+platform_core/tests/test_phase02_golden_harness.py::test_harness_reports_mismatch_small_family_and_malformed_cases_by_index_only PASSED
+platform_core/tests/test_phase02_golden_harness.py::test_harness_legacy_only_style_0000_cases PASSED
+platform_core/tests/test_phase02_golden_harness.py::test_rev0230_c77_disagreement_fails_and_is_counted_by_index_only PASSED
+platform_core/tests/test_phase02_golden_harness.py::test_rev0231_belt_family_needs_20_belt_checked_cases PASSED
+platform_core/tests/test_phase02_golden_harness.py::test_rev0231_legacy_disputed_cases_are_reported_not_failed_not_counted PASSED
+platform_core/tests/test_phase02_golden_harness.py::test_planning_golden_cases_reproduce_exactly golden harness: cases=2313 families=5 per_family_counts=[179, 253, 302, 364, 1215] not_reproduced=0 first_indexes=[] malformed=0 first_indexes=[] family_mismatch=0 families_below_20=0 legacy_only_style_0000=14 legacy_only_per_family_counts=[14] c77_checked=1218 c77_disagree=0 c77_first_indexes=[] belt_families=1 belt_checked=169 belt_checked_per_family_counts=[169] belt_families_below_20=0 legacy_disputed=0
+PASSED
+
+============================== 7 passed in 0.67s ==============================
+PYTEST_EXIT=0

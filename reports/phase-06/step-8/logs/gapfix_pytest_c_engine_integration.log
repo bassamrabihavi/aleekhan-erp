@@ -1,0 +1,50 @@
+# command: ../.venv/bin/python -m pytest --create-db -q -p no:cacheprovider platform_core/tests/test_phase06_engine_services.py platform_core/tests/test_phase06_integration.py platform_core/tests/test_phase06_schema.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_068y_c
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T05:44:44Z
+# ---- output
+................................................F....................... [ 82%]
+...............                                                          [100%]
+=================================== FAILURES ===================================
+_____ test_no_phase06_data_is_seeded_and_the_v60_roles_are_held_by_nobody ______
+
+    def test_no_phase06_data_is_seeded_and_the_v60_roles_are_held_by_nobody() -> None:
+        for t in TABLES:
+            assert _rows(f"SELECT count(*) FROM public.{t}") == [(0,)], t  # noqa: S608 - fixed table names
+        spec = yaml.safe_load(open(f"{_repo()}/docs/api/openapi-draft.yaml", encoding="utf-8"))
+        # 06.4: implemented operations carry no x-aleekhan-step marker any more; the PHASE_06 tags of the
+        # implemented_phase06 convention name them (routed and still-planned alike)
+        tags = set(spec["x-aleekhan-conventions"]["implemented_phase06"]["tags"])
+        perms = {
+            op["x-aleekhan-permission"]
+            for item in spec["paths"].values()
+            for op in item.values()
+            if isinstance(op, dict) and op.get("x-aleekhan-permission") and tags & set(op.get("tags", []))
+        }
+        assert len(perms) >= 20
+        # DEC-094 APPROVED: the PHASE_06 permissions are the 0054 matrix v6.0 rows; no user holds a v6.0 role
+        # (DEC-003), so every PHASE_06 action is still denied to everybody until the owner assigns one
+        phase06_only = {p for p in perms if p.split(".")[0] in ("warehouse", "qa", "supply", "integration")}
+        assert phase06_only
+>       assert set(
+            Permission.objects.filter(action__in=sorted(phase06_only)).values_list("decision_id", flat=True)
+        ) == {"DEC-094"}
+E       AssertionError: assert {'DEC-094', 'DEC-098'} == {'DEC-094'}
+E         
+E         Extra items in the left set:
+E         'DEC-098'
+E         Use -v to get more diff
+
+platform_core/tests/test_phase06_schema.py:234: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase06_schema.py::test_no_phase06_data_is_seeded_and_the_v60_roles_are_held_by_nobody
+1 failed, 86 passed in 136.65s (0:02:16)
+# exit code: 1
+# finished (UTC): 2026-12-24T05:47:02Z

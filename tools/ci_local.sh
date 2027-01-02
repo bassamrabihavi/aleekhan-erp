@@ -122,7 +122,7 @@ stage_e2e() {
 stage_perf() {
   need_pg || return $?
   # PHASE_00 smoke + PHASE_01 perf (01.7) + PHASE_02 perf (02.7) + PHASE_03 perf (03.7) + PHASE_04 perf
-  # (04.7), each with its own numbers file
+  # (04.7) + PHASE_05 perf (05.7) + PHASE_06 perf (06.7), each with its own numbers file
   (cd backend && ALEEKHAN_PERF_OUT="$OUT/perf.json" "$PYTHON" -m pytest -q -m perf platform_core/tests/test_perf_smoke.py \
     && cat "$OUT/perf.json" \
     && ALEEKHAN_PERF_OUT="$OUT/perf_phase01.json" "$PYTHON" -m pytest -q -m perf platform_core/tests/test_perf_phase01.py \
@@ -134,7 +134,9 @@ stage_perf() {
     && ALEEKHAN_PERF_OUT="$OUT/perf_phase04.json" "$PYTHON" -m pytest -q -s -m perf platform_core/tests/test_perf_phase04.py \
     && { [ ! -f "$OUT/perf_phase04.json" ] || cat "$OUT/perf_phase04.json"; } \
     && ALEEKHAN_PERF_OUT="$OUT/perf_phase05.json" "$PYTHON" -m pytest -q -s -m perf platform_core/tests/test_perf_phase05.py \
-    && { [ ! -f "$OUT/perf_phase05.json" ] || cat "$OUT/perf_phase05.json"; })
+    && { [ ! -f "$OUT/perf_phase05.json" ] || cat "$OUT/perf_phase05.json"; } \
+    && ALEEKHAN_PERF_OUT="$OUT/perf_phase06.json" "$PYTHON" -m pytest -q -s -m perf platform_core/tests/test_perf_phase06.py \
+    && { [ ! -f "$OUT/perf_phase06.json" ] || cat "$OUT/perf_phase06.json"; })
 }
 stage_security() {
   local rc=0

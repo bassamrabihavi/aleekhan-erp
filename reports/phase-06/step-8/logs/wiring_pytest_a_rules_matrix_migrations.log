@@ -1,0 +1,103 @@
+# command: ../.venv/bin/python -m pytest --create-db -q -p no:cacheprovider platform_core/tests/test_engine_rules_state.py platform_core/tests/test_phase06_engine_pure.py platform_core/tests/test_phase06_matrix.py platform_core/tests/test_phase06_migrations.py platform_core/tests/test_phase05_migrations.py platform_core/tests/test_phase04_migrations.py platform_core/tests/test_phase03_migrations.py platform_core/tests/test_phase06_outer_transaction_guard.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_068w_a
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-23T15:26:40Z
+# ---- output
+......................F..........F...................................... [ 50%]
+........................................................................ [100%]
+=================================== FAILURES ===================================
+_ test_0042_0043_reverse_to_0041_and_forward_restore_the_same_schema_and_matrix _
+
+    def test_0042_0043_reverse_to_0041_and_forward_restore_the_same_schema_and_matrix() -> None:
+        """Matrix v4.0 (DEC-074 (a) APPROVED) and the 04.3 guards (DEC-075 release guard, counter kinds) are
+        reversible: at 0041 no v4.0 permission / role exists, the re-used roles carry their previous version and
+        the 0031 package guard refuses RELEASED again; forward restores the identical schema and catalogue."""
+        assert _leaf() == HEAD
+        _drop_synthetic_new_kind_counters()
+        schema_before, catalogue_before = _snapshot(), _catalogue()
+        try:
+            _migrate(P04_SEED)
+            cat = _catalogue()
+            assert not {p[0] for p in cat["permissions"]} & set(V40.PERMISSIONS)
+            assert not {r[0] for r in cat["roles"]} & set(V40.ROLES)
+            versions = {r[0]: r[3] for r in cat["roles"]}
+            for code, version in V40.PREVIOUS_VERSIONS.items():
+                assert versions[code] == version
+            src = _rows("SELECT prosrc FROM pg_proc WHERE proname = 'engineering_package_guard'")[0][0]
+            assert "ck_engineering_package_release_bom_opc" not in src
+            check = _rows(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ck_number_counter_kind'"
+            )
+            assert check and "prod_sheet" not in check[0][0]
+        finally:
+            _migrate(_leaf())
+        assert _snapshot() == schema_before
+        assert _catalogue() == catalogue_before
+        owner = {r[0]: r[3] for r in _catalogue()["roles"]}
+>       assert owner["owner_admin"] == V60.MATRIX_VERSION  # v4.0 (0042) moved on by v5.0 (0049) and v6.0 (0054)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert '6.1' == '6.0'
+E         
+E         - 6.0
+E         + 6.1
+
+platform_core/tests/test_phase04_migrations.py:220: AssertionError
+________ test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly ________
+
+    def test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly() -> None:
+        """03.6 / DEC-073 (a) PROVISIONAL: attempt number + predecessor, the four-column input key, the attempt
+        guard and exactly one new grant (engineering_approver, no MFA / BA / SoD flag); reverse restores the
+        three-column key, drops the guard and the columns, removes the permission and puts the role back to
+        3.1."""
+        leaf = _leaf()
+        _drop_synthetic_new_kind_counters()
+        schema_before, matrix_before, grants_leaf = _snapshot(), _matrix(), _grants_with_cap()
+        cons = _run_constraints()
+        assert "attempt_no" in cons["uq_engineering_dxf_run_input"]
+        assert {"ck_engineering_dxf_run_attempt_range", "ck_engineering_dxf_run_attempt_chain"} <= set(cons)
+        assert "fk_engineering_dxf_extraction_run__retry_of_id" in cons
+        v40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")  # 04.3, on top of 0038
+        assert _versions([V32.ROLE]) == {V32.ROLE: v40.MATRIX_VERSION}
+        v40_grants = {(role, a, "SCOPE", "") for a, roles in v40.GRANTS.items() for role in roles}
+        v50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")  # 05.2, on top of 0042
+        v40_grants |= {(role, a, "SCOPE", "") for a, roles in v50.GRANTS.items() for role in roles}
+        v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")  # 06.2, on top of 0049
+        v40_grants |= {(role, a, "SCOPE", "") for a, roles in v60.GRANTS.items() for role in roles}
+        try:
+            _migrate((APP, "0037_phase03_integration"))
+            cons = _run_constraints()
+            assert "attempt_no" not in cons["uq_engineering_dxf_run_input"]
+            assert not {c for c in cons if "attempt" in c or "retry_of" in c}
+            cols = {
+                r[0]
+                for r in _rows(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_name = 'engineering_dxf_extraction_run'"
+                )
+            }
+            assert not cols & {"attempt_no", "retry_of_id"}
+            assert not _rows("SELECT 1 FROM pg_proc WHERE proname = 'engineering_dxf_run_attempt_guard'")
+            assert not _rows("SELECT 1 FROM platform_permission WHERE action = %s", [V32.ACTION])
+>           assert grants_leaf - _grants_with_cap() == {(V32.ROLE, V32.ACTION, "SCOPE", "")} | v40_grants
+E           AssertionError: assert {('commercial...PE', ''), ...} == {('commercial...PE', ''), ...}
+E             
+E             Extra items in the left set:
+E             ('owner_admin', 'warehouse.opening.post', 'SCOPE', '')
+E             ('warehouse_officer', 'warehouse.issue.post', 'SCOPE', '')
+E             ('warehouse_manager', 'warehouse.opening.post', 'SCOPE', '')
+E             ('warehouse_manager', 'warehouse.issue.post', 'SCOPE', '')
+E             Use -v to get more diff
+
+platform_core/tests/test_phase03_migrations.py:324: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase04_migrations.py::test_0042_0043_reverse_to_0041_and_forward_restore_the_same_schema_and_matrix
+FAILED platform_core/tests/test_phase03_migrations.py::test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly
+2 failed, 142 passed in 1818.65s (0:30:18)
+# exit code: 1
+# finished (UTC): 2026-12-23T15:57:00Z

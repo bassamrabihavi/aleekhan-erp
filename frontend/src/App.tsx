@@ -28,6 +28,13 @@ import { PlanningTowerPage } from "./pages/PlanningTowerPage";
 import { ProgramsPage } from "./pages/ProgramsPage";
 import { ScenariosPage } from "./pages/ScenariosPage";
 import { SchedulePage } from "./pages/SchedulePage";
+import { GapPage } from "./pages/GapPage";
+import { ImportsPage } from "./pages/ImportsPage";
+import { MaterialQaPage } from "./pages/MaterialQaPage";
+import { ReconciliationPage } from "./pages/ReconciliationPage";
+import { RequirementsPage } from "./pages/RequirementsPage";
+import { SeparationPage } from "./pages/SeparationPage";
+import { StockPage } from "./pages/StockPage";
 import { useRoute } from "./lib/router";
 
 /** PHASE_00 public smoke page (public probes only; no login needed). */
@@ -65,6 +72,16 @@ const TITLES: Record<string, string> = {
   "/planning/scenarios": "شبیه‌ساز ظرفیت",
   "/resources/calendars": "تقویم کاری و شیفت‌ها",
   "/maintenance/machines": "نگهداری ماشین‌ها",
+  "/warehouse": "انبار مواد",
+  "/warehouse/stock": "موجودی و شمارش",
+  "/warehouse/separations": "جداسازی و رزرو مواد",
+  "/warehouse/gaps": "کسری‌ها و پرونده GAP",
+  "/supply/requirements": "نیازسنجی و تأمین تجمیعی",
+  "/qa": "کیفیت مواد",
+  "/qa/materials": "تضمین کیفیت مواد و قرنطینه",
+  "/integration": "یکپارچگی داده راهکاران",
+  "/integration/imports": "ورود اطلاعات راهکاران",
+  "/integration/reconciliation": "مغایرت و تطبیق",
 };
 
 /** PHASE_05 pages under /planning, /resources and /maintenance. */
@@ -85,9 +102,35 @@ function Phase05Route({ route }: { route: string }) {
   );
 }
 
+/** The record id after a PHASE_06 page path (`/warehouse/gaps/{id}`), or null. */
+function idAfter(route: string, prefix: string): string | null {
+  const rest = route.slice(prefix.length).split("/").filter(Boolean)[0];
+  return rest && /^[0-9a-f-]{36}$/i.test(rest) ? rest : null;
+}
+
+/** PHASE_06 pages under /warehouse, /qa, /integration and /supply/requirements. */
+function Phase06Route({ route }: { route: string }) {
+  if (route === "/warehouse" || route.startsWith("/warehouse/stock")) return <StockPage />;
+  if (route.startsWith("/warehouse/separations")) return <SeparationPage separationId={idAfter(route, "/warehouse/separations")} />;
+  if (route.startsWith("/warehouse/gaps")) return <GapPage gapId={idAfter(route, "/warehouse/gaps")} />;
+  if (route.startsWith("/supply/requirements")) return <RequirementsPage runId={idAfter(route, "/supply/requirements")} />;
+  if (route === "/qa" || route.startsWith("/qa/materials")) return <MaterialQaPage />;
+  if (route === "/integration" || route.startsWith("/integration/imports")) return <ImportsPage batchId={idAfter(route, "/integration/imports")} />;
+  if (route.startsWith("/integration/reconciliation")) return <ReconciliationPage reconId={idAfter(route, "/integration/reconciliation")} />;
+  return (
+    <div className="page" data-testid="page-not-found">
+      <h1>صفحه پیدا نشد</h1>
+      <p>
+        <a href="#/warehouse/stock">بازگشت به موجودی و شمارش</a>
+      </p>
+    </div>
+  );
+}
+
 function Page({ route }: { route: string }) {
   const base = `/${route.split("/")[1] ?? ""}`;
   if (route === "/me/sessions") return <MySessionsPage />;
+  if (route.startsWith("/supply/requirements")) return <Phase06Route route={route} />;
   switch (base) {
     case "/work":
       return <WorkPage />;
@@ -120,6 +163,10 @@ function Page({ route }: { route: string }) {
     case "/resources":
     case "/maintenance":
       return <Phase05Route route={route} />;
+    case "/warehouse":
+    case "/qa":
+    case "/integration":
+      return <Phase06Route route={route} />;
     case "/":
       return <HomePage />;
     default:

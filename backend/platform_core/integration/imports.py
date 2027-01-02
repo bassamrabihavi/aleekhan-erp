@@ -51,6 +51,7 @@ from platform_core.engine.errors import (
     FieldError,
     NotFound,
     PayloadTooLarge,
+    StateTransitionNotAllowed,
     ValidationFailed,
     VersionConflict,
 )
@@ -516,8 +517,31 @@ def _gated(batch_id: Any, target: str, using: str) -> NoReturn:
         require_approved_rule(
             batch.source.policy_decision_id, rule=f"platform.integration.{target.lower()}:{batch.source.code}"
         )
+        _refuse_if_owned_elsewhere(batch, target)
     # Unreachable in PHASE_00 (no rule is approved). A later phase implements the owning module's apply step.
     raise EngineContractError(f"no {target} implementation exists for source {batch.source.code}")
+
+
+# Sources whose decision is APPROVED but whose batches are taken over by an owning module's own use case,
+# never by the generic apply / supersede / compensate of this framework (reviewed commits only, like
+# ``engine.rules``). A generic call on such a batch is a business refusal (409 STATE_TRANSITION_NOT_ALLOWED,
+# nothing written), not a programming-contract error: the rule is approved, the path is just not this one.
+_OWNED_ELSEWHERE: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        # 06.8 (DEC-016 (c) APPROVED 2026-12-23): the Rahkaran stock export becomes official stock only when
+        # the warehouse manager accounts its snapshot (warehouse.snapshots.account_snapshot)
+        "rahkaran_excel": "accountSourceSnapshot (warehouse.snapshots.account_snapshot)",
+    }
+)
+
+
+def _refuse_if_owned_elsewhere(batch: ImportBatch, target: str) -> None:
+    owner = _OWNED_ELSEWHERE.get(batch.source.code)
+    if owner is not None:
+        raise StateTransitionNotAllowed(
+            f"{batch.source.code} batches are not moved to {target} by the generic import framework; "
+            f"they are handled by {owner}"
+        )
 
 
 # ---------------------------------------------------------------------------------------------- apply
@@ -536,9 +560,12 @@ class SourceApplyPolicy:
 
 
 # In-code registry, edited only in reviewed commits (like ``engine.rules``): no setting, environment variable
-# or DB row can unlock the apply of another source. Every other source stays RULE_NOT_APPROVED (Rahkaran:
-# DEC-016; legacy order/serial migration: DEC-025 / DEC-035, PHASE_12). Supersede and compensate stay gated
-# for every source.
+# or DB row can unlock the apply of another source. Every other source stays RULE_NOT_APPROVED (legacy
+# order/serial migration: DEC-025 / DEC-035, PHASE_12). Rahkaran stock (``rahkaran_excel``, DEC-016 (c)
+# APPROVED in 06.8) is applied by the warehouse snapshot (``warehouse.snapshots.account_snapshot``), never by
+# this generic apply: its apply / supersede / compensate are refused 409 STATE_TRANSITION_NOT_ALLOWED
+# (``_OWNED_ELSEWHERE``; nothing written; no API route calls them). Supersede and compensate stay gated for
+# every source.
 _SOURCE_APPLY_POLICIES: Final[dict[str, SourceApplyPolicy]] = {
     "planning_catalogue_xlsm": SourceApplyPolicy(
         decisions=frozenset({"DEC-005"}),
@@ -606,7 +633,9 @@ def _require_apply_policy(batch: ImportBatch) -> SourceApplyPolicy:
         require_approved_rule(
             batch.source.policy_decision_id, rule=f"platform.integration.applied:{batch.source.code}"
         )
-        # reachable only once the rule registry approves the decision: still no apply implementation
+        # reachable only once the rule registry approves the decision: a source owned by another module's
+        # use case is a 409 business refusal; any other source still has no apply implementation
+        _refuse_if_owned_elsewhere(batch, B.APPLIED)
         raise EngineContractError(f"no apply implementation is registered for source {batch.source.code}")
     return policy
 
@@ -791,10 +820,12 @@ def _record_apply_failure(
 
 
 def supersede_batch(ctx: RequestContext, batch_id: Any, *, using: str = "default") -> ImportBatch:
-    """VALIDATED -> SUPERSEDED (re-import policy): blocked (RULE_NOT_APPROVED)."""
+    """VALIDATED -> SUPERSEDED (re-import policy): blocked (RULE_NOT_APPROVED; 409
+    STATE_TRANSITION_NOT_ALLOWED for a source owned by another module, ``_OWNED_ELSEWHERE``)."""
     _gated(batch_id, B.SUPERSEDED, using)
 
 
 def compensate_batch(ctx: RequestContext, batch_id: Any, *, using: str = "default") -> ImportBatch:
-    """APPLIED -> COMPENSATED (rollback-with-compensation): blocked (RULE_NOT_APPROVED)."""
+    """APPLIED -> COMPENSATED (rollback-with-compensation): blocked (RULE_NOT_APPROVED; 409
+    STATE_TRANSITION_NOT_ALLOWED for a source owned by another module, ``_OWNED_ELSEWHERE``)."""
     _gated(batch_id, B.COMPENSATED, using)

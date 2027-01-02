@@ -43,7 +43,7 @@ from .errors import EngineContractError
 SOURCE_SYSTEM: Final = "aleekhan-erp"
 # Newest platform_core migration this code was written for (provenance of every outbox row). Pinned to the
 # leaf of the migration graph by test_integration_events.py::test_schema_migration_head_is_the_graph_leaf.
-SCHEMA_MIGRATION_HEAD: Final = "platform_core.0050_phase05_integration"
+SCHEMA_MIGRATION_HEAD: Final = "platform_core.0064_dec011_style_time_groups"
 SYNTHETIC_TEST_PREFIX: Final = "platform.synthetic."
 
 _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -993,6 +993,17 @@ _PHASE04: tuple[EventSpec, ...] = (
             "revalidation_flagged",
         )
     ),
+    *(
+        _spec(
+            f"engineering.style_time_group.{v}",
+            ENG,
+            "engineering.style_time_group",
+            f"style time group revision {v} (DEC-011 item 6: time reuse inside an engineering-approved "
+            "group; maker != approver)",
+            {"id": U, "group_code": REF, "revision_no": N, "status": CODE, "member_count": N},
+        )
+        for v in ("created", "submitted", "approved", "rejected", "superseded")
+    ),
     _spec(
         "engineering.package.released",
         ENG,
@@ -1275,7 +1286,7 @@ _PHASE05: tuple[EventSpec, ...] = (
         )
         for v in ("requested", "impact_recorded", "rejected", "withdrawn")
     ),
-    # 05.4: line, roster and machine registers (DEC-086 / DEC-087 (a) PROVISIONAL). Ids / codes only: never a
+    # 05.4: line, roster and machine registers (DEC-086 / DEC-087 (a) APPROVED). Ids / codes only: never a
     # person's label, a crew, a date, a reason or a slot count of a source (S1).
     *(
         _spec(
@@ -1369,7 +1380,209 @@ _PHASE05: tuple[EventSpec, ...] = (
 )
 
 
-CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03, *_PHASE04, *_PHASE05))
+# ------------------------------------------------------------------------------------------------ PHASE_06
+# warehouse, Rahkaran snapshot import, reconciliation, requirement run (06.3). S1: ids / codes / counts only -
+# never a quantity, an item / lot code, a name, a grade or a price (Gate (e)).
+WH: Final = "platform_core.warehouse"
+_LOC = {"id": U, "kind": CODE, "status": CODE}
+_TX = {"id": U, "kind": CODE, "entry_count": N, "lot_count": N}
+_CNT = {"id": U, "kind": CODE, "status": CODE}
+_HOLD = {"id": U, "lot_id": U, "kind": CODE, "status": CODE}
+_RSV = {"id": U, "separation_id": U, "lot_id": U, "state": CODE}
+_SEP = {"id": U, "serial_id": U, "status": CODE, "line_count": N}
+_GAP = {"id": U, "serial_id": U, "material_id": U, "state": CODE}
+_LOT = {"id": U, "quality_status": CODE}
+_SNP = {"id": U, "import_batch_id": U, "status": CODE, "line_count": N}
+_PRF = {"id": U, "target": CODE, "status": CODE}
+_PREV = {"id": U, "profile_id": U, "revision_no": N, "status": CODE}
+_REC = {"id": U, "source_snapshot_id": U, "status": CODE}
+_FND = {"id": U, "reconciliation_id": U, "status": CODE}
+
+_PHASE06: tuple[EventSpec, ...] = (
+    *(
+        _spec(f"warehouse.location.{v}", WH, "warehouse.location", f"warehouse location {v}", _LOC)
+        for v in ("created", "retired")
+    ),
+    *(
+        _spec(
+            f"warehouse.stock_transaction.{v}",
+            WH,
+            "warehouse.stock_transaction",
+            f"stock ledger transaction ({v}); idempotent by key, one DB transaction (INV-06-14, WH-02)",
+            _TX,
+        )
+        for v in ("received", "moved", "returned", "reversed", "issued", "count_adjusted", "opening_posted")
+    ),
+    _spec(
+        "warehouse.receipt.posted",
+        WH,
+        "warehouse.receipt",
+        "material receipt posted by Warehouse; lots in QUARANTINE (DEC-099 (a))",
+        {"id": U, "receipt_no": REF, "transaction_id": U},
+    ),
+    *(
+        _spec(f"warehouse.cycle_count.{v}", WH, "warehouse.cycle_count", f"cycle count {v}", _CNT)
+        for v in (
+            "started",
+            "lot_registered",
+            "line_recorded",
+            "submitted",
+            "approved",
+            "rejected",
+            "cancelled",
+        )
+    ),
+    *(
+        _spec(f"qa.material_hold.{v}", WH, "qa.material_hold", f"QA hold {v} (four-eyes on release)", _HOLD)
+        for v in ("applied", "released", "lot_rejected")
+    ),
+    _spec(
+        "warehouse.material_lot.status_changed",
+        WH,
+        "warehouse.material_lot",
+        "lot quality status changed (QA hold / release / reject)",
+        _LOT,
+    ),
+    _spec(
+        "warehouse.material_lot.grade_set",
+        WH,
+        "warehouse.material_lot",
+        "lot grade text set by QA (the grade itself is never in the payload)",
+        _LOT,
+    ),
+    *(
+        _spec(f"warehouse.reservation.{v}", WH, "warehouse.reservation", f"material reservation {v}", _RSV)
+        for v in ("created", "suspended", "resumed", "released", "closed")
+    ),
+    *(
+        _spec(f"warehouse.separation.{v}", WH, "warehouse.separation", f"separation (BOM-02) {v}", _SEP)
+        for v in ("created", "cancelled", "closed")
+    ),
+    _spec(
+        "warehouse.separation.reserved",
+        WH,
+        "warehouse.separation",
+        "reservation run of a separation (no double reservation, WH-02)",
+        {"id": U, "status": CODE, "reservation_count": N, "shortage_line_count": N},
+    ),
+    *(
+        _spec(
+            f"warehouse.gap_case.{v}",
+            WH,
+            "warehouse.gap_case",
+            f"GAP case {v} (closed only by receipts, DEC-098)",
+            _GAP,
+        )
+        for v in ("raised", "referred", "cancelled")
+    ),
+    # 06.8 GAP allocation (DEC-098 (a)): the allocation and the close name the receipt (v1 amended in place:
+    # neither type had been emitted outside the test suite - no route allocated a receipt before 06.8)
+    _spec(
+        "warehouse.gap_case.receipt_allocated",
+        WH,
+        "warehouse.gap_case",
+        "GAP case receipt_allocated (closed only by receipts, DEC-098)",
+        {**_GAP, "receipt_id": U, "receipt_entry_id": U},
+    ),
+    _spec(
+        "warehouse.gap_case.closed",
+        WH,
+        "warehouse.gap_case",
+        "GAP case closed (closed only by receipts, DEC-098; automatically by the allocation that brought "
+        "qty_open to 0 - receipt_id names it)",
+        {**_GAP, "receipt_id": _NU},
+    ),
+    *(
+        _spec(
+            f"warehouse.source_snapshot.{v}",
+            WH,
+            "warehouse.source_snapshot",
+            f"Rahkaran dated snapshot {v} (WH-01; accounting gated by DEC-016)",
+            _SNP,
+        )
+        for v in ("staged", "accounted", "superseded", "rejected")
+    ),
+    *(
+        _spec(
+            f"integration.import_profile.{v}", INT, "integration.import_profile", f"import profile {v}", _PRF
+        )
+        for v in ("created", "activated")
+    ),
+    *(
+        _spec(
+            f"integration.import_profile_revision.{v}",
+            INT,
+            "integration.import_profile_revision",
+            f"import profile revision {v} (approver != maker)",
+            _PREV,
+        )
+        for v in ("proposed", "approved", "rejected", "retired")
+    ),
+    _spec(
+        "platform.integration.source_cells_stored",
+        INT,
+        "platform.import_batch",
+        "raw cells (value, formula text, cached value) of an import stored, sensitive columns never (WH-05)",
+        {"batch_id": U, "cell_count": N, "formula_count": N},
+    ),
+    _spec(
+        "integration.reconciliation.created",
+        INT,
+        "integration.reconciliation",
+        "snapshot vs ledger reconciliation created; differences only, nothing adjusted (DEC-102 (a))",
+        {**_REC, "finding_count": N},
+    ),
+    *(
+        _spec(
+            f"integration.reconciliation.{v}", INT, "integration.reconciliation", f"reconciliation {v}", _REC
+        )
+        for v in ("signed_off", "cancelled")
+    ),
+    _spec(
+        "integration.reconciliation_finding.decided",
+        INT,
+        "integration.reconciliation_finding",
+        "reconciliation finding decided (never adjusts stock)",
+        _FND,
+    ),
+    _spec(
+        "supply.requirement_run.computed",
+        SUP,
+        "supply.requirement_run",
+        "net requirement run stored (gated by DEC-015 / DEC-017 / DEC-106)",
+        {"id": U, "row_count": N},
+    ),
+    # 06.6: input-need queue of the warehouse consumer (an upstream change hit an OPEN separation / GAP case;
+    # nothing is changed automatically) and the give-up record of a Rahkaran import retried with backoff
+    *(
+        _spec(
+            f"warehouse.input_need.{v}",
+            WH,
+            "warehouse.input_need",
+            f"warehouse input need {v} (an upstream change hit open warehouse work; never auto-changed)",
+            {
+                "id": U,
+                "kind": CODE,
+                "target_type": CODE,
+                "separation_id": _NU,
+                "gap_case_id": _NU,
+                "serial_id": _NU,
+                "status": CODE,
+            },
+        )
+        for v in ("raised", "resolved", "dismissed")
+    ),
+    _spec(
+        "platform.integration.import_failed",
+        INT,
+        "platform.integration_source",
+        "Rahkaran import gave up after its retries (rolled back, nothing stored); hash and error code only",
+        {"source_code": KEY, "sha256": SHA, "attempts": N, "error_code": CODE},
+    ),
+)
+
+
+CATALOGUE: Final = Catalogue((*_SPECS, *_PHASE03, *_PHASE04, *_PHASE05, *_PHASE06))
 
 
 def _synthetic_allowed(event_type: str) -> bool:

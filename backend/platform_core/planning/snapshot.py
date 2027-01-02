@@ -1,5 +1,6 @@
 """Frozen input snapshot of a solver run (PHASE_05 / 05.3; TC05, INV-05-15, INV-05-18, INV-05-10, INV-05-11,
-INV-05-17, INV-05-19; DEC-085 / DEC-088 / DEC-089 / DEC-091 / DEC-014 (a) PROVISIONAL).
+INV-05-17, INV-05-19; DEC-085 / DEC-088 / DEC-089 / DEC-091 / DEC-014 (a) APPROVED; DEC-088 values and the
+DEC-014 limit / freeze period OPEN).
 
 :func:`build_snapshot` reads everything a run needs and returns plain JSON (ids as text, times as whole
 minutes relative to ``horizon_from``, windows half-open ``[s, e)``); :func:`snapshot_hash` is the SHA-256 of
@@ -13,7 +14,9 @@ and refuses when the hash differs (``INPUT_SNAPSHOT_STALE``). Nothing is invente
   (else ``OPC_NOT_RELEASED``, the serial is not scheduled); optional operations are not scheduled;
   FINISH_START
   dependencies of that revision.
-* **durations** (TIME-01): only from the PUBLISHED standard of the exact scope (``find_published``); in a
+* **durations** (TIME-01): only from the PUBLISHED standard of the exact scope - or, DEC-011 item 6, of
+  another style of an APPROVED style time group (``find_for_operation``; the operation then carries
+  ``time_reuse``; FIRM only if that source standard is MEASURED and not flagged); in a
   WHAT_IF_UNVERIFIED scenario an APPROVED planning estimate may stand in (labelled); otherwise
   ``NO_APPROVED_STANDARD`` and the serial is not scheduled - never 0, never an average. Elapsed minutes: a
   machine operation lasts its machine minutes (setup + per unit x quantity), a person operation its person
@@ -62,7 +65,8 @@ from platform_core.engineering.opc_models import (
     OperationKind,
     ResourceClass,
 )
-from platform_core.engineering.time_standards import find_published
+from platform_core.engineering.time_models import StandardBasis
+from platform_core.engineering.time_standards import find_for_operation
 from platform_core.maintenance.models import Machine, MachineStatus
 from platform_core.product_identity.models import Product, Style
 from platform_core.resources.models import LineInstance, LineProductType, LineStatus
@@ -458,11 +462,26 @@ class _Builder:
             if o.op_kind != OperationKind.WAIT and not persons and not mclasses:
                 self.violate(Violation.OPERATION_WITHOUT_RESOURCE, Severity.HARD, "opc_operation", str(o.pk))
                 blocked = True
-            std = find_published(style_revision_id=sr_id, opc_operation_id=o.pk)
+            # DEC-011 item 6: the exact scope, else the standard of another style of an APPROVED style time
+            # group (same operation code, no re-study cause); FIRM only as the source standard allows below
+            found = find_for_operation(style_revision_id=sr_id, opc_operation_id=o.pk)
+            std, reuse = found if found is not None else (None, None)
             source, std_id, est_id = TimeSource.PUBLISHED_STANDARD, None, None
             values: tuple[Decimal | None, ...]
             if std is not None:
                 std_id = str(std.pk)
+                # DEC-011 items 7 / 8: an estimate «تخمین» or a standard flagged for re-study is used,
+                # labelled, but never makes the serial's commitment FIRM
+                if std.basis == StandardBasis.ESTIMATE:
+                    firm_ok = False
+                    self.violate(
+                        Violation.TIME_STANDARD_IS_ESTIMATE, Severity.WARNING, "time_standard", std_id
+                    )
+                if std.revalidation_required:
+                    firm_ok = False
+                    self.violate(
+                        Violation.TIME_STANDARD_RESTUDY_REQUIRED, Severity.WARNING, "time_standard", std_id
+                    )
                 values = (
                     std.std_person_min_per_unit,
                     std.std_machine_min_per_unit,
@@ -542,6 +561,17 @@ class _Builder:
                     "fixed": [fz["start"], fz["end"]] if fz else None,
                     "fixed_resources": fz["resources"] if fz else [],
                     "base_start": base.get((sid, str(o.pk))),
+                    # only when reused (keeps the snapshot of every other operation unchanged)
+                    **(
+                        {
+                            "time_reuse": {
+                                "style_time_group_id": str(reuse.style_time_group_id),
+                                "source_style_revision_id": str(reuse.source_style_revision_id),
+                            }
+                        }
+                        if reuse is not None
+                        else {}
+                    ),
                 }
             )
         if blocked or not out_ops:

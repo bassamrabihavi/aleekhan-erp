@@ -7,10 +7,15 @@
 * TIME-02: person-, machine-, setup- and wait-minutes stay separate fields (never summed).
 * Observations are append-only (the raw row never changes; corrections are numbered rows); the HTTP
   ``Idempotency-Key`` is the engine's observation / correction key; no operator identity (DEC-080).
-* DEC-011 (a) APPROVED: studies are recorded now; standard approval / publication and the time policy
-  approval stay
-  closed until the employer signs the method sheet (409 RULE_NOT_APPROVED TIME_METHOD_NOT_APPROVED, after the
-  permission, record and If-Match checks). The evaluation's ``candidate`` is the DEC-011 marker until then.
+* DEC-011 (a) APPROVED + the method sheet signed (2026-12-24): DEC-011 is in the reviewed rule registry, so
+  the time policy approval and standard approval / publication are open (the policy must equal the signed
+  sheet; removing the registry line closes them again: 409 RULE_NOT_APPROVED TIME_METHOD_NOT_APPROVED after
+  the permission, record and If-Match checks, and the evaluation's ``candidate`` becomes the DEC-011 marker).
+  Observations carry the study-local ``operator_no`` (item 1, never an identity); a draft names its
+  ``allowance_class`` and ``basis`` (MEASURED / ESTIMATE «تخمین»); a re-study flag names its cause (item 8).
+* ``/engineering/style-time-groups`` (DEC-011 item 6, matrix v6.4 / 0064): engineering drafts / submits a
+  group of styles, the head of engineering approves or rejects it (fresh MFA, approver != maker); the
+  resolution may then answer a reused standard with its ``reuse`` block.
 """
 
 from __future__ import annotations
@@ -25,18 +30,22 @@ from rest_framework.response import Response
 from platform_core.authz.policy import Caller
 from platform_core.engine.errors import AleekhanError, FieldError, ValidationFailed
 from platform_core.engine.idempotency import StoredResponse
+from platform_core.engine.rules import is_rule_approved
 from platform_core.engine.uow import UnitOfWork
 from platform_core.engineering import phase04_reference as ref
-from platform_core.engineering import time_standards, time_study
+from platform_core.engineering import time_groups, time_standards, time_study
 from platform_core.engineering.models import RevisionStatus
+from platform_core.engineering.opc_models import OpcRevision
 from platform_core.engineering.time_models import (
     StandardStatus,
     StudyStatus,
+    StyleTimeGroup,
     TimeObservation,
     TimePolicy,
     TimeStandard,
     TimeStudy,
 )
+from platform_core.product_identity.models import Style, StyleRevision
 
 from ..phase01.common import (
     NO_STORE,
@@ -79,6 +88,7 @@ OBSERVATION_FIELDS: Final = (
     "condition_note",
     "skill_status",
     "source_hash",
+    "operator_no",
 )
 
 
@@ -357,6 +367,8 @@ class TimeStandardsView(Phase04View):
                 caller,
                 study_id=data["time_study_id"],
                 method_key=data["method_key"],
+                allowance_class=data["allowance_class"],
+                basis=data.get("basis") or "MEASURED",
                 change_reason=data["change_reason"],
                 request_id=rid,
             )
@@ -379,7 +391,7 @@ def _standard_action(verb: str) -> type[Phase04View]:
         "approve": "TimeStandardApproveRequest",
         "reject": "ReasonRequest",
         "publish": "TimeStandardPublishRequest",
-        "revalidation": "ReasonRequest",
+        "revalidation": "TimeStandardRevalidationRequest",
     }[verb]
     action = {
         "submit": STD_MANAGE,
@@ -424,7 +436,12 @@ def _standard_action(verb: str) -> type[Phase04View]:
                     )
                 else:
                     time_standards.flag_revalidation(
-                        caller, pk, reason=data["reason"], expected_version=expected, request_id=rid
+                        caller,
+                        pk,
+                        reason=data["reason"],
+                        cause=data["cause"],
+                        expected_version=expected,
+                        request_id=rid,
                     )
                 return _std_out(pk)
 
@@ -442,7 +459,9 @@ RevalidateTimeStandardView = _standard_action("revalidation")
 
 
 class TimeStandardResolutionView(Phase04View):
-    """TIME-01: MATCHED only for a PUBLISHED standard of the exact scope; else NO_APPROVED_STANDARD (200)."""
+    """TIME-01: MATCHED only for a PUBLISHED standard of the exact scope - or, DEC-011 item 6, of another
+    style of an APPROVED style time group (``reuse`` names the group and the source; UI label «زمان
+    استاندارد گروه»); else NO_APPROVED_STANDARD (200)."""
 
     required_action = STD_READ
 
@@ -464,6 +483,8 @@ class TimeStandardResolutionView(Phase04View):
             "time_standard_id": None,
             "durations": None,
             "revalidation_required": None,
+            "basis": None,
+            "reuse": None,
         }
         try:
             got = time_standards.resolve_time_standard(
@@ -484,6 +505,8 @@ class TimeStandardResolutionView(Phase04View):
                 "time_standard_id": str(s.pk),
                 "durations": S.durations(s),
                 "revalidation_required": s.revalidation_required,
+                "basis": s.basis,
+                "reuse": S.time_reuse(got.reuse),
             }
         )
         return Response(body, headers=NO_STORE)
@@ -523,8 +546,29 @@ class TimePoliciesView(Phase04View):
         return write(self, run)
 
 
+class SubmitTimePolicyView(Phase04View):
+    """DRAFT -> SUBMITTED (engineering); the policy must equal the signed DEC-011 method sheet."""
+
+    required_action = POLICY_MANAGE
+
+    def post(self, request: Request, time_policy_id: uuid.UUID) -> Response:
+        expected = if_match(self)
+        body_of(request, "EmptyRequest")
+
+        def run(caller: Caller, rid: uuid.UUID, uow: UnitOfWork) -> StoredResponse:
+            object_or_404(self, TimePolicy.objects.all(), time_policy_id)
+            p = time_standards.submit_time_policy(
+                caller, time_policy_id, expected_version=expected, request_id=rid
+            )
+            p.refresh_from_db()
+            return stored(200, S.time_policy(p), p.row_version)
+
+        return write(self, run)
+
+
 class ApproveTimePolicyView(Phase04View):
-    """DEC-011 (a): closed until the method sheet is signed (409 TIME_METHOD_NOT_APPROVED)."""
+    """DEC-011: open while the signed sheet is in the reviewed rule registry; only a policy equal to the
+    sheet."""
 
     required_action = POLICY_APPROVE
 
@@ -547,3 +591,105 @@ class ApproveTimePolicyView(Phase04View):
             return stored(200, S.time_policy(p), p.row_version)
 
         return write(self, run)
+
+
+# ========================================================================================== style time groups
+GROUP_READ: Final = time_groups.GROUP_READ
+GROUP_MANAGE: Final = time_groups.GROUP_MANAGE
+GROUP_APPROVE: Final = time_groups.GROUP_APPROVE
+
+
+def _group_out(pk: uuid.UUID, status: int = 200) -> StoredResponse:
+    g = StyleTimeGroup.objects.get(pk=pk)
+    return stored(status, S.style_time_group(g), g.row_version)
+
+
+class StyleTimeGroupsView(Phase04View):
+    """DEC-011 item 6: style time groups (engineering makes, the head of engineering approves; v6.4)."""
+
+    required_action = GROUP_READ
+    write_action = GROUP_MANAGE
+
+    def get(self, request: Request) -> Response:
+        qs = scoped(self, StyleTimeGroup.objects.all())
+        status = query_choice(request, "status", RevisionStatus.values)
+        if status:
+            qs = qs.filter(status=status)
+        return paginate_batch(request, self, qs, S.style_time_groups, ordering=NEWEST)
+
+    def post(self, request: Request) -> Response:
+        data = body_of(request, "StyleTimeGroupCreateRequest")
+        styles = uuids(data["style_ids"], "style_ids")
+
+        def run(caller: Caller, rid: uuid.UUID, uow: UnitOfWork) -> StoredResponse:
+            g = time_groups.create_group(
+                caller,
+                group_code=data["group_code"],
+                name_fa=data["name_fa"],
+                style_ids=styles,
+                change_reason=data.get("change_reason", ""),
+                request_id=rid,
+            )
+            return _group_out(g.pk, 201)
+
+        return write(self, run)
+
+
+class StyleTimeGroupStyleOptionsView(Phase04View):
+    """The styles a group may name: every style with at least one OPC revision (for the group form)."""
+
+    required_action = GROUP_READ
+
+    def get(self, request: Request) -> Response:
+        with_route = StyleRevision.objects.filter(
+            pk__in=OpcRevision.objects.values("style_revision_id")
+        ).values("style_id")
+        qs = scoped(self, Style.objects.filter(pk__in=with_route))
+        return paginate_batch(request, self, qs, S.style_options, ordering=NEWEST)
+
+
+class StyleTimeGroupView(Phase04View):
+    required_action = GROUP_READ
+
+    def get(self, request: Request, style_time_group_id: uuid.UUID) -> Response:
+        g = object_or_404(self, StyleTimeGroup.objects.all(), style_time_group_id)
+        return etag_response(S.style_time_group(g), g.row_version)
+
+
+def _group_action(verb: str) -> type[Phase04View]:
+    schemas = {"submit": "EmptyRequest", "approve": "OptionalDecisionNoteRequest", "reject": "ReasonRequest"}
+    schema = schemas[verb]
+
+    class _View(Phase04View):
+        required_action = GROUP_MANAGE if verb == "submit" else GROUP_APPROVE
+
+        def post(self, request: Request, style_time_group_id: uuid.UUID) -> Response:
+            expected = if_match(self)
+            data = body_of(request, schema)
+
+            def run(caller: Caller, rid: uuid.UUID, uow: UnitOfWork) -> StoredResponse:
+                pk = style_time_group_id
+                if verb == "submit":
+                    time_groups.submit_group(caller, pk, expected_version=expected, request_id=rid)
+                else:
+                    if verb == "approve" and not is_rule_approved(time_groups.DEC_011):
+                        closed_check(StyleTimeGroup, pk, expected)
+                    time_groups.decide_group(
+                        caller,
+                        pk,
+                        approve=verb == "approve",
+                        expected_version=expected,
+                        reason=data.get("note", "") if verb == "approve" else data["reason"],
+                        request_id=rid,
+                    )
+                return _group_out(pk)
+
+            return write(self, run)
+
+    _View.__name__ = _View.__qualname__ = f"{verb.capitalize()}StyleTimeGroupView"
+    return _View
+
+
+SubmitStyleTimeGroupView = _group_action("submit")
+ApproveStyleTimeGroupView = _group_action("approve")
+RejectStyleTimeGroupView = _group_action("reject")

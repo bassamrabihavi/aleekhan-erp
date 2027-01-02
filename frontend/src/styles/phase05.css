@@ -602,6 +602,23 @@ tr[aria-selected="true"] > td {
   display: grid;
   gap: 10px;
 }
+/* page 3 with more lines than rows (REV-1058): the button stands in the head and adds no height */
+.caplist5__more {
+  min-height: 24px;
+  margin-block: -4px;
+  margin-inline-end: auto;
+  padding: 0 6px;
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .card5__head--more {
+    flex-wrap: nowrap;
+  }
+  .card5__head--more .card5__unit {
+    display: none;
+  }
+}
 .caprow5 {
   display: grid;
   grid-template-columns: 70px minmax(0, 1fr) 56px;

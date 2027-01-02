@@ -443,9 +443,18 @@ export function pageResult(spec: PageSpec, widths: WidthResult[]): PageResult {
 // -------------------------------------------------------------------------------------------- report
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 
+/** The phases whose pages the harness measures (config.ts sections PHASE_02 … PHASE_06). */
+export const MEASURED_PHASES = ["02", "03", "04", "05", "06"] as const;
+
+/** First line of BASELINE.md: the measured phases and the number of pages in this run (a FIDELITY_PAGES subset says
+ * so by its count). */
+export function baselineHeading(pageCount: number): string {
+  return `# UI fidelity baseline (DEC-061) — PHASE_${MEASURED_PHASES.join("/")} pages (${String(pageCount)} pages)`;
+}
+
 export function renderMarkdown(results: PageResult[], meta: { commit: string; date: string; channel: string; tree?: string; env?: string }): string {
   const lines: string[] = [];
-  lines.push("# UI fidelity baseline (DEC-061) — PHASE_02/03/04 pages", "");
+  lines.push(baselineHeading(results.length), "");
   lines.push(`Measured by \`frontend/e2e/fidelity/fidelity.spec.ts\` (method: \`frontend/e2e/fidelity/README.md\`).`);
   lines.push(`Commit \`${meta.commit}\` · ${meta.date} · browser channel ${meta.channel} · threshold ${pct(THRESHOLD)} at every width.`);
   // REV-0481: the measured tree (clean or the modified files) and the runtime, so a baseline can be tied to its commit

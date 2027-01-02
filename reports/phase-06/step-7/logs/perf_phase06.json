@@ -1,0 +1,118 @@
+{
+  "phase06_stock_reads": {
+    "machine": "unknown",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "iterations": 15,
+    "budget_p95_ms": 5000.0,
+    "lots": 5000,
+    "held_lots": 2000,
+    "ledger_entries": 5000,
+    "ledger_bulk_insert_s": 2.91,
+    "lots_newest": {
+      "n": 15.0,
+      "p50_ms": 24.8,
+      "p95_ms": 26.6,
+      "max_ms": 28.7,
+      "first_page_items": 25
+    },
+    "lots_held": {
+      "n": 15.0,
+      "p50_ms": 24.1,
+      "p95_ms": 26.0,
+      "max_ms": 29.0,
+      "first_page_items": 25
+    },
+    "lots_sort_expiry": {
+      "n": 15.0,
+      "p50_ms": 27.7,
+      "p95_ms": 29.4,
+      "max_ms": 29.4,
+      "first_page_items": 25
+    },
+    "lots_free_with_expiry_sorted": {
+      "n": 15.0,
+      "p50_ms": 25.9,
+      "p95_ms": 27.2,
+      "max_ms": 27.5,
+      "first_page_items": 25
+    },
+    "stock_ledger": {
+      "n": 15.0,
+      "p50_ms": 23.3,
+      "p95_ms": 26.4,
+      "max_ms": 27.3,
+      "first_page_items": 25
+    },
+    "availability": {
+      "n": 15.0,
+      "p50_ms": 753.1,
+      "p95_ms": 812.9,
+      "max_ms": 955.8,
+      "first_page_items": 5000
+    },
+    "lots_held_expiry_walk_10_pages": {
+      "n": 5.0,
+      "p50_ms": 305.9,
+      "p95_ms": 307.2,
+      "max_ms": 313.7,
+      "items": 500
+    }
+  },
+  "phase06_reconciliation_findings": {
+    "machine": "unknown",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "iterations": 15,
+    "budget_p95_ms": 5000.0,
+    "findings": 2000,
+    "findings_all": {
+      "n": 15.0,
+      "p50_ms": 27.4,
+      "p95_ms": 30.8,
+      "max_ms": 31.7,
+      "first_page_items": 25
+    },
+    "findings_open": {
+      "n": 15.0,
+      "p50_ms": 29.1,
+      "p95_ms": 31.5,
+      "max_ms": 33.6,
+      "first_page_items": 25
+    }
+  },
+  "phase06_large_workbook_import": {
+    "machine": "unknown",
+    "python": "3.12.3",
+    "postgres_server_version": 160015,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "rows": 5000,
+    "columns": 9,
+    "workbook_bytes": 175843,
+    "workbook_build_s": 1.12,
+    "import_s": 16.61,
+    "budget_s": 300.0,
+    "raw_cells": 40009,
+    "staged_rows": 5000,
+    "staging_rows_first_page": {
+      "n": 15.0,
+      "p50_ms": 33.7,
+      "p95_ms": 36.0,
+      "max_ms": 36.2
+    },
+    "findings": {
+      "n": 15.0,
+      "p50_ms": 27.2,
+      "p95_ms": 29.5,
+      "max_ms": 30.3
+    },
+    "raw_cells_last_page": {
+      "n": 5.0,
+      "p50_ms": 74.8,
+      "p95_ms": 83.7,
+      "max_ms": 86.6
+    }
+  }
+}

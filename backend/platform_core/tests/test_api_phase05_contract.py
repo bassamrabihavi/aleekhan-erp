@@ -7,12 +7,13 @@ are now IMPLEMENTED, so the rules pin what is served:
   ``x-aleekhan-planned-reason`` and are not routed; every other PHASE_05 path (tags ``planning-program`` /
   ``planning-capacity`` / ``planning-schedule`` / ``resources`` / ``maintenance``) is routed under its
   owning-module prefix with exactly its contract permission;
-* session + matrix v5.0 permission everywhere (none public; DEC-084 PROVISIONAL); the seeded permission
+* session + matrix v5.0 permission everywhere (none public; DEC-084 (a) APPROVED); the seeded permission
   catalogue == the operations' permissions, MFA flags and holders; the eight approvals and
   ``planning.schedule.apply`` need fresh MFA;
 * PROVISIONAL decisions are named by ``x-aleekhan-provisional-by`` (they exist in the register as
-  PROVISIONAL), never by ``x-aleekhan-decided-by``; ``approveFastTrackRequest`` declares ``x-aleekhan-
-  closed-by`` DEC-014 and 409;
+  PROVISIONAL), never by ``x-aleekhan-decided-by``; 06.8 rework 1: none is left (all approved 2026-12-24
+  08:23 UTC); ``approveFastTrackRequest`` is decided by DEC-014 yet still declares ``x-aleekhan-closed-by``
+  DEC-014 and 409 (the FastTrack limit and freeze period are open);
 * mutations carry ``Idempotency-Key`` except the side-effect free preview; PATCH and actions on an existing
   record carry ``If-Match`` (and ``startScenarioRun``, which checks the scenario version);
   ``startScenarioRun`` answers 202; request-body specs (``api/phase05/bodies``) == the OpenAPI request
@@ -65,19 +66,31 @@ SUB_COLLECTIONS = {
 }
 IF_MATCH_ON_CREATE = {"startScenarioRun"}  # the scenario's version: the run solves exactly what was reviewed
 CLOSED = {"approveFastTrackRequest": ("DEC-014", "FASTTRACK_RULE_NOT_APPROVED")}
-PROVISIONAL = {
+# 06.8 rework 1 (REV-1100): the employer approved every PROVISIONAL item on 2026-12-24 08:23 UTC; the six
+# markers below moved from ``x-aleekhan-provisional-by`` to ``x-aleekhan-decided-by`` (behaviour unchanged)
+PROVISIONAL: dict[str, set[str]] = {}
+DECIDED_2026_12_24 = {
+    "approveCalendarRevision": {"DEC-034"},
+    "approveProgramVersion": {"DEC-090"},
+    "registerMachine": {"DEC-087"},
+    "approveMachineSlots": {"DEC-087"},
+    "approveResourceTransfer": {"DEC-091"},
+    "approveFastTrackRequest": {"DEC-014"},
+}
+# partly open parts of approved decisions: listed in the contract and never presented as decided
+OPEN_PARTS = {"DEC-014", "DEC-034", "DEC-088"}
+# 06.1 moved these from PROVISIONAL to ``x-aleekhan-decided-by`` (the decisions are APPROVED); REV-0602 (06.1
+# review): pinned here so an accidental drop of a decided-by marker fails (same check as phase03
+# NOW_DECIDED_OPS)
+NOW_DECIDED = {
     "approveCalendarRevision": {"DEC-013", "DEC-034"},
     "applyScenarioRun": {"DEC-013", "DEC-085"},
-    "approveProgramVersion": {"DEC-090"},
     "applyForecastConsumption": {"DEC-089"},
     "createWorkforceMember": {"DEC-086"},
     "proposeMemberSkill": {"DEC-086"},
     "approveMemberSkill": {"DEC-086"},
     "recordPlannedAbsence": {"DEC-086"},
-    "registerMachine": {"DEC-087"},
-    "approveMachineSlots": {"DEC-087"},
-    "approveResourceTransfer": {"DEC-091"},
-    "approveFastTrackRequest": {"DEC-014"},
+    **{k: v for k, v in DECIDED_2026_12_24.items() if k != "approveCalendarRevision"},
 }
 MFA_PERMISSIONS = {
     "planning.program.approve",
@@ -109,7 +122,7 @@ OWNER, VIEWER, PO, PLM, PM = (
     "production_manager",
 )
 MNT, LSUP, CM = "maintenance_officer", "line_supervisor", "commercial_manager"
-# matrix v5.0 (DEC-084 PROVISIONAL, PERMISSION_MATRIX_DRAFT section 13) - pinned independently of 0049
+# matrix v5.0 (DEC-084 (a) APPROVED, PERMISSION_MATRIX_DRAFT section 13) - pinned independently of 0049
 GRANTS: dict[str, set[str]] = {
     "planning.program.read": {OWNER, VIEWER, PO, PLM, PM, CM},
     "planning.program.manage": {PO, PLM},
@@ -188,7 +201,8 @@ def test_phase05_operations_are_implemented_except_the_two_kept_planned() -> Non
         else:
             assert path not in planned and "x-aleekhan-step" not in item, path
     assert {op["operationId"] for p, _m, op in every if p in planned} == KEPT_PLANNED
-    assert oc.spec()["info"]["version"] == "0.15.0-draft"
+    # PHASE_04 DEC-011 item 6 (was 0.22.0: DEC-011; 0.21.0: 06.1 / 06.4; 06.6; 06.8; 06.8 final + rw1)
+    assert oc.spec()["info"]["version"] == "0.23.0-draft"
 
 
 def test_contract_conventions_name_the_phase05_rules() -> None:
@@ -201,6 +215,9 @@ def test_contract_conventions_name_the_phase05_rules() -> None:
     assert impl["closed_operations"] == {k: v[0] for k, v in CLOSED.items()}
     assert set(impl["planned_operations"]) == KEPT_PLANNED
     assert {k: set(v) for k, v in impl["provisional_operations"].items()} == PROVISIONAL
+    assert {k: set(v) for k, v in impl["decided_2026_12_24_operations"].items()} == DECIDED_2026_12_24
+    assert set(impl["open_parts"]) == OPEN_PARTS
+    assert "freeze period" in impl["open_parts"]["DEC-014"] and "overtime" in impl["open_parts"]["DEC-034"]
     assert set(impl["asynchronous_operations"]) == {"startScenarioRun"}
     assert conv["phase05_refusal_reasons"] == {r.value: c.value for r, c in REASON_CODE.items()}
     implemented = set(_schema("ErrorCode")["enum"])
@@ -212,6 +229,7 @@ def test_every_phase05_operation_needs_session_and_a_matrix_v5_permission() -> N
     schemes = set(oc.spec()["components"]["securitySchemes"])
     status = _decision_status()
     seen_provisional: dict[str, set[str]] = {}
+    seen_decided: dict[str, set[str]] = {}
     for path, method, op in phase05_operations():
         op_id = op["operationId"]
         sec = op.get("security", oc.spec()["security"])
@@ -226,10 +244,17 @@ def test_every_phase05_operation_needs_session_and_a_matrix_v5_permission() -> N
         assert "PENDING new decision" not in op["description"], op_id
         for d in op.get("x-aleekhan-decided-by", []):
             assert DEC.match(d) and status.get(d) == "APPROVED", (op_id, d)
+            seen_decided.setdefault(op_id, set()).add(d)
         for d in op.get("x-aleekhan-provisional-by", []):
             assert DEC.match(d) and status.get(d) == "PROVISIONAL", (op_id, d)
             seen_provisional.setdefault(op_id, set()).add(d)
     assert seen_provisional == PROVISIONAL
+    for op_id, decs in NOW_DECIDED.items():  # REV-0602
+        assert decs <= seen_decided.get(op_id, set()), op_id
+    for op_id, decs in DECIDED_2026_12_24.items():  # REV-1100
+        assert decs <= seen_decided.get(op_id, set()), op_id
+        assert "PROVISIONAL" not in _ops()[op_id]["description"], op_id
+    assert not set(NOW_DECIDED) & set(PROVISIONAL)
 
 
 def test_closed_fasttrack_approval_answers_rule_not_approved() -> None:

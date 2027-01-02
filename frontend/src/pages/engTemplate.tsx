@@ -99,11 +99,12 @@ export function Shell({ testId, page, chip, head, kpis, filters, gate, visual, t
   );
 }
 
-export function Visual({ title, id, children }: { title: string; id: string; children: ReactNode }) {
+export function Visual({ title, id, children, aside }: { title: string; id: string; children: ReactNode; aside?: ReactNode }) {
   return (
     <section className="panel p3panel p3visual" aria-labelledby={id} data-fid="visual" data-testid="visual">
       <div className="p3panel__head">
         <h2 id={id}>{title}</h2>
+        {aside}
       </div>
       {children}
     </section>

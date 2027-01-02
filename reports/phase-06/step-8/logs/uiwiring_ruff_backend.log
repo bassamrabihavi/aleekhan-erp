@@ -1,0 +1,16 @@
+# command: bash -c ../.venv/bin/ruff\ check\ platform_core/integration/imports.py\ platform_core/tests/test_phase02_planning_import.py\ \&\&\ ../.venv/bin/ruff\ format\ --check\ platform_core/integration/imports.py\ platform_core/tests/test_phase02_planning_import.py\ \&\&\ ../.venv/bin/mypy\ platform_core/integration/imports.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_uiw_b
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-23T16:37:27Z
+# ---- output
+All checks passed!
+2 files already formatted
+Success: no issues found in 1 source file
+# exit code: 0
+# finished (UTC): 2026-12-23T16:37:28Z

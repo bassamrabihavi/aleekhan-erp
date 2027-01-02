@@ -191,8 +191,8 @@ until golden samples exist).
 
 | Top-level code | `errors[].code` reasons |
 |---|---|
-| `VALIDATION_FAILED` (400) | `REQUIRED`, `INVALID`, `QUANTITY_FORMAT`, `BOM_TREE_INVALID`, `UOM_GROUP_MISMATCH`, `OPC_EDGE_OUTSIDE_REVISION`, `OBSERVATION_INVALID_INTERVAL`, `OBSERVATION_QUANTITY_INCONSISTENT`, `OBSERVATION_IDENTITY_FORBIDDEN`, `WAIT_HAS_PERSONS` |
-| `STATE_TRANSITION_NOT_ALLOWED` (409) | `STATE_NOT_ALLOWED`, `BOM_MATERIAL_CODE_NAME_CONFLICT`, `BOM_LINE_UNRESOLVED`, `BOM_QUANTITY_UNKNOWN`, `WASTE_SOURCE_UNKNOWN`, `WASTE_VALUE_NOT_APPROVED`, `BOM_EMPTY`, `PART_DIE_NOT_USABLE`, `UOM_CONVERSION_NOT_APPROVED`, `REVISION_IMMUTABLE`, `OPEN_REVISION_EXISTS`, `MATERIAL_NOT_LIVE`, `ALIAS_TAKEN`, `OPC_DEPENDENCY_CYCLE`, `OPC_EMPTY`, `SHOE_ROUTE_NOT_CONFIRMED`, `STUDY_NOT_COLLECTING`, `STUDY_NOT_CLOSED`, `STUDY_CLOSED`, `STUDY_HAS_NO_SAMPLE`, `OBSERVATION_IMMUTABLE`, `NO_APPROVED_STANDARD`, `STANDARD_SAMPLE_STALE`, `TIME_POLICY_NOT_APPROVED`, `OPC_NOT_APPROVED`, `RELEASE_HAS_PROBLEMS`, `PACKAGE_NOT_RELEASED`, `OUTPUT_UNIT_MISMATCH` |
+| `VALIDATION_FAILED` (400) | `REQUIRED`, `INVALID`, `QUANTITY_FORMAT`, `BOM_TREE_INVALID`, `UOM_GROUP_MISMATCH`, `OPC_EDGE_OUTSIDE_REVISION`, `OBSERVATION_INVALID_INTERVAL`, `OBSERVATION_QUANTITY_INCONSISTENT`, `OBSERVATION_IDENTITY_FORBIDDEN`, `WAIT_HAS_PERSONS`, `RATING_NOT_ALLOWED`, `MATERIAL_CHANGE_NEEDS_NO_RESTUDY` |
+| `STATE_TRANSITION_NOT_ALLOWED` (409) | `STATE_NOT_ALLOWED`, `BOM_MATERIAL_CODE_NAME_CONFLICT`, `BOM_LINE_UNRESOLVED`, `BOM_QUANTITY_UNKNOWN`, `WASTE_SOURCE_UNKNOWN`, `WASTE_VALUE_NOT_APPROVED`, `BOM_EMPTY`, `PART_DIE_NOT_USABLE`, `UOM_CONVERSION_NOT_APPROVED`, `REVISION_IMMUTABLE`, `OPEN_REVISION_EXISTS`, `MATERIAL_NOT_LIVE`, `ALIAS_TAKEN`, `OPC_DEPENDENCY_CYCLE`, `OPC_EMPTY`, `SHOE_ROUTE_NOT_CONFIRMED`, `STUDY_NOT_COLLECTING`, `STUDY_NOT_CLOSED`, `STUDY_CLOSED`, `STUDY_HAS_NO_SAMPLE`, `OBSERVATION_IMMUTABLE`, `NO_APPROVED_STANDARD`, `STANDARD_SAMPLE_STALE`, `SAMPLE_RULE_NOT_MET`, `ESTIMATE_CANNOT_REPLACE_MEASURED`, `TIME_POLICY_NOT_APPROVED`, `OPC_NOT_APPROVED`, `RELEASE_HAS_PROBLEMS`, `PACKAGE_NOT_RELEASED`, `OUTPUT_UNIT_MISMATCH` |
 | `SELF_APPROVAL_FORBIDDEN` (403) | `APPROVER_IS_MAKER`, `PUBLISHER_IS_APPROVER`, `DECIDER_IS_PROPOSER`, `DECIDER_IS_OBSERVER` |
 | `ACCESS_DENIED` (403) | `OBSERVER_NOT_OF_STUDY` |
 | `RULE_NOT_APPROVED` (409) | `TEMPLATE_APPROVAL_CLOSED` (DEC-010), `TIME_METHOD_NOT_APPROVED` (DEC-011), `WASTE_RULE_NOT_APPROVED` (DEC-031), `BOM_IMPORT_MAPPING_NOT_APPROVED` (DEC-031), `RECONCILIATION_RULE_NOT_DECIDED` (DEC-077) |
@@ -203,6 +203,32 @@ until golden samples exist).
 `STUDY_CLOSED` (REV-0422): an exclusion request or decision on an observation of a CLOSED study (the sample set
 is frozen at close). `STANDARD_SAMPLE_STALE` (REV-0422): approving a standard whose stored `sample_set_hash` no
 longer equals the study's current included sample set (draft a new revision).
+DEC-011 signed method sheet (migrations `0062_dec011_matrix_v63` / `0063_dec011_time_method`): `RATING_NOT_ALLOWED`
+(a time policy names an operator rating other than `UNRATED`), `SAMPLE_RULE_NOT_MET` (a MEASURED standard needs at
+least 3 included measurements from 3 different study-local operator numbers per measured duration; a wait needs only
+the 3 measurements - otherwise draft it as an ESTIMATE «تخمین»), `ESTIMATE_CANNOT_REPLACE_MEASURED` (an estimate
+never supersedes a published measured standard), `MATERIAL_CHANGE_NEEDS_NO_RESTUDY` (a material change alone is no
+re-study cause); `TIME_METHOD_NOT_APPROVED` (DEC-011) now means "the policy / method differs from the signed sheet"
+(the gate "until the sheet is signed" is lifted: DEC-011 is in the reviewed rule registry). DB CHECKs:
+`ck_engineering_time_observation_operator_no`, `ck_engineering_time_standard_basis`,
+`ck_engineering_time_standard_allowance`, `ck_engineering_time_standard_restudy_cause`.
+DEC-011 signed sheet item 6, style time groups (migration `0064_dec011_style_time_groups`, matrix v6.4,
+`engineering/time_groups.py`): **no new reason code**. The group operations answer with existing reasons: 400
+`VALIDATION_FAILED` `REQUIRED` (fewer than two distinct member styles, missing name / code, missing `change_reason` on
+revision 2+, missing reason on reject) and `INVALID` (code outside `^[A-Z][A-Z0-9_-]{1,31}$`, more than 200 styles, an
+unknown style); 409 `STATE_TRANSITION_NOT_ALLOWED` `OPEN_REVISION_EXISTS` (one DRAFT / SUBMITTED revision per code) and
+`STATE_NOT_ALLOWED` (lifecycle DRAFT -> SUBMITTED -> APPROVED | REJECTED, APPROVED -> SUPERSEDED; no retire); 403
+`SELF_APPROVAL_FORBIDDEN` `APPROVER_IS_MAKER` (the maker or the submitter decides); 409 `RULE_NOT_APPROVED`
+`TIME_METHOD_NOT_APPROVED` (DEC-011) on approval if DEC-011 is removed from the reviewed rule registry; 412 / 428 as
+for every If-Match write. Reuse never adds a refusal: when no single qualifying source exists the resolution stays 409
+`NO_APPROVED_STANDARD`. `OUTPUT_UNIT` is only a label of `time_groups.restudy_differences` (a different output unit
+blocks reuse; it is not a re-study cause and not an API code). DB names: `uq_engineering_style_time_group_no`,
+`uq_engineering_style_time_group_one_approved`, `uq_engineering_style_time_group_member`,
+`ck_engineering_style_time_group_code`, `..._name`, `..._no_pos`, `..._not_own_parent`, `..._change_reason`,
+`..._submitted_pair`, `..._decided_by_other`, `..._rejected_reason`, `..._status`, `..._row_version_pos`; triggers
+`trg_engineering_style_time_group_no_delete`, `..._a_terminal`, `..._b_immutable`, `..._c_lifecycle`, `..._d_frozen`,
+`trg_engineering_style_time_group_member_append_only`, `..._e_draft_only`. Migration-only (operator, not an API code):
+`STYLE_TIME_GROUP_ROLLBACK_REFUSED` (the reverse of 0064 while any group row exists).
 `NO_APPROVED_STANDARD` (TIME-01 / TC18) is the answer of `resolve_time_standard` when no PUBLISHED standard of the
 exact scope exists: never 0, never a family average. DB guard names added in 04.3 (migration
 `0043_phase04_engine_guards`): `ck_engineering_package_release_named` (a RELEASED package names its releaser) and
@@ -265,6 +291,65 @@ Run diagnostics (`planning_constraint_violation.code`, severity HARD / SOFT / WA
 `NO_APPROVED_STANDARD`, `OPC_NOT_RELEASED`, `NO_ELIGIBLE_LINE`, `NO_CALENDAR`, `CALENDAR_NOT_APPROVED`,
 `CALENDAR_UNAPPROVED_USED`, `CALENDAR_SHORT_DAY_UNSPECIFIED`, `OPERATION_WITHOUT_RESOURCE`, `SKILL_NOT_AVAILABLE`,
 `MACHINE_NOT_AVAILABLE`, `TOOL_CAPACITY_NOT_MODELLED`, `CAPACITY_INSUFFICIENT`, `LATE_AGAINST_DUE_DATE`,
-`RULE_SET_TECHNICAL_DEFAULT`, `PLANNING_ESTIMATE_USED`, `FASTTRACK_RULE_NOT_APPROVED`, `FASTTRACK_SIMULATED`.
+`RULE_SET_TECHNICAL_DEFAULT`, `PLANNING_ESTIMATE_USED`, `FASTTRACK_RULE_NOT_APPROVED`, `FASTTRACK_SIMULATED`,
+`TIME_STANDARD_IS_ESTIMATE` / `TIME_STANDARD_RESTUDY_REQUIRED` (DEC-011 items 7 / 8: the published standard is an
+estimate «تخمین» or is flagged for re-study - used and labelled, the serial is never FIRM; `planning/apply.py`
+checks the standards again at apply).
 Firm-commit blockers of a run (DEC-085 (a); `firm_commit_blockers`): `SCENARIO_NOT_COMMITTABLE`,
 `RULE_SET_NOT_APPROVED`, `CALENDAR_NOT_APPROVED`, `PLANNING_ESTIMATE_USED`, `RUN_HAS_NO_PLAN`.
+
+## PHASE_06 refusal reasons (06.3 domain engine)
+
+No new top-level code. Source of truth: `backend/platform_core/warehouse/refusals.py` (`R6`, `REASON_CODE`,
+`GATE_REASON`, `CONTRACT_REASONS` = the 30 reasons of `x-aleekhan-conventions.planned_phase06.refusal_reasons`);
+golden: `backend/platform_core/tests/golden/phase06_refusals.golden.json` (62 reasons + 9 gates).
+Warehouse ledger (receipt / move / return / reversal / count / opening), QA holds and grades, separations and
+reservations, GAP cases, Rahkaran import profiles / workbook import / snapshots, reconciliation and the
+requirement run use this catalogue (services under `warehouse/`, `integration/phase06_import.py`,
+`integration/reconciliation.py`, `supply/requirements.py`).
+
+**Single rule switch** (`warehouse/gates.py`): every operation of `OPERATION_GATES` (= the contract's
+`x-aleekhan-blocked-by`, plus `reverseEntry` DEC-015 and `startRequirementRun` DEC-106, plus - 06.3 R1,
+REV-0631 - every operation the DEC-094 packet lists as "blocked while open" gated by its own decision:
+`postOpeningBalance` DEC-095, `setLotGrade` and `reserveSeparation` DEC-096, `reserveSeparation` DEC-097,
+`closeGapCase` / `cancelGapCase` DEC-098, `allocateGapReceipt` DEC-098 + DEC-096 (06.8 GAP allocation),
+`listRawCells` DEC-101) answers 409 `RULE_NOT_APPROVED` with the
+decision id and the reason below, and writes nothing, until the decision is in the reviewed registry
+`engine/rules._APPROVED_RULE_DECISIONS` (one reviewed line per decision; no env / DB toggle, REV-0010). In 06.3
+the registry is empty: DEC-015, DEC-016, DEC-017, DEC-095, DEC-096, DEC-097, DEC-098, DEC-101 and DEC-106 are
+closed; opening one of them never opens another.
+
+| Top-level code | `errors[].code` reasons |
+|---|---|
+| `VALIDATION_FAILED` (400) | `REQUIRED`, `INVALID`, `QUANTITY_FORMAT`, `UOM_MISMATCH`, `HEADER_NOT_MAPPED`, `SHEET_NOT_FOUND`, `WORKBOOK_UNREADABLE`, `MAPPING_INVALID` |
+| `STATE_TRANSITION_NOT_ALLOWED` (409) | `STATE_NOT_ALLOWED`, `INSUFFICIENT_AVAILABLE_STOCK`, `NEGATIVE_STOCK_REFUSED`, `RESERVED_STOCK_NOT_FREE`, `LOT_IN_QUARANTINE`, `LOT_ON_QUALITY_HOLD`, `LOT_REJECTED`, `LOT_GRADE_INELIGIBLE`, `LOT_OWNER_INELIGIBLE`, `LOT_EXPIRED`, `LOT_MATERIAL_MISMATCH`, `RESERVATION_EXCEEDS_REQUIREMENT`, `RESERVATION_SUSPENDED`, `ISSUE_EXCEEDS_RESERVATION`, `UOM_CONVERSION_MISSING`, `PACKAGE_NOT_RELEASED`, `BOM_INCOMPLETE`, `SERIAL_NOT_IN_DEMAND`, `SEPARATION_ALREADY_OPEN`, `GAP_UNCONFIRMED_RECEIPT`, `GAP_ALREADY_CLOSED`, `GAP_ALLOCATION_EXCEEDS`, `RECEIPT_ALLOCATED_TO_GAP`, `ENTRY_ALREADY_REVERSED`, `SNAPSHOT_ALREADY_ACCOUNTED`, `SNAPSHOT_OLDER_THAN_CURRENT`, `SNAPSHOT_AS_OF_MISSING`, `SNAPSHOT_CONTROL_TOTALS_FAILED`, `BATCH_NOT_VALIDATED`, `PROFILE_NOT_APPROVED`, `OPENING_BALANCE_EXISTS`, `COUNT_NOT_SUBMITTED`, `COUNT_EMPTY`, `COUNT_STALE`, `RETURN_EXCEEDS_ISSUE`, `GAP_EXCEEDS_SHORTAGE`, `LOCATION_NOT_EMPTY`, `LOCATION_NOT_ACTIVE`, `FINDINGS_STILL_OPEN` |
+| `SELF_APPROVAL_FORBIDDEN` (403) | `APPROVER_IS_MAKER`, `SIGNER_IS_CREATOR`, `COUNT_APPROVER_IS_COUNTER` |
+| `ACCESS_DENIED` (403) | `QA_RELEASE_NOT_BY_WAREHOUSE`, `RECEIPT_NOT_BY_SUPPLY` |
+| `RULE_NOT_APPROVED` (409) | `STOCK_RULE_NOT_APPROVED` (DEC-015), `SNAPSHOT_RULE_NOT_APPROVED` (DEC-016), `UOM_RULE_NOT_APPROVED` (DEC-017), `OPENING_RULE_NOT_APPROVED` (DEC-095), `GRADE_RULE_NOT_APPROVED` (DEC-096), `RESERVATION_RULE_NOT_APPROVED` (DEC-097), `GAP_RULE_NOT_APPROVED` (DEC-098), `RAW_CELL_RULE_NOT_APPROVED` (DEC-101), `REQUIREMENT_RULE_NOT_APPROVED` (DEC-106) |
+| `IDEMPOTENCY_KEY_REUSED` (422) | `IDEMPOTENCY_PAYLOAD_MISMATCH` |
+
+`RECEIPT_NOT_BY_SUPPLY` / `QA_RELEASE_NOT_BY_WAREHOUSE` (Gate d): the permission check of
+`warehouse.receipt.post` / `qa.material_hold.release` failed (403 with the separation-of-duty reason).
+`APPROVER_IS_MAKER` also covers: a QA release by the person who applied the hold, a lot grade set by the lot's
+creator, an opening posted by the count approver, a snapshot accounted by its uploader (DB CHECK as second line),
+a profile revision decided by its proposer, a count approved by its creator. `COUNT_STALE`: the system figure of a
+submitted count line changed before the approval (count again). `RESERVATION_SUSPENDED`: a quality hold suspended
+the reservation - it is neither issued nor released until QA decides (06.2 schema: a suspended reservation stays
+active while the lot is not RELEASED). `UOM_CONVERSION_MISSING`: no APPROVED PHASE_04 conversion between the BOM /
+receipt unit and the stock unit (DEC-017; the PHASE_04 code of the same rule is `UOM_CONVERSION_NOT_APPROVED`).
+`SNAPSHOT_CONTROL_TOTALS_FAILED`: a complete unit group of the export does not balance
+(opening + inbound - outbound != closing); `BATCH_NOT_VALIDATED` also refuses accounting a batch with row errors.
+`IDEMPOTENCY_PAYLOAD_MISMATCH`: a stock posting key reused with another payload (same payload = replay of the first
+result, nothing written). 06.3 R1 (REV-0632): the comparison is the full canonical request of the posting kind,
+rebuilt from what the first request stored - receipt: received_at (UTC), supply order, external ref, note and per
+line material, lot no, lot kind, quantity (stock unit), place, expiry, owner, customer, nominal / usable quantity,
+physical tag, supply order line; move: lot, quantity, from, to, reason; return: lot, serial, quantity, place,
+remnant flag + usable quantity, reason; reversal: entry, reason; opening: method, count, reason; issue:
+separation, items (reservation, quantity), note. A key of one kind is never replayed as another kind.
+`SNAPSHOT_OLDER_THAN_CURRENT` (06.3 R1, REV-0634, DEC-016 (c), migration 0055): only a strictly older export is
+refused; an export with the same `as_of` is accepted and flagged `SAME_AS_OF`. `INVALID` on `listRawCells`:
+`offset` < 0 or `limit` outside 1..100 (REV-0635).
+
+Row-level import codes of the Rahkaran stock profile (`platform_import_staging_row.error_codes`, not API codes):
+`ITEM_CODE_MISSING`, `ITEM_CODE_NUMERIC` (a code cell typed as a number may have lost leading zeros, C-127),
+`UOM_LABEL_UNDECLARED`, `QUANTITY_NOT_NUMBER`.

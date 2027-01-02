@@ -984,3 +984,185 @@ Review verdicts are in `reports/phase-00/step-N/REVIEW.md`. No version number is
   05.6 entries (missing before). Full CI on one commit (DEC-083): result in `reports/phase-05/step-8/logs/`.
 - Step commits: 05.1 `00e560a`, 05.2 `91c13f1`, 05.3 `64c71cc`, 05.4 `0a0b87a`, 05.5 `816ff6e`, 05.6 `43a6b4f`,
   05.7 `62fdf31`.
+
+## PHASE_06 - Warehouse, Supply & ERP Snapshot (started 2026-12-22, employer card)
+
+### 06.1 Discovery & Contract (commit SHAs added by the orchestrator)
+- Written on machine `cloud-vm` without `ALEEKHAN_PRIVATE_DIR`: no private source was read (neither `ListData (2).xlsx`
+  nor `WH-.xlsm`). Questions for the employer and the work machine: `PHASE_06_DECISION_INPUTS.md` §6.
+- Discovery: `docs/discovery/PHASE_06_DISCOVERY.md` (acceptance WH-01 … WH-05 + catalogue QA, scope per entity,
+  C-201 … C-255, decided vs open, ownership, re-use of PHASE_00 … PHASE_05, data table with INV-06-01 … INV-06-14,
+  state machines, UI binding for pages 18 / 19 / 20 / 24 / 43 / 44 / 49, risks R-95 … R-112, Gate trace),
+  `PHASE_06_DECISION_INPUTS.md` (DEC-015, DEC-016, DEC-017, DEC-033, later-phase DEC-019 / 025 / 030 / 067, new
+  proposals N6-1 … N6-13, blocking table), `PHASE_06_DECISION_PACKET_DRAFT.md`; pointer sections in CONFLICTS,
+  RISKS, DATA_TABLE, STATE_TRANSITIONS (§9), MOCK_UI_BINDING (§11); PERMISSION_MATRIX_DRAFT §14 (PROPOSED v6.0);
+  API_RUNTIME §23.
+- Contract 0.16.0-draft: 81 planned PHASE_06 operations on 68 paths (step 06.4), additive only; `CONTRACT_VERSION`
+  bumped; new contract test `test_api_contract_planned_phase06.py` (13 tests); version assertions of the PHASE_03 /
+  PHASE_04 / PHASE_05 contract tests updated. No migration, no engine code, no data mutated.
+
+### 06.2 Database (commit SHAs added by the orchestrator)
+- Written on machine `cloud-vm` without `ALEEKHAN_PRIVATE_DIR`; every PHASE_06 decision still OPEN: the schema
+  supports the recommended option of each packet; no factory value is seeded; the only seed is matrix v6.0 (0054)
+  after DEC-094 was APPROVED.
+- Added: migrations `0051_phase06_schema` (27 tables: `warehouse_*` 15, `supply_*` 7, `integration_*` 5; all
+  constraints / indexes inside CreateModel), `0052_phase06_db_guards` (22 `phase06_*` functions, ledger -> balance
+  posting with row locks, no negative stock, no double reservation, append-only ledger / receipts / raw cells /
+  snapshot lines, view `supply_order_line_received_v`, `fk_` / `uq_` / `ix_` names), `0053_phase06_rollback_guard`
+  (seeds nothing; reverse refused while PHASE_06 data exists); models `warehouse/`, `supply/material_models.py`,
+  `integration/phase06_models.py`; test factories `devtools/phase06_factories.py`; tests `test_phase06_schema.py`,
+  `test_phase06_db_races.py`, `test_phase06_migrations.py`; ERD §11; `ops/db/grants.sql` / `roles_check.sh` /
+  `backend/scripts/db_roundtrip.sh` PHASE_06 sections.
+- Added (DEC-094 = N6-1 (a) APPROVED 2026-12-22): migration `0054_dec094_matrix_v60` — permission matrix v6.0, 37
+  PHASE_06 permissions (8 with MFA + BA + SoD), five BUSINESS roles `warehouse_officer`, `warehouse_manager`,
+  `qa_inspector`, `supply_manager`, `data_integration_officer` (no user assigned, DEC-003), §14 grants except five
+  WITHHELD permissions whose every operation is blocked by OPEN DEC-015 / DEC-017 (`warehouse.receipt.post`,
+  `warehouse.issue.post`, `warehouse.opening.post`, `qa.material_hold.release`, `supply.requirement.run`); re-used
+  roles to 6.0; owner BA exception 26 -> 31 (`authz.policy.OWNER_BA_ACTIONS`); reverse refused while a v6.0 role is
+  held; test `test_phase06_matrix.py`; `roles_check.sh` v6.0 probes; matrix doc §14 APPROVED v6.0.
+- Changed: migration head 0054 in `engine/events.py`, the event catalogue golden file and the PHASE_03 / 04 / 05 / 06
+  migration tests; `test_schema.py` expects the PHASE_06 tables; role / version / owner-BA expectations of the
+  PHASE_01 – 05 schema, authz and privacy tests follow matrix v6.0; the test catalogue helper re-creates v6.0.
+- Fixed (06.1 review P3): REV-0602 (the PHASE_05 contract test asserts `x-aleekhan-decided-by` on the operations no
+  longer PROVISIONAL), REV-0604 (rationale in `PHASE_06_DISCOVERY.md` §10).
+- Fixed (06.2 review R1): REV-0611 (0052 edited in place, not yet released: a REVERSAL of a RECEIPT entry with a GAP
+  allocation is refused, `RECEIPT_ALLOCATED_TO_GAP`; reversal locks the lot `FOR UPDATE`; the allocation guard locks
+  the lot before its "not reversed" check; regression + two-connection race tests), REV-0612 (PROVISIONAL DB guards
+  listed in `PHASE_06_DISCOVERY.md` §4.1), REV-0613 (report §6 aligned with the decision log).
+
+### 06.3 Domain Engine (commit SHAs added by the orchestrator)
+- Written on machine `cloud-vm` without `ALEEKHAN_PRIVATE_DIR` (no private source read; every test value
+  SYNTHETIC). DEC-094 APPROVED (a); DEC-015 asked, implemented per recommendation (a) behind the rule switch;
+  DEC-095..106 (a) PROVISIONAL where they decide only HOW (list in `reports/phase-06/step-3/REPORT.md`).
+- Added: engine services `warehouse/{refusals,gates,pure,machines,w6common,postings,holds,separations,gaps,
+  snapshots}.py`, `integration/phase06_import.py` (import profiles + revisions, Rahkaran workbook import: raw
+  cells with formula text and cached value, IGNORED_SENSITIVE columns never stored / staged, staging + validation
+  through the 00.6 framework, snapshot), `integration/reconciliation.py` (differences only, never adjusts),
+  `supply/requirements.py` (DEC-106 (a) formula, gated); one rule switch = the reviewed registry
+  `engine/rules._APPROVED_RULE_DECISIONS` (empty: every operation blocked by DEC-015 / 016 / 017 / 106 answers 409
+  `RULE_NOT_APPROVED`); snapshot freshness `UNKNOWN` while the allowed age (parameter
+  `warehouse.snapshot.max_age_hours`) is not configured; 52 PHASE_06 event types in `engine/events.py` + golden +
+  `docs/integration/EVENT_CATALOGUE.md`; refusal golden `phase06_refusals.golden.json`; price / amount / tax /
+  discount words in the sensitive-key deny-list (`engine/redaction.py`, R-104); tests
+  `test_phase06_engine_pure.py` (incl. hypothesis properties), `test_phase06_engine_services.py` (incl. the
+  synthetic golden workbook import), `test_phase06_engine_races.py`, helper `tests/phase06_world.py`;
+  `docs/engine/ERROR_CODES.md` PHASE_06 section. No migration.
+- Rework cycle 1 (review R1 REWORK): REV-0631 every operation the DEC-094 packet lists as blocked while open is
+  gated by its own decision (`setLotGrade` / `reserveSeparation` DEC-096, `reserveSeparation` DEC-097,
+  `postOpeningBalance` DEC-095, `closeGapCase` / `cancelGapCase` DEC-098, `listRawCells` DEC-101; reasons
+  `RESERVATION_RULE_NOT_APPROVED`, `GAP_RULE_NOT_APPROVED`, `RAW_CELL_RULE_NOT_APPROVED`); REV-0632 idempotent
+  replays compare the full canonical request per posting kind (422 `IDEMPOTENCY_PAYLOAD_MISMATCH`); REV-0633
+  DEC-095..106 labelled "recommended option implemented behind its closed gate; not yet asked" (no DEC-068
+  default); REV-0634 DEC-016 (c): same-date export accepted and flagged `SAME_AS_OF`, banner uses the labelled 24 h
+  TECHNICAL_DEFAULT of the source until the parameter exists - migration `0055_phase06_snapshot_same_as_of`
+  (function body of `phase06_snapshot_guard()` only, reversible; head pins moved); REV-0635 `raw_cells`
+  offset / limit validated.
+
+### 06.4 Backend/API (commit SHAs added by the orchestrator)
+- Written on machine `cloud-vm` without `ALEEKHAN_PRIVATE_DIR` (no private source read; every test value
+  SYNTHETIC). Contract 0.17.0-draft: 63 of 81 PHASE_06 operations routed (`platform_core/api/phase06/`), 18 kept
+  PLANNED with `x-aleekhan-planned-reason` (13 supply operations, requirement-run list / start, batch
+  re-validation, ERP adjustment task, location update); `implemented_phase06` conventions; listRawCells bounds and
+  the snapshot banner (threshold_hours, threshold_basis, flags) in the schemas (`docs/api/API_RUNTIME.md` §24).
+- DEC-015 (a) PROVISIONAL (DEC-068 default) opened in `engine/rules._APPROVED_RULE_DECISIONS`;
+  `warehouse/gates.DECISION_STATE["DEC-015"] = "PROVISIONAL"` (REV-0636); `gates.is_open` / `closed_decisions`.
+- REV-0637: receipt replay changing owner, customer, supply order or supply order line -> 422.
+- Tests: `test_api_phase06_contract.py`, `test_api_phase06_flows.py` (new); `test_api_contract_planned_phase06.py`
+  removed; registry / gate tests of `test_engine_rules_state.py`, `test_phase06_engine_pure.py`,
+  `test_phase06_engine_services.py` updated for the open DEC-015; version asserts of the PHASE_03 / 04 / 05 contract
+  tests.
+- DEC-095 APPROVED option (c) by the employer (2026-12-22 13:33 UTC): registry line in `engine/rules`,
+  `gates.DECISION_STATE["DEC-095"] = "APPROVED"`; `postOpeningBalance` SNAPSHOT_UNLOTTED (one UNLOTTED lot per
+  material from the ACCOUNTED Rahkaran totals, WAREHOUSE-level location, once, poster != accountant) and
+  PHYSICAL_COUNT wave replacement of a material group (unlotted lot closed out by COUNT_ADJUSTMENT_OUT, the group
+  ends at exactly the counted quantity); an unlotted lot never serves a graded line. Migration
+  `0056_phase06_unlotted_opening` (lot kind UNLOTTED, `uq_warehouse_material_lot_one_unlotted`,
+  `ck_warehouse_material_lot_unlotted_shape`, ledger guard `trg_warehouse_stock_ledger_a_unlotted`; reverse refused
+  while an UNLOTTED lot exists); head pins moved. Contract: method / location_id / LotKind UNLOTTED /
+  StockLedgerEntry.source_snapshot_id / StockPostingResult entry_count + lot_count; `opening_rule` convention.
+- Rework cycle 1 (REVIEW R1 REWORK): REV-0641 - a wave replacement is refused `COUNT_STALE` (nothing written) when
+  any ledger entry of a group material was recorded after the count was submitted; migration
+  `0057_phase06_count_entry_mark` (`warehouse_cycle_count.scope_entry_mark` + `ck_warehouse_cycle_count_scope_entry_mark`,
+  reversible); per-material stock lock `w6common.lock_materials` (advisory, 256 stripes) in every ledger posting
+  (`postings._post`), in group-count submit and replacement, and before the lot lock in reversal / return; the
+  `MaterialItem FOR UPDATE` of the replacement removed; head pins moved to 0057. REV-0642 / REV-0643: group-count
+  truth and the once-only unlotted opening labelled as engineering choices pending the employer (gates.PROVISIONAL
+  text, docstrings, contract description). Tests: services (receipt / issue / return / move / reversal after the
+  count -> COUNT_STALE; control; receipt after the replacement stays), races (in-flight receipt vs replacement both
+  orders, stock lock alone, two replacements -> second COUNT_STALE), 0057 reverse / forward.
+
+### 06.5 UI (commits b7b5cf2, rework R1 b19b437; REVIEW R2 PASS)
+- Pages 49 (stock, lots, ledger, moves, cycle counts, remnants), 18 (separation, reserve gated, GAP raise), 19 (GAP
+  list / detail, refer, close / cancel gated), 20 (requirement run by id; no run can be started, WITHHELD), 24
+  (PHASE_06 part of material QA: quarantine / hold; release / reject WITHHELD, lot grade gated), 43 (import wizard,
+  profiles / mapping revisions, batches, staging, raw cells gated, snapshots) and 44 (reconciliation findings, control
+  totals, sign-off) on the 0.17.0-draft API (MOCK_UI_BINDING section 11); the snapshot banner shows FRESH / STALE /
+  UNKNOWN, the TECHNICAL_DEFAULT basis and SAME_AS_OF; gated and withheld actions are real calls shown disabled
+  with their reason; RTL, four widths.
+- Rework R1: REV-0651..0654 (paging, BOM line picker, KPI labels, WH-01 evidence wording). Fidelity baseline
+  `reports/phase-06/step-5/fidelity/BASELINE.md` (30 pages).
+
+### 06.6 Integration (commit 53b24f7; REVIEW PASS)
+- Consumer `warehouse.material_inputs` (`warehouse/integration.py`): PHASE_02 / 04 / 05 events staged in the
+  append-only `warehouse_input_signal`; open separations / GAP cases hit by a change raise a `warehouse_input_need`
+  (conflict queue, resolved or dismissed by a person with a reason); nothing is auto-repaired; inbox + UNIQUE make a
+  redelivery a no-op; retries with backoff, then dead letter (`INPUT_UNKNOWN`, `INPUT_DELIVERY_FAILED` need).
+- Freshness read model (`getWarehouseInputFreshness`) incl. the Rahkaran queue; Rahkaran import with transient
+  retry / backoff and a recorded give-up (503 `DEPENDENCY_UNAVAILABLE`); UNMATCHED / DISPUTED / MISMATCH snapshot
+  lines become conflict items; no gate opened. Public read `warehouse.reads.lot_quality_status`; REV-0655 (Hold filter
+  and expiry sort). Migrations `0058_phase06_integration` (signal / need tables, reverse refused while rows exist)
+  and `0059_phase06_profile_revision_decision_guard` (a decision on an import-profile revision changes only the
+  decision columns). Contract 0.18.0-draft (+4 operations).
+
+### 06.7 Security & Ops (commit SHAs added by the orchestrator)
+- REV-0661 (06.6 carry-over): the import give-up record (FAILED audit + `platform.integration.import_failed`) of the
+  HTTP path is written after the request transaction rolled back (`phase06_import.import_failure_survives`), so a 503
+  leaves exactly one committed failure row; docstring corrected. REV-0662: SQLSTATE 40001 is not retried inside an
+  outer transaction (the retry would run inside an aborted snapshot); only the top level retries. REV-0663:
+  `tools/run_logged.sh` (every step log starts with the exact command line).
+- Job monitoring: `job_status` `warehouse_inputs` block (consumer delivered / retrying / dead letters, lost inputs,
+  backlog age, open / delivery-failed needs, Rahkaran import failures since the last success) with reasons
+  `WAREHOUSE_INPUT_LOST`, `WAREHOUSE_INPUT_BACKLOG`, `RAHKARAN_IMPORT_FAILED` (`ops/monitoring.py`).
+- Least privilege: `grants.sql` revokes UPDATE / DELETE on `warehouse_input_signal` and DELETE on
+  `warehouse_input_need` (a 06.6 gap found by the baseline roles check); `roles_check.sh` probes the 0058 / 0059
+  guards and runs the PHASE_06 runtime as the app role.
+- Backup / rollback: `devtools/phase06_engine.seed_phase06` (synthetic PHASE_06 set through the engines),
+  `ops/backup/drill_verify_phase06.py`, drill step for PHASE_06, rollback rehearsal scenarios K / L (0051-0059).
+- Tests: `test_phase06_step7_ops.py`, `test_phase06_step7_privacy.py` (30 seeded roles x every PHASE_06 operation,
+  WITHHELD, MFA, four-eyes over HTTP, blind count / raw cell / sensitive column privacy), `test_perf_phase06.py`.
+- Security checklist `docs/security/PHASE_06_SECURITY_CHECKLIST.md` (signatures open).
+
+### 06.8 decision wiring (employer approvals of 2026-12-23; not committed by the implementer)
+- DEC-015 (a) APPROVED (card 10:32 UTC; confirms the PROVISIONAL DEC-068 default), DEC-016 (c) APPROVED (card 11:30
+  UTC) and DEC-097 (a) APPROVED (card 11:46 UTC): registry lines in `engine/rules._APPROVED_RULE_DECISIONS` labelled
+  "APPROVED option (x)", `warehouse/gates.DECISION_STATE` = APPROVED, `gates.PROVISIONAL` texts. Opened: snapshot
+  accounting, reconciliation (create / sign-off) and every operation gated only by DEC-015 / DEC-016 / DEC-095;
+  still 409 RULE_NOT_APPROVED: receipt (DEC-017), reservation (DEC-017, DEC-096), requirement run (DEC-017, DEC-106),
+  lot grade (DEC-096), GAP close / cancel (DEC-098), raw cells (DEC-101). DEC-016 (c) behaviour as built in 06.3 R1:
+  warehouse-manager acceptance (accounter != uploader), SAME_AS_OF flag, missing items only counted, labelled 24 h
+  TECHNICAL_DEFAULT age.
+- Contract 0.19.0-draft: DEC-015 / DEC-016 / DEC-097 markers moved from `x-aleekhan-provisional-by` /
+  `x-aleekhan-blocked-by` to `x-aleekhan-decided-by`; `implemented_phase06.decided_operations`;
+  `provisional_operations` empty.
+- Matrix v6.1, migration `0060_dec015_matrix_v61` (reversible): `warehouse.issue.post` -> warehouse_officer,
+  warehouse_manager; `warehouse.opening.post` -> owner_admin, warehouse_manager (owner BA exception 31 -> 32 pairs,
+  `authz.policy.OWNER_BA_ACTIONS`); the three roles on 6.1. Still withheld: `warehouse.receipt.post`,
+  `supply.requirement.run` (DEC-017), `qa.material_hold.release` (DEC-143, PHASE_08 quality_manager).
+  `PERMISSION_MATRIX_DRAFT.md` section 15; drill invariant updated.
+- Synthetic sources / parameters in generic tests use the still-open DEC-017 instead of DEC-016; REV-0672 guard test
+  for `in_outer_transaction`; report fixes (step headers, step-2 `review_request`, BASELINE heading, ERD section 11).
+
+### 06.8 final wiring (employer approvals of 2026-12-24; not committed by the implementer)
+- DEC-096 (a), DEC-098 (a), DEC-017 (b), DEC-101 (a) and DEC-106 (a) APPROVED (cards 04:34 .. 04:36 UTC, each
+  replacing its PROVISIONAL DEC-068 default): registry lines in `engine/rules._APPROVED_RULE_DECISIONS`,
+  `warehouse/gates.DECISION_STATE` = APPROVED, `gates.PROVISIONAL` texts. Every PHASE_06 P0 gate is open: receipt,
+  reservation, lot grade, GAP close / cancel, raw cells and the `unit_conversion_used` / `grade_not_exact` paths.
+  No operation is gated by a P1 decision (DEC-099 .. DEC-105, DEC-033). `startRequirementRun` stays PLANNED.
+- Contract 0.20.0-draft: the five markers moved from `x-aleekhan-blocked-by` to `x-aleekhan-decided-by`;
+  `blocked_by_decisions` empty; `startRequirementRun` names DEC-015 / DEC-017 / DEC-106 (its N6-13 pending proposal
+  is gone).
+- Matrix v6.2, migration `0061_dec017_matrix_v62` (reversible): `warehouse.receipt.post` -> warehouse_officer,
+  warehouse_manager; the two roles on 6.2. Still withheld: `supply.requirement.run` (operation PLANNED),
+  `qa.material_hold.release` (DEC-143). `PERMISSION_MATRIX_DRAFT.md` section 16; drill invariant and roles check
+  probe updated; event-catalogue schema head = 0061.
+- Generic tests use the open P1 DEC-099 as the "unapproved" example instead of DEC-017.

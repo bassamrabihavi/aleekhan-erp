@@ -1,0 +1,4 @@
+All checks passed!
+501 files already formatted
+mypy: error: Missing target module, package, files, or command.
+Success: no issues found in 493 source files

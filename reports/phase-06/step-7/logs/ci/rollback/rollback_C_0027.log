@@ -1,0 +1,36 @@
+Operations to perform:
+  Target specific migration: 0027_dec057_matrix_v22, from platform_core
+Running migrations:
+  Rendering model states... DONE
+  Unapplying platform_core.0059_phase06_profile_revision_decision_guard... OK
+  Unapplying platform_core.0058_phase06_integration... OK
+  Unapplying platform_core.0057_phase06_count_entry_mark... OK
+  Unapplying platform_core.0056_phase06_unlotted_opening... OK
+  Unapplying platform_core.0055_phase06_snapshot_same_as_of... OK
+  Unapplying platform_core.0054_dec094_matrix_v60... OK
+  Unapplying platform_core.0053_phase06_rollback_guard... OK
+  Unapplying platform_core.0052_phase06_db_guards... OK
+  Unapplying platform_core.0051_phase06_schema... OK
+  Unapplying platform_core.0050_phase05_integration... OK
+  Unapplying platform_core.0049_dec084_matrix_v50... OK
+  Unapplying platform_core.0048_phase05_seed_catalogue... OK
+  Unapplying platform_core.0047_phase05_db_guards... OK
+  Unapplying platform_core.0046_phase05_schema... OK
+  Unapplying platform_core.0045_phase04_integration... OK
+  Unapplying platform_core.0044_package_release_pins... OK
+  Unapplying platform_core.0043_phase04_engine_guards... OK
+  Unapplying platform_core.0042_dec074_matrix_v40... OK
+  Unapplying platform_core.0041_phase04_seed_catalogue... OK
+  Unapplying platform_core.0040_phase04_db_guards... OK
+  Unapplying platform_core.0039_phase04_schema... OK
+  Unapplying platform_core.0038_dec073_dxf_run_retry... OK
+  Unapplying platform_core.0037_phase03_integration... OK
+  Unapplying platform_core.0036_dec062_engineering_read_rights... OK
+  Unapplying platform_core.0035_dec008_die_code_reissue... OK
+  Unapplying platform_core.0034_phase03_engine_numbers... OK
+  Unapplying platform_core.0033_dec062_matrix_v30... OK
+  Unapplying platform_core.0032_phase03_seed_sources... OK
+  Unapplying platform_core.0031_phase03_db_guards... OK
+  Unapplying platform_core.0030_phase03_engineering_schema... OK
+  Unapplying platform_core.0029_dec059_cr_open_expiry... OK
+  Unapplying platform_core.0028_phase02_golden_summary... OK

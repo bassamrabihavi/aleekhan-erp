@@ -521,7 +521,7 @@ export const K5 = {
   tower: ["p5", "tower"] as const,
 };
 
-/** Matrix v5.0 actions (DEC-084 PROVISIONAL, migration 0049). Cosmetic in the UI: the server re-checks every call. */
+/** Matrix v5.0 actions (DEC-084 (a) APPROVED, migration 0049). Cosmetic in the UI: the server re-checks every call. */
 export const PERM5 = {
   programRead: "planning.program.read",
   programManage: "planning.program.manage",
@@ -550,7 +550,7 @@ export const PERM5 = {
 
 /** Operations a decision keeps CLOSED: the UI shows the control disabled with this reason, never a fake success. */
 export const CLOSED5 = {
-  fasttrackApprove: { decision: "DEC-014", reason: "قاعده مسیر سریع (سقف، کهنگی و منطقه فریز) هنوز تصویب نشده است؛ تأیید بسته است (DEC-014)." },
+  fasttrackApprove: { decision: "DEC-014", reason: "DEC-014 تأیید شده است، اما سقف مسیر سریع، کهنگی و دوره فریز هنوز تعیین نشده است؛ تا تعیین آن‌ها تأیید درخواست بسته است و مسیر سریع فقط در سناریوی مقایسه (WHAT_IF) سنجیده می‌شود." },
   materialRequirements: { decision: "DEC-015", reason: "نیاز مواد تجمیعی برنامه (getProgramMaterialRequirements) هنوز قاعده مصوب ندارد و در API پیاده نشده است (PHASE_06، DEC-015)." },
   layoutEdit: { decision: "C-33", reason: "ویرایش چیدمان صفحه در فاز ۱۱ ساخته می‌شود." },
 } as const;

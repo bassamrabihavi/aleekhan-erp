@@ -1,0 +1,44 @@
+# REV-0602 mutation: x-aleekhan-decided-by of applyScenarioRun renamed temporarily (openapi-draft.yaml line 22547), expected FAIL; file restored with git checkout afterwards
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_every_phase05_operation_needs_session_and_a_matrix_v5_permission _____
+
+    def test_every_phase05_operation_needs_session_and_a_matrix_v5_permission() -> None:
+        schemes = set(oc.spec()["components"]["securitySchemes"])
+        status = _decision_status()
+        seen_provisional: dict[str, set[str]] = {}
+        seen_decided: dict[str, set[str]] = {}
+        for path, method, op in phase05_operations():
+            op_id = op["operationId"]
+            sec = op.get("security", oc.spec()["security"])
+            assert sec and all(req and set(req) <= schemes for req in sec), op_id
+            assert PERMISSION.match(op.get("x-aleekhan-permission", "")), op_id
+            assert op["x-aleekhan-permission"] in GRANTS, op_id
+            assert {"401", "403", "429"} <= set(op["responses"]), op_id
+            if "{" in path or method == "post":
+                assert "404" in op["responses"], op_id  # out of scope / unknown reference = 404 (BOLA)
+            assert "x-aleekhan-blocked-by" not in op and "x-aleekhan-pending-proposal" not in op, op_id
+            assert "deny by default; no role holds it" not in op["description"], op_id
+            assert "PENDING new decision" not in op["description"], op_id
+            for d in op.get("x-aleekhan-decided-by", []):
+                assert DEC.match(d) and status.get(d) == "APPROVED", (op_id, d)
+                seen_decided.setdefault(op_id, set()).add(d)
+            for d in op.get("x-aleekhan-provisional-by", []):
+                assert DEC.match(d) and status.get(d) == "PROVISIONAL", (op_id, d)
+                seen_provisional.setdefault(op_id, set()).add(d)
+        assert seen_provisional == PROVISIONAL
+        for op_id, decs in NOW_DECIDED.items():  # REV-0602
+>           assert decs <= seen_decided.get(op_id, set()), op_id
+E           AssertionError: applyScenarioRun
+E           assert {'DEC-013', 'DEC-085'} <= set()
+E             
+E             Extra items in the left set:
+E             'DEC-085'
+E             'DEC-013'
+
+platform_core/tests/test_api_phase05_contract.py:242: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase05_contract.py::test_every_phase05_operation_needs_session_and_a_matrix_v5_permission
+1 failed, 187 deselected in 6.16s
+exit 1
+1 passed, 187 deselected in 5.69s

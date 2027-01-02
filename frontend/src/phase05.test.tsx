@@ -14,6 +14,7 @@ import { DisabledAction } from "./components/Phase02";
 import { decShare, decSub, decSum, faDec, faDelta, localInputToUtc, minutesText, pctText, solverText, tehranDayStartIso, tehranIsoDate, tehranMidnight, UNKNOWN_MIN, utcToLocalInput } from "./lib/labels05";
 import { FirmnessChip, Gantt, KindBadge, Minutes, P5Tabs, UnverifiedChips, WhatIfBanner, type GanttBar } from "./pages/phase05Shared";
 import { barLabelFits } from "./pages/phase05Gantt";
+import { LineLoad } from "./pages/PlanningTowerPage";
 
 describe("labels05 decimals: exact, unknown stays unknown", () => {
   it("sums decimal text exactly and returns null for an empty list or any unknown part", () => {
@@ -184,5 +185,26 @@ describe("page strip and closed operations", () => {
     expect(b).toHaveAttribute("title", expect.stringContaining("DEC-014"));
     expect(b).toHaveAccessibleDescription(CLOSED5.fasttrackApprove.reason);
     expect(CLOSED5.fasttrackApprove.decision).toBe("DEC-014");
+  });
+});
+
+describe("page 3 with many lines (REV-1058)", () => {
+  const row = (n: number, demand: string, available: string | null) => ({ line_id: `line-${String(n)}`, demand_person_min: demand, available_person_min: available });
+  const tower = (line_load: unknown[]) => ({ isPending: false, isError: false, data: { line_load }, dataUpdatedAt: Date.now() }) as unknown as Parameters<typeof LineLoad>[0]["tower"];
+  const names = [1, 2, 3, 4, 5, 6].map((n) => ({ line_id: `line-${String(n)}`, title_fa: `خط ${String(n)}` })) as unknown as Parameters<typeof LineLoad>[0]["lines"];
+  const shown = () => screen.getAllByTestId("line-load-row").map((x) => x.querySelector("strong")?.textContent);
+
+  it("up to four lines: as before, in the order of the server, without a button", () => {
+    render(<LineLoad tower={tower([row(1, "10", "100"), row(2, "90", "100")])} lines={names} />);
+    expect(shown()).toEqual(["خط 1", "خط 2"]);
+    expect(screen.queryByTestId("line-load-more")).toBeNull();
+  });
+
+  it("more lines: the four fullest, what is unknown before them, how many are not shown, and all on request", async () => {
+    render(<LineLoad tower={tower([row(1, "0", "100"), row(2, "10", "100"), row(3, "120", "100"), row(4, "50", "100"), row(5, "5", null), row(7, "0", null), row(6, "20", "100")])} lines={names} />);
+    expect(shown()).toEqual(["خط 5", "خط 3", "خط 4", "خط 6"]);
+    expect(screen.getByTestId("line-load-more")).toHaveTextContent("۳ خط دیگر");
+    await userEvent.setup().click(screen.getByTestId("line-load-more"));
+    expect(shown()).toHaveLength(7);
   });
 });

@@ -402,7 +402,7 @@ New BUSINESS roles proposed (C-140):
 | Code | Meaning | Typical holder (employer decides) |
 |---|---|---|
 | `time_study_observer` (TSO) | records raw observations, corrections and anomaly flags for the studies he is named on (object scope = study observer list, `OBSERVER_NOT_OF_STUDY`) | time-study / industrial-engineering staff |
-| `production_manager` (PM) | publishes an APPROVED standard time (second person after the engineering approver, DEC-011 recommendation (a)); reads BOM / OPC / standards | head of production |
+| `production_manager` (PM) | reads BOM / OPC / standards (publishing a standard time moved to `planning_manager` in matrix v6.3, signed DEC-011 sheet item 5, migration 0062) | head of production |
 Re-used roles: `engineering_officer` (ENG) maker of BOM / OPC / studies; `engineering_approver` (ENGA) approves BOM / OPC /
 standards / templates; `product_data_steward` (PDS) extended to the material master (aliases, unit conversions: proposes);
 `planning_officer` (PO) reads and issues the production sheet (N-6); `supply_officer` (SUPO), `management_viewer` (MGT) and
@@ -514,3 +514,185 @@ above are a proposal — the employer confirms. The owner neither applies schedu
 Option B of N5-1 (no new roles): `planning_officer` approves runs, transfers and FastTrack — maker ≠ checker is then kept
 only between two planning officers (the engine still refuses self-approval), machines are registered by the production
 manager and supervisors have no system access to the plan; hence A is recommended.
+
+## 14. Matrix v6.0 — PHASE_06 actions (PROPOSED 06.1; DEC-094 (a) APPROVED 2026-12-22, seeded in 06.2 by 0054)
+**Status: APPROVED v6.0** — DEC-094 (= N6-1) option (a), approved by the employer (card 2026-12-22 06:40 UTC,
+`control/decisions/DECISION_LOG.md`). Seeded by `backend/platform_core/migrations/0054_dec094_matrix_v60.py`
+(reversible; no user assigned, DEC-003), pinned by `backend/platform_core/tests/test_phase06_matrix.py`. Applied
+exactly as the table below, with two points made explicit by the seed:
+- **Withheld cells.** The five permissions whose *every* planned operation is blocked by a decision that is still
+  OPEN (`x-aleekhan-blocked-by`) exist in the catalogue with their flags but are granted to nobody until that decision
+  closes (then a new matrix version grants the cells below): `warehouse.receipt.post` (DEC-015, DEC-017),
+  `warehouse.issue.post` (DEC-015), `warehouse.opening.post` (DEC-015), `qa.material_hold.release` (DEC-015),
+  `supply.requirement.run` (DEC-015, DEC-017). A permission with at least one unblocked operation is granted; its
+  blocked operations answer `RULE_NOT_APPROVED` in the engine whatever the grant (as v5.0 did for its BLOCKED rows).
+- **QA rows are SoD too.** `qa.material_hold.release` and `qa.material_grade.set` are listed "MFA, BA" below; the
+  approved DB CHECK `ck_permission_ba_is_sod_and_mfa` (DEC-032: every business approval is maker ≠ checker with MFA)
+  makes them MFA + BA + SoD (the stricter reading; the engine in 06.3 names the maker of each).
+- Owner: `ck_role_technical_no_business_approval` exception grows from 26 to 31 pairs (snapshot account,
+  import-profile approve, reconciliation sign-off, count approve, requisition approve; the opening-balance cell is
+  withheld). The owner neither posts stock nor releases a QA hold (the open question below keeps the owner column
+  of `qa.material_hold.release` empty).
+
+The original 06.1 status text follows.
+Status: **PROPOSED v6.0 — draft of PHASE_06 / 06.1 for the employer (proposal N6-1 in
+`docs/discovery/PHASE_06_DECISION_INPUTS.md` §7; the orchestrator assigns the DEC id).** Until it is approved no role
+holds any PHASE_06 permission (deny by default, DEC-047): every PHASE_06 page answers 403. Conventions as in §1, §7, §9,
+§12, §13: `MFA` = fresh MFA step-up (DEC-051 window), `BA` = business approval (owner column follows DEC-056), `SoD` =
+maker ≠ checker enforced by the engine (DEC-032; ROLES "creator cannot self-approve if approval materially changes …
+warehouse balance"). Operations and permissions: `docs/api/openapi-draft.yaml` 0.16.0-draft (planned,
+`x-aleekhan-step: '06.4'`); the MFA set is pinned by `test_api_contract_planned_phase06.py`. The seed migration is
+written only after the decision and is reversible; no user is assigned by a migration (DEC-003).
+
+New BUSINESS roles proposed:
+| Code | Meaning | Typical holder (employer decides) |
+|---|---|---|
+| `warehouse_officer` (WHO) | physical receipts, moves, issues, returns, counts, reservations (confirm), GAP cases; applies holds | warehouse staff (انبار مواد) |
+| `warehouse_manager` (WHM) | everything of WHO plus snapshot accounting, count approval, opening balance, import-profile approval, reconciliation sign-off; never his own (SoD) | head of the material warehouse |
+| `qa_inspector` (QAI) | quarantine / hold / release / reject of material lots, lot grade text (PHASE_08 extends with inspections) | QA (تضمین کیفیت) |
+| `supply_manager` (SUPM) | approves purchase requisitions, manages supply orders | head of supply (تأمین) |
+| `data_integration_officer` (DIO) | uploads, stages and validates Rahkaran / WH files, proposes import profiles, opens reconciliations | the person who exports from Rahkaran today, or IT data staff (no business approval) |
+Re-used roles: `supply_officer` (SUPO, PHASE_03) suppliers, requisitions, supply follow-up, requirement runs;
+`planning_officer` (PO) requests separations and runs requirements; `production_manager` (PM), `commercial_manager` (CM),
+`management_viewer` (MGT) and `owner_admin` (OA) read. `toolroom_keeper` keeps the tools (PHASE_03) and holds no
+PHASE_06 permission; `it_ops` holds none (job health only).
+
+| Permission (`x-aleekhan-permission`) | Flags | OA | MGT | WHO | WHM | QAI | SUPO | SUPM | DIO | PO | PM | CM | Note |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| warehouse.snapshot.read |  | ● | ● | ● | ● | — | ● | ● | ● | ● | ● | — | Rahkaran snapshots with `as_of` / freshness |
+| warehouse.snapshot.account | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | — | — | account / reject a snapshot; accounter ≠ batch uploader; BLOCKED (DEC-016) |
+| integration.import.read |  | ● | — | ● | ● | — | ● | — | ● | ● | — | — | profiles, batches, findings, staging rows |
+| integration.import.upload |  | — | — | — | — | — | — | — | ● | — | — | — | stage / validate / reject a batch (PENDING N6-7 for browser upload) |
+| integration.import_profile.manage |  | — | — | — | — | — | — | — | ● | — | — | — | profiles and mapping revisions (PENDING N6-7) |
+| integration.import_profile.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | — | — | approver ≠ proposer |
+| integration.raw_cell.read |  | ● | — | — | ● | — | — | — | ● | — | — | — | raw cells incl. formula text (S2, PENDING N6-8); never logged |
+| integration.reconciliation.read |  | ● | ● | ● | ● | ● | ● | — | ● | ● | ● | — | reconciliations, findings, control totals |
+| integration.reconciliation.manage |  | — | — | ● | ● | — | — | — | ● | — | — | — | create (BLOCKED DEC-015 / DEC-016), decide findings, request ERP adjustment (task, PENDING N6-9) |
+| integration.reconciliation.signoff | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | — | — | signer ≠ creator; zero open findings (PENDING N6-9) |
+| warehouse.stock.read |  | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | lots, ledger, receipts, counts, availability (BLOCKED DEC-015); MGT / CM: summary views |
+| warehouse.location.manage |  | — | — | ● | ● | — | — | — | — | — | — | — | locations (nothing seeded) |
+| warehouse.receipt.post |  | — | — | ● | ● | — | — | — | — | — | — | — | physical receipt — Warehouse only (Gate d); BLOCKED (DEC-015, DEC-017), PENDING N6-6 |
+| warehouse.stock.move |  | — | — | ● | ● | — | — | — | — | — | — | — | moves between locations |
+| warehouse.issue.post |  | — | — | ● | ● | — | — | — | — | — | — | — | issue to production, returns (BLOCKED DEC-015) |
+| warehouse.opening.post | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | — | — | opening balance (PENDING N6-2); poster ≠ count approver |
+| warehouse.count.manage |  | — | — | ● | ● | — | — | — | — | — | — | — | start counts, record lines, submit |
+| warehouse.count.approve | MFA, BA, SoD | ● | — | — | ● | — | — | — | — | — | — | — | approve / reject; approver ≠ counter (PENDING N6-9) |
+| qa.material_hold.read |  | ● | ● | ● | ● | ● | ● | — | — | ● | ● | — | quarantines and holds |
+| qa.material_hold.apply |  | — | — | ● | ● | ● | — | — | — | — | — | — | adding a restriction is always allowed |
+| qa.material_hold.release | MFA, BA | — | — | — | — | ● | — | — | — | — | — | — | QA only, never Warehouse (STATE_EVENT l.26); owner column empty (question); BLOCKED (DEC-015), PENDING N6-6 |
+| qa.material_grade.set | MFA, BA | — | — | — | — | ● | — | — | — | — | — | — | lot grade text (PENDING N6-3) |
+| warehouse.reservation.read |  | ● | ● | ● | ● | — | ● | — | — | ● | ● | ● | separations and reservations |
+| warehouse.reservation.request |  | — | — | ● | ● | — | — | — | — | ● | — | — | open a separation for a serial |
+| warehouse.reservation.confirm |  | — | — | ● | ● | — | — | — | — | — | — | — | reserve (BLOCKED DEC-015, DEC-017; PENDING N6-3, N6-4), release, cancel |
+| warehouse.gap.read |  | ● | ● | ● | ● | — | ● | ● | — | ● | ● | ● | GAP cases with ETA history |
+| warehouse.gap.manage |  | — | — | ● | ● | — | — | — | — | — | — | — | raise, refer to supply |
+| warehouse.gap.close |  | — | — | ● | ● | — | — | — | — | — | — | — | close only when covered by receipts (PENDING N6-5); cancel with reason (WHM per N6-5 (a): engine check) — v6.2 (§16): cancel split off into `warehouse.gap.cancel` (WHM only) |
+| supply.supplier.read |  | ● | ● | — | ● | — | ● | ● | — | — | — | — | no contact / bank / price |
+| supply.supplier.manage |  | — | — | — | — | — | ● | ● | — | — | — | — | PENDING N6-11 |
+| supply.requisition.read |  | ● | ● | ● | ● | — | ● | ● | — | ● | — | — | purchase requisitions |
+| supply.requisition.manage |  | — | — | — | ● | — | ● | — | — | ● | — | — | create / cancel (from GAP, requirement run, manual) |
+| supply.requisition.approve | MFA, BA, SoD | ● | — | — | — | — | — | ● | — | — | — | — | approver ≠ requester (PENDING N6-11) |
+| supply.order.read |  | ● | ● | ● | ● | — | ● | ● | — | ● | ● | — | supply orders, ETA history |
+| supply.order.manage |  | — | — | — | — | — | ● | ● | — | — | — | — | follow-up orders (PENDING N6-11), ETA revisions, delivery notices — never a receipt |
+| supply.requirement.read |  | ● | ● | — | ● | — | ● | ● | — | ● | — | — | requirement runs |
+| supply.requirement.run |  | — | — | — | — | — | ● | — | — | ● | — | — | start a run (BLOCKED DEC-015, DEC-017; PENDING N6-13) |
+
+Owner column: as DEC-056 / DEC-062 / DEC-074 / DEC-084 the owner may decide BA rows directly (never his own request);
+the owner neither posts stock nor releases a QA hold (question to the employer: should the owner hold
+`qa.material_hold.release` at all?). `employee`, `security_auditor`, `it_ops`, `toolroom_keeper` and the roles not listed
+hold no PHASE_06 permission. Scope: GLOBAL for all rows (one material warehouse assumed; a per-warehouse scope
+`Scope.kind = WAREHOUSE` is proposed only if the answer to DECISION_INPUTS §6 A shows several warehouses).
+
+Option B of N6-1 (re-use existing roles only): `toolroom_keeper` posts material receipts and `supply_officer` approves
+requisitions — split of duty between Supply and Warehouse (Gate d) and maker ≠ checker on requisitions are then lost;
+hence A is recommended.
+
+## 15. Matrix v6.1 — grants released by DEC-015 (a) (APPROVED 2026-12-23; seeded in 06.8 by 0060)
+**Status: APPROVED basis** — DEC-015 option (a) was approved by the employer (card 2026-12-23 10:32 UTC,
+`control/decisions/DECISION_LOG.md`; it confirms the PROVISIONAL DEC-068 default of 2026-12-22). Seeded by
+`backend/platform_core/migrations/0060_dec015_matrix_v61.py` (reversible; no new permission, role or cell; no user
+assigned, DEC-003), pinned by `backend/platform_core/tests/test_phase06_matrix.py`. Only the section-14 cells whose
+**only** withholding reason was DEC-015 are granted, with the holders already in that table:
+
+| permission | flags | granted to (v6.1) | why now |
+|---|---|---|---|
+| warehouse.issue.post |  | warehouse_officer, warehouse_manager | withheld in v6.0 only for DEC-015 (now APPROVED) |
+| warehouse.opening.post | MFA, BA, SoD | owner_admin, warehouse_manager | withheld in v6.0 only for DEC-015; DEC-095 (c) APPROVED; poster ≠ count approver / snapshot accountant |
+
+Still **withheld** (granted to nobody, 403 for every role):
+- `warehouse.receipt.post`, `supply.requirement.run` — DEC-017 (units) is still OPEN (the requirement run is also
+  gated by DEC-106).
+- `qa.material_hold.release` — no longer blocked by DEC-015, but per DEC-143 the quality manager decides on
+  releases; the PHASE_08 thread grants it to its new `quality_manager` role (the section-14 `qa_inspector` cell is not
+  granted).
+
+Owner: the `ck_role_technical_no_business_approval` exception grows from 31 to 32 pairs (+ `warehouse.opening.post`,
+the section-14 OA cell; `authz.policy.OWNER_BA_ACTIONS`). The owner still never posts a receipt / move / issue and
+never releases a QA hold. `owner_admin`, `warehouse_officer` and `warehouse_manager` move to `matrix_version` 6.1;
+every other role keeps its version; the 37 catalogue rows stay `matrix_version` 6.0 / DEC-094.
+
+## 16. Matrix v6.2 — grant released by DEC-017 (b) (APPROVED 2026-12-24; seeded in 06.8 final wiring by 0061)
+**Status: APPROVED basis** — DEC-017 option (b) was approved by the employer (card 2026-12-24 04:35 UTC,
+`control/decisions/DECISION_LOG.md`; it replaces the PROVISIONAL DEC-068 default of 2026-12-23). Seeded by
+`backend/platform_core/migrations/0061_dec017_matrix_v62.py` (reversible; one new permission for DEC-098 (a), no
+new role; no user assigned, DEC-003), pinned by `backend/platform_core/tests/test_phase06_matrix.py`.
+
+| permission | flags | granted to (v6.2) | why now |
+|---|---|---|---|
+| warehouse.receipt.post |  | warehouse_officer, warehouse_manager | withheld in v6.0 for DEC-015 + DEC-017, both APPROVED; only Warehouse posts a receipt (`RECEIPT_NOT_BY_SUPPLY`) |
+| warehouse.gap.cancel (new row, «لغو پرونده GAP», DEC-098) |  | warehouse_manager | DEC-098 (a) APPROVED 2026-12-24: "a GAP closes only by a warehouse receipt; the warehouse manager may cancel it with a reason". `cancelGapCase` requires it (reason 3..500 chars, 400 without) |
+
+Still **withheld** (granted to nobody, 403 for every role):
+- `supply.requirement.run` — DEC-017 (b) and DEC-106 (a) are APPROVED and its rule gates are open, but its only
+  operation `startRequirementRun` stays PLANNED in the contract (the input assembly from the database is not built,
+  not routed). It goes to its section-14 holders (`supply_officer`, `planning_officer`) with the step that implements
+  the run.
+- `qa.material_hold.release` — per DEC-143 the quality manager decides on releases; the PHASE_08 thread grants it to
+  its new `quality_manager` role (unchanged from v6.1).
+
+`qa.material_grade.set` keeps its v6.0 holder (`qa_inspector`) on this branch: per DEC-143 the quality manager
+decides, and PHASE_08 moves it to `quality_manager` in its matrix 8.0.
+
+DEC-098 (a): the v6.0 cell `warehouse.gap.close` ("close or cancel a GAP", `warehouse_officer` and
+`warehouse_manager`) is split. `warehouse.gap.close` keeps its holders and now only closes (`closeGapCase`, refused
+with `GAP_UNCONFIRMED_RECEIPT` while `qty_open > 0`; only a warehouse receipt allocation lowers `qty_open`); its label
+becomes «بستن پرونده GAP» (no «یا لغو»). The cancel is the new row `warehouse.gap.cancel` (`matrix_version` 6.2,
+`decision_id` DEC-098), held by `warehouse_manager` only. The reverse of 0061 removes the row and its grant and
+restores the v6.0 label.
+
+06.8 GAP allocation (DEC-098 (a), no matrix change): allocating a posted receipt to a GAP (`allocateGapReceipt`) and
+listing the receipts that may still lower it (`listGapReceiptCandidates`) reuse `warehouse.receipt.post`
+(`warehouse_officer`, `warehouse_manager`): allocating is part of receiving. The GAP closes automatically when an
+allocation brings `qty_open` to 0, so `warehouse.gap.close` (`closeGapCase`) is kept but no longer reachable in
+practice (409 for every GAP; the page-19 UI no longer offers it). No new permission was added.
+
+Owner: no change (the 32 business-approval pairs of v6.1 stay 32; receipt posting has no MFA / BA flag and the owner
+never posts a receipt). `warehouse_officer` and `warehouse_manager` move to `matrix_version` 6.2; `owner_admin` stays
+on 6.1; every other role keeps its version; the 37 catalogue rows stay `matrix_version` 6.0 / DEC-094 (38 PHASE_06
+rows with `warehouse.gap.cancel`).
+
+## 17. Matrix v6.4 — style time groups, DEC-011 signed sheet item 6 (signed 2026-12-24; seeded by 0064)
+**Status: APPROVED basis (the rule) / interpretation of the holders listed for the employer** — DEC-011 signed
+time-study method sheet item 6: "a time may be reused for other styles in groups approved by engineering"
+(`control/decisions/DECISION_LOG.md`, 2026-12-24 11:33 UTC). Seeded by
+`backend/platform_core/migrations/0064_dec011_style_time_groups.py` (reversible; three new catalogue rows, no new
+role, no user assigned, DEC-003), pinned by
+`backend/platform_core/tests/test_phase04_style_time_groups.py::test_matrix_v64_grants_and_flags` and the 0064
+round-trip tests. The preceding v6.3 (migration `0062_dec011_matrix_v63`, sheet item 5) moved
+`engineering.time_standard.publish` from production_manager to planning_manager and gave planning_manager
+`engineering.time_standard.read` / `engineering.time_study.read`.
+
+| permission (new row, `matrix_version` 6.4, `decision_id` DEC-011) | flags | granted to | operations |
+|---|---|---|---|
+| engineering.style_time_group.read («مشاهده گروه‌های زمان مدل») | | engineering_officer, engineering_approver, planning_manager, production_manager | `listStyleTimeGroups`, `getStyleTimeGroup`, `listStyleTimeGroupStyleOptions` |
+| engineering.style_time_group.manage («ثبت و ارسال گروه زمان مدل») | | engineering_officer | `createStyleTimeGroup`, `submitStyleTimeGroup` |
+| engineering.style_time_group.approve («تأیید یا رد گروه زمان مدل») | MFA, BA, SoD | engineering_approver (the head of engineering, sheet item 5) | `approveStyleTimeGroup`, `rejectStyleTimeGroup`; the maker or the submitter never decides (`APPROVER_IS_MAKER`, DB CHECK `ck_engineering_style_time_group_decided_by_other`) |
+
+Owner: `owner_admin` holds none of the three (DEC-003: admin ≠ business approval); the
+`ck_role_technical_no_business_approval` exception does not change. `it_ops`, `security_auditor`, `employee`,
+`time_study_observer`, `planning_officer` and every other role hold none (403). The four granted roles move to
+`matrix_version` 6.4 (engineering_officer / engineering_approver from 4.0, planning_manager / production_manager from
+6.3); every other role keeps its version. Planning and production only read: the reuse itself is applied by the
+engine when a standard is resolved (`resolveTimeStandard`, PHASE_05 snapshot), never by a planning write. The reverse
+of 0064 is refused while a group row exists (`STYLE_TIME_GROUP_ROLLBACK_REFUSED`); otherwise it removes exactly the
+v6.4 grants and the three rows and restores the four versions.

@@ -25,12 +25,20 @@ APP = "platform_core"
 BEFORE = (APP, "0038_dec073_dxf_run_retry")
 # PHASE_05 0046-0049 (05.2) sit on top: empty in these tests, they reverse first (and refuse while
 # PHASE_05 data or a v5.0 role holder exists - test_phase05_migrations.py)
-HEAD = (APP, "0050_phase05_integration")
+# PHASE_06 0051-0054 (06.2) sit on top too: empty here, they reverse first (refused while PHASE_06 data
+# or a v6.0 role holder exists - test_phase06_migrations.py / test_phase06_matrix.py)
+# 06.4: 0056 DEC-095 (c) + 0057 REV-0641; 06.6: 0058 + 0059; 06.8: 0060 matrix v6.1 (DEC-015 (a)) + 0061
+# matrix v6.2 (DEC-017 (b)); DEC-011 signed sheet: 0062 matrix v6.3 + 0063 time method columns; DEC-011
+# item 6: 0064 style time groups (matrix v6.4)
+HEAD = (APP, "0064_dec011_style_time_groups")
 P04_SEED = (APP, "0041_phase04_seed_catalogue")
 GUARDS = import_module("platform_core.migrations.0040_phase04_db_guards")
 SEED = import_module("platform_core.migrations.0041_phase04_seed_catalogue")
 V40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
+V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
+V62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")  # + warehouse.gap.cancel (DEC-098 (a))
+V64 = import_module("platform_core.migrations.0064_dec011_style_time_groups")  # DEC-011 item 6: matrix v6.4
 P03 = import_module("platform_core.migrations.0031_phase03_db_guards")
 
 
@@ -133,14 +141,25 @@ def test_0039_0041_reverse_to_0038_and_forward_restore_the_same_schema() -> None
         # the PHASE_03 catalogue (sources, permissions, roles) is exactly what it was
         after = _catalogue()
         phase04_sources = {s["code"] for s in SEED.SOURCES}
-        v40_roles = set(V40.ROLES) | set(V50.ROLES)
+        v40_roles = set(V40.ROLES) | set(V50.ROLES) | set(V60.ROLES)
         assert after["permissions"] == [
             p
             for p in catalogue_before["permissions"]
-            if p[0] not in V40.PERMISSIONS and p[0] not in V50.PERMISSIONS
+            if p[0] not in V40.PERMISSIONS
+            and p[0] not in V50.PERMISSIONS
+            and p[0] not in V60.PERMISSIONS
+            and p[0] not in V62.NEW_PERMISSIONS
+            and p[0] not in V64.NEW_PERMISSIONS
         ]
         assert after["roles"] == [
-            (code, kind, status, V40.PREVIOUS_VERSIONS.get(code, V50.PREVIOUS_VERSIONS.get(code, version)))
+            (
+                code,
+                kind,
+                status,
+                V40.PREVIOUS_VERSIONS.get(
+                    code, V50.PREVIOUS_VERSIONS.get(code, V60.PREVIOUS_VERSIONS.get(code, version))
+                ),
+            )
             for code, kind, status, version in catalogue_before["roles"]
             if code not in v40_roles
         ]
@@ -206,7 +225,8 @@ def test_0042_0043_reverse_to_0041_and_forward_restore_the_same_schema_and_matri
     assert _snapshot() == schema_before
     assert _catalogue() == catalogue_before
     owner = {r[0]: r[3] for r in _catalogue()["roles"]}
-    assert owner["owner_admin"] == V50.MATRIX_VERSION  # v4.0 (0042) moved on by v5.0 (0049)
+    # v4.0 (0042) moved on by v5.0 (0049), v6.0 (0054) and v6.1 (0060, DEC-015 (a))
+    assert owner["owner_admin"] == "6.1"
 
 
 def test_0042_reverse_is_refused_while_a_user_holds_a_v40_role() -> None:

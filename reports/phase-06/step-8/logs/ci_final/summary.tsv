@@ -1,0 +1,14 @@
+# final full CI (cloud-vm) on ONE commit 887d637: batch 1 /tmp/ciJ1 (lint type tools unit), batch 2 /tmp/ciJ2 (migration..artifacts)
+lint	PASS	0	1	01_lint.log	
+type	PASS	0	16	02_type.log	
+tools	PASS	0	1	03_tools.log	
+unit	PASS	0	5235	04_unit.log	
+migration	PASS	0	855	05_migration.log	
+contract	PASS	0	83	06_contract.log	
+authz	PASS	0	96	07_authz.log	
+frontend	PASS	0	147	08_frontend.log	
+e2e	PASS	0	645	09_e2e.log	
+perf	PASS	0	821	10_perf.log	
+security	PASS	0	309	11_security.log	
+ops	PASS	0	2580	12_ops.log	
+artifacts	PASS	0	3	13_artifacts.log	

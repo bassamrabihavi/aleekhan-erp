@@ -4,8 +4,9 @@
 // response schemas (backend platform_core/api/phase04/serializers.py); guards check the required keys of every
 // body. Quantities, rates and seconds are decimal TEXT end to end (never a JSON number, never re-rounded); an
 // unknown value is null and shown «نامشخص», never 0. A time value comes only from a PUBLISHED standard; otherwise
-// the server answers the marker NO_APPROVED_STANDARD (TIME-01), and the evaluation candidate is the DEC-011
-// RULE_NOT_APPROVED marker until the method sheet is signed.
+// the server answers the marker NO_APPROVED_STANDARD (TIME-01). DEC-011 (method sheet signed 2026-12-24): the
+// evaluation candidate is the basic time (median), with the sampling verdict (3 measurements, 3 operators); the
+// RULE_NOT_APPROVED marker stays handled for a registry without DEC-011.
 import { apiRequest, type ApiResponse, type Query } from "./http";
 import { pageOf, shape, type Page } from "./phase01";
 
@@ -343,6 +344,8 @@ export interface TimeObservation {
   condition_note: string;
   source_hash: string | null;
   operator_count: number;
+  /** DEC-011 item 1: the operator's number inside this study (1..99) - a label, never an identity (DEC-080). */
+  operator_no: number | null;
   anomaly_flag: boolean;
   anomaly_reason: string;
   exclusion: string;
@@ -376,7 +379,12 @@ export interface TimeEvaluation {
   sample_set_sha256: string;
   statistics: Record<keyof DurationSet, TimeStatistic>;
   candidate: DurationSet | RuleNotApproved;
+  /** DEC-011 item 1 (signed sheet): >= 3 included measurements from >= 3 different operators per duration. */
+  distinct_operators: number;
+  sampling_rule_met: boolean;
+  sampling_shortfall: { duration: keyof DurationSet; measurements: number; operators: number }[];
 }
+export type StandardBasis = "MEASURED" | "ESTIMATE";
 export interface TimeStandard {
   time_standard_id: string;
   standard_no: string;
@@ -393,6 +401,13 @@ export interface TimeStandard {
   status: string;
   revalidation_required: boolean;
   revalidation_reason: string;
+  /** DEC-011 item 8: MACHINE_OR_TOOL | METHOD | PERSON_COUNT | PART_SHAPE (null = not flagged). */
+  revalidation_cause: string | null;
+  /** DEC-011 item 7: an ESTIMATE «تخمین» is never a delivery commitment. */
+  basis: StandardBasis;
+  /** DEC-011 item 4: SEATED | STANDING | HEAVY_OR_HOT and its fraction (copied from the approved policy). */
+  allowance_class: string | null;
+  allowance_fraction: string | null;
   submitted_at: string | null;
   decided_by: string | null;
   decided_at: string | null;
@@ -406,7 +421,68 @@ export interface TimeStandard {
 export interface TimePolicy extends Revision4 {
   time_policy_id: string;
   decision_id: string;
+  sampling_rule: Record<string, unknown>;
+  centre_method: string | null;
+  rating_method: string;
+  allowance_basis: string | null;
+  allowance_rows: { condition: string; fraction: string }[];
+  impact_rules: Record<string, unknown>;
 }
+
+/** DEC-011 item 6 (matrix v6.4, migration 0064): a style time group revision - engineering makes it, the head of
+ * engineering approves it; inside an APPROVED group a published standard of one style is reused for the same
+ * operation code of another when no re-study cause differs. */
+export interface StyleTimeGroupMember {
+  style_id: string;
+  style_no: string;
+  name_fa: string;
+}
+export interface StyleTimeGroup extends Revision4 {
+  style_time_group_id: string;
+  group_code: string;
+  name_fa: string;
+  members: StyleTimeGroupMember[];
+  decision_reason: string;
+  submitted_by: string | null;
+}
+export interface StyleOption {
+  style_id: string;
+  style_no: string;
+  name_fa: string;
+  product_name_fa: string;
+}
+/** The resolution's ``reuse`` block: the value is the published standard of another style of an APPROVED group. */
+export interface TimeReuse {
+  style_time_group_id: string;
+  group_code: string;
+  source_style_revision_id: string;
+  source_opc_operation_id: string;
+}
+export interface TimeResolution {
+  result: string;
+  time_standard_id: string | null;
+  basis?: string | null;
+  reuse?: TimeReuse | null;
+}
+/** UI label of a reused standard (DEC-011 item 6). */
+export const GROUP_STANDARD_LABEL = "زمان استاندارد گروه";
+
+/** The DEC-011 method sheet signed by Engineering and Production (1405/10/03) as the body of a time policy - the
+ * values of the signed sheet (backend engineering/time_method.py ``sheet_policy_fields``); the server refuses any
+ * other policy (TIME_METHOD_NOT_APPROVED) and a rating factor (RATING_NOT_ALLOWED). */
+export const DEC011_SHEET = {
+  decision_id: "DEC-011",
+  sampling_rule: { min_valid_measurements: 3, min_distinct_operators: 3 },
+  centre_method: "MEDIAN",
+  rating_method: "UNRATED",
+  allowance_basis: "PCT_OF_BASIC",
+  allowance_rows: [
+    { condition: "SEATED", fraction: "0.05" },
+    { condition: "STANDING", fraction: "0.07" },
+    { condition: "HEAVY_OR_HOT", fraction: "0.07" },
+  ],
+  impact_rules: { restudy_on: ["MACHINE_OR_TOOL", "METHOD", "PERSON_COUNT", "PART_SHAPE"], no_restudy_on: ["MATERIAL"] },
+} as const;
 
 // ----------------------------------------------------------------------------------- production sheet
 export interface SheetHeader {
@@ -527,6 +603,10 @@ const study = shape<TimeStudy>("time_study_id", "study_no", "opc_operation_id", 
 const observation = shape<TimeObservation>("time_observation_id", "time_study_id", "start_utc", "end_utc", "person_active_seconds", "exclusion", "anomaly_flag", "row_version");
 const standard = shape<TimeStandard>("time_standard_id", "standard_no", "status", "durations", "row_version");
 const policy = shape<TimePolicy>("time_policy_id", "status", "row_version");
+const groupShape = shape<StyleTimeGroup>("style_time_group_id", "group_code", "name_fa", "members", "status", "row_version");
+const group = (v: unknown): v is StyleTimeGroup => groupShape(v) && Array.isArray(v.members);
+const styleOption = shape<StyleOption>("style_id", "style_no", "name_fa");
+const resolution = (v: unknown): v is TimeResolution => isObj(v) && typeof v.result === "string" && (v.reuse === undefined || v.reuse === null || isObj(v.reuse));
 const sheet = shape<ProductionSheet>("production_sheet_id", "sheet_no", "serial_id", "header", "material_rows", "cut_rows", "status", "content_sha256", "row_version");
 
 export const g4 = {
@@ -565,10 +645,15 @@ export const g4 = {
   observation,
   observationPage: pageOf(observation),
   correction: shape<TimeObservationCorrection>("correction_id", "time_observation_id", "sequence_no", "reason"),
-  evaluation: (v: unknown): v is TimeEvaluation => isObj(v) && isObj(v.statistics) && isObj(v.candidate) && typeof v.valid_count === "number",
+  evaluation: (v: unknown): v is TimeEvaluation => isObj(v) && isObj(v.statistics) && isObj(v.candidate) && typeof v.valid_count === "number" && typeof v.sampling_rule_met === "boolean" && Array.isArray(v.sampling_shortfall),
   standard,
   standardPage: pageOf(standard),
+  policy,
   policyPage: pageOf(policy),
+  group,
+  groupPage: pageOf(group),
+  styleOptionPage: pageOf(styleOption),
+  resolution,
   sheet,
   sheetPage: pageOf(sheet),
   preview: (v: unknown): v is SheetPreview => isObj(v) && typeof v.issuable === "boolean" && Array.isArray(v.material_rows) && Array.isArray(v.cut_rows) && problems(v.warnings),
@@ -606,7 +691,9 @@ export const K4 = {
   reference: ["p4", "reference"] as const,
 };
 
-/** Matrix v4.0 actions (DEC-074 (a), migration 0042). Cosmetic in the UI: the server re-checks every call. */
+/** Matrix v4.0 actions (DEC-074 (a), migration 0042; v6.3, migration 0062: the publication is planning's,
+ * DEC-011 item 5; v6.4, migration 0064: style time groups, DEC-011 item 6). Cosmetic in the UI: the server
+ * re-checks every call. */
 export const PERM4 = {
   materialRead: "material.master.read",
   aliasPropose: "material.alias.propose",
@@ -631,16 +718,17 @@ export const PERM4 = {
   standardPublish: "engineering.time_standard.publish",
   policyManage: "engineering.time_policy.manage",
   policyApprove: "engineering.time_policy.approve",
+  groupRead: "engineering.style_time_group.read",
+  groupManage: "engineering.style_time_group.manage",
+  groupApprove: "engineering.style_time_group.approve",
   sheetRead: "engineering.production_sheet.read",
   sheetIssue: "engineering.production_sheet.issue",
 } as const;
 
 /** Operations the approved decisions keep CLOSED (the server answers 409 RULE_NOT_APPROVED). The UI shows the
- * button disabled with this reason - never a fake success. */
+ * button disabled with this reason - never a fake success. DEC-011 (signed sheet 2026-12-24) opened the standard
+ * approval / publication and the time-policy approval. */
 export const CLOSED = {
-  standardApprove: { decision: "DEC-011", reason: "برگه روش مطالعه زمان امضا نشده" },
-  standardPublish: { decision: "DEC-011", reason: "برگه روش مطالعه زمان امضا نشده" },
-  policyApprove: { decision: "DEC-011", reason: "برگه روش مطالعه زمان امضا نشده" },
   templateApprove: { decision: "DEC-010", reason: "تأیید الگوی عمومی عملیات بسته است؛ هر OPC جداگانه تأیید می‌شود" },
   wasteRuleApprove: { decision: "DEC-031", reason: "کتابخانه قاعده پرت هنوز تصویب نشده؛ پرت هر ردیف با BOM تأیید می‌شود" },
   bomImportApply: { decision: "DEC-031", reason: "نگاشت ستون‌های فایل‌های قدیمی BOM تصویب نشده" },

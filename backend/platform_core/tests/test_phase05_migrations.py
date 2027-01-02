@@ -9,6 +9,7 @@ the leaf migration (finally block). Synthetic data only."""
 from __future__ import annotations
 
 from importlib import import_module
+from typing import Any
 
 import pytest
 from django.conf import settings
@@ -31,10 +32,19 @@ from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx
 
 P04_HEAD = (APP, "0045_phase04_integration")
 P05_SEED = (APP, "0048_phase05_seed_catalogue")
-HEAD = (APP, "0050_phase05_integration")
+# PHASE_06 0051-0054 (06.2) sit on top: empty in these tests, they reverse first (refused while PHASE_06 data
+# or a v6.0 role holder exists - test_phase06_migrations.py)
+# 06.4: 0056 DEC-095 (c) + 0057 REV-0641; 06.6: 0058 + 0059; 06.8: 0060 matrix v6.1 (DEC-015 (a)) + 0061
+# matrix v6.2 (DEC-017 (b)); DEC-011 signed sheet: 0062 matrix v6.3 + 0063 time method columns; DEC-011
+# item 6: 0064 style time groups (matrix v6.4)
+HEAD = (APP, "0064_dec011_style_time_groups")
 GUARDS05 = import_module("platform_core.migrations.0047_phase05_db_guards")
 SEED05 = import_module("platform_core.migrations.0048_phase05_seed_catalogue")
 V50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")
+V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
+V62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")  # + warehouse.gap.cancel (DEC-098 (a))
+V63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")  # PM / PLM -> 6.3 (DEC-011 item 5)
+V64 = import_module("platform_core.migrations.0064_dec011_style_time_groups")  # DEC-011 item 6: matrix v6.4
 GUARDS04 = import_module("platform_core.migrations.0040_phase04_db_guards")
 P05_MIGRATIONS = {
     "0046_phase05_schema",
@@ -76,12 +86,25 @@ def test_0046_0049_reverse_to_0045_and_forward_restore_the_same_schema_and_catal
         assert not _rows("SELECT 1 FROM platform_job_definition WHERE job_type = %s", [SEED05.JOB_TYPE])
         after = _catalogue()
         assert after["permissions"] == [
-            p for p in catalogue_before["permissions"] if p[0] not in V50.PERMISSIONS
+            p
+            for p in catalogue_before["permissions"]
+            if p[0] not in V50.PERMISSIONS
+            and p[0] not in V60.PERMISSIONS
+            and p[0] not in V62.NEW_PERMISSIONS
+            and p[0] not in V64.NEW_PERMISSIONS
         ]
+        # 0054 (v6.0) reverses first, then 0049 (v5.0)
         assert after["roles"] == [
-            (code, kind, status, V50.PREVIOUS_VERSIONS.get(code, version))
+            (
+                code,
+                kind,
+                status,
+                V50.PREVIOUS_VERSIONS.get(
+                    code, V60.PREVIOUS_VERSIONS.get(code, V64.PREVIOUS_VERSIONS.get(code, version))
+                ),
+            )
             for code, kind, status, version in catalogue_before["roles"]
-            if code not in V50.ROLES
+            if code not in V50.ROLES and code not in V60.ROLES
         ]
         assert after["sources"] == catalogue_before["sources"]
     finally:
@@ -132,6 +155,29 @@ def test_0049_reverse_is_refused_while_a_user_holds_a_v50_role() -> None:
     assert _leaf() == HEAD
 
 
+def without_v60(catalogue: dict[str, list[tuple[Any, ...]]]) -> dict[str, list[tuple[Any, ...]]]:
+    """The catalogue as the reverse of 0054 (matrix v6.0, DEC-094) leaves it (after 0062 / 0061 reversed
+    first): no v6.0 permission or role, no v6.2 row (``warehouse.gap.cancel``), the re-used roles back on
+    their previous version (``planning_manager`` back from v6.3 to 5.0 by the 0062 reverse)."""
+    gone = set(V60.PERMISSIONS) | set(V62.NEW_PERMISSIONS) | set(V64.NEW_PERMISSIONS)
+    return {
+        "sources": catalogue["sources"],
+        "permissions": [p for p in catalogue["permissions"] if p[0] not in gone],
+        "roles": [
+            (
+                code,
+                kind,
+                status,
+                V60.PREVIOUS_VERSIONS.get(
+                    code, V63.PREVIOUS_VERSIONS.get(code, V64.PREVIOUS_VERSIONS.get(code, version))
+                ),
+            )
+            for code, kind, status, version in catalogue["roles"]
+            if code not in V60.ROLES
+        ],
+    }
+
+
 def test_0050_reverse_to_0049_and_forward_restore_the_same_schema_and_catalogue() -> None:
     """05.6: 0050 drops only the two planning integration tables (and their triggers); forward restores
     an identical schema (constraint / index / FK names included) and catalogue."""
@@ -149,7 +195,7 @@ def test_0050_reverse_to_0049_and_forward_restore_the_same_schema_and_catalogue(
             "SELECT tgname FROM pg_trigger WHERE tgname LIKE 'trg_planning_input_signal%%' "
             "OR tgname LIKE 'trg_planning_repair_need%%'"
         )
-        assert _catalogue() == catalogue_before
+        assert _catalogue() == without_v60(catalogue_before)  # 0054 (matrix v6.0) reversed first
     finally:
         _migrate(_leaf())
     assert _snapshot() == schema_before

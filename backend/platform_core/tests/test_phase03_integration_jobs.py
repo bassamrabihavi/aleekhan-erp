@@ -112,11 +112,14 @@ def test_runner_command_status_prints_counts_only(engo: Who, capsys: pytest.Capt
 # ---------------------------------------------------------------------------------------- dispatcher
 def test_dispatcher_registry_wires_the_projection_consumer() -> None:
     from platform_core.planning import integration as planning_inputs  # 05.6: the second consumer
+    from platform_core.warehouse import integration as warehouse_inputs  # 06.6: the third consumer
 
     reg = dispatcher.build_registry()
-    assert reg.consumers == sorted([projection.CONSUMER, planning_inputs.CONSUMER])
-    assert reg.event_types == projection.EVENTS | planning_inputs.EVENTS
-    assert [h.consumer for h in reg.handlers_for("toolroom.instance.moved")] == reg.consumers
+    assert reg.consumers == sorted([projection.CONSUMER, planning_inputs.CONSUMER, warehouse_inputs.CONSUMER])
+    assert reg.event_types == projection.EVENTS | planning_inputs.EVENTS | warehouse_inputs.EVENTS
+    assert [h.consumer for h in reg.handlers_for("toolroom.instance.moved")] == sorted(
+        [projection.CONSUMER, planning_inputs.CONSUMER]
+    )
 
 
 def test_dead_lettered_projection_event_records_compensation_and_rebuild_repairs(

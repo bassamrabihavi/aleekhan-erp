@@ -1,0 +1,24 @@
+## REV-0611 mutation evidence: OLD 0052 (pre-rework guard) restored temporarily; same new tests
+>       assert isinstance(result, IntegrityError), result
+E       AssertionError: <StockLedgerEntry: REVERSAL 6 lot 34f64fa4-a7cf-4203-9a58-240885406377>
+E       assert False
+platform_core/tests/test_phase06_db_races.py:72: AssertionError
+>       assert isinstance(result, IntegrityError), result
+E       AssertionError: <GapReceiptAllocation: gap allocation bf748c0e-ee3c-40cf-9107-f44e68fd8042 4>
+E       assert False
+platform_core/tests/test_phase06_db_races.py:72: AssertionError
+FAILED platform_core/tests/test_phase06_schema.py::test_rev0611_receipt_allocated_to_a_gap_is_never_reversed_and_the_gap_stays_unchanged
+FAILED platform_core/tests/test_phase06_db_races.py::test_rev0611_allocation_first_then_reversal_of_the_receipt_waits_and_is_refused
+FAILED platform_core/tests/test_phase06_db_races.py::test_rev0611_reversal_first_then_allocation_of_the_receipt_waits_and_is_refused
+3 failed, 32 deselected in 83.73s (0:01:23)
+## FIXED 0052 restored
+
+## Mutant B: new reversal check kept, allocation lock moved back AFTER the 'not reversed' check (TOCTOU only)
+E       AssertionError: <GapReceiptAllocation: gap allocation 7fe2f8f7-6dd0-4f8b-becc-4ee4c8e77a9e 4>
+platform_core/tests/test_phase06_db_races.py:72: AssertionError
+FAILED platform_core/tests/test_phase06_db_races.py::test_rev0611_reversal_first_then_allocation_of_the_receipt_waits_and_is_refused
+1 failed, 2 passed, 32 deselected in 85.29s (0:01:25)
+## FIXED 0052 restored
+
+## FIXED 0052 (this rework), same tests
+3 passed, 32 deselected in 81.14s (0:01:21)

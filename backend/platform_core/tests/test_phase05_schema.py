@@ -1,5 +1,5 @@
 """PHASE_05 / 05.2 schema contract: tables, names, CHECK / UNIQUE / FK / EXCLUDE / trigger guards, the
-non-sensitive seed (0048) and the matrix v5.0 seed (0049, DEC-084 = N5-1 (a) PROVISIONAL). Synthetic data only
+non-sensitive seed (0048) and the matrix v5.0 seed (0049, DEC-084 = N5-1 (a) APPROVED). Synthetic data only
 (``phase05_factories``): no real line, calendar, shift time, holiday, crew, headcount, person, skill, machine,
 downtime, program, forecast or SWU value.
 
@@ -307,14 +307,37 @@ def test_matrix_v50_grants_are_the_section_13_cells_and_no_user_is_assigned() ->
         grants.setdefault(action, set()).add(code)
     assert grants == {a: set(codes) for a, codes in V50.GRANTS.items()}
     new = {r.code: r for r in Role.objects.filter(code__in=list(V50.ROLES))}
-    assert {(r.kind, r.status, r.matrix_version, r.decision_id) for r in new.values()} == {
-        ("BUSINESS", "ACTIVE", "5.0", "DEC-084")
+    # 0062 (matrix v6.3, DEC-011 item 5: planning publishes) moved planning_manager on to 6.3
+    v63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")
+    # and 0064 (matrix v6.4, DEC-011 item 6: style time groups) on to 6.4
+    v64 = import_module("platform_core.migrations.0064_dec011_style_time_groups")
+    assert {c: (r.kind, r.status, r.matrix_version, r.decision_id) for c, r in new.items()} == {
+        c: ("BUSINESS", "ACTIVE", "6.4" if c in v64.ROLES else "6.3" if c in v63.ROLES else "5.0", "DEC-084")
+        for c in V50.ROLES
     }
     assert not RoleAssignment.objects.filter(role__code__in=list(V50.ROLES)).exists()  # DEC-003
     versions = dict(
         Role.objects.filter(code__in=list(V50.PREVIOUS_VERSIONS)).values_list("code", "matrix_version")
     )
-    assert versions == dict.fromkeys(V50.PREVIOUS_VERSIONS, "5.0")
+    # 0054 (DEC-094 = N6-1 (a) APPROVED) moved every PHASE_05 re-used role on to 6.0, 0060 (DEC-015 (a)
+    # APPROVED, matrix v6.1) the owner on to 6.1
+    v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
+    v61 = import_module("platform_core.migrations.0060_dec015_matrix_v61")
+    v62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")  # warehouse roles only: 6.2
+    assert versions == {
+        c: "6.4"
+        if c in v64.ROLES
+        else "6.3"
+        if c in v63.ROLES
+        else "6.2"
+        if c in v62.ROLES
+        else "6.1"
+        if c in v61.ROLES
+        else "6.0"
+        if c in v60.PREVIOUS_VERSIONS
+        else "5.0"
+        for c in V50.PREVIOUS_VERSIONS
+    }
     # nobody else holds a PHASE_05 permission (employee, it_ops, security_auditor, other business roles)
     holders = set().union(*grants.values())
     assert holders == set(V50.ROLES) | set(V50.PREVIOUS_VERSIONS)

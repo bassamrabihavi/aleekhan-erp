@@ -1,0 +1,15 @@
+# command: python -m pytest -q -p no:cacheprovider --create-db platform_core/tests/test_phase03_step7_privacy.py::test_migrated_grants_equal_the_seed_constants platform_core/tests/test_integration_events.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_068fix
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-23T18:09:05Z
+# ---- output
+..................                                                       [100%]
+18 passed in 65.95s (0:01:05)
+# exit code: 0
+# finished (UTC): 2026-12-23T18:10:13Z
