@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan PHASE_11 API (preparatory, not merged into the main contract)
-  version: 0.19.0-unmerged
+  version: 0.20.0-unmerged
   description: ENGINE BUILT, NOT MERGED. The operations of this file are implemented (11.4) and routed, but the
     file is not part of openapi-draft.yaml and of its CONTRACT_VERSION. PHASE_11 is not formally started (depends
     on PHASE_06, in progress, and PHASE_07, not started); no step status, PASS or Gate is claimed. Permissions marked
@@ -3094,8 +3094,9 @@ paths:
       description: 'Requires permission `ai.proposal.create` (PROPOSED, DEC-134; not in the catalogue, nobody holds
         it: 403). DEC-138 (a) APPROVED (employer, 2026-12-30 16:14 UTC): a suggestion is only a note with a link to a
         page; the person acts there himself with his own rights. Executes nothing, creates no task and fills in no
-        form. Only for an answered question of the caller. target_page is a page of ai_note_pages that the caller may
-        open, otherwise 400 INVALID (the same answer for both). The text is kept as written: it never leaves the
+        form. Only for an answered question of the caller; 409 STATE_NOT_ALLOWED also when the key of the question was
+        destroyed or declared lost, 503 while its key can come back. target_page is a page of ai_note_pages that the
+        caller may open, otherwise 400 INVALID (the same answer for both). The text is kept as written: it never leaves the
         company, so the filter of the questions does not apply. The answer holds ids, status and version
         only: no text is kept in the idempotency record.'
       x-aleekhan-writes:
@@ -6141,7 +6142,7 @@ components:
         max_rows_per_read:
           type: integer
           minimum: 1
-          description: Rows one reading tool gives at most.
+          description: Rows of ONE list in the answer of a reading tool, not of all its lists together. A list that was cut is told to the assistant.
         max_steps:
           type: integer
           minimum: 1
@@ -6152,7 +6153,7 @@ components:
         queue_timeout_seconds:
           type: integer
           minimum: 1
-          description: A confirmed question that waited longer is not sent.
+          description: A confirmed question that waited longer is not sent; checked again right before its first message.
         text_retention_days:
           type: integer
           minimum: 1

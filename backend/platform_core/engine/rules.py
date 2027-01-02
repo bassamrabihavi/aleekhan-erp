@@ -140,7 +140,8 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     # employer on 2026-12-30 13:17 UTC (card: owner and IT see page 36 and repeat, only the owner discards
     # for good). See jobs/retry.py, ops/dead_letters.py. "Housekeeping jobs only" was not on the card: our
     # reading (DEC-073). It grants no permission: until DEC-134 everybody gets 403. Not force stop (DEC-024),
-    # not the repeats the system makes itself. Removing this line closes the three.
+    # not the repeats the system makes itself (answered apart, 2027-01-02 07:25 UTC: at most three,
+    # jobs/recovery.py; this line does not close them). Removing this line closes the three.
     "DEC-139": "APPROVED option (a) owner and IT repeat, only the owner discards (employer "
     "2026-12-30 13:17 UTC); 11.8; reports/phase-11/step-8/REVIEW_R4.md",
     # PHASE_11 / 11.8: DEC-138 (N11-7) APPROVED option (a) by the employer (card 2026-12-30 16:14 UTC): a

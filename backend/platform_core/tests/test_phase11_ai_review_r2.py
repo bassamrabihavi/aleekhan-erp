@@ -169,7 +169,7 @@ def test_rev1151_a_plan_answer_with_four_figures_works(aw: AiWorld, monkeypatch:
         "active_serial_count": 1875,
         "line_load": [load("4800.000000"), load("5200.000000")],
     }
-    monkeypatch.setattr(tools, "control_tower", lambda: plan)
+    monkeypatch.setattr(tools, "control_tower", lambda **_k: plan)
     text = "بار ۴۸۰۰ و ۵۲۰۰، ظرفیت ۶۰۰۰ و ۶۰۰۰، سریال فعال ۱۸۷۵ [1]"
     with running(aw, use("planning_overview"), say(text)):
         r = answered(aw.seer, "بار خط‌ها در هفته 12 و 13 و 14 و 15 چقدر است؟")

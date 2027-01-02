@@ -927,6 +927,35 @@ def test_the_preview_names_its_fields_like_the_effective_layout(p: w.People) -> 
     assert seen[MUST]["options"] is None
 
 
+@pytest.mark.parametrize("published_first", [False, True])
+def test_rev1293_a_field_published_between_two_reads(
+    p: w.People, monkeypatch: pytest.MonkeyPatch, published_first: bool
+) -> None:
+    """The published fields are read once, so the answer is that of one moment and never an error."""
+    d = f.dynamic_field()
+    lay = layout_of(p.author)
+    rev = in_force(p, lay, f.entry(d.field_key, 3, required=True))
+    real = layouts._dynamic
+    reads: list[str] = []
+
+    def changing(scope: str, **kw: Any) -> dict[str, DynamicFieldDefinition]:
+        reads.append(scope)
+        known = (len(reads) == 1) is published_first
+        return {k: v for k, v in real(scope, **kw).items() if known or k != d.field_key}
+
+    monkeypatch.setattr(layouts, "_dynamic", changing)
+    for read in (
+        partial(layouts.effective_layout, p.author.caller, "customer"),
+        partial(layouts.preview, p.author.caller, lay.pk, rev.pk, values={}),
+    ):
+        reads.clear()
+        got = read()
+        assert (d.field_key in {e["field_key"] for e in got["fields"]}) is published_first
+        assert reads == ["customer"]
+        unknown = [x for x in got.get("problems", []) if x["field_key"] == d.field_key]
+        assert "problems" not in got or bool(unknown) is not published_first
+
+
 def test_the_options_of_a_module_field_are_those_the_module_stores() -> None:
     """A status has all its values, in the order of the model; every other choice of a module comes from a
     table of its own and is not offered here."""

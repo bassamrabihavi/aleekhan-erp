@@ -328,6 +328,9 @@ All are `oneshot`, so a timer never starts a second pass beside the first. They 
 would stop a running job by force, and the employer wants safe stop only (DEC-024, 2026-12-30). The older units `capacity-solves` and
 `outbox-dispatcher` do have limits; whether they stay was not on his card and is an open question.
 
+**Repeats by the system.** A housekeeping run whose process died is repeated at most 3 times after the first run (employer, 2027-01-02 07:25 UTC, extension of DEC-139), 5, 10 and 20 minutes after the end
+of the one before (technical defaults). If the last one dies too, it stays `FAILED / RUN_STALE` on page 36 and `HOUSEKEEPING_FAILING` here, until a later run succeeds: look for the cause in the service log.
+
 **`job_status`** has three more blocks, all counts, times and codes only: `runners`, `queues` (`housekeeping`, `rule_simulation`,
 `ai_request`), `assistant`. `outbox_status` has `assistant` too. All reasons are `warn`; `--fail-on warn` exits 1.
 **A new server therefore warns until every timer has run once** (every runner with a window has a unit; a test holds that). That is intended: a missing timer must not look healthy.

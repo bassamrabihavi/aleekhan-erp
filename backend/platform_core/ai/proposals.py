@@ -26,7 +26,7 @@ from platform_core.rules import gates
 from platform_core.rules.p11common import authorize, check_version, clean, db_guard, lock, reason_of, record11
 from platform_core.rules.refusals import R11, refuse
 
-from . import pages, texts
+from . import pages, text_keys, texts
 from .models import AiActionProposal, AiRequest, AiRequestState, ProposalStatus
 from .policy import LIMITS
 
@@ -58,8 +58,13 @@ def create(
         # REV-1287: the key of the question, since the note is deleted with it. With the key of this month a
         # note written late could be opened in an old backup for months after its deletion.
         pk = uuid.uuid4()
-        key_ref, blob = texts.seal(note, pk, "text", r.key_ref)
-        texts.hold(key_ref)
+        try:
+            key_ref, blob = texts.seal(note, pk, "text", r.key_ref)
+            texts.hold(key_ref)
+        except text_keys.KeyMissing:
+            if not text_keys.gone_for_good(r.key_ref):
+                raise  # 503: the file may come back
+            refuse(R11.STATE_NOT_ALLOWED, field="state", detail="the key of this question no longer exists")
         with db_guard():
             p = AiActionProposal.objects.create(
                 id=pk, request=r, text_ciphertext=blob, key_ref=key_ref, target_page=target_page

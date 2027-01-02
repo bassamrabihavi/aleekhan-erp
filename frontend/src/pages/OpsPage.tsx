@@ -64,7 +64,7 @@ export function OpsPage() {
                 { label: "امنیت و ممیزی", detail: "ورودهای ناموفق، کاربران قفل‌شده و زنجیره ممیزی" },
               ]}
             />
-            <SelfTest test={test} onTest={setTest} />
+            {can(PERM11.jobRead) ? <SelfTest test={test} onTest={setTest} /> : null}
           </>
         }
       />
@@ -90,7 +90,8 @@ export function OpsPage() {
 
 type Test = { state: "idle" } | { state: "busy" } | { state: "done"; at: number; failed: number; all: number };
 
-/** Measures again now: the same read-only checks of the server, nothing is started or changed. */
+/** Measures again now: the same read-only checks of the server, nothing is started or changed. Not for a reader
+ * of the summary only (the viewing managers): the card of 2027-01-02 says «دکمه‌ها را نه». */
 function SelfTest({ test, onTest }: { test: Test; onTest: (t: Test) => void }) {
   const qc = useQueryClient();
   const busy = test.state === "busy";

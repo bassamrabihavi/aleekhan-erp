@@ -199,7 +199,7 @@ function limitRows(x: MyAiLimits, notes: boolean): [string, string, string, stri
     ["question", "طول پرسش", `${n(x.max_question_chars)} نویسه`],
     ["answer", "طول پاسخ", `${n(x.max_answer_chars)} نویسه`],
     ...(notes ? [["note", "طول یادداشت", `${n(x.max_note_chars)} نویسه`] as [string, string, string]] : []),
-    ["rows", "ردیف در هر بار خواندن داده", `${n(x.max_rows_per_read)} ردیف`],
+    ["rows", "ردیف در هر فهرستی که دستیار می‌خواند", `${n(x.max_rows_per_read)} ردیف`, "هر فهرست جدا شمرده می‌شود"],
     ["steps", "گام برای یک پرسش", `${n(x.max_steps)} گام`],
     ["run", "زمان پاسخ به یک پرسش", duration(x.question_timeout_seconds)],
     ["queue", "انتظار در صف", duration(x.queue_timeout_seconds), "پس از آن فرستاده نمی‌شود"],

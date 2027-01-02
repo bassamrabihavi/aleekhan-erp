@@ -1,0 +1,11 @@
+# command: python -m pytest -q -s --reuse-db -p no:cacheprovider platform_core/tests/test_ba.py
+# cwd: /tmp/r14/copy/backend
+# env: ALEEKHAN_ENV=test db=test_p11c
+# started (UTC): 2027-01-02T09:38:04Z
+# ---- output
+lines 1 bytes 890 equal True | assistant told of more: False
+lines 50 bytes 8583 equal True | assistant told of more: True
+.
+1 passed in 2.66s
+# exit code: 0
+# finished (UTC): 2027-01-02T09:38:08Z

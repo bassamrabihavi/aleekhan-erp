@@ -93,7 +93,7 @@ Answer 2026-12-30 13:17 UTC: (a), «شما و واحد IT», card text «هر د
 - (c) Repeat any job (bypasses DEC-073).
 
 Asked 2026-12-24, about 15:26 UTC, together with «who sees page 36» (DEC-134); a default from 2026-12-28 until the answer. «Housekeeping jobs only» is our reading.
-Still to ask, it was not on the card: may the system itself repeat a run that died, 3 runs at most?
+Asked apart, answered 2027-01-02 07:25 UTC (extension of DEC-139): «اگر یک کار نگهداری سیستم نیمه‌کاره قطع شد، خودش دوباره اجرا شود؟» «بله، حداکثر ۳ بار». Three repeats after the first run.
 
 Waits for DEC-134: the buttons work only for people who get the permissions.
 

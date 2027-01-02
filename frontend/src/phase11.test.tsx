@@ -509,6 +509,15 @@ describe("page 36: health and jobs (11.5)", () => {
     expect(await screen.findByTestId("events-partial")).toHaveTextContent("کامل نیست");
   });
 
+  it("the viewing managers see the summary of today and no list of jobs, no button of a job (card 2027-01-02)", async () => {
+    const calls = stub(["platform.ops.health.read"], world());
+    open("#/ops");
+    expect(await screen.findByTestId("part-database")).toHaveTextContent("سالم");
+    expect(screen.getByTestId("kpi-health")).toHaveTextContent("۱ از ۳");
+    for (const id of ["self-test", "self-test-disabled", "jobs-table", "job-retry", "job-retry-disabled", "job-cancel", "job-cancel-disabled", "dead-letter-row", "queue-event_outbox"]) expect(screen.queryByTestId(id)).not.toBeInTheDocument();
+    expect(calls.filter((c) => /jobs|job-definitions|queues|dead-letters/.test(c.path) || c.method !== "GET")).toEqual([]);
+  });
+
   it("without the dead-letter permission: the reason and no request", async () => {
     const calls = stub(["platform.ops.health.read", "platform.ops.job.read"], world());
     open("#/ops");

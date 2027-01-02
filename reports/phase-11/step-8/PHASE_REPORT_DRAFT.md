@@ -14,12 +14,12 @@
 ```
 PROJECT: Aleekhan
 PHASE: PHASE_11 (دستیار AI، قوانین پویا و مانیتورینگ)
-COMMIT SHA: 09bee24b (last round, on top of aaff7963, which has the PHASE_06 branch up to migration 0064)
+COMMIT SHA: PENDING_COMMIT_SHA (last round, on top of edb2c36d, which has the PHASE_06 branch up to migration 0064)
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: PREPARATORY, not started. PARTIAL in the sense of the report schema
 TIME OF REPORT (UTC): 2027-01-02
 IMPLEMENTER: Claude Code (aleekhan-implementer); machine cloud-vm (ALEEKHAN_PRIVATE_DIR not set)
-SOURCE BASELINE: handoff v1.0, 03_PHASE_PLAN/PHASE_11.md; DECISION_LOG of aaff7963 (DEC-138 and DEC-024 APPROVED); no private source read
+SOURCE BASELINE: handoff v1.0, 03_PHASE_PLAN/PHASE_11.md; DECISION_LOG of edb2c36d (DEC-138 and DEC-024 APPROVED); no private source read
 ```
 
 Companions: `TRACE_MAP.md` (requirement to code, test, evidence), `OPEN_ITEMS.md` (decisions, integration, IT, limits), `UAT_HOWTO_FA.md`.
@@ -61,12 +61,24 @@ Acceptance: AI-01, AI-02 and SEC-02 have tests and evidence (`TRACE_MAP.md` sect
 | Names of people, fewer statements (`OPEN_ITEMS.md` part f, 3 and 4) | c595281d | the same |
 | DEC-138 (a) and DEC-024 (a) | 7dd18a10 | `step-8/REVIEW_R7.md` PASS with REV-1287..1289 (P3) |
 | Notes without the filter, REV-1285, REV-1286 | e58ba500 | the same |
-| REV-1287..1289 (a note has the key of its question) | 58e1044c | **none** (`logs/r12-orchestrator.txt`) |
-| Labels and options in the preview; limits of a user (`OPEN_ITEMS.md` part f, 7 and 8) | 09bee24b | **none** |
+| REV-1287..1289 (a note has the key of its question) | 58e1044c | `step-8/REVIEW_R8.md` PASS with REV-1290 (P2) and 1291..1293 (P3) |
+| Labels and options in the preview; limits of a user (`OPEN_ITEMS.md` part f, 7 and 8) | 09bee24b | the same |
+| REV-1290..1293, the viewing managers on page 36, three repeats by the system | PENDING_COMMIT_SHA | **none** |
 
 `step-5/REPORT.json` was written afterwards from its `REPORT.md`; it has no new claim.
 
-The last round (09bee24b):
+The last round (PENDING_COMMIT_SHA):
+
+- **REV-1290 (P2):** the age of a question is checked again when it starts, before anything is reserved. Before, a question that got too old while others of the same pass ran was still sent.
+- **REV-1291:** the limit of 50 rows is described as it works, per list. Lines of the plan and balances of a material are marked when they were cut, as orders and commitments were.
+- **REV-1292:** a note on a question whose key was destroyed or declared lost answers 409. An absent or damaged file and an unusable directory stay 503.
+- **REV-1293:** preview and effective layout read the published fields once.
+- **Part of DEC-134** (card, 2027-01-02 07:20 UTC): the viewing managers keep the summary of page 36, without the list of jobs and the buttons. That was so already, except for the button of the self-test, which is now hidden for them; two tests hold it. DEC-134 stays OPEN.
+- **Extension of DEC-139** (card, 2027-01-02 07:25 UTC): «بله، حداکثر ۳ بار». The system repeats a housekeeping run whose process died three times after the first run; before, the limit was three runs, so two repeats. The third waits 20 minutes
+  (5 and 10 before it). Our reading: the waiting times and the 24 hours. Page 36 names no number and is unchanged.
+- Contract 0.20.0. No migration, no permission. The gateway stays OFF. `planning/read_models.py` (PHASE_05) got an optional argument; the answer of its own page is byte-identical (`logs/r14-phase05_page_before_after.log`).
+
+The round before (`09bee24b`):
 
 - **Page 42:** the preview describes its fields itself (label, type, options), as the effective layout does; before, the page took the labels from a second list. Both now give the closed list of a status
   with its Persian words. A field the person may not see is absent, with its label. Customer, brand, class and order type stay without options.
@@ -75,7 +87,7 @@ The last round (09bee24b):
   assistant is off. No provider, price or amount. Whether the cost ceiling has room is shown only with `ai.gateway.read`; everybody else reads that it is not shown to him.
 - Contract 0.19.0. No migration, no permission. The gateway stays OFF. One line of a comment in `ai/texts.py` was too long for ruff and was wrapped.
 
-The round before (`e58ba500`):
+Before that (`e58ba500`):
 
 - **Notes are kept as written.** The filter of the questions replaced unknown words in a note, although a note never leaves the company. It no longer touches notes; for questions, titles and answers it is
   unchanged. First shown from the code that no note can enter a message to the provider, now held by two tests (`PHASE_11_ENGINE.md` section 15). Line breaks are allowed. Key of the month, 90 days,
@@ -160,7 +172,7 @@ They follow `0064_dec011_style_time_groups`. 1101 and 1102 were changed in place
 
 ### API
 
-- `docs/api/planned/phase-11.yaml`, version `0.19.0-unmerged`: **85 operations on 71 paths**, all routed; separate from `openapi-draft.yaml`. Behaviour: `docs/api/PHASE_11_RUNTIME.md`.
+- `docs/api/planned/phase-11.yaml`, version `0.20.0-unmerged`: **85 operations on 71 paths**, all routed; separate from `openapi-draft.yaml`. Behaviour: `docs/api/PHASE_11_RUNTIME.md`.
 - 34 permissions are used; 4 exist since PHASE_01, 30 are proposals. No matrix migration.
 - Closed until a decision: 5 operations (DEC-140), a part of another (DEC-134). `createAiActionProposal` is open by DEC-138; `retryJob`, `replayDeadLetter` and `discardDeadLetter` by DEC-139. `requestJobForceCancel` refuses for good (DEC-024). List: `OPEN_ITEMS.md` part a.
 
@@ -193,7 +205,8 @@ readable field values and customer data in dumps, the log of the database server
 |---|---|---|
 | Deliberate faults, 11.7 | 15: 13 caught by a test, 2 held by a second layer | `deliberate_faults.log` |
 | Deliberate faults, follow-up | 7 of 7 caught | `followup-deliberate_faults.log` |
-| Deliberate faults, last round | 22 of 22 caught | `step-8/logs/r13-deliberate_faults.log` |
+| Deliberate faults, last round | 21 of 21 caught | `step-8/logs/r14-deliberate_faults.log` |
+| Deliberate faults, `09bee24b` | 22 of 22 caught | `step-8/logs/r13-deliberate_faults.log` |
 | Deliberate faults, `e58ba500` | 13 of 13 caught; number 5 (notes sent by a call that no search for words finds) is caught by the test that runs the questions | `step-8/logs/r11-deliberate_faults.log` |
 | Deliberate faults, `7dd18a10` | 18 of 18 caught. The first run caught 16: number 8 (names read per note) was a real gap in the test, closed; number 18 was not run because of a mistake in the script. Both were run again (`r10-deliberate_faults_2.log`) | `step-8/logs/r10-deliberate_faults.log`, `step-8/logs/r10-deliberate_faults_2.log` |
 | Deliberate faults, `c595281d` | 19: 18 caught by a test. One real gap (the class of a tool permission), closed by a new case and caught since. The first log says 17: its script did not recognise the message of number 19, run again | `step-8/logs/r9-deliberate_faults.log`, `step-8/logs/r9-deliberate_faults_2.log` |
@@ -209,11 +222,24 @@ readable field values and customer data in dumps, the log of the database server
 | Shipped packages, known vulnerabilities | none on the day of the scan | `dependency_and_secret_scan.log` |
 | Build and test tools (npm) | **11 findings: 2 critical, 1 high, 8 moderate; open** | the same |
 | Secrets, with history (at 11.7) | 0 | the same |
-| Secrets, files only | 0 | `step-8/logs/r13-secret_scan.log` |
+| Secrets, files only | 0 | `step-8/logs/r14-secret_scan.log` |
 
 ## 5. Test evidence
 
-**Last round (labels and options, limits of a user)**, on aaff7963 plus its uncommitted changes, only what it touched. Logs: `step-8/logs/`.
+**Last round (REV-1290..1293, viewing managers, three repeats)**, on edb2c36d plus its uncommitted changes, only what it touched. Logs: `step-8/logs/`.
+
+| Group | Result | Log |
+|---|---|---|
+| Assistant, notes, limits, monthly keys, statements, stale texts, schema | 1270 passed | `r14-pytest_assistant.log` |
+| Rights, privacy, fields, rules, contracts, API flows, monitoring, housekeeping | 379 passed | `r14-pytest_api_rules.log` |
+| Rights once more, after a change of one import in the test | 8 passed | `r14-pytest_permissions.log` |
+| PHASE_05 (planning/read_models.py) | 341 passed, 3 deselected | `r14-pytest_phase05.log` |
+| Answer of the PHASE_05 page, old and new code on the same rows (temporary test, not in the repository) | 1 passed, same bytes | `r14-phase05_page_before_after.log` |
+| Frontend unit tests | 324 passed | `r14-frontend_unit.log` |
+| Playwright page 45, before the change of the repeats (backend only) | 4 passed, and 1 with the backend stopped | `r14-playwright.log` |
+| ruff, format, mypy, makemigrations, tsc, eslint | clean | `r14-mypy.log` |
+
+**The round before (labels and options, limits of a user)**, on aaff7963 plus its uncommitted changes, only what it touched. Logs: `step-8/logs/`.
 
 | Group | Result | Log |
 |---|---|---|
@@ -226,7 +252,7 @@ readable field values and customer data in dumps, the log of the database server
 | Fidelity of pages 42 and 45, enforced, modified tree | lowest 96.1 % | `r13-fidelity.md` |
 | ruff, format, mypy, missing migrations, type check, eslint, secrets (files) | clean | `r13-*.log` |
 
-**The round before (notes as written, REV-1285, REV-1286)**, on 7c93ecd9 plus its uncommitted changes, only what it touched. Logs: `step-8/logs/`.
+**Before that (notes as written, REV-1285, REV-1286)**, on 7c93ecd9 plus its uncommitted changes, only what it touched. Logs: `step-8/logs/`.
 
 | Group | Result | Log |
 |---|---|---|
@@ -376,13 +402,13 @@ Earlier runs are in the step reports. They are not added up here, because the gr
 
 ## 6. Demo / UI snapshots
 
-- All four pages: `step-8/screenshots/`; 42 and 45 taken in the last round, 36 and 47 in earlier ones. The sets of pages 36 and 45 in step-5 are outdated: `page36-replay-waiting` shows the closed gate. The sets in step-5 and step-6 still show the notice «قاعده موقت» of DEC-135, which was removed.
+- All four pages: `step-8/screenshots/`; 45 taken in the last round, 42 in the round before, 36 and 47 in earlier ones. The sets of pages 36 and 45 in step-5 are outdated: `page36-replay-waiting` shows the closed gate. The sets in step-5 and step-6 still show the notice «قاعده موقت» of DEC-135, which was removed.
 
 | Page | 1440 | 1180 | 768 | 390 | Source |
 |---|---|---|---|---|---|
 | 36 | 97.3 | 97.1 | 98.7 | 98.5 | `step-8/logs/r10-fidelity.md` |
 | 42 | 96.7 | 97.2 | 98.1 | 96.1 | `step-8/logs/r13-fidelity.md` |
-| 45 | 98.2 | 99.0 | 98.8 | 98.7 | `step-8/logs/r13-fidelity.md` |
+| 45 | 98.2 | 99.0 | 98.8 | 98.7 | `step-8/logs/r14-fidelity-45.md` |
 | 47 | 98.2 | 96.1 | 96.4 | 96.5 | `step-8/logs/r9-fidelity.md` |
 All are above 95 %, but **they are not a Gate baseline**: the tree had uncommitted files. The reviewer measured pages 42 (96.6, 97.2, 98.1, 96.1) and 47 (98.2, 96.1, 96.4, 96.5) on the clean commit
 `baf98513` (`REVIEW_DRAFT.md`). Pages 36, 42 and 47 also depend on long lists scrolling inside a fixed
@@ -402,7 +428,7 @@ height. Without that limit pages 36 (87.8 to 91.1) and partly 42 and 47 fall bel
 
 ## 9. Review request
 
-An advisory review of the last round (labels and options in the preview; limits of a user) and of 58e1044c (REV-1287..1289): does each row of `TRACE_MAP.md` say the truth, is anything missing from `OPEN_ITEMS.md`? No Gate review is asked for.
+An advisory review of the last round (REV-1290..1293, viewing managers on page 36, three repeats by the system): does each row of `TRACE_MAP.md` say the truth, is anything missing from `OPEN_ITEMS.md`? No Gate review is asked for.
 
 ## 10. Next step
 

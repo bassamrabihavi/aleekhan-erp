@@ -231,14 +231,19 @@ def _shape(raw: object) -> list[Entry]:
     return [dict(e) for e in raw]
 
 
+Published = Mapping[str, DynamicFieldDefinition]
+
+
 def _dynamic(scope: str, *, status: str = "PUBLISHED") -> dict[str, DynamicFieldDefinition]:
     rows = DynamicFieldDefinition.objects.filter(entity_scope=scope, status=status)
     return {d.field_key: d for d in rows}
 
 
-def problems(own: Form, entries: Sequence[Entry]) -> list[tuple[str | None, R11]]:
+def problems(
+    own: Form, entries: Sequence[Entry], dynamic: Published | None = None
+) -> list[tuple[str | None, R11]]:
     """Everything that keeps the layout from being submitted or published, in a stable order."""
-    dynamic = _dynamic(own.scope)
+    dynamic = _dynamic(own.scope) if dynamic is None else dynamic
     out: list[tuple[str | None, R11]] = []
     types = _types(own, dynamic, entries)
     for e in entries:
@@ -527,8 +532,12 @@ class Shown:
         return {e["field_key"]: e["access"] for e in self.entries}
 
 
-def shown_to(caller: Caller, own: Form, entries: Sequence[Entry]) -> tuple[Entry, ...]:
-    dynamic = _dynamic(own.scope)
+def shown_to(
+    caller: Caller, own: Form, entries: Sequence[Entry], dynamic: Published | None = None
+) -> tuple[Entry, ...]:
+    """``dynamic``: the published fields, when the caller has read them. Whoever also describes the fields
+    passes them: a field published between two reads would be shown and not known (REV-1293)."""
+    dynamic = _dynamic(own.scope) if dynamic is None else dynamic
     writes = own.update is not None and policy.can(caller, own.update, RecordScope())
     may = class_rights(caller)
     out: list[Entry] = []
@@ -576,7 +585,7 @@ def effective_layout(caller: Caller, entity_scope: str) -> dict[str, Any]:
     authorize(caller, own.read)
     rev = at_time(own.scope, db_now())
     dynamic = _dynamic(own.scope)
-    shown = () if rev is None else shown_to(caller, own, rev.fields)
+    shown = () if rev is None else shown_to(caller, own, rev.fields, dynamic)
     return {
         "entity_scope": own.scope,
         "revision_id": None if rev is None else str(rev.pk),
@@ -622,7 +631,7 @@ def preview(
     own = form(rev.layout.entity_scope)
     authorize(caller, own.read)
     dynamic = _dynamic(own.scope)
-    entries = shown_to(caller, own, rev.fields)
+    entries = shown_to(caller, own, rev.fields, dynamic)
     types = _types(own, dynamic, entries)
     known: dict[str, X.Value | None] = {}
     for key, text in values.items():
@@ -630,7 +639,7 @@ def preview(
             refuse(R11.FIELD_NOT_EDITABLE, field=key, detail="not a field of this form")
         if text is not None:
             known[key] = X.parse_value(text, types[key].kind, where=key, reason=R11.FIELD_VALUE_INVALID)
-    need = demanded_by(own, rev, known)
+    need = demanded_by(own, rev, known, dynamic)
     return {
         "revision_id": str(rev.pk),
         "fields": [
@@ -641,17 +650,24 @@ def preview(
             }
             for e in entries
         ],
-        "problems": [{"field_key": k, "code": r.value} for k, r in problems(own, rev.fields)[:MAX_PROBLEMS]],
+        "problems": [
+            {"field_key": k, "code": r.value} for k, r in problems(own, rev.fields, dynamic)[:MAX_PROBLEMS]
+        ],
     }
 
 
 # ------------------------------------------------------------------------------------- mandatory fields
-def demanded_by(own: Form, rev: FormLayoutRevision | None, values: Mapping[str, X.Value | None]) -> set[str]:
+def demanded_by(
+    own: Form,
+    rev: FormLayoutRevision | None,
+    values: Mapping[str, X.Value | None],
+    dynamic: Published | None = None,
+) -> set[str]:
     """The fields one layout demands for these values. A condition that cannot be decided demands nothing; so
     does one that names a field retired since."""
     if rev is None:
         return set()
-    types = _types(own, _dynamic(own.scope), rev.fields)
+    types = _types(own, _dynamic(own.scope) if dynamic is None else dynamic, rev.fields)
     out: set[str] = set()
     for e in rev.fields:
         if e["access"] != "EDITABLE" or e["field_key"] not in types:

@@ -74,7 +74,10 @@ by a migration of 11.2; the grants follow with a later matrix. Logged as DEC-111
 This is option (b) for **layouts** too: `config_approver` and `owner_admin`, never an author (the database refuses it by person). No grant is seeded.
 **Our reading, not his word:** the same people also publish a layout. The card names approving only (for rules it named both). To be confirmed with the rest of DEC-134.
 **Answered in part: who sees and operates page 36 (2026-12-30 13:17 UTC; DEC-134 stays OPEN).** The owner and IT, see N11-8. No grant is seeded. `management_viewer` sees the upper part since
-PHASE_01; whether that stays is an open question.
+PHASE_01.
+**Answered in part: the viewing managers on page 36 (2027-01-02 07:20 UTC; DEC-134 stays OPEN).** Exact card text. Question: «مدیران بیننده هم خلاصه سلامت سیستم را در صفحه ۳۶ ببینند؟». Chosen: «بله، فقط خلاصه بالای صفحه». Card text: «مثل امروز خلاصه را می‌بینند، ولی فهرست کارها و دکمه‌ها را نه.»
+That is the delivered state: `management_viewer` holds `platform.ops.health.read` and no other `platform.ops` right. Nothing was changed and no grant is seeded.
+**Our reading, not his word:** none is needed: «دکمه‌ها را نه» covers every button, so «اجرای خودآزمایی» is hidden for him too, although it only reads the same figures again (it needs the right to read jobs since 2027-01-02). The page refreshes by itself.
 **Still open:** whether the owner also publishes a new **field** (`platform.config.field.publish`; the card named layouts only), who publishes a layout, how the owner is told
 about a cost stop, and the roles and grants themselves.
 
@@ -188,9 +191,10 @@ From 2026-12-28 until then (a) was applied as a default (DEC-068). The way back 
 **Our reading, not his word:** only housekeeping jobs are repeated on page 36; the jobs of a module stay in its own pages (DEC-073). The card spoke of failed work in general.
 Seeing page 36 is also a part answer to DEC-134 (stays OPEN). No permission is granted by it: the three operations still answer 403 to everybody.
 
-**Still to ask, not on the card:**
-- The system itself repeats a housekeeping run whose process died, 3 runs at most. Is that right?
-- `management_viewer` may read the health of the system since PHASE_01 (`platform.ops.health.read`), so he sees the upper part of page 36, without the list of jobs. Keep it?
+**Asked apart, not on that card (both answered):**
+- The system itself repeats a housekeeping run whose process died, 3 runs at most. Is that right? **Answered 2027-01-02 07:25 UTC (extension of DEC-139).**
+  Question: «اگر یک کار نگهداری سیستم نیمه‌کاره قطع شد، خودش دوباره اجرا شود؟». Chosen: «بله، حداکثر ۳ بار». Card text: «سیستم خودش تکرار می‌کند و اگر باز نشد، در صفحه ۳۶ ناموفق نشان داده می‌شود.» That is three repeats after the first run; it was two before. Our reading: the waiting times 5, 10 and 20 minutes and the 24 hours.
+- Answered 2027-01-02 07:20 UTC: `management_viewer` keeps the summary of page 36, without the list of jobs and its buttons (see N11-1).
 
 ## N11-9 = DEC-140 (P0 proposed here, P1 in the register) — provider, account and cost ceiling
 **Needed from the employer. No default and no recommendation of a provider.** This document does not say which providers are

@@ -1,6 +1,6 @@
 # API runtime of PHASE_11 (11.4)
 
-Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.19.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
+Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.20.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
 General behaviour (request id, errors, cursors, ETag, idempotency): [API_RUNTIME.md](API_RUNTIME.md). Engine:
 [../engine/PHASE_11_ENGINE.md](../engine/PHASE_11_ENGINE.md).
 
@@ -105,6 +105,8 @@ A test compares these markers with `rules/gates.py` and with the decision log.
   Since 0.19.0 a preview no longer needs it: `previewFormLayout` describes each field itself, with the same properties as `getEffectiveFormLayout`, and only fields the caller may see.
 - **`listMyAiTools`** (11.5) also gives `state`, `stopped_by` and `blockers`, so a user without `ai.gateway.read` sees that the assistant
   is off or stopped, and why.
+- **A note on a question whose key does not open** (0.20.0): `createAiActionProposal` answers 409 `STATE_TRANSITION_NOT_ALLOWED` / `STATE_NOT_ALLOWED` when the key was destroyed or declared lost,
+  because a later attempt cannot work either. A damaged file, a file that is only absent and an unusable directory stay 503: the same `Idempotency-Key` works when the file is back.
 - **`getMyAiLimits`** (0.19.0, `GET /ai/limits`, `ai.assistant.use`) gives a user the limits the program enforces for him: questions in the last hour and open now, each with what **he** has used,
   counted by the function that refuses; the configured `assistant_ask` rate (without what is used of it); lengths, rows, steps, times and days. `state` says plainly that the assistant is off.
   `budget_state` (`NOT_SET`, `WITHIN`, `REACHED`) only for a holder of `ai.gateway.read`, else null. Never an amount, a price, a currency, a provider or another person. Reading it does not use the narrow rate.

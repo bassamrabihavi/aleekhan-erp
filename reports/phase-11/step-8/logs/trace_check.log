@@ -1,4 +1,1 @@
-# script not committed: names of tests, paths, commit ids, report schema
-checked {'tests': 98, 'paths': 395, 'shas': 56} schema errors (commit id still a placeholder, replaced for the check): []
-missing: none
-unknown commit ids: none
+{'tests': 101, 'paths': 232, 'commits': 37} missing: [] schema: []

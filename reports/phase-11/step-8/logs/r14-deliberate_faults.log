@@ -1,0 +1,57 @@
+# command: python /tmp/r14/faults.py
+# cwd: /tmp/r14/copy
+# env: ALEEKHAN_ENV=test db=test_p11c
+# started (UTC): 2027-01-02T09:36:30Z
+# ---- output
+ 1. CAUGHT: age not checked at the start of a question
+       FAILED platform_core/tests/test_phase11_ai.py::test_rev1290_a_question_that_gets_too_old_during_the_pass_is_not_sent[16-False]
+ 2. CAUGHT: age checked against the lease (10 minutes)
+       FAILED platform_core/tests/test_phase11_ai.py::test_rev1290_a_question_that_gets_too_old_during_the_pass_is_not_sent[14-True]
+ 3. CAUGHT: lines of the plan not cut by the limit
+       FAILED platform_core/tests/test_phase11_step7_permissions.py::test_rev1291_every_list_of_every_tool_is_bounded_and_says_when_it_was_cut
+ 4. CAUGHT: cut lines not told
+       FAILED platform_core/tests/test_phase11_step7_permissions.py::test_rev1291_every_list_of_every_tool_is_bounded_and_says_when_it_was_cut
+ 5. CAUGHT: always told as cut
+       FAILED platform_core/tests/test_phase11_step7_permissions.py::test_rev1291_every_list_of_every_tool_is_bounded_and_says_when_it_was_cut
+ 6. CAUGHT: cut balances not told
+       FAILED platform_core/tests/test_phase11_step7_permissions.py::test_rev1291_every_list_of_every_tool_is_bounded_and_says_when_it_was_cut
+ 7. CAUGHT: bottlenecks not cut
+       FAILED platform_core/tests/test_phase11_step7_permissions.py::test_rev1291_every_list_of_every_tool_is_bounded_and_says_when_it_was_cut
+ 8. CAUGHT: destroyed key answers 503
+       FAILED platform_core/tests/test_phase11_notes.py::test_rev1292_a_note_on_a_question_whose_key_does_not_open[destroyed-409]
+       FAILED platform_core/tests/test_phase11_notes.py::test_rev1292_a_note_on_a_question_whose_key_does_not_open[declared lost-409]
+ 9. CAUGHT: absent file answers 409
+       FAILED platform_core/tests/test_phase11_notes.py::test_rev1292_a_note_on_a_question_whose_key_does_not_open[absent-503]
+10. CAUGHT: damaged file answers 409
+       FAILED platform_core/tests/test_phase11_notes.py::test_rev1292_a_note_on_a_question_whose_key_does_not_open[absent-503]
+       FAILED platform_core/tests/test_phase11_notes.py::test_rev1292_a_note_on_a_question_whose_key_does_not_open[damaged-503]
+11. CAUGHT: effective layout reads the fields twice
+       FAILED platform_core/tests/test_phase11_fields.py::test_rev1293_a_field_published_between_two_reads[False]
+       FAILED platform_core/tests/test_phase11_fields.py::test_rev1293_a_field_published_between_two_reads[True]
+12. CAUGHT: preview reads the fields twice
+       FAILED platform_core/tests/test_phase11_fields.py::test_rev1293_a_field_published_between_two_reads[False]
+       FAILED platform_core/tests/test_phase11_fields.py::test_rev1293_a_field_published_between_two_reads[True]
+13. CAUGHT: problems of the preview from a second read
+       FAILED platform_core/tests/test_phase11_fields.py::test_rev1293_a_field_published_between_two_reads[False]
+       FAILED platform_core/tests/test_phase11_fields.py::test_rev1293_a_field_published_between_two_reads[True]
+14. CAUGHT: managers may read the queues
+       FAILED platform_core/tests/test_phase11_step7_permissions.py::test_the_management_viewer_reads_the_summary_of_page_36_and_nothing_else
+15. CAUGHT: page shows the job list without the right
+       × the viewing managers see the summary of today and no list of jobs, no button of a job (card 2027-01-02) 46ms
+       FAIL  src/phase11.test.tsx > page 36: health and jobs (11.5) > the viewing managers see the summary of today and no list of jobs, no button of a job (card 2027-01-02)
+16. CAUGHT: page does not say «per list»
+       × the limits are those of the server, with what the person used; OFF is said, and cost is not shown to him 41ms
+       FAIL  src/phase11b.test.tsx > page 45: assistant > the limits are those of the server, with what the person used; OFF is said, and cost is not shown to him
+17. CAUGHT: cut bottlenecks not told
+       FAILED platform_core/tests/test_phase11_step7_permissions.py::test_rev1291_every_list_of_every_tool_is_bounded_and_says_when_it_was_cut
+18. CAUGHT: only two repeats
+       FAILED platform_core/tests/test_phase11_integration.py::test_three_repeats_that_wait_longer_each_time_then_it_is_shown_as_failed
+19. CAUGHT: four repeats
+       FAILED platform_core/tests/test_phase11_integration.py::test_three_repeats_that_wait_longer_each_time_then_it_is_shown_as_failed
+20. CAUGHT: the third wait is as long as the second
+       FAILED platform_core/tests/test_phase11_integration.py::test_three_repeats_that_wait_longer_each_time_then_it_is_shown_as_failed
+21. CAUGHT: repeated after more than a day
+       FAILED platform_core/tests/test_phase11_integration.py::test_three_repeats_that_wait_longer_each_time_then_it_is_shown_as_failed
+21 of 21 caught
+# exit code: 0
+# finished (UTC): 2027-01-02T09:38:04Z

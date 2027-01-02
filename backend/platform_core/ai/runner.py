@@ -87,6 +87,7 @@ RESOURCE: Final = "platform.ai_request"
 COST_ABOVE_BOUND: Final = budget.COST_ABOVE_BOUND
 KEY_MISSING: Final = "AI_TEXT_KEY_MISSING"
 STORE_UNUSABLE: Final = "AI_KEY_STORE_UNUSABLE"
+QUEUE_TIMEOUT: Final = "QUEUE_TIMEOUT"
 Q_ = AiRequestState
 Reason = AiRefusalReason
 _TOOL_NAME = re.compile(r"[a-z][a-z0-9_]{0,40}")
@@ -191,6 +192,8 @@ def _start(request_id: uuid.UUID) -> _Run | None:
             r = lock(AiRequest, request_id)
             if r.state != Q_.QUEUED or r.confirmed_at is None:
                 raise NothingToDo()
+            if db_now() - r.confirmed_at > LIMITS.queue_timeout:  # REV-1290: others of this pass ran first
+                raise _End(error_code=QUEUE_TIMEOUT)
             provider = gateway.active_provider()
             if provider is None:
                 raise _End(refusal=Reason.PROVIDER_DISABLED)
@@ -615,7 +618,7 @@ def sweep_rows(
     first = liveness.each(liveness.AI_REQUEST, dead, end(Q_.RUNNING, "RUN_STALE"))
     waiting = AiRequest.objects.filter(state=Q_.QUEUED, confirmed_at__lt=now - queue_timeout)
     late = list(waiting.values_list("pk", flat=True))
-    second = liveness.each(liveness.AI_REQUEST, late, end(Q_.QUEUED, "QUEUE_TIMEOUT"))
+    second = liveness.each(liveness.AI_REQUEST, late, end(Q_.QUEUED, QUEUE_TIMEOUT))
     left = AiRequest.objects.filter(
         usage__isnull=False, charged_amount__isnull=True, finished_at__lt=now - lease
     )

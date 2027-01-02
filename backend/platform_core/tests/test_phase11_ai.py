@@ -612,7 +612,7 @@ def test_plan_figures_have_no_person_and_every_commitment_its_source(
             {"resource_kind": "MACHINE", "resource_id": person, **load},
         ],
     }
-    monkeypatch.setattr(tools, "control_tower", lambda: real)
+    monkeypatch.setattr(tools, "control_tower", lambda **_k: real)
     row = {
         "row_version": 1,
         "serial_id": aw.serial.pk,
@@ -807,6 +807,30 @@ def test_dead_and_forgotten_questions_are_closed_once(aw: AiWorld) -> None:
     assert (r.error_code, old.error_code) == ("RUN_STALE", "QUEUE_TIMEOUT") and not p.messages
     row = AiUsage.objects.get()
     assert row.reserved_amount == 0 and row.spent_amount == r.charged_amount == r.reserved_amount
+
+
+@pytest.mark.parametrize(("minutes", "sent"), [(14, True), (16, False)])
+def test_rev1290_a_question_that_gets_too_old_during_the_pass_is_not_sent(
+    aw: AiWorld, monkeypatch: pytest.MonkeyPatch, minutes: int, sent: bool
+) -> None:
+    """The first question of the pass takes long; the second passes its 15 minutes meanwhile."""
+
+    def slow(_m: Any) -> Any:
+        monkeypatch.setattr(runner, "db_now", lambda *_a: db_now() + timedelta(minutes=minutes))
+        return say("x")
+
+    with running(aw, slow, say("x")) as p:
+        first, second = (ask(aw.seer, "کدام تعهدها دیر است؟") for _ in range(2))
+        stats = runner.run_queued()
+    first.refresh_from_db()
+    second.refresh_from_db()
+    assert first.state == "REFUSED" and len(p.messages) == (2 if sent else 1)
+    if sent:
+        assert (second.state, second.error_code) == ("REFUSED", None)
+        return
+    assert (second.state, second.error_code, second.started_at) == ("FAILED", "QUEUE_TIMEOUT", None)
+    assert second.usage_id is None and second.reserved_amount is None  # nothing was reserved or booked
+    assert (stats["swept"], stats["picked"], stats["failed"]) == (0, 2, 1)
 
 
 # ------------------------------------------------------------------------------------ budget and quota

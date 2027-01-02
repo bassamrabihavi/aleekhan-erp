@@ -9,7 +9,7 @@ Full texts: `docs/discovery/PHASE_11_DECISION_INPUTS.md`.
 
 | Decision | Question | Options | Recommendation | Default |
 |---|---|---|---|---|
-| **DEC-134** (rest) | Who publishes a new field, besides `config_approver` also the owner? Which roles carry the rights? To confirm: those who approve a layout also publish it (our reading, his answer names approving only). **Answered:** rules (DEC-111) and, 2026-12-24 11:33 UTC, layouts: «نفر دوم یا شما», so `config_approver` or the owner, never an author; and, 2026-12-30 13:17 UTC with DEC-139, the owner and IT see page 36 | (a) the table in Discovery section 9: new roles «rule editor» and «AI user». (b) as (a), and the owner may also publish fields, never his own. (c) existing roles only | (a) | yes; no user gets a role by it |
+| **DEC-134** (rest) | Who publishes a new field, besides `config_approver` also the owner? Which roles carry the rights? To confirm: those who approve a layout also publish it (our reading, his answer names approving only). **Answered:** rules (DEC-111) and, 2026-12-24 11:33 UTC, layouts: «نفر دوم یا شما», so `config_approver` or the owner, never an author; and, 2026-12-30 13:17 UTC with DEC-139, the owner and IT see page 36; and, 2027-01-02 07:20 UTC, the viewing managers keep the summary at its top, without the list of jobs and the buttons | (a) the table in Discovery section 9: new roles «rule editor» and «AI user». (b) as (a), and the owner may also publish fields, never his own. (c) existing roles only | (a) | yes; no user gets a role by it |
 | **DEC-140** (P1 in the register; the discovery papers proposed P0) | Provider, account of the company, written terms, place of the data, cost ceiling, acceptance that it does not work without internet | needed from the employer, not a choice between options | none for the provider | **no** |
 | **DEC-141** | May available capacity, machine downtime, GAP and later production status also be sent? | (a) not now, decide after the pilot of the assistant. (b) yes for those he names | (a) | **no** (data would leave the company) |
 | **DEC-142** | After how many days is a health sample deleted? | a number of days | none | **no** |
@@ -37,12 +37,12 @@ Smaller questions without a number, to be asked together with the decision named
 1. How is the owner told that the system stopped the assistant because of cost? (DEC-134; no message channel exists)
 2. How does the owner name the users of the assistant: by role or by person? (DEC-134)
 3. Does the month of the cost ceiling follow the Jalali or the Gregorian calendar? (DEC-140; both work)
-4. The system itself repeats a dead housekeeping run, 3 runs at most. Is that right? It was not on the card of DEC-139.
+4. **Answered 2027-01-02 07:25 UTC** (extension of DEC-139): «بله، حداکثر ۳ بار». The system repeats a housekeeping run that was cut off three times after the first run (two before); then it is shown as failed on page 36. Our reading: the waiting times of 5, 10 and 20 minutes and the 24 hours.
 5. DEC-135 speaks of the two people. Two conditions were built with it and not named by him: a version that is put back starts at its publication, and the golden cases of the
    original count for it.
 6. A name made only of ordinary words («تولید جدید») is replaced also for a person who may not see customers. That shows that such a customer exists. Acceptable? (in the UAT)
 7. Can a customer be recognised without his name? The employer looks at the synthetic examples in `step-7/logs/r18_outgoing_message_samples.txt`. (R-18)
-8. `management_viewer` can read the health of the system since PHASE_01, so he sees the upper part of page 36. Is that wanted, now that he said the page is for the owner and IT? (DEC-134)
+8. **Answered 2027-01-02 07:20 UTC** (part of DEC-134): `management_viewer` keeps the summary of page 36, «بله، فقط خلاصه بالای صفحه». That is the delivered state, now held by a test. Our reading: «اجرای خودآزمایی» stays for him, it only reads the figures again.
 9. Two older services have limits that end them without a safe point: the capacity calculation (45 minutes, 4 GB memory, slowed above two processors) and the sending of events
    (10 minutes). He chose «safe stop only» for jobs; these limits were not on that card. Keep them? They stay as they are until he answers. (beside DEC-024)
 10. The Gate acceptance of PHASE_06, PHASE_07 and later PHASE_11 is never a default.
@@ -133,6 +133,8 @@ Windows was not tried for the key directory.
 - Nobody can prove that a sentence repeats its source rightly. The page shows source and age.
 - A plan without a committed version gives no answer (`NO_SOURCE`).
 - Between two checks of a right, one message can still be on its way.
+- The machine bottlenecks of the plan come from its 20 busiest resources, persons included and then left out. With many busy persons a busy machine can be missing, and the assistant is not told.
+- To confirm a question whose key was destroyed (only after a restore) still answers 503 «try again», although it cannot work. A note answers 409 since REV-1292.
 - A question asked while the key file of its month is damaged waits, and its page says why. If the file is not back within the queue timeout, it is closed as `QUEUE_TIMEOUT`.
 
 **Operation**
@@ -169,7 +171,7 @@ S = up to about 5 files, M = several modules with contract and tests, L = change
 
 **Done on 2026-12-24** (numbers of the first list): 1 Jalali time in the comparisons, 2 list of simulations, 6 missing tests, 9 ids in the log lines, 10 timer templates, 15 page 42 at 768 px, 5 older versions of rules and layouts and more of «حفاظت‌شده».
 **Done on 2026-12-30:** 3 names on pages 42 and 47, only for readers who may see users; 4 fewer statements, same answers (`step-8/logs/r9-before-after.log`).
-**Done in the last round:** 7 labels and options in the preview and the effective layout; 8 «حدهای استفاده شما» on page 45 (`GET /ai/limits`).
+**Done on 2027-01-02:** 7 labels and options in the preview and the effective layout; 8 «حدهای استفاده شما» on page 45 (`GET /ai/limits`).
 Evidence: `PHASE_REPORT_DRAFT.md` section 5. The rest keeps its number and is not started.
 
 | # | Item | Size | Note |

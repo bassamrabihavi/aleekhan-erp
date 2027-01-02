@@ -286,6 +286,8 @@ replaced like every name; the rest is refused. Any other id is judged as before.
 
 **Limits a user can read** (`ai/my_limits.py`, page 45): the values of `ai/policy.py`, the entered period of the texts and his own counts. `conversations.used` counts for the display and for the refusal,
 so the two cannot differ. Changing a limit in `policy.py` changes the page; nothing is written twice. The state of the ceiling needs `ai.gateway.read`.
+The 50 rows count **per list**: a tracking answer can have 50 versions and 50 events. Every list of every tool is cut by it, also the lines of the plan and the balances of a material, and the
+assistant gets `more_rows_exist` when a list was cut (REV-1291). The machine bottlenecks are those among the 20 busiest resources of the plan, persons included; what falls outside these 20 is not marked.
 
 ## 10. Assistant: opening it later
 
@@ -313,7 +315,7 @@ break it (none is used).
 
 | Run | A dead one ends as | Again? |
 |---|---|---|
-| housekeeping | `FAILED / RUN_STALE`, or `CANCELLED` if a stop was asked for | by the system: 3 runs at most, 5 minutes and then 10 minutes later, within 24 hours, not if a later run exists |
+| housekeeping | `FAILED / RUN_STALE`, or `CANCELLED` if a stop was asked for | by the system: 3 repeats at most, so 4 runs, 5, 10 and 20 minutes after the end of the one before, each within 24 hours of it, not if a later run exists. Then it stays FAILED on page 36. A repeat by a person counts too |
 | simulation | `FAILED / RUN_STALE` | no, the person asks again |
 | question to the assistant | `FAILED / RUN_STALE`, the most it could cost is booked | never: it may have been sent |
 
@@ -338,13 +340,13 @@ A title lives as long as the newest question of its conversation.
   final, by a named person (`owner_admin` or `it_ops`) and in the audit. The marker decides, not the record: a record without the marker was made on another directory.
 - **Each month alone.** A damaged file, or a lost key of the present month, is counted (`key_store_failed`) and does not stop the other months. A key
   is read only when a living title needs it. Without an entered period (a database from before the first use) the approved 90 days count.
-- **One key per row**, chosen when the row is made. An answer of the next month stays under it. A note has the key of its own day.
+- **One key per row**, chosen when the row is made. An answer of the next month stays under it. A note has the key of its question (REV-1287); 409 when that key is gone for good (REV-1292).
 - **Writer against destruction.** Every unit of work takes the audit chain lock first. A writer looks inside it whether its key is still
   there (`texts.hold`); the destruction asks the rows inside it. One of them sees the other.
 - **Order at a destruction:** `.destroyed` file, key file, record, commit. A crash leaves a key that is gone without a record, never a
   record of a key that is still there. The next pass adds the record (`late: true`).
 - **No key, no text:** a directory that is not there or not safe is `DEPENDENCY_UNAVAILABLE` (503); nothing is stored and the switch stays off.
-  A question that waits while the directory fails keeps waiting (15 minutes, then `QUEUE_TIMEOUT`). A question whose key was destroyed ends as
+  A question that waits while the directory fails keeps waiting (15 minutes, then `QUEUE_TIMEOUT`; the age is checked at the start of a pass and again when the question starts, REV-1290). A question whose key was destroyed ends as
   `FAILED / AI_TEXT_KEY_MISSING`, without a call and without cost. If the key goes while the provider works, the answer is thrown
   away and the cost booked.
 - **A living title moves to the key of today** (`_reseal_titles`) before the key of its month is destroyed: batches of 500, rows locked, one
@@ -447,8 +449,11 @@ All three need the permission **and** the role, a fresh MFA (role and MFA are ch
 **No permission was granted.** Until the matrix of DEC-134 gives them, the owner and IT get 403 too. In that matrix the three must not be marked «business approval»:
 the policy never lets a technical role such as `it_ops` hold such a right (Discovery section 9 marks them MFA only).
 
-**Not decided by it:** the repeats the system makes itself for a run whose process died, 3 runs at most (section 11), which were
-not on the card.
+**Extension of DEC-139: the system repeats by itself** (employer, 2027-01-02 07:25 UTC). Question: «اگر یک کار نگهداری سیستم نیمه‌کاره قطع شد، خودش دوباره اجرا شود؟». Chosen: «بله، حداکثر ۳ بار». Card text: «سیستم خودش تکرار می‌کند و اگر باز نشد، در صفحه ۳۶ ناموفق نشان داده می‌شود.»
+It concerns a housekeeping run whose process died (section 11, `jobs/recovery.py`). Until then the limit was three runs, so two repeats; now it is three repeats after the first run.
+**Our reading, not on the card:** the waiting times (5, 10, 20 minutes), the 24 hours, that a later run of the same job makes the repeat needless, and that a run that ended with an error is not repeated by
+the system. The third repeat always fits: with a lease of 30 minutes the four runs and three pauses take about 2 hours 35 minutes, and the 24 hours count from the end of each run.
+To go back: `MAX_REPEATS` in `jobs/recovery.py` (0 = never).
 
 **The way back**
 

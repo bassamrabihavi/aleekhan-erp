@@ -1,0 +1,9 @@
+# command: python -m pytest -q --reuse-db platform_core/tests/test_phase11_step7_permissions.py
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_ENV=test db=test_p11b
+# started (UTC): 2027-01-02T09:53:13Z
+# ---- output
+........                                                                 [100%]
+8 passed in 94.38s (0:01:34)
+# exit code: 0
+# finished (UTC): 2027-01-02T09:54:49Z

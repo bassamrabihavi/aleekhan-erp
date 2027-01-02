@@ -3,11 +3,12 @@
 * **Close.** A run that was started, is silent for :data:`LEASE` and has no living process
   (``ops/liveness``) ends as FAILED ``RUN_STALE``; one whose stop was requested ends as CANCELLED. A slow run
   is left alone, however long it takes: nothing is stopped by force (DEC-024).
-* **Repeat.** The system repeats a run that died, as a new run with ``retry_of``: at most :data:`MAX_ATTEMPTS`
-  runs in a row, after :data:`BACKOFF`, then twice as long. After that the last failure stays visible
-  (``HOUSEKEEPING_FAILING``). It is not repeated when a later run of the same type exists, or after
-  :data:`REPEAT_WITHIN` (the daily pass does the work). A run that failed with an error is not repeated here:
-  the next daily pass or a person does that (DEC-139).
+* **Repeat.** The system repeats a run that died, as a new run with ``retry_of``: at most :data:`MAX_REPEATS`
+  times, so four runs in a row (employer, 2027-01-02 07:25 UTC, extension of DEC-139); a repeat by a person
+  counts too. It waits :data:`BACKOFF`, then twice as long each time: 5, 10, 20 minutes. After that the last
+  failure stays visible on page 36 (FAILED, ``HOUSEKEEPING_FAILING``). It is not repeated when a later run of
+  the same type exists, or after :data:`REPEAT_WITHIN` (the daily pass does the work). A run that failed with
+  an error is not repeated here: the next daily pass or a person does that (DEC-139).
 * **No double effect.** Every housekeeping job commits batch by batch and starts again from what is left, one
   run is repeated once (UNIQUE ``retry_of``), and two sweeps meet at the row lock.
 
@@ -31,9 +32,10 @@ from platform_core.ops import liveness
 from . import retry, service
 from .models import JobRun, JobState
 
-# TECHNICAL DEFAULTS (IT confirms), like the other runners
+MAX_REPEATS: Final = 3  # after the first run: «بله، حداکثر ۳ بار»
+# TECHNICAL DEFAULTS (IT confirms), like the other runners. The waiting times and the 24 hours were not on the
+# card: our reading
 LEASE: Final = timedelta(minutes=30)
-MAX_ATTEMPTS: Final = 3
 BACKOFF: Final = timedelta(minutes=5)
 REPEAT_WITHIN: Final = timedelta(hours=24)
 E_RUN_STALE: Final = "RUN_STALE"
@@ -102,7 +104,7 @@ def repeat_rows(*, now: datetime | None = None) -> tuple[int, int]:
             attempt = _attempt(old)
             later = JobRun.objects.filter(job_type_id=old.job_type_id, queued_at__gt=old.queued_at)
             due = ended[pk] + BACKOFF * 2 ** (attempt - 1)
-            if attempt >= MAX_ATTEMPTS or at < due or later.exists():
+            if attempt > MAX_REPEATS or at < due or later.exists():
                 raise NothingToDo()
             retry.create_repeat(uow, old, requested_by=None, reason="the process of the run died")
             return 1

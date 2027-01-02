@@ -278,10 +278,10 @@ def _commitments(caller: Caller, args: Mapping[str, Any]) -> _Raw:
 
 def _plan(caller: Caller, args: Mapping[str, Any]) -> _Raw:
     authorize(caller, plans.SCHEDULE_READ)  # control_tower has no caller (P11-C-09)
-    v = control_tower()
-    v["bottlenecks"] = [
-        b for b in v["bottlenecks"] if b["resource_kind"] == "MACHINE"
-    ]  # no figure of a person
+    v = control_tower(max_lines=LIMITS.max_rows)
+    machines = [b for b in v["bottlenecks"] if b["resource_kind"] == "MACHINE"]  # no figure of a person
+    v["bottlenecks"] = machines[: LIMITS.max_rows]
+    v["truncated"] = v.get("truncated", False) or len(machines) > LIMITS.max_rows
     version = v["schedule_version_id"]
     if version is None:  # without a committed plan there is no record to cite
         return _Raw(v, [], 0)
@@ -290,6 +290,7 @@ def _plan(caller: Caller, args: Mapping[str, Any]) -> _Raw:
 
 def _stock(caller: Caller, args: Mapping[str, Any]) -> _Raw:
     s = stock_availability(caller, args["material"])
+    s["truncated"] = len(s["balances"]) > LIMITS.max_rows
     s["balances"] = s["balances"][: LIMITS.max_rows]
     snapshot = s["snapshot"]
     as_of = datetime.fromisoformat(snapshot["as_of"]) if snapshot["as_of"] else db_now()

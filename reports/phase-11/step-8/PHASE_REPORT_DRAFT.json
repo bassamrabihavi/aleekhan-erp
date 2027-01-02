@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_11",
   "step": "11.8",
-  "commit_sha": "09bee24b",
+  "commit_sha": "PENDING_COMMIT_SHA",
   "status": "PARTIAL",
   "scope": [
     "DRAFT. PHASE_11 is not formally started. No phase status, step status, PASS or Gate is claimed",
@@ -24,7 +24,8 @@
     "7dd18a10: DEC-138 (a) APPROVED (NEW ai/pages.py; ai/proposals.py, engine/rules.py, page 45: a note with a link to a page of a closed list); DEC-024 (a) APPROVED (jobs/service.py, rules/refusals.py, page 36: force stop refuses for good); phase-11.yaml 0.17.0-unmerged; no migration, no grant",
     "e58ba500: notes kept as written, the filter of the questions no longer applies to them (ai/proposals.py, dialog of page 45, NEW tests in test_phase11_notes.py that a note is never sent); REV-1285 (texts); REV-1286 (NEW tests/test_phase11_stale_texts.py); phase-11.yaml 0.18.0-unmerged; no migration, no grant",
     "58e1044c: REV-1287 to REV-1289 (a note is sealed with the key of its question)",
-    "Last round, not reviewed yet: previewFormLayout and getEffectiveFormLayout give label, type and the options of a status (params/form_fields.py, params/layouts.py, page 42); NEW getMyAiLimits, GET /ai/limits (ai/my_limits.py, page 45); phase-11.yaml 0.19.0-unmerged, 85 operations on 71 paths; no migration, no grant"
+    "09bee24b: previewFormLayout and getEffectiveFormLayout give label, type and the options of a status (params/form_fields.py, params/layouts.py, page 42); NEW getMyAiLimits, GET /ai/limits (ai/my_limits.py, page 45); phase-11.yaml 0.19.0-unmerged, 85 operations on 71 paths; no migration, no grant",
+    "Last round, not reviewed yet: REV-1290 (ai/runner.py: age checked when a question starts), REV-1291 (ai/tools.py, planning/read_models.py, page 45: limit per list, cut lists marked), REV-1292 (ai/proposals.py, ai/text_keys.py: 409 for a key that is gone for good), REV-1293 (params/layouts.py: one read); part of DEC-134 recorded (viewing managers, page 36); extension of DEC-139 (jobs/recovery.py: three repeats, four runs); phase-11.yaml 0.20.0-unmerged; no migration, no grant"
   ],
   "migrations": [
     "1101_phase11_schema (temporary number, not merged)",
@@ -34,42 +35,87 @@
   ],
   "test_evidence": [
     {
-      "command": "Last round, Limits of a user, notes, planned contract, HTTP flows, registry, races, rules, fields, authorization engine (339 passed. The first run had 2 failures: a mistake in a new test, and the limits imported the module of the notes, which the test of the notes forbids; both corrected)",
+      "command": "Last round, Assistant, notes, limits, monthly keys, statements, stale texts, schema (1270 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r14-pytest_assistant.log"
+    },
+    {
+      "command": "Last round, Rights, privacy, fields, rules, contracts, API flows, monitoring, housekeeping (379 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r14-pytest_api_rules.log"
+    },
+    {
+      "command": "Last round, Rights once more, after a change of one import in the test (8 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r14-pytest_permissions.log"
+    },
+    {
+      "command": "Last round, PHASE_05 (planning/read_models.py) (341 passed, 3 deselected)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r14-pytest_phase05.log"
+    },
+    {
+      "command": "Last round, Answer of the PHASE_05 page, old and new code on the same rows (temporary test, not in the repository) (1 passed, same bytes)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r14-phase05_page_before_after.log"
+    },
+    {
+      "command": "Last round, Frontend unit tests (324 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r14-frontend_unit.log"
+    },
+    {
+      "command": "Last round, Playwright page 45, before the change of the repeats (backend only) (4 passed, and 1 with the backend stopped)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r14-playwright.log"
+    },
+    {
+      "command": "Last round, ruff, format, mypy, makemigrations, tsc, eslint (clean)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r14-mypy.log"
+    },
+    {
+      "command": "Last round, deliberate faults: 21 of 21 caught",
+      "outcome": "PASS",
+      "log_path": "reports/phase-11/step-8/logs/r14-deliberate_faults.log"
+    },
+    {
+      "command": "09bee24b, Limits of a user, notes, planned contract, HTTP flows, registry, races, rules, fields, authorization engine (339 passed. The first run had 2 failures: a mistake in a new test, and the limits imported the module of the notes, which the test of the notes forbids; both corrected)",
       "outcome": "PASS",
       "log_path": "reports/phase-11/step-8/logs/r13-pytest_rules_flows.log"
     },
     {
-      "command": "Last round, HTTP, events, integration, monitoring, drill checks, permissions, privacy, contracts, route parity (5488 passed)",
+      "command": "09bee24b, HTTP, events, integration, monitoring, drill checks, permissions, privacy, contracts, route parity (5488 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-11/step-8/logs/r13-pytest_api.log"
     },
     {
-      "command": "Last round, Limits, notes, both contract tests, fields again, after the last change in the program (161 passed)",
+      "command": "09bee24b, Limits, notes, both contract tests, fields again, after the last change in the program (161 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-11/step-8/logs/r13-pytest_limits_notes_contract.log"
     },
     {
-      "command": "Last round, Assistant, filter, keys, schema, statements (1224 passed)",
+      "command": "09bee24b, Assistant, filter, keys, schema, statements (1224 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-11/step-8/logs/r13-pytest_assistant.log"
     },
     {
-      "command": "Last round, Browser tests of the four pages (13 passed, 1 with the server stopped)",
+      "command": "09bee24b, Browser tests of the four pages (13 passed, 1 with the server stopped)",
       "outcome": "PASS",
       "log_path": "reports/phase-11/step-8/logs/r13-playwright.log"
     },
     {
-      "command": "Last round, Frontend unit tests (323 passed)",
+      "command": "09bee24b, Frontend unit tests (323 passed)",
       "outcome": "PASS",
       "log_path": "reports/phase-11/step-8/logs/r13-frontend_unit.log"
     },
     {
-      "command": "Last round, Fidelity of pages 42 and 45, enforced, modified tree (lowest 96.1 %)",
+      "command": "09bee24b, Fidelity of pages 42 and 45, enforced, modified tree (lowest 96.1 %)",
       "outcome": "PASS",
       "log_path": "reports/phase-11/step-8/logs/r13-fidelity.md"
     },
     {
-      "command": "Last round, deliberate faults: 22 of 22 caught",
+      "command": "09bee24b, deliberate faults: 22 of 22 caught",
       "outcome": "PASS",
       "log_path": "reports/phase-11/step-8/logs/r13-deliberate_faults.log"
     },
@@ -551,14 +597,16 @@
     "reports/phase-11/step-8/logs/r11-deliberate_faults.log",
     "reports/phase-11/step-8/logs/r11-secret_scan.log",
     "reports/phase-11/step-8/logs/r13-deliberate_faults.log",
-    "reports/phase-11/step-8/logs/r13-secret_scan.log"
+    "reports/phase-11/step-8/logs/r13-secret_scan.log",
+    "reports/phase-11/step-8/logs/r14-deliberate_faults.log",
+    "reports/phase-11/step-8/logs/r14-secret_scan.log"
   ],
   "decisions": [
-    "Answered: DEC-023 in part, DEC-110, DEC-111, DEC-133, DEC-135, DEC-136, DEC-137 with the monthly keys, DEC-144 (a) (2026-12-27 05:09 UTC); the switch of the assistant for the owner only and the approval of layouts by a second person or the owner (parts of DEC-134); DEC-139 (a) (2026-12-30 13:17 UTC), with it the view of page 36 for the owner and IT (part of DEC-134); DEC-138 (a) (2026-12-30 16:14 UTC) and DEC-024 (a) (16:15 UTC)",
+    "Answered: DEC-023 in part, DEC-110, DEC-111, DEC-133, DEC-135, DEC-136, DEC-137 with the monthly keys, DEC-144 (a) (2026-12-27 05:09 UTC); the switch of the assistant for the owner only and the approval of layouts by a second person or the owner (parts of DEC-134); DEC-139 (a) (2026-12-30 13:17 UTC), with it the view of page 36 for the owner and IT (part of DEC-134); DEC-138 (a) (2026-12-30 16:14 UTC) and DEC-024 (a) (16:15 UTC); the viewing managers keep the summary of page 36 (2027-01-02 07:20 UTC, part of DEC-134); the system repeats a dead housekeeping run at most three times (07:25 UTC, extension of DEC-139)",
     "Open: DEC-134 (rest), DEC-140, DEC-141, DEC-142, the limits of two older services (no number), the first real rule and its values"
   ],
   "risks": [
-    "58e1044c (REV-1287 to REV-1289) and the last round are not reviewed yet",
+    "The last round (REV-1290 to REV-1293, three repeats) is not reviewed yet",
     "The copy script for the keys never ran on a mount of another machine",
     "The assistant was never tried with a real provider",
     "No form of a module reads a layout yet",

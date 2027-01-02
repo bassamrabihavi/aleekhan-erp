@@ -18,6 +18,8 @@ from __future__ import annotations
 import json
 import random
 import re
+import uuid
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -27,7 +29,8 @@ from django.test.utils import CaptureQueriesContext
 
 from platform_core.ai import tools
 from platform_core.ai.outbound import NameBook
-from platform_core.ai.policy import NOT_APPROVED, TOOLS
+from platform_core.ai.policy import LIMITS, NOT_APPROVED, TOOLS
+from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools import phase06_factories as f6
 from platform_core.devtools import phase11_factories as f
 from platform_core.devtools.engine_fixtures import caller, give_role, person
@@ -37,11 +40,12 @@ from platform_core.devtools.phase05_engine import seed_phase05
 from platform_core.identity.models import Role, RolePermission
 from platform_core.params import form_fields, layouts
 from platform_core.planning.models import Commitment
+from platform_core.planning.read_models import control_tower
 
 from . import openapi_contract as oc
 from . import phase11_ai_world as a
 from . import phase11_world as w
-from .phase01_api import get, session_client
+from .phase01_api import get, idem, post, session_client
 from .phase11_api import call, catalogue_rows, contract_permissions, operations, proposed, refused, role_with
 
 OPS = operations()
@@ -231,6 +235,67 @@ def test_a_tool_never_gives_more_than_the_page_of_the_same_data(records: tuple[a
             assert not extra, (role, key, extra)
     assert all(answered.values()), answered  # each tool answered somebody, so the comparison is not empty
     assert all(len(v) < len(codes) for v in answered.values()), answered  # and was refused to somebody
+
+
+@pytest.mark.django_db
+def test_rev1291_every_list_of_every_tool_is_bounded_and_says_when_it_was_cut(
+    records: tuple[a.AiWorld, _Records], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The limit that a user reads is per list. Lines and balances are marked like orders and commitments."""
+    aw, r = records
+    a.grant_tools(aw)
+    f6.received_lot("3", material=r.lot.material)
+    f5.line(status="ACTIVE")
+    lists = {"planning_overview": "line_load", "stock_availability": "balances"}
+    full = {key: r.ask(aw.seer.user, key).data for key in r.calls}
+    sizes = {key: len(full[key][name]) for key, name in lists.items()}
+    assert all(n >= 2 for n in sizes.values()), sizes
+    assert all("more_rows_exist" not in full[key] for key in lists)
+    for rows in (1, *sizes.values()):
+        monkeypatch.setattr(tools, "LIMITS", replace(LIMITS, max_rows=rows))
+        for key in r.calls:
+            got = r.ask(aw.seer.user, key)
+            assert got.outcome == "RETURNED", key
+            own = {k: v for k, v in got.data.items() if k != "sources"}
+            assert all(len(v) <= rows for v in own.values() if isinstance(v, list)), (key, rows)
+            if key in lists:
+                assert got.data.get("more_rows_exist", False) is (sizes[key] > rows), (key, rows)
+    # the resources of the plan: persons never, machines bounded and marked even when every line fits
+    row = full["planning_overview"]["bottlenecks"][0]
+
+    def busy(**kw: Any) -> dict[str, Any]:
+        kinds = ("PERSON", "MACHINE", "MACHINE", "MACHINE")
+        every = [{**row, "resource_kind": k} for k in kinds]
+        return {**control_tower(**kw), "truncated": False, "bottlenecks": every}
+
+    monkeypatch.setattr(tools, "control_tower", busy)
+    for rows, cut in ((2, True), (3, False)):
+        monkeypatch.setattr(tools, "LIMITS", replace(LIMITS, max_rows=rows))
+        data = r.ask(aw.seer.user, "planning_overview").data
+        assert [b["resource_kind"] for b in data["bottlenecks"]] == ["MACHINE"] * rows
+        assert data.get("more_rows_exist", False) is cut
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("clear_cache")
+def test_the_management_viewer_reads_the_summary_of_page_36_and_nothing_else() -> None:
+    """Card of the employer, 2027-01-02 07:20 UTC (part of DEC-134): «بله، فقط خلاصه بالای صفحه». The rights
+    are those of the delivered catalogue; nothing was granted for it."""
+    viewer = session_client(holder("management_viewer").user)
+    for path in ("/admin/health", "/admin/health/subsystems"):
+        assert get(viewer, path).status_code == 200, path
+    for path in ("/admin/jobs", "/admin/job-definitions", "/admin/queues", "/admin/dead-letters"):
+        assert get(viewer, path).status_code == 403, path
+    acts = {"retryJob", "replayDeadLetter", "discardDeadLetter", "requestJobForceCancel"}
+    seen = {o[2]["operationId"]: call(viewer, o).status_code for o in OPS if o[2]["operationId"] in acts}
+    assert seen == dict.fromkeys(acts, 403)
+    job = f"/admin/jobs/{uuid.uuid4()}"
+    assert get(viewer, job).status_code == 403
+    assert post(viewer, f"{job}/request-cancel", {}, **idem()).status_code == 403
+    held = set(
+        RolePermission.objects.filter(role__code="management_viewer").values_list("permission_id", flat=True)
+    )
+    assert {k for k in held if k.startswith("platform.ops.")} == {"platform.ops.health.read"}
 
 
 # ------------------------------------------------------------------------------------------ 4. record level

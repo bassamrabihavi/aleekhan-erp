@@ -739,7 +739,8 @@ def test_a_writer_that_was_late_stores_nothing(aw: AiWorld, monkeypatch: pytest.
             monkeypatch.setattr(texts, "seal", late)
             if i == 1:  # the second text of the same row finds the key gone already while it is sealed
                 key_store.create("ai-2031-02")
-            assert code_of(call) == "DEPENDENCY_UNAVAILABLE"
+            # a note hangs on the key of its question: gone for good, so a later attempt is no use (REV-1292)
+            assert code_of(call) == ("STATE_TRANSITION_NOT_ALLOWED" if i == 2 else "DEPENDENCY_UNAVAILABLE")
             assert n == [m.objects.count() for m in (AiConversation, AiRequest, AiActionProposal)]
 
 

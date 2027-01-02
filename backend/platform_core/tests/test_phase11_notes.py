@@ -11,9 +11,11 @@ from __future__ import annotations
 import json
 import logging
 import re
+import uuid
 from collections.abc import Iterator
 from dataclasses import fields
 from pathlib import Path
+from typing import Any
 
 import pytest
 from django.db import connection
@@ -23,9 +25,10 @@ from platform_core.ai import pages, policy, proposals, retention, text_keys, tex
 from platform_core.ai.models import AiActionProposal, AiRequest
 from platform_core.ai.outbound import MARKER
 from platform_core.ai.provider import OutboundMessage
-from platform_core.devtools.engine_fixtures import caller, give_role
+from platform_core.devtools.engine_fixtures import caller, give_role, person
 from platform_core.engine import rules
 from platform_core.engine.errors import AleekhanError
+from platform_core.identity import key_store
 from platform_core.identity.models import Permission
 from platform_core.models import AuditEvent, IdempotencyRecord, OutboxEvent
 from platform_core.rules import gates
@@ -265,6 +268,44 @@ def test_rev1287_a_note_written_months_later_has_the_key_of_its_question(
     note = proposals.create(aw.seer.caller, asked.pk, text="پیگیری")
     assert note.key_ref == asked.key_ref
     assert proposals.view(aw.seer.caller, note)["text"] == "پیگیری"
+
+
+@pytest.mark.parametrize(
+    ("fault", "status"),
+    [("destroyed", 409), ("declared lost", 409), ("absent", 503), ("damaged", 503), ("unusable", 503)],
+)
+def test_rev1292_a_note_on_a_question_whose_key_does_not_open(
+    aw: AiWorld, asked: AiRequest, settings: Any, caplog: pytest.LogCaptureFixture, fault: str, status: int
+) -> None:
+    """409 when the key is gone for good, 503 when it can come back. Nothing is stored and no key is made."""
+    root, c = Path(settings.ALEEKHAN_AI_KEY_DIR), session_client(aw.seer.user)
+    file = root / f"{asked.key_ref}.key"
+    whole = file.read_bytes()
+    if fault == "destroyed":
+        key_store.destroy(asked.key_ref)
+    elif fault == "unusable":
+        root.chmod(0o755)
+    elif fault == "damaged":
+        file.write_bytes(whole[:5])
+    else:
+        file.unlink()
+        if fault == "declared lost":
+            user = person(username=f"it_{uuid.uuid4().hex[:8]}")
+            give_role(user, "it_ops")
+            retention.declare_lost(asked.key_ref, username=user.username, reason="synthetic")
+    path, key = f"/ai/requests/{asked.pk}/action-proposals", idem()
+    r = post(c, path, {"text": TEXT}, **key)
+    assert r.status_code == status, r.content
+    assert not AiActionProposal.objects.exists() and TEXT not in caplog.text
+    if status == 409:
+        refused(r, MAKE, "post", 409, "STATE_TRANSITION_NOT_ALLOWED")
+        assert json.loads(r.content)["errors"][0]["code"] == "STATE_NOT_ALLOWED" and not file.exists()
+        return
+    assert json.loads(r.content)["code"] == "DEPENDENCY_UNAVAILABLE"
+    root.chmod(0o700)
+    file.write_bytes(whole)
+    file.chmod(0o600)
+    ok(post(c, path, {"text": TEXT}, **key), MAKE, status=201)  # the same key works later
 
 
 def test_the_text_goes_with_its_question(

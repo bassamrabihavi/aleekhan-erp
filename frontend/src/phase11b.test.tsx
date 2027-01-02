@@ -404,7 +404,7 @@ describe("page 45: assistant", () => {
     open("#/assistant");
     expect(await screen.findByTestId("limits-state")).toHaveTextContent("دستیار خاموش است و پرسشی نمی‌پذیرد");
     const row = (k: string) => screen.getByTestId(`limit-${k}`);
-    for (const [k, max, more] of [["hour", "۳۱ پرسش", "۶۰ دقیقه گذشته: ۷"], ["open", "۴ پرسش", "شما: ۲"], ["sends", "۱۱ بار در ۱ دقیقه", ""], ["question", "۴۰۰۱", ""], ["answer", "۲۰۰۰۱", ""], ["note", "۴۰۰۲", ""], ["rows", "۵۱", ""], ["steps", "۸ گام", ""], ["run", "۱۸۱ ثانیه", ""], ["queue", "۱۶ دقیقه", ""], ["retention", "۴۵ روز", ""]] as const) {
+    for (const [k, max, more] of [["hour", "۳۱ پرسش", "۶۰ دقیقه گذشته: ۷"], ["open", "۴ پرسش", "شما: ۲"], ["sends", "۱۱ بار در ۱ دقیقه", ""], ["question", "۴۰۰۱", ""], ["answer", "۲۰۰۰۱", ""], ["note", "۴۰۰۲", ""], ["rows", "۵۱", "هر فهرست جدا"], ["steps", "۸ گام", ""], ["run", "۱۸۱ ثانیه", ""], ["queue", "۱۶ دقیقه", ""], ["retention", "۴۵ روز", ""]] as const) {
       expect(row(k)).toHaveTextContent(max);
       if (more) expect(row(k)).toHaveTextContent(more);
     }

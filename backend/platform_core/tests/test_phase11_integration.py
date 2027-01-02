@@ -26,6 +26,7 @@ from platform_core.ai import gateway, retention, runner
 from platform_core.ai.models import AiConversation, AiRequest, AiUsage
 from platform_core.devtools.engine_fixtures import ensure_catalogue
 from platform_core.engine.context import Actor, RequestContext, db_now
+from platform_core.engine.uow import unit_of_work
 from platform_core.jobs import recovery, retry
 from platform_core.jobs import service as jobs
 from platform_core.jobs.models import JobDefinition, JobRun
@@ -37,6 +38,7 @@ from platform_core.rules.models import RuleSimulation
 
 from . import phase11_ai_world as a
 from . import phase11_world as w
+from .phase01_api import body, get, session_client
 from .phase11_ai_world import AiWorld, ask, running, say
 from .threads import run_concurrently
 
@@ -184,18 +186,34 @@ def dead_run(job_type: str = SWEEP, retry_of: JobRun | None = None) -> JobRun:
     return jobs.start(run.pk)
 
 
-def test_repeats_are_bounded_and_wait_longer_each_time() -> None:
-    run, pauses = dead_run(), []
-    for _ in range(recovery.MAX_ATTEMPTS):
+@pytest.mark.usefixtures("api_db", "clear_cache")
+def test_three_repeats_that_wait_longer_each_time_then_it_is_shown_as_failed() -> None:
+    """The employer, 2027-01-02 07:25 UTC: «بله، حداکثر ۳ بار», and then «ناموفق» on page 36."""
+    run, pauses, end = dead_run(), [], recovery.REPEAT_WITHIN + timedelta(minutes=1)
+    for _ in range(4):
         assert recovery.close_dead(lease=ZERO) == 1
         run.refresh_from_db()
-        for minutes in (4, 6, 9, 11, 60):
+        assert recovery.repeat_dead(now=db_now() + end) == 0  # a day later the daily pass has done the work
+        for minutes in (4, 6, 9, 11, 19, 21, 60):
             if recovery.repeat_dead(now=db_now() + timedelta(minutes=minutes)):
                 pauses.append(minutes)
                 run = dead_run(retry_of=run)
                 break
-    assert pauses == [6, 11] and JobRun.objects.count() == recovery.MAX_ATTEMPTS
-    assert run.state == "FAILED" and recovery.repeat_dead(now=db_now() + timedelta(hours=5)) == 0
+    assert pauses == [6, 11, 21] and JobRun.objects.count() == 4  # three repeats after the first run
+    assert recovery.repeat_dead(now=db_now() + timedelta(hours=5)) == 0
+    assert 4 * recovery.LEASE + 7 * recovery.BACKOFF < recovery.REPEAT_WITHIN  # all of it fits in one day
+    c = session_client(a.holder("it_ops").user)
+    rows = body(get(c, "/admin/jobs", {"state": "FAILED"}))["items"]
+    assert str(run.pk) in {x["job_id"] for x in rows} and len(rows) == 4
+    assert not body(get(c, "/admin/jobs", {"state": "QUEUED"}))["items"]
+    parts = {x["subsystem_key"]: x for x in body(get(c, "/admin/health/subsystems"))["items"]}
+    assert "HOUSEKEEPING_FAILING" in parts["housekeeping"]["reason_codes"]
+    # somebody repeats it by hand and it dies again: the system does not begin anew
+    with unit_of_work(SYS) as uow:
+        retry.create_repeat(uow, run, requested_by=None, reason="synthetic")
+    dead_run(retry_of=run)
+    assert recovery.close_dead(lease=ZERO) == 1
+    assert recovery.repeat_dead(now=db_now() + timedelta(hours=1)) == 0
 
 
 def test_a_later_run_of_the_type_makes_the_repeat_needless() -> None:

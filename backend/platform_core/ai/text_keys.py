@@ -30,7 +30,7 @@ from platform_core.models import AuditEvent
 from .models import AI_TEXTS, AiActionProposal, AiConversation, AiRequest
 
 __all__ = ["KeyDamaged", "KeyMissing", "KeyStoreUnusable", "current", "month_end", "months", "needed"]
-__all__ += ["absent", "read", "ref_of", "used"]
+__all__ += ["absent", "gone_for_good", "read", "ref_of", "used"]
 RESOURCE: Final = "platform.ai_retention"
 DESTROY: Final = f"{RESOURCE}.destroy_key"
 LOST: Final = f"{RESOURCE}.declare_key_lost"
@@ -53,6 +53,12 @@ def month_end(ref: str) -> datetime:
 def read(ref: str) -> bytes:
     month_end(ref)  # only names of this kind
     return key_store.read(ref)
+
+
+def gone_for_good(ref: str) -> bool:
+    """Destroyed or declared lost (both leave the marker), or never a key of these texts. A file that is only
+    absent may come back with its volume, and a damaged one from the copy: these are not gone for good."""
+    return _REF.fullmatch(ref) is None or key_store.destroyed(ref)
 
 
 def current() -> tuple[str, bytes]:
