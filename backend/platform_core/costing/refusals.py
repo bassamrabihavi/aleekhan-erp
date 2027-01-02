@@ -41,6 +41,7 @@ class R10(StrEnum):
     ESTIMATE_OUTDATED = "ESTIMATE_OUTDATED"  # 10.3d (P10-D13): one error per kind, see ``outdated``
     MASTER_NOT_ACTIVE = "MASTER_NOT_ACTIVE"  # 10.3d: the customer; same name as for orders
     QUOTE_EXPIRED = "QUOTE_EXPIRED"
+    QUOTE_RENEWAL_USED = "QUOTE_RENEWAL_USED"  # 10.3r (DEC-176): see ``quotes._renewal``
     QUOTE_ISSUED_IMMUTABLE = "QUOTE_ISSUED_IMMUTABLE"
     # --- 409 RULE_NOT_APPROVED (DEC-021 follow-ups)
     COSTING_METHOD_NOT_APPROVED = "COSTING_METHOD_NOT_APPROVED"
@@ -68,6 +69,7 @@ _BY_CODE: Final[dict[ErrorCode, tuple[R10, ...]]] = {
         R10.ESTIMATE_OUTDATED,
         R10.MASTER_NOT_ACTIVE,
         R10.QUOTE_EXPIRED,
+        R10.QUOTE_RENEWAL_USED,
         R10.QUOTE_ISSUED_IMMUTABLE,
     ),
     ErrorCode.RULE_NOT_APPROVED: (R10.COSTING_METHOD_NOT_APPROVED,),

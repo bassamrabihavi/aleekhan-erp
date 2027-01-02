@@ -1,0 +1,694 @@
+.E.E.E.E.E.E.E.E.E.E.E.E.E...                                            [100%]
+==================================== ERRORS ====================================
+_ ERROR at teardown of test_once_and_then_only_with_an_estimate_calculated_after_the_renewal _
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   psycopg.errors.RestrictViolation: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:71: in handle
+    connection.ops.execute_sql_flush(sql_list)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/base/operations.py:473: in execute_sql_flush
+    cursor.execute(sql)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   django.db.utils.IntegrityError: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/pytest_django/fixtures.py:305: in _django_db_helper
+    test_case._post_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1266: in _fixture_teardown
+    call_command(
+/tmp/venv/lib/python3.13/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:73: in handle
+    raise CommandError(
+E   django.core.management.base.CommandError: Database test_p10lab_p couldn't be flushed. Possible reasons:
+E     * The database isn't running or isn't configured correctly.
+E     * At least one of the expected database tables doesn't exist.
+E     * The SQL was invalid.
+E   Hint: Look at the output of 'django-admin sqlflush'. That's the SQL this command wasn't able to run.
+_____ ERROR at teardown of test_offers_on_fresh_estimates_are_no_renewals ______
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   psycopg.errors.RestrictViolation: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:71: in handle
+    connection.ops.execute_sql_flush(sql_list)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/base/operations.py:473: in execute_sql_flush
+    cursor.execute(sql)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   django.db.utils.IntegrityError: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/pytest_django/fixtures.py:305: in _django_db_helper
+    test_case._post_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1266: in _fixture_teardown
+    call_command(
+/tmp/venv/lib/python3.13/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:73: in handle
+    raise CommandError(
+E   django.core.management.base.CommandError: Database test_p10lab_p couldn't be flushed. Possible reasons:
+E     * The database isn't running or isn't configured correctly.
+E     * At least one of the expected database tables doesn't exist.
+E     * The SQL was invalid.
+E   Hint: Look at the output of 'django-admin sqlflush'. That's the SQL this command wasn't able to run.
+______ ERROR at teardown of test_it_holds_over_all_quotes_of_the_customer ______
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   psycopg.errors.RestrictViolation: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:71: in handle
+    connection.ops.execute_sql_flush(sql_list)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/base/operations.py:473: in execute_sql_flush
+    cursor.execute(sql)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   django.db.utils.IntegrityError: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/pytest_django/fixtures.py:305: in _django_db_helper
+    test_case._post_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1266: in _fixture_teardown
+    call_command(
+/tmp/venv/lib/python3.13/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:73: in handle
+    raise CommandError(
+E   django.core.management.base.CommandError: Database test_p10lab_p couldn't be flushed. Possible reasons:
+E     * The database isn't running or isn't configured correctly.
+E     * At least one of the expected database tables doesn't exist.
+E     * The SQL was invalid.
+E   Hint: Look at the output of 'django-admin sqlflush'. That's the SQL this command wasn't able to run.
+_______ ERROR at teardown of test_a_second_quote_can_be_the_one_renewal ________
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   psycopg.errors.RestrictViolation: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:71: in handle
+    connection.ops.execute_sql_flush(sql_list)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/base/operations.py:473: in execute_sql_flush
+    cursor.execute(sql)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   django.db.utils.IntegrityError: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/pytest_django/fixtures.py:305: in _django_db_helper
+    test_case._post_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1266: in _fixture_teardown
+    call_command(
+/tmp/venv/lib/python3.13/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:73: in handle
+    raise CommandError(
+E   django.core.management.base.CommandError: Database test_p10lab_p couldn't be flushed. Possible reasons:
+E     * The database isn't running or isn't configured correctly.
+E     * At least one of the expected database tables doesn't exist.
+E     * The SQL was invalid.
+E   Hint: Look at the output of 'django-admin sqlflush'. That's the SQL this command wasn't able to run.
+____ ERROR at teardown of test_another_customer_and_another_style_are_free _____
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   psycopg.errors.RestrictViolation: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:71: in handle
+    connection.ops.execute_sql_flush(sql_list)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/base/operations.py:473: in execute_sql_flush
+    cursor.execute(sql)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   django.db.utils.IntegrityError: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/pytest_django/fixtures.py:305: in _django_db_helper
+    test_case._post_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1266: in _fixture_teardown
+    call_command(
+/tmp/venv/lib/python3.13/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:73: in handle
+    raise CommandError(
+E   django.core.management.base.CommandError: Database test_p10lab_p couldn't be flushed. Possible reasons:
+E     * The database isn't running or isn't configured correctly.
+E     * At least one of the expected database tables doesn't exist.
+E     * The SQL was invalid.
+E   Hint: Look at the output of 'django-admin sqlflush'. That's the SQL this command wasn't able to run.
+__ ERROR at teardown of test_many_estimates_calculated_in_advance_do_not_help __
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   psycopg.errors.RestrictViolation: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:71: in handle
+    connection.ops.execute_sql_flush(sql_list)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/base/operations.py:473: in execute_sql_flush
+    cursor.execute(sql)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   django.db.utils.IntegrityError: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/pytest_django/fixtures.py:305: in _django_db_helper
+    test_case._post_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1266: in _fixture_teardown
+    call_command(
+/tmp/venv/lib/python3.13/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:73: in handle
+    raise CommandError(
+E   django.core.management.base.CommandError: Database test_p10lab_p couldn't be flushed. Possible reasons:
+E     * The database isn't running or isn't configured correctly.
+E     * At least one of the expected database tables doesn't exist.
+E     * The SQL was invalid.
+E   Hint: Look at the output of 'django-admin sqlflush'. That's the SQL this command wasn't able to run.
+________ ERROR at teardown of test_what_prolongs_nothing_is_no_renewal _________
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   psycopg.errors.RestrictViolation: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:71: in handle
+    connection.ops.execute_sql_flush(sql_list)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/base/operations.py:473: in execute_sql_flush
+    cursor.execute(sql)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   django.db.utils.IntegrityError: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/pytest_django/fixtures.py:305: in _django_db_helper
+    test_case._post_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1266: in _fixture_teardown
+    call_command(
+/tmp/venv/lib/python3.13/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:73: in handle
+    raise CommandError(
+E   django.core.management.base.CommandError: Database test_p10lab_p couldn't be flushed. Possible reasons:
+E     * The database isn't running or isn't configured correctly.
+E     * At least one of the expected database tables doesn't exist.
+E     * The SQL was invalid.
+E   Hint: Look at the output of 'django-admin sqlflush'. That's the SQL this command wasn't able to run.
+______________ ERROR at teardown of test_a_withdrawn_offer_counts ______________
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   psycopg.errors.RestrictViolation: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:71: in handle
+    connection.ops.execute_sql_flush(sql_list)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/base/operations.py:473: in execute_sql_flush
+    cursor.execute(sql)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   django.db.utils.IntegrityError: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/pytest_django/fixtures.py:305: in _django_db_helper
+    test_case._post_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1266: in _fixture_teardown
+    call_command(
+/tmp/venv/lib/python3.13/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:73: in handle
+    raise CommandError(
+E   django.core.management.base.CommandError: Database test_p10lab_p couldn't be flushed. Possible reasons:
+E     * The database isn't running or isn't configured correctly.
+E     * At least one of the expected database tables doesn't exist.
+E     * The SQL was invalid.
+E   Hint: Look at the output of 'django-admin sqlflush'. That's the SQL this command wasn't able to run.
+_ ERROR at teardown of test_draft_and_review_refuse_when_the_day_is_given_and_changes_are_named_first _
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   psycopg.errors.RestrictViolation: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:71: in handle
+    connection.ops.execute_sql_flush(sql_list)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/base/operations.py:473: in execute_sql_flush
+    cursor.execute(sql)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   django.db.utils.IntegrityError: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/pytest_django/fixtures.py:305: in _django_db_helper
+    test_case._post_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1266: in _fixture_teardown
+    call_command(
+/tmp/venv/lib/python3.13/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:73: in handle
+    raise CommandError(
+E   django.core.management.base.CommandError: Database test_p10lab_p couldn't be flushed. Possible reasons:
+E     * The database isn't running or isn't configured correctly.
+E     * At least one of the expected database tables doesn't exist.
+E     * The SQL was invalid.
+E   Hint: Look at the output of 'django-admin sqlflush'. That's the SQL this command wasn't able to run.
+_ ERROR at teardown of test_after_the_end_the_end_is_named_and_not_the_renewal _
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   psycopg.errors.RestrictViolation: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:71: in handle
+    connection.ops.execute_sql_flush(sql_list)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/base/operations.py:473: in execute_sql_flush
+    cursor.execute(sql)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   django.db.utils.IntegrityError: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/pytest_django/fixtures.py:305: in _django_db_helper
+    test_case._post_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1266: in _fixture_teardown
+    call_command(
+/tmp/venv/lib/python3.13/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:73: in handle
+    raise CommandError(
+E   django.core.management.base.CommandError: Database test_p10lab_p couldn't be flushed. Possible reasons:
+E     * The database isn't running or isn't configured correctly.
+E     * At least one of the expected database tables doesn't exist.
+E     * The SQL was invalid.
+E   Hint: Look at the output of 'django-admin sqlflush'. That's the SQL this command wasn't able to run.
+________ ERROR at teardown of test_a_later_answer_is_one_value[None-4] _________
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   psycopg.errors.RestrictViolation: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:71: in handle
+    connection.ops.execute_sql_flush(sql_list)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/base/operations.py:473: in execute_sql_flush
+    cursor.execute(sql)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   django.db.utils.IntegrityError: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/pytest_django/fixtures.py:305: in _django_db_helper
+    test_case._post_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1266: in _fixture_teardown
+    call_command(
+/tmp/venv/lib/python3.13/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:73: in handle
+    raise CommandError(
+E   django.core.management.base.CommandError: Database test_p10lab_p couldn't be flushed. Possible reasons:
+E     * The database isn't running or isn't configured correctly.
+E     * At least one of the expected database tables doesn't exist.
+E     * The SQL was invalid.
+E   Hint: Look at the output of 'django-admin sqlflush'. That's the SQL this command wasn't able to run.
+__________ ERROR at teardown of test_a_later_answer_is_one_value[2-2] __________
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   psycopg.errors.RestrictViolation: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:71: in handle
+    connection.ops.execute_sql_flush(sql_list)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/base/operations.py:473: in execute_sql_flush
+    cursor.execute(sql)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   django.db.utils.IntegrityError: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/pytest_django/fixtures.py:305: in _django_db_helper
+    test_case._post_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1266: in _fixture_teardown
+    call_command(
+/tmp/venv/lib/python3.13/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:73: in handle
+    raise CommandError(
+E   django.core.management.base.CommandError: Database test_p10lab_p couldn't be flushed. Possible reasons:
+E     * The database isn't running or isn't configured correctly.
+E     * At least one of the expected database tables doesn't exist.
+E     * The SQL was invalid.
+E   Hint: Look at the output of 'django-admin sqlflush'. That's the SQL this command wasn't able to run.
+__________ ERROR at teardown of test_a_later_answer_is_one_value[0-0] __________
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   psycopg.errors.RestrictViolation: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:71: in handle
+    connection.ops.execute_sql_flush(sql_list)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/base/operations.py:473: in execute_sql_flush
+    cursor.execute(sql)
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/venv/lib/python3.13/site-packages/django/db/backends/utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   django.db.utils.IntegrityError: table platform_audit_event is append-only: TRUNCATE is not allowed
+E   CONTEXT:  PL/pgSQL function public.platform_reject_truncate_nonempty() line 7 at RAISE
+
+The above exception was the direct cause of the following exception:
+/tmp/venv/lib/python3.13/site-packages/pytest_django/fixtures.py:305: in _django_db_helper
+    test_case._post_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+/tmp/venv/lib/python3.13/site-packages/django/test/testcases.py:1266: in _fixture_teardown
+    call_command(
+/tmp/venv/lib/python3.13/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/venv/lib/python3.13/site-packages/django/core/management/commands/flush.py:73: in handle
+    raise CommandError(
+E   django.core.management.base.CommandError: Database test_p10lab_p couldn't be flushed. Possible reasons:
+E     * The database isn't running or isn't configured correctly.
+E     * At least one of the expected database tables doesn't exist.
+E     * The SQL was invalid.
+E   Hint: Look at the output of 'django-admin sqlflush'. That's the SQL this command wasn't able to run.
+=========================== short test summary info ============================
+ERROR platform_core/tests/test_phase10_quote_renewal.py::test_once_and_then_only_with_an_estimate_calculated_after_the_renewal
+ERROR platform_core/tests/test_phase10_quote_renewal.py::test_offers_on_fresh_estimates_are_no_renewals
+ERROR platform_core/tests/test_phase10_quote_renewal.py::test_it_holds_over_all_quotes_of_the_customer
+ERROR platform_core/tests/test_phase10_quote_renewal.py::test_a_second_quote_can_be_the_one_renewal
+ERROR platform_core/tests/test_phase10_quote_renewal.py::test_another_customer_and_another_style_are_free
+ERROR platform_core/tests/test_phase10_quote_renewal.py::test_many_estimates_calculated_in_advance_do_not_help
+ERROR platform_core/tests/test_phase10_quote_renewal.py::test_what_prolongs_nothing_is_no_renewal
+ERROR platform_core/tests/test_phase10_quote_renewal.py::test_a_withdrawn_offer_counts
+ERROR platform_core/tests/test_phase10_quote_renewal.py::test_draft_and_review_refuse_when_the_day_is_given_and_changes_are_named_first
+ERROR platform_core/tests/test_phase10_quote_renewal.py::test_after_the_end_the_end_is_named_and_not_the_renewal
+ERROR platform_core/tests/test_phase10_quote_renewal.py::test_a_later_answer_is_one_value[None-4]
+ERROR platform_core/tests/test_phase10_quote_renewal.py::test_a_later_answer_is_one_value[2-2]
+ERROR platform_core/tests/test_phase10_quote_renewal.py::test_a_later_answer_is_one_value[0-0]
+16 passed, 13 errors in 109.84s (0:01:49)
+exit 1

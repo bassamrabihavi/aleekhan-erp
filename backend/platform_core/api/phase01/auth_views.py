@@ -14,6 +14,7 @@ from django.middleware.csrf import get_token, rotate_token
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from platform_core.authz.policy import mfa_fresh_until
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import AuthenticationRequired, NotFound
 from platform_core.identity import auth, mfa, sessions
@@ -33,7 +34,7 @@ from ..session_auth import (
 )
 from ..throttling import AnonIpThrottle, LoginIpThrottle, LoginUsernameThrottle, PrincipalThrottle
 from . import serializers as S
-from .common import NO_STORE, SessionView, body_of, paginate, stored, write
+from .common import NO_STORE, SessionView, body_of, paginate, stored, utc, write
 
 
 def _session_body(session_id: Any, *, current: Any, extra: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -141,7 +142,9 @@ class CurrentSessionView(SessionView):
 
     def get(self, request: Request) -> Response:
         caller = self.caller()
-        return Response(_session_body(caller.session_id, current=caller.session_id), headers=NO_STORE)
+        out = _session_body(caller.session_id, current=caller.session_id)
+        out["mfa_fresh_until"] = utc(mfa_fresh_until(caller.mfa_verified_at))
+        return Response(out, headers=NO_STORE)
 
 
 class MySessionsView(SessionView):

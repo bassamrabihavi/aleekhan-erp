@@ -1,0 +1,92 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.3",
+ "status": "COMPLETE",
+ "commit_sha": "the commit that contains this report, on 95f4d2c5",
+ "scope": [
+  "REV-1552 server half",
+  "REV-1431"
+ ],
+ "changes": [
+  "MOD authz/policy.py, api/phase01/auth_views.py, api/parsers.py, api/views.py",
+  "MOD openapi-draft.yaml 0.24.0-draft, API_RUNTIME.md",
+  "MOD tests and contract pins"
+ ],
+ "migrations": [
+  "none"
+ ],
+ "security_evidence": [
+  "one function for the gate and the answer, tested at 15 and 5 minutes just before and after the end",
+  "an unknown name is not repeated by the parser"
+ ],
+ "decisions": [
+  "agreed with the PHASE_06 thread, as the coordinator states"
+ ],
+ "risks": [
+  "unknown names are still repeated at three other places, see 4",
+  "the page still has a fixed window"
+ ],
+ "rollback": "revert the commit",
+ "test_evidence": [
+  {
+   "command": "ruff, ruff format, mypy, makemigrations --check (clean)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3q/logs/static.log"
+  },
+  {
+   "command": "pytest auth API and engine, hardening of the parser, contracts of PHASE_10 (97 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3q/logs/01_auth_parser.log"
+  },
+  {
+   "command": "pytest contracts general, 01, 02 (345 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3q/logs/02_contract_01_02.log"
+  },
+  {
+   "command": "pytest contracts 03, 04 (560 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3q/logs/03_contract_03_04.log"
+  },
+  {
+   "command": "pytest contracts 05, 06 (308 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3q/logs/04_contract_05_06.log"
+  },
+  {
+   "command": "pytest BOLA, flows of PHASE_01, integration 04, access and pay API of PHASE_10 (48 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3q/logs/05_users.log"
+  },
+  {
+   "command": "pytest authorisation engine, route parity, planned contract, integration access (5049 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3q/logs/06_authz.log"
+  },
+  {
+   "command": "vitest phase06.gating.test.ts (9 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3q/logs/frontend_gating.log"
+  },
+  {
+   "command": "full suite",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "e2e",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "performance",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "general drill and rollback rehearsal",
+   "outcome": "SKIPPED"
+  }
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-3q/logs/"
+ ],
+ "review_request": "PASS"
+}

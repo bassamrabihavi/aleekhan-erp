@@ -697,6 +697,9 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   v6.3 (migration 0062) moves `engineering.time_standard.publish` to planning_manager; observations carry the
   study-local `operator_no`; a standard draft names `allowance_class` (and `basis` MEASURED / ESTIMATE «تخمین»); a
   re-study flag names its cause (MATERIAL refused). PHASE_05 never makes an ESTIMATE or a flagged standard FIRM.
+- Shared, `CONTRACT_VERSION` = `0.24.0-draft`: `GET /auth/session` has `mfa_fresh_until` (date-time or null), the last moment of a fresh MFA,
+  from `authz.policy.mfa_fresh_until`, which the step-up gate asks too; only this answer carries it (REV-1552). The JSON parser
+  names a field of a refused text only if the API has such a field, else `body` (REV-1431).
 - PHASE_04 engine, DEC-011 signed method sheet item 6 (`CONTRACT_VERSION` = `0.23.0-draft`; migration
   `0064_dec011_style_time_groups`, matrix v6.4): style time groups under `/api/v1/engineering/style-time-groups`.
   `listStyleTimeGroups` (GET, optional `status` filter, paged, newest first), `getStyleTimeGroup` (GET `/{style_time_group_id}`,
@@ -743,7 +746,7 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   (expiry ascending, lots without expiry last) — server-side, so the filter and the order hold across pages.
 - `CONTRACT_VERSION` = `0.18.0-draft`. Tests: `test_api_phase06_contract.py`, `test_phase06_integration.py`.
 
-## PHASE_10 / 10.4, 10.3b to 10.3p (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.16.0-draft)
+## PHASE_10 / 10.4, 10.3b to 10.3r (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.17.0-draft)
 
 Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 50 of 51 operations are routed;
 `GET /hr/performance-summary` waits for PHASE_07 and is not (404). The merge into `openapi-draft.yaml` is open.
@@ -803,7 +806,10 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 50 of 51 op
   do not. `reviewEstimate`, `createQuote`, `createQuoteRevision`, `reviewQuoteRevision` and `issueQuoteRevision` answer 409 with one
   `ESTIMATE_OUTDATED` per kind (`errors[].field` = `outdated:<kind>`). The four quote operations answer 409 `MASTER_NOT_ACTIVE`
   (`customer_id`) for a customer who is not active; an unknown one is still 400 `INVALID`. Order: customer, validity that has ended
-  (`QUOTE_EXPIRED`), outdated.
+  (`QUOTE_EXPIRED`), outdated, renewal.
+- **Renewal of an offer** (10.3r, DEC-176 second question, PROVISIONAL): an offer that gives a customer a later last valid day for the same style revision than every offer
+  issued since its estimate was calculated is a renewal. One is allowed; the next needs an estimate calculated after it was issued: 409 `QUOTE_RENEWAL_USED` (`estimate_id`) in the four
+  quote operations, where the last valid day is given; `issueQuoteRevision` decides. One value: `RENEWALS_WITHOUT_FRESH_ESTIMATE` in `costing/policy.py` (None = without limit, 0 = never).
 - **Mark in the list** (10.3f, REV-1374): items of `listEstimates` have `known_outdated`. `true` = outdated for certain: a style, BOM or OPC
   revision, standard, rate or price it uses is replaced or has ended, or the rule has changed. Three queries for the whole page, no calculation.
   `false` is **no** proof: a changed unit conversion, a standard or price that appeared where none was, and other changes of an incomplete estimate, are found by `getEstimate` only.

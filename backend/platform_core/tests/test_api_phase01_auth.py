@@ -6,11 +6,15 @@ from __future__ import annotations
 import base64
 import time
 import uuid
+from datetime import timedelta
+from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+from django.db import connection
 from django.test import Client, override_settings
 
+from platform_core.api.phase01.common import utc
 from platform_core.devtools.engine_fixtures import (
     INTERNAL_IP,
     PASSWORD,
@@ -20,7 +24,9 @@ from platform_core.devtools.engine_fixtures import (
     person,
 )
 from platform_core.devtools.engine_fixtures import network as set_network
+from platform_core.engine.context import db_now
 from platform_core.identity import totp
+from platform_core.identity.models import Session
 from platform_core.models import AuditEvent, IdempotencyRecord, OutboxEvent
 
 from . import openapi_contract as oc
@@ -155,6 +161,41 @@ def test_mfa_enrolment_login_verify_and_step_up() -> None:
     r = post(c, "/auth/mfa/step-up", {"code": recovery[0]})
     assert r.status_code == 200, r.content
     oc.validate_response("/auth/mfa/step-up", "post", r)
+
+
+def _window(minutes: int) -> None:
+    """TEST-ONLY: another value of the window, past the engine of parameters."""
+    with connection.cursor() as cur:
+        cur.execute("SET session_replication_role = replica")
+        cur.execute(
+            "UPDATE platform_parameter_value SET value = %s "
+            "WHERE parameter_key = 'mfa_step_up_window_minutes'",
+            [str(minutes)],
+        )
+        cur.execute("SET session_replication_role = origin")
+
+
+@pytest.mark.parametrize("minutes", [15, 5])
+def test_the_session_says_how_long_the_mfa_is_fresh_as_the_gate_does(request: Any, minutes: int) -> None:
+    """REV-1552. Seconds before the end the gate is open, a second after it is not, and both agree."""
+    u = with_roles("owner_admin")
+    c = session_client(u)
+    request.addfinalizer(lambda: _window(15))
+    _window(minutes)
+    op = ("/admin/users", {"reason": "synthetic"})
+    for age_s, fresh in ((0, True), (minutes * 60 - 20, True), (minutes * 60 + 1, False)):
+        at = db_now() - timedelta(seconds=age_s)
+        Session.objects.filter(user=u).update(mfa_verified_at=at)
+        r = get(c, "/auth/session")
+        oc.validate_response("/auth/session", "get", r)
+        end = body(r)["mfa_fresh_until"]
+        assert end == (utc(at + timedelta(minutes=minutes)) if fresh else None)
+        gate = post(c, *op, **idem())
+        assert (code(gate) == "MFA_REQUIRED") is not fresh, gate.content
+    # no MFA at all: null; the other answers with a session do not carry it
+    Session.objects.filter(user=u).update(mfa_verified_at=None)
+    assert body(get(c, "/auth/session"))["mfa_fresh_until"] is None
+    assert all("mfa_fresh_until" not in s for s in body(get(c, "/auth/sessions"))["items"])
 
 
 def test_step_up_is_enforced_on_mfa_operations() -> None:

@@ -13,6 +13,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import uuid
 from typing import Any
 
 import pytest
@@ -21,7 +22,7 @@ from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory
 
 from platform_core.api.pagination import AleekhanCursorPagination
-from platform_core.api.parsers import MAX_JSON_DEPTH, AleekhanJSONParser, check_body, storable
+from platform_core.api.parsers import MAX_JSON_DEPTH, AleekhanJSONParser, check_body, known_fields, storable
 from platform_core.engine.errors import ValidationFailed
 from platform_core.models import AuditEvent, OutboxEvent
 
@@ -73,6 +74,38 @@ def test_parser_names_the_top_level_key() -> None:
     with pytest.raises(ValidationFailed) as exc:
         _parse(b'{"ok": "x", "lines": [{"lot_no": "\\ud800"}]}')
     assert [(e.field, e.code) for e in exc.value.errors] == [("lines", "INVALID")]
+
+
+@pytest.mark.parametrize(
+    "key", ["987654321", "Synthetic Name", "synthetic_name", "linesx", "x" * 300, "lines "]
+)
+def test_parser_does_not_repeat_a_name_it_does_not_know(key: str) -> None:
+    """REV-1431: an unknown key is text of the sender. Also one that looks like a field name."""
+    for value in ("a\x00", [{"lot_no": "\ud800"}]):
+        with pytest.raises(ValidationFailed) as exc:
+            _parse(json.dumps({"ok": "x", key: value}).encode())
+        assert [(e.field, e.code) for e in exc.value.errors] == [("body", "INVALID")]
+        assert key not in str(exc.value.to_problem(uuid.uuid4()))
+
+
+def test_known_fields_are_those_of_the_contract() -> None:
+    """Every top-level field of a JSON request body of both contracts is known."""
+    import yaml
+
+    planned = yaml.safe_load((oc.OPENAPI_PATH.parent / "phase10-planned.yaml").read_text(encoding="utf-8"))
+    names: set[str] = set()
+    for spec in (oc.spec(), planned):
+        for path in spec["paths"].values():
+            if path.get(oc.PLANNED_MARKER) == oc.PLANNED_VALUE:
+                continue
+            for op in path.values():
+                content = op.get("requestBody", {}).get("content", {}) if isinstance(op, dict) else {}
+                if (schema := content.get("application/json", {}).get("schema")) is None:
+                    continue
+                while "$ref" in schema:
+                    schema = spec["components"]["schemas"][schema["$ref"].rsplit("/", 1)[1]]
+                names |= set(schema.get("properties", {}))
+    assert names and names <= known_fields()
 
 
 def test_parser_keeps_a_valid_surrogate_pair_and_persian_text() -> None:

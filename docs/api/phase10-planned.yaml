@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Aleekhan Factory Platform API - PHASE_10 operations
-  version: 10.16.0-draft
+  version: 10.17.0-draft
   description: |
     DRAFT of step 10.4, prepared ahead of the formal start of PHASE_10 and NOT approved. Routed, except getPerformanceSummary (x-aleekhan-status planned: it waits for PHASE_07). Roles and permissions are those of docs/security/PHASE_10_PERMISSION_MATRIX.md (P10-D1 (a), approved by the employer 2026-12-24 08:23 UTC). No person holds one of the new roles yet; without a role every operation answers 403. An assignment of a role that reads individual pay (hr.payroll.read; the HR officer too) answers PENDING_APPROVAL and gives no right until a second person has approved it (P10-D17, PROVISIONAL; the operation is createRoleAssignment of openapi-draft.yaml, whose text still names business approvals only).
     Kept apart from openapi-draft.yaml while several phases work in parallel; the merge is done with the PHASE_06 thread. No schema name collides with that file.
@@ -40,6 +40,7 @@ x-aleekhan-refusal-reasons:
   - ESTIMATE_OUTDATED
   - MASTER_NOT_ACTIVE
   - QUOTE_EXPIRED
+  - QUOTE_RENEWAL_USED
   - QUOTE_ISSUED_IMMUTABLE
   - PAY_REQUEST_STAGE_ORDER
   - PAY_MEMBER_INACTIVE
@@ -851,6 +852,10 @@ paths:
       - costing-quote
       operationId: createQuoteRevision
       summary: Create a new draft revision; the issued one stays unchanged
+      description: A valid offer may be prolonged once on an estimate calculated before it was issued (DEC-176, PROVISIONAL). The next
+        offer with a later last valid day, for the same customer and style revision and in any quote, needs an estimate calculated after
+        that renewal was issued; otherwise 409 QUOTE_RENEWAL_USED (field estimate_id). createQuote, reviewQuoteRevision and
+        issueQuoteRevision refuse the same way. A draft without valid_until is not judged before issueQuoteRevision, which decides.
       x-aleekhan-permission: costing.quote.manage
       x-aleekhan-pending-proposal:
       - P10-D4

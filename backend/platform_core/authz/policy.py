@@ -391,14 +391,23 @@ def require_record(caller: Caller, action: str, record: RecordScope) -> Decision
     return decision
 
 
+def mfa_fresh_until(verified_at: datetime | None) -> datetime | None:
+    """The last moment a verification of ``verified_at`` is fresh; None = it is not fresh now.
+    The one reading of ``mfa_step_up_window_minutes``: the gate below and ``GET /auth/session`` both ask it,
+    so they cannot disagree (REV-1552)."""
+    if verified_at is None:
+        return None
+    until = verified_at + effective_minutes("mfa_step_up_window_minutes")
+    return until if until >= db_now() else None
+
+
 def require_step_up(caller: Caller, action: str) -> None:
     """401 ``MFA_REQUIRED`` unless a fresh MFA verification exists (permission flagged ``mfa_step_up``)."""
     if not permission_flags(action).mfa_step_up:
         return
     if caller.network_zone == "INTERNAL" and not effective_bool("mfa_step_up_inside_network"):
         return
-    window = effective_minutes("mfa_step_up_window_minutes")
-    if caller.mfa_verified_at is None or caller.mfa_verified_at < db_now() - window:
+    if mfa_fresh_until(caller.mfa_verified_at) is None:
         raise MfaRequired("a fresh MFA verification is required for this action")
 
 

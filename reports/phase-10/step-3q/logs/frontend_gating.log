@@ -1,0 +1,10 @@
+
+ RUN  v5.0.5 /tmp/wt110/frontend
+
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  13:25:53
+   Duration  953ms (transform 40%, import 31%, setup 20%, tests 7%, worker 2%)
+
+exit 0
