@@ -1,4 +1,4 @@
-"""PHASE_07 / 07.2 part A: database guards (reversible). Text and reasons: docs/db/PHASE_07_ERD.md.
+"""PHASE_07 / 07.2: database guards (reversible). Text and reasons: docs/db/PHASE_07_ERD.md.
 
 THE NUMBERS 0700 - 0703 ARE TEMPORARY (see ``phase07_schema``): renumbering = rename + ``dependencies``.
 
@@ -21,6 +21,9 @@ engine in the message.
 7. The account of the hall screen (``DISPLAY``, DEC-121) on tables of PHASE_01 and 05: it stays what it is, holds the role
    ``hall_display`` and no other, nobody else holds that role, the role holds one permission; the account has no
    position, is nobody in the roster and gets no task.
+8. Material on the floor (part B, DEC-122): one receipt per ISSUE entry of the warehouse, counted once and not by who issued
+   it; used + wasted + returned never exceed the smaller of counted and issued, per delivery and per lot and serial
+   (``phase07_material_left``). The ledger of the warehouse is read here and never written.
 
 Frozen data: this file must not import application code (only the frozen helpers of migration 0040).
 """
@@ -52,6 +55,8 @@ APPEND_ONLY = (
     "maintenance_calibration_record",
     "maintenance_calibration_certificate",
     "maintenance_posting",
+    "production_material_receipt_batch",
+    "production_material_consumption",
 )
 BUMP = ("production_wip_balance",)
 TOUCH = (
@@ -76,6 +81,9 @@ TOUCH = (
     "maintenance_order",
     "maintenance_spare_part_need",
     "maintenance_instrument",
+    "production_material_receipt",
+    "production_material_return_request",
+    "production_measured_material",
 )
 # these columns are filled once; everything else of the row never changes
 CLOSE_ONCE = {
@@ -150,6 +158,8 @@ TERMINAL = {
     "production_offline_conflict": ("status", "APPLIED", "DISCARDED"),
     "maintenance_order": ("status", "DONE", "CANCELLED"),
     "maintenance_instrument": ("status", "RETIRED"),
+    "production_material_return_request": ("status", "POSTED", "CANCELLED"),
+    "production_measured_material": ("status", "RETIRED"),
 }
 # A closed shift never changes, but its supervisor may still be replaced: the handover of the shift before can wait
 # longer than the shift itself. ``phase07_supervisor_guard`` lets nothing else change with him.
@@ -257,11 +267,14 @@ LIFECYCLES: dict[tuple[str, str], tuple[str, ...]] = {
     ("production_reason_code", "status"): (">PROPOSED", "PROPOSED>ACTIVE", "ACTIVE>RETIRED"),
     ("production_offline_conflict", "status"): (">OPEN", "OPEN>APPLIED", "OPEN>DISCARDED"),
     ("maintenance_order", "status"): (">OPEN", "OPEN>DONE", "OPEN>CANCELLED"),
+    ("production_material_receipt", "state"): (">PENDING", "PENDING>ACCEPTED", "PENDING>DISPUTED"),
+    ("production_material_return_request", "status"): (">OPEN", "OPEN>POSTED", "OPEN>CANCELLED"),
     # not in production.machines
     ("production_bundle", "status"): (">ACTIVE", "ACTIVE>VOID"),
     ("production_station", "status"): (">ACTIVE", "ACTIVE>INACTIVE", "INACTIVE>ACTIVE"),
     ("production_terminal_device", "status"): (">ACTIVE", "ACTIVE>REVOKED"),
     ("maintenance_instrument", "status"): (">ACTIVE", "ACTIVE>RETIRED"),
+    ("production_measured_material", "status"): (">ACTIVE", "ACTIVE>RETIRED"),
 }
 _KEPT = ("updated_at", "updated_by_id", "row_version")
 # table -> (state column or '-', states in which the content may change, columns that may change in any state)
@@ -390,6 +403,14 @@ FROZEN: dict[str, tuple[str, str, tuple[str, ...]]] = {
     ),
     "maintenance_spare_part_need": ("-", "", ("supply_reference", *_KEPT)),
     "maintenance_instrument": ("-", "", ("title_fa", "status", *_KEPT)),
+    # counted once; afterwards only who named further batches and when (``updated_*``)
+    "production_material_receipt": ("state", "PENDING", ("state", *_KEPT)),
+    "production_material_return_request": (
+        "-",
+        "",
+        ("status", "posted_entry_id", "cancelled_by_id", "cancelled_at", "cancel_reason", *_KEPT),
+    ),
+    "production_measured_material": ("-", "", ("status", *_KEPT)),
     "production_wip_balance": ("-", "", ("qty", "updated_at", "row_version")),
     "production_batch_route_edge": ("-", "", ("withdrawn_qty", "replaced_withdrawn_qty")),
 }
@@ -926,6 +947,13 @@ BEGIN
          WHERE w.work_order_id = p_order AND r.status = 'REQUESTED') THEN
         PERFORM public.phase07_refuse('ck_production_work_order_settled', 'WORK_ORDER_NOT_SETTLED',
             'quantity without a batch, or a replacement waits for a decision');
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.production_material_return_request q
+          JOIN public.production_material_receipt m ON m.id = q.material_receipt_id
+         WHERE m.serial_id = o.serial_id AND q.status = 'OPEN') THEN
+        PERFORM public.phase07_refuse('ck_production_work_order_settled', 'WORK_ORDER_NOT_SETTLED',
+            'a return of material to the warehouse is still open');
     END IF;
     IF total - public.phase07_lost_after_receipt(p_order) < o.quantity AND length(btrim(o.close_reason)) < 3 THEN
         PERFORM public.phase07_refuse('ck_production_work_order_short_reason', 'REQUIRED', 'the order is short');
@@ -2498,7 +2526,8 @@ CREATE TRIGGER trg_production_downtime_guard BEFORE INSERT ON public.production_
     FOR EACH ROW EXECUTE FUNCTION phase07_downtime_guard();
 -- A stop recorded after its day (DEC-159) began and ended in the past and lies over no recorded stop
 -- of its line; the stop of a machine it names ran in its own time (REV-1217), asked again when a stop that still ran gets its
--- end (REV-1941). Judged at the commit, because one recorded with its end gets it in a second step. Every write of the services holds the lock
+-- end (REV-1941), unless that machine was released before it or its stop cancelled: then it gives no minutes and any end will do
+-- (REV-2102). Judged at the commit, because one recorded with its end gets it in a second step. Every write of the services holds the lock
 -- of the audit chain, so two of them see each other. Which day has ended, and who may do this, are rules of the service.
 CREATE FUNCTION phase07_late_downtime() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
@@ -2518,7 +2547,8 @@ BEGIN
     END IF;
     IF d.status IN ('OPEN', 'RESOLVED') AND d.machine_downtime_id IS NOT NULL AND NOT EXISTS (
         SELECT 1 FROM public.maintenance_downtime x WHERE x.id = d.machine_downtime_id
-           AND x.start_at < COALESCE(d.ended_at, 'infinity') AND COALESCE(x.actual_recovery_at, 'infinity') > d.started_at) THEN
+           AND (x.start_at < COALESCE(d.ended_at, 'infinity') AND COALESCE(x.actual_recovery_at, 'infinity') > d.started_at
+             OR TG_OP = 'UPDATE' AND (x.status = 'CANCELLED' OR x.actual_recovery_at <= d.started_at))) THEN
         PERFORM public.phase07_refuse('ck_production_downtime_late_machine', 'INVALID',
             'the machine did not stand at that time');
     END IF;
@@ -2792,6 +2822,238 @@ CREATE TRIGGER trg_work_task_no_display BEFORE INSERT OR UPDATE ON public.platfo
 """
 
 
+# material on the floor (part B, DEC-122): one receipt per ISSUE entry of the warehouse, nothing counted twice ---------------
+MATERIAL_SQL = r"""
+-- the batch itself or one it came from by a split or a merge was named for the delivery
+CREATE FUNCTION phase07_material_named(p_receipt uuid, p_batch uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    WITH RECURSIVE line(id) AS (
+        SELECT p_batch
+        UNION
+        SELECT k.source_batch_id FROM line l JOIN public.production_batch_link k
+            ON k.target_batch_id = l.id AND k.kind IN ('SPLIT', 'MERGE'))
+    SELECT EXISTS (SELECT 1 FROM line l JOIN public.production_material_receipt_batch b ON b.work_batch_id = l.id
+                    WHERE b.material_receipt_id = p_receipt)
+$fn$;
+
+-- used and wasted of one delivery, what was taken back left out
+CREATE FUNCTION phase07_material_used(p_receipt uuid) RETURNS numeric
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    SELECT COALESCE(sum(CASE WHEN reverses_id IS NULL THEN qty ELSE -qty END), 0)
+      FROM public.production_material_consumption WHERE material_receipt_id = p_receipt
+$fn$;
+
+-- What is still free of a counted delivery: the smaller of two balances.
+-- Its own: usable - used - asked back (OPEN) - gone back (POSTED; a RETURN the warehouse reversed does not count).
+-- That of its lot and serial: every issue (a counted one only with its usable part) - used - asked back - everything the
+-- warehouse took back, also without a request. The warehouse books a return on the lot, not on a delivery.
+CREATE FUNCTION phase07_material_left(p_receipt uuid) RETURNS numeric
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+    WITH me AS (
+        SELECT m.id, m.serial_id, e.lot_id, least(m.accepted_qty, e.qty) AS usable
+          FROM public.production_material_receipt m JOIN public.warehouse_stock_ledger e ON e.id = m.stock_ledger_entry_id
+         WHERE m.id = p_receipt AND m.state <> 'PENDING'),
+    issued AS (
+        SELECT m.id, COALESCE(least(m.accepted_qty, e.qty), e.qty) AS usable
+          FROM me JOIN public.warehouse_stock_ledger e ON e.kind = 'ISSUE' AND e.serial_id = me.serial_id AND e.lot_id = me.lot_id
+          LEFT JOIN public.production_material_receipt m ON m.stock_ledger_entry_id = e.id),
+    back AS (
+        SELECT COALESCE(sum(e.qty), 0) AS qty
+          FROM me JOIN public.warehouse_stock_ledger e ON e.kind = 'RETURN' AND e.serial_id = me.serial_id
+          JOIN public.warehouse_material_lot l ON l.id = e.lot_id
+         WHERE (l.parent_lot_id = me.lot_id OR l.id = me.lot_id AND l.parent_lot_id IS NULL)
+           AND NOT EXISTS (SELECT 1 FROM public.warehouse_stock_ledger x WHERE x.reverses_entry_id = e.id))
+    SELECT least(
+        (SELECT me.usable - public.phase07_material_used(me.id) FROM me)
+        - (SELECT COALESCE(sum(q.qty), 0) FROM public.production_material_return_request q
+            WHERE q.material_receipt_id = p_receipt AND (q.status = 'OPEN' OR q.status = 'POSTED' AND NOT EXISTS (
+                SELECT 1 FROM public.warehouse_stock_ledger x WHERE x.reverses_entry_id = q.posted_entry_id))),
+        (SELECT sum(i.usable) - COALESCE(sum(public.phase07_material_used(i.id)), 0) FROM issued i)
+        - (SELECT COALESCE(sum(q.qty), 0) FROM public.production_material_return_request q JOIN issued i
+            ON i.id = q.material_receipt_id WHERE q.status = 'OPEN')
+        - (SELECT qty FROM back))
+$fn$;
+
+CREATE FUNCTION phase07_material_receipt_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    e record;
+BEGIN
+    SELECT kind, serial_id, qty, recorded_by_id INTO e FROM public.warehouse_stock_ledger WHERE id = NEW.stock_ledger_entry_id;
+    IF TG_OP = 'INSERT' THEN
+        IF e.kind <> 'ISSUE' OR e.serial_id IS DISTINCT FROM NEW.serial_id THEN
+            PERFORM public.phase07_refuse('ck_production_material_receipt_issue', 'INVALID',
+                'P07-INV-11, one ISSUE entry of the warehouse for this serial');
+        END IF;
+        RETURN NEW;
+    END IF;
+    IF (NEW.stock_ledger_entry_id, NEW.serial_id) IS DISTINCT FROM (OLD.stock_ledger_entry_id, OLD.serial_id) THEN
+        PERFORM public.phase07_refuse('ck_production_material_receipt_issue', 'STATE_NOT_ALLOWED',
+            'the delivery of a receipt never changes');
+    END IF;
+    IF OLD.state = 'PENDING' AND NEW.state <> 'PENDING' THEN
+        IF NEW.accepted_by_id = e.recorded_by_id THEN
+            PERFORM public.phase07_refuse('ck_production_material_receipt_other', 'RECEIVER_IS_SENDER',
+                'who issued the material does not count it');
+        END IF;
+        IF (NEW.state = 'ACCEPTED') IS DISTINCT FROM (NEW.accepted_qty = e.qty) THEN
+            PERFORM public.phase07_refuse('ck_production_material_receipt_difference', 'INVALID',
+                'ACCEPTED is the issued quantity, every other count is DISPUTED');
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_production_material_receipt_guard BEFORE INSERT OR UPDATE ON public.production_material_receipt
+    FOR EACH ROW EXECUTE FUNCTION phase07_material_receipt_guard();
+
+-- a counted delivery names at least one batch
+CREATE FUNCTION phase07_material_receipt_deferred() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM public.production_material_receipt_batch WHERE material_receipt_id = NEW.id) THEN
+        PERFORM public.phase07_refuse('ck_production_material_receipt_named', 'REQUIRED', 'the batches that use the material');
+    END IF;
+    RETURN NULL;
+END;
+$fn$;
+CREATE CONSTRAINT TRIGGER trg_production_material_receipt_z_check AFTER UPDATE ON public.production_material_receipt
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (OLD.state = 'PENDING' AND NEW.state <> 'PENDING')
+    EXECUTE FUNCTION phase07_material_receipt_deferred();
+
+CREATE FUNCTION phase07_material_batch_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    b record;
+    r record;
+BEGIN
+    SELECT serial_id, work_order_id, status INTO b FROM public.production_work_batch WHERE id = NEW.work_batch_id;
+    IF public.phase07_lock(b.work_order_id, NULL) = 'CLOSED' THEN
+        PERFORM public.phase07_refuse('ck_production_material_receipt_batch_open', 'WORK_ORDER_CLOSED', 'the order is closed');
+    END IF;
+    SELECT serial_id, state INTO r FROM public.production_material_receipt WHERE id = NEW.material_receipt_id FOR SHARE;
+    IF r.state = 'PENDING' THEN
+        PERFORM public.phase07_refuse('ck_production_material_receipt_batch_counted', 'MATERIAL_NOT_ACCEPTED', 'count first');
+    END IF;
+    IF r.serial_id IS DISTINCT FROM b.serial_id OR b.status IN ('CANCELLED', 'MERGED') THEN
+        PERFORM public.phase07_refuse('ck_production_material_receipt_batch_serial', 'INVALID', 'a live batch of the same serial');
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_production_material_receipt_batch_guard BEFORE INSERT ON public.production_material_receipt_batch
+    FOR EACH ROW EXECUTE FUNCTION phase07_material_batch_guard();
+
+CREATE FUNCTION phase07_material_consumption_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    b record;
+    r record;
+    o record;
+BEGIN
+    SELECT w.id, w.serial_id, w.work_order_id, w.status, p.state INTO b FROM public.production_batch_operation p
+      JOIN public.production_work_batch w ON w.id = p.work_batch_id WHERE p.id = NEW.batch_operation_id;
+    IF public.phase07_lock(b.work_order_id, NULL) = 'CLOSED' THEN
+        PERFORM public.phase07_refuse('ck_production_material_consumption_open', 'WORK_ORDER_CLOSED', 'the order is closed');
+    END IF;
+    PERFORM public.phase07_posting_check(NEW.transaction_id, b.work_order_id);
+    SELECT m.serial_id, m.state, e.material_id INTO r FROM public.production_material_receipt m
+      JOIN public.warehouse_stock_ledger e ON e.id = m.stock_ledger_entry_id WHERE m.id = NEW.material_receipt_id FOR UPDATE OF m;
+    IF r.state = 'PENDING' THEN
+        PERFORM public.phase07_refuse('ck_production_material_consumption_counted', 'MATERIAL_NOT_ACCEPTED', 'count first');
+    END IF;
+    NEW.recorded_at := now();
+    IF NEW.reverses_id IS NOT NULL THEN
+        SELECT * INTO o FROM public.production_material_consumption WHERE id = NEW.reverses_id;
+        IF o.reverses_id IS NOT NULL OR (o.material_receipt_id, o.batch_operation_id, o.kind, o.qty, o.reason_code_id)
+           IS DISTINCT FROM (NEW.material_receipt_id, NEW.batch_operation_id, NEW.kind, NEW.qty, NEW.reason_code_id) THEN
+            PERFORM public.phase07_refuse('ck_production_material_consumption_mirror', 'ENTRY_NOT_REVERSIBLE',
+                'the mirror of one entry that is no reversal itself');
+        END IF;
+        RETURN NEW;
+    END IF;
+    IF b.status IN ('CANCELLED', 'MERGED') OR b.state = 'SKIPPED' THEN
+        PERFORM public.phase07_refuse('ck_production_material_consumption_live', 'STATE_NOT_ALLOWED', 'no work is done there');
+    END IF;
+    IF r.serial_id IS DISTINCT FROM b.serial_id OR NOT public.phase07_material_named(NEW.material_receipt_id, b.id) THEN
+        PERFORM public.phase07_refuse('ck_production_material_consumption_batch', 'INVALID',
+            'the delivery was not counted for this batch');
+    END IF;
+    PERFORM 1 FROM public.production_measured_material WHERE material_id = r.material_id AND status = 'ACTIVE' FOR SHARE;
+    IF NOT FOUND THEN
+        PERFORM public.phase07_refuse('ck_production_material_consumption_measured', 'MATERIAL_NOT_MEASURED',
+            'DEC-122, the use of this item is calculated from the BOM');
+    END IF;
+    IF NEW.kind = 'WASTE' THEN
+        PERFORM 1 FROM public.production_reason_code WHERE id = NEW.reason_code_id AND kind = 'MATERIAL_WASTE'
+            AND status = 'ACTIVE' FOR SHARE;
+        IF NOT FOUND THEN
+            PERFORM public.phase07_refuse('ck_production_material_consumption_reason', 'REASON_CODE_NOT_ACTIVE',
+                'an ACTIVE reason for material waste');
+        END IF;
+    END IF;
+    IF NEW.qty > public.phase07_material_left(NEW.material_receipt_id) THEN
+        PERFORM public.phase07_refuse('ck_production_material_consumption_left', 'CONSUMPTION_EXCEEDS_ACCEPTED',
+            'P07-INV-11, used, wasted and returned never exceed what was counted');
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_production_material_consumption_guard BEFORE INSERT ON public.production_material_consumption
+    FOR EACH ROW EXECUTE FUNCTION phase07_material_consumption_guard();
+
+CREATE FUNCTION phase07_material_return_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    r record;
+    o record;
+    e record;
+BEGIN
+    SELECT m.serial_id, m.state, i.lot_id, l.lot_kind INTO r FROM public.production_material_receipt m
+      JOIN public.warehouse_stock_ledger i ON i.id = m.stock_ledger_entry_id
+      JOIN public.warehouse_material_lot l ON l.id = i.lot_id WHERE m.id = NEW.material_receipt_id;
+    IF TG_OP = 'UPDATE' THEN
+        IF NEW.status = 'POSTED' AND OLD.status <> 'POSTED' THEN
+            SELECT x.kind, x.serial_id, x.qty, x.lot_id, l.parent_lot_id INTO e FROM public.warehouse_stock_ledger x
+              JOIN public.warehouse_material_lot l ON l.id = x.lot_id WHERE x.id = NEW.posted_entry_id;
+            IF e.kind IS DISTINCT FROM 'RETURN' OR e.serial_id IS DISTINCT FROM r.serial_id OR e.qty <> NEW.qty
+               OR COALESCE(e.parent_lot_id, e.lot_id) <> r.lot_id OR (e.parent_lot_id IS NOT NULL) <> NEW.as_remnant
+               OR EXISTS (SELECT 1 FROM public.warehouse_stock_ledger x WHERE x.reverses_entry_id = NEW.posted_entry_id) THEN
+                PERFORM public.phase07_refuse('ck_production_material_return_request_match', 'INVALID',
+                    'the RETURN entry of the warehouse for this serial, lot, form and quantity');
+            END IF;
+        END IF;
+        RETURN NEW;
+    END IF;
+    SELECT w.id, w.serial_id INTO o FROM public.production_posting p
+      JOIN public.production_work_order w ON w.id = p.work_order_id WHERE p.id = NEW.transaction_id;
+    IF o.serial_id IS DISTINCT FROM r.serial_id THEN
+        PERFORM public.phase07_refuse('ck_production_material_return_request_order', 'INVALID', 'posting of another serial');
+    END IF;
+    IF public.phase07_lock(o.id, NULL) = 'CLOSED' THEN
+        PERFORM public.phase07_refuse('ck_production_material_return_request_open', 'WORK_ORDER_CLOSED', 'the order is closed');
+    END IF;
+    PERFORM public.phase07_posting_check(NEW.transaction_id, o.id);
+    PERFORM 1 FROM public.production_material_receipt WHERE id = NEW.material_receipt_id FOR UPDATE;
+    IF r.state = 'PENDING' THEN
+        PERFORM public.phase07_refuse('ck_production_material_return_request_counted', 'MATERIAL_NOT_ACCEPTED', 'count first');
+    END IF;
+    IF r.lot_kind = 'REMNANT' THEN
+        PERFORM public.phase07_refuse('ck_production_material_return_request_remnant', 'STATE_NOT_ALLOWED',
+            'the warehouse takes no return of a remnant');
+    END IF;
+    IF NEW.qty > public.phase07_material_left(NEW.material_receipt_id) THEN
+        PERFORM public.phase07_refuse('ck_production_material_return_request_left', 'CONSUMPTION_EXCEEDS_ACCEPTED',
+            'P07-INV-11, used, wasted and returned never exceed what was counted');
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_production_material_return_request_guard BEFORE INSERT OR UPDATE ON public.production_material_return_request
+    FOR EACH ROW EXECUTE FUNCTION phase07_material_return_guard();
+"""
+
+
 # one person is counted once in one activity. The same person in two activities is only flagged (``overlap_flag``)
 PERSON_TIME_FWD = """
 ALTER TABLE public.production_activity_participant ADD CONSTRAINT ex_production_activity_participant_time
@@ -2889,7 +3151,7 @@ class Migration(migrations.Migration):
     operations = [
         *(
             migrations.RunSQL(sql=sql, reverse_sql=_reverse(sql))
-            for sql in (FIGURES_SQL, GUARDS_SQL, FLOWS_SQL, SHOP_FLOOR_SQL, DISPLAY_SQL)
+            for sql in (FIGURES_SQL, GUARDS_SQL, FLOWS_SQL, SHOP_FLOOR_SQL, MATERIAL_SQL, DISPLAY_SQL)
         ),
         migrations.RunSQL(sql=SERIAL_FWD, reverse_sql=SERIAL_REV),
         migrations.RunSQL(sql=GENERIC_FWD, reverse_sql=GENERIC_REV),

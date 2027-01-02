@@ -25,7 +25,7 @@ from platform_core.production.refusals import R7
 
 from .phase07_api import WHY, Hall, Person, nothing_changes
 from .phase07_calendar import daily_calendar, give_calendar
-from .phase07_floor import Doubles, days_ago, doubles, supervisor
+from .phase07_floor import Doubles, as_owner, days_ago, doubles, supervisor
 from .test_phase07_floor_services import CHAIN, open_shift
 from .test_phase07_guards import LINE
 from .test_phase07_shifts import today
@@ -321,6 +321,43 @@ def test_a_stop_of_an_earlier_day_is_marked(doubles: Doubles) -> None:
     )
     assert h.sup.get(STOPS, recorded_late="false")["items"] == [now]
     assert h.pm.do(STOPS, stop)["status"] == "RESOLVED"
+
+
+def test_a_late_stop_says_when_it_counts_for_nobody(doubles: Doubles) -> None:
+    """REV-2103: Maintenance released its machine before the stop began; the list says so, one query for
+    all."""
+    h = Hall(CHAIN)
+    at = days_ago(open_shift(h.p)).planned_start_at
+    needs = f7.reason("LINE_STOP", needs_machine=True, outside_operator_control=True)
+    broken = Downtime.objects.create(
+        machine=f5.machine(user(), home_line=h.line),
+        kind="BREAKDOWN",
+        reason_text=WHY,
+        start_at=at,
+        recorded_by=user(),
+    )
+
+    def late(start: int, **over: Any) -> Any:
+        times = [text(at + dt.timedelta(minutes=start + x)) for x in (0, 5)]
+        stop = {"line_id": str(h.line.pk), "reason_code_id": str(f7.reason("LINE_STOP").pk)}
+        stop |= {"started_at": times[0], "ended_at": times[1], "late_reason": WHY}
+        return h.pm.do(STOPS, {**stop, **over})
+
+    named = {"reason_code_id": str(needs.pk), "machine_downtime_id": str(broken.pk)}
+    early, mine, plain = late(0, **named), late(30, **named), late(60)
+    assert early["counts_for_people"] is mine["counts_for_people"] is plain["counts_for_people"] is True
+    with as_owner():
+        Downtime.objects.filter(pk=broken.pk).update(
+            status="RELEASED", actual_recovery_at=at + dt.timedelta(minutes=20), released_by=user()
+        )
+    with CaptureQueriesContext(connection) as seen:
+        rows = {x["production_downtime_id"]: x for x in h.pm.get(STOPS)["items"]}
+    assert [rows[x["production_downtime_id"]]["counts_for_people"] for x in (early, mine, plain)] == [
+        True,
+        False,
+        True,
+    ]
+    assert sum('FROM "maintenance_downtime"' in q["sql"] for q in seen.captured_queries) == 0  # joined
 
 
 def test_a_reason_is_proposed_by_one_and_approved_by_another(doubles: Doubles) -> None:

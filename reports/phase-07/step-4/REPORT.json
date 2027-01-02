@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_07",
   "step": "07.4",
-  "commit_sha": "5d8d6863",
+  "commit_sha": "7bfb88d9",
   "status": "PARTIAL",
   "scope": [
     "Built as work ahead; the employer approved the formal start of PHASE_07 on 2026-12-30 13:45 UTC (run by the PHASE_06 thread)",
@@ -31,7 +31,7 @@
     "Part 8 (committed in 3061ea76, on 546f6521): merge of PHASE_06 up to 0063; REV-1215 to 1218; DEC-158 and DEC-159 named; an absent supervisor is replaced by the production manager (packet part 4, question 6 (a), PROVISIONAL): production/standin.py. Contract: 112 operations on 100 paths, 102 refusal reasons",
     "Part 9 (a8efa262): findLineHelpers, getStartNeeds, voiding a finished late stop. Contract: 115 operations on 103 paths. Review round 5: PASS (judged at 4d3d5894)",
     "Part 10 (5d8d6863): REV-1941 to 1944; name_mark (REV-1964, server side); DEC-160, DEC-161 and voiding marked APPROVED; five of the six line stop reasons outside the control of the operator. REPORT.md section 20",
-    "Part 11 (WIP 668eb5e0, the rest not committed when written): DEC-164, DEC-165; name_mark in getShiftPresence and listWorkforceMembers; NUL in the shared search; a late stop whose machine was released before it gives no minutes. REPORT.md section 21"
+    "Part 11 (7bfb88d9): DEC-164, DEC-165; name_mark in getShiftPresence and listWorkforceMembers; NUL in the shared search; a late stop whose machine was released before it gives no minutes. REPORT.md section 21"
   ],
   "migrations": [
     "0700_phase07_schema (edited in place)",

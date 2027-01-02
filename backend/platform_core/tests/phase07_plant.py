@@ -7,7 +7,7 @@ written by factories."""
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import Any
 
 from platform_core.authz.policy import Caller
@@ -25,9 +25,9 @@ from .phase07_floor import key, new_line, supervisor, write_facts
 
 
 class Plant:
-    def __init__(self, facts: RouteFacts, quantity: int = 6) -> None:
+    def __init__(self, facts: RouteFacts, quantity: int = 6, materials: Sequence[Any] = ()) -> None:
         self.facts = facts
-        self.serial = released_demand(holder("planning_officer"), [], quantity)
+        self.serial = released_demand(holder("planning_officer"), materials, quantity)
         self.package = TechnicalPackage.objects.get(style_revision_id=self.serial.style_revision_id)
         self.ops, self.nodes = write_facts(self.package, facts)
         self.names = {o.pk: name for name, o in self.ops.items()}

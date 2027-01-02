@@ -3,7 +3,8 @@
 PHASE_00 / 01.6 built the mechanism (``engine.outbox``: claim, backoff, lease, dead letter;
 ``engine.consumers``: inbox dedupe, compensation records). This module wires the consumers that exist (03.6:
 Engineering's tool location projection, REV-0337; 05.6: Planning's input consumer
-``planning.input_freshness``; 06.6: Warehouse's input consumer ``warehouse.material_inputs``) and runs passes
+``planning.input_freshness``; 06.6: Warehouse's input consumer ``warehouse.material_inputs``; 07.2 part B:
+Production's ``production.material_receipts``) and runs passes
 for ``manage.py run_outbox_dispatcher`` (a systemd timer / loop on the app host until the Celery worker of
 ADR-001 is wired):
 
@@ -36,12 +37,14 @@ def build_registry() -> HandlerRegistry:
     """Every in-process consumer of the platform (one place; each module owns its handler)."""
     from platform_core.engineering.projection import HANDLER as TOOL_PROJECTION
     from platform_core.planning.integration import HANDLER as PLANNING_INPUTS
+    from platform_core.production.integration import HANDLER as PRODUCTION_MATERIAL
     from platform_core.warehouse.integration import HANDLER as WAREHOUSE_INPUTS
 
     registry = HandlerRegistry()
     registry.register(TOOL_PROJECTION)
     registry.register(PLANNING_INPUTS)  # 05.6: planning input signals + repair needs
     registry.register(WAREHOUSE_INPUTS)  # 06.6: warehouse input signals + input needs
+    registry.register(PRODUCTION_MATERIAL)  # 07.2 part B: deliveries to the floor, returns
     return registry
 
 

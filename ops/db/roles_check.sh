@@ -478,20 +478,21 @@ if [ "$nv60" = "37" ] && [ "$na60" = "0" ]; then record "0054 matrix v6.0: 37 pe
 nc62="$(admin -d "$DB" -c "SELECT count(*) FROM platform_permission WHERE action = 'warehouse.gap.cancel' AND decision_id = 'DEC-098' AND matrix_version = '6.2'")"
 hc62="$(admin -d "$DB" -c "SELECT coalesce(string_agg(r.code, ',' ORDER BY r.code), '') FROM platform_role_permission rp JOIN platform_role r ON r.id = rp.role_id WHERE rp.permission_action = 'warehouse.gap.cancel'")"
 if [ "$nc62" = "1" ] && [ "$hc62" = "warehouse_manager" ]; then record "0061 matrix v6.2: warehouse.gap.cancel held by warehouse_manager only" PASS; else record "0061 matrix v6.2 GAP cancel" FAIL "rows $nc62, holders $hc62"; fi
-echo "== app role: PHASE_07 tables (07.2 part A grants)"
+echo "== app role: PHASE_07 tables (07.2 grants)"
 P07_NO_DELETE="maintenance_instrument maintenance_order maintenance_spare_part_need production_activity
   production_activity_participant production_batch_operation production_batch_transfer production_bundle
   production_downtime production_line_split_request production_offline_conflict production_reason_code
   production_replacement_request production_rework_order production_shift_handover
   production_shift_instance production_shift_presence production_station production_terminal_device
-  production_wip_balance production_work_batch production_work_order"
+  production_wip_balance production_work_batch production_work_order production_material_receipt
+  production_material_return_request production_measured_material"
 P07_CLOSE_ONCE="production_fg_receipt production_shift_handover_line production_bundle_label"
 P07_APPEND_ONLY="maintenance_calibration_record maintenance_calibration_certificate maintenance_posting production_batch_link production_line_split_request_operation
   production_line_split_request_share production_offline_event production_posting production_work_order_separate_pair
   production_qc_disposition_entry production_qc_disposition_reversal production_qc_submission
   production_quantity_ledger production_quantity_ledger_withdrawal
   production_replacement_request_allowance production_replacement_request_scrap
-  production_shift_target_revision"
+  production_shift_target_revision production_material_receipt_batch production_material_consumption"
 for t in $P07_NO_DELETE $P07_CLOSE_ONCE; do
   expect_denied "app: DELETE $t" "$APP" "DELETE FROM $t"
 done

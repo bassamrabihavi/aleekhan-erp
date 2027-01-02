@@ -70,10 +70,10 @@ def test_people_of_other_lines_by_name_and_nobody_else(plant: Plant) -> None:
 
 
 def test_people_of_one_name_are_told_apart(plant: Plant) -> None:
-    """REV-1964: the username, and only while another active user goes by the same name."""
+    """REV-1964, REV-2101: the username, while anybody else who counts goes by the same name."""
     far, same = new_line(), f"SYN علی رضایی {SYN}"
     (one, a), (two, b) = (plant.person(far, display_label=same) for _ in range(2))
-    f5.member(display_label=same, home_line=far)  # no account: no username to show
+    third = f5.member(display_label=same, home_line=far)  # no account: no username to show
     login = {x.user_id: User.objects.get(pk=x.user_id).username for x in (one, two)}
 
     def marks() -> dict[Any, str | None]:
@@ -82,13 +82,53 @@ def test_people_of_one_name_are_told_apart(plant: Plant) -> None:
     assert set(marks().values()) == {login[one.user_id], login[two.user_id], None}
     assert (marks()[a.pk], marks()[b.pk]) == (login[one.user_id], login[two.user_id])
     User.objects.filter(pk=two.user_id).update(status="DISABLED")
-    # only one active user has the name now: he needs no mark, the other one keeps his
-    assert (marks()[a.pk], marks()[b.pk]) == (None, login[two.user_id])
+    # he can still be chosen from the list of people, and so can the one without an account
+    assert (marks()[a.pk], marks()[b.pk]) == (login[one.user_id], login[two.user_id])
+    WorkforceMember.objects.filter(pk__in=(b.pk, third.pk)).update(status="INACTIVE")
+    assert marks() == {a.pk: None}  # one of them left, and his account is disabled: nobody else
+    User.objects.filter(pk=two.user_id).update(
+        status="LOCKED", locked_until=db_now() + timedelta(hours=1), display_name=same
+    )
+    assert marks() == {a.pk: login[one.user_id]}  # an account that is only locked counts by itself
+    User.objects.filter(pk=two.user_id).update(status="DISABLED")
+    assert marks() == {a.pk: None}
     # another one who is not in this answer, by the name of his account, with Arabic letters
     User.objects.filter(pk=plant.operator.user_id).update(display_name=f"SYN علي رضايي {SYN}")
-    assert (marks()[a.pk], marks()[b.pk]) == (login[one.user_id], login[two.user_id])
+    assert marks() == {a.pk: login[one.user_id]}
     WorkforceMember.objects.filter(pk=a.pk).update(display_label="SYN علی رضایی دوم")
     assert marks()[a.pk] is None
+
+
+def test_names_before_the_first_sign_in_without_an_account_and_with_two_spaces(plant: Plant) -> None:
+    """REV-2101: the three cases of the reviewer, and the crew as the mark of who has no account."""
+    far = new_line()
+
+    def marks(part: str) -> dict[Any, str | None]:
+        return {h.member_id: h.name_mark for h in startfor.helpers(plant.sup, plant.line.pk, part)[0]}
+
+    (one, a), (two, b) = (plant.person(far, display_label="SYN زهرا محمدی") for _ in range(2))
+    login = {x.user_id: User.objects.get(pk=x.user_id).username for x in (one, two)}
+    User.objects.filter(pk__in=(one.user_id, two.user_id)).update(status="CREATED")
+    assert marks("زهرا") == {a.pk: login[one.user_id], b.pk: login[two.user_id]}
+    # one name typed with two spaces and a space behind it; found with either
+    spaced, c = plant.person(far, display_label="SYN مینا  احمدی")
+    _, d = plant.person(far, display_label="SYN مینا احمدی")
+    assert set(marks("مینا احمدی")) == set(marks("مینا   احمدی")) == {c.pk, d.pk}
+    assert marks("مینا")[c.pk] == User.objects.get(pk=spaced.user_id).username
+    assert startfor.helpers(plant.sup, plant.line.pk, "SYN مینا")[0]
+    with refuses(R7.INVALID):  # two half-spaces are no part of a name
+        startfor.helpers(plant.sup, plant.line.pk, "\u200c\u200c")
+    # without an account: the crew, only when it tells them apart, and never an invented mark
+    who, e = plant.person(far, display_label="SYN لیلا کاظمی")
+    f, g = (f5.member(display_label="SYN لیلا کاظمی", home_line=far) for _ in range(2))
+    user = User.objects.get(pk=who.user_id).username
+    assert marks("لیلا") == {e.pk: user, f.pk: None, g.pk: None}
+    WorkforceMember.objects.filter(pk__in=(e.pk, f.pk)).update(crew_code="A")
+    assert marks("لیلا") == {e.pk: user, f.pk: "A", g.pk: None}
+    WorkforceMember.objects.filter(pk=g.pk).update(crew_code="A")
+    assert marks("لیلا") == {e.pk: user, f.pk: None, g.pk: None}
+    WorkforceMember.objects.filter(pk=g.pk).update(crew_code="B")
+    assert marks("لیلا") == {e.pk: user, f.pk: "A", g.pk: "B"}
 
 
 def test_the_list_of_people_marks_them_without_a_query_for_each(plant: Plant) -> None:

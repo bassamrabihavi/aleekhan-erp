@@ -25,7 +25,7 @@ Short names: `DOMAIN`, `STATE_EVENT` = the files in `handoff/02_DOMAIN_CONTRACTS
 
 Companions: decisions `PHASE_07_DECISION_INPUTS.md` (DEC-018, DEC-112 … DEC-124; the decision register and older reports
 call them N7-1 … N7-13, N7-k = DEC-(111+k)), Persian packet
-`PHASE_07_DECISION_PACKET_DRAFT.md`, contract `docs/api/planned/phase-07.yaml` (115 operations on 103 paths, 12 tags, 44
+`PHASE_07_DECISION_PACKET_DRAFT.md`, contract `docs/api/planned/phase-07.yaml` (117 operations on 105 paths, 12 tags, 44
 permissions), test `backend/platform_core/tests/test_api_contract_planned_phase07.py`.
 
 ## 1. Acceptance cases and Gate trace
@@ -61,7 +61,7 @@ matrix, real screens.
 | Activity → `production_activity`, `…_participant` | real time of people and machines separate from standard (TC/03) | several persons allowed up to `max_persons` | by their minutes, DEC-113 (a) APPROVED |
 | Quality interface → `production_qc_submission`, `production_qc_disposition_entry` | agreed with PHASE_08 (section 15) | `batch_operation_id`, `source`, `is_final_gate`, reversal | — |
 | Rework, scrap, replacement → `production_rework_order`, `production_replacement_request` | separate route and real time (TC/03) | returned once per failure | — (DEC-113, DEC-115 (a) APPROVED) |
-| Material → `production_material_receipt`, `…_batch`, `production_material_consumption`, `production_material_return_request` | Warehouse alone posts stock | mirrors one ISSUE entry, no stock effect | DEC-122 |
+| Material → `production_material_receipt`, `…_batch`, `production_material_consumption`, `production_material_return_request` | Warehouse alone posts stock | mirrors one ISSUE entry, no stock effect | — (DEC-122 (a) APPROVED) |
 | Handover between lines → `production_batch_transfer` | receiver confirms (21_28 QA 21) | usable quantity = receiver's count | — |
 | Shift → `production_shift_instance`, `…_target_revision`, `…_presence`, `production_shift_handover` | one shift 07:50–17:30, Sun–Thu, three breaks, 520 min (employer) | window from the APPROVED calendar, never typed | DEC-118, DEC-120 |
 | Stops → `production_downtime`, `production_reason_code` | machine stops exist: `maintenance_downtime` (PHASE_05) | line / station / activity stops only; reference to the machine stop | — (DEC-119 (a) APPROVED) |
@@ -86,10 +86,10 @@ cost (10); AI actions (11); import of old progress records (12).
 | P07-C-08 | Page 51 and `maintenance_downtime` already record machine stops; pages 22 / 23 want `StartDowntime` / `RegisterDowntime` | PHASE_05 services | PROPOSED: machine stop = existing `recordDowntime`; `production_downtime` covers stops without a machine and only references the machine stop. Minutes of one stop are counted in one table |
 | P07-C-09 | The `Idempotency-Key` record lives 24 h (`engine/idempotency.py`), an offline device may come back after a weekend | code | PROPOSED: permanent unique `device_event_id` and `posting_key` in the domain tables |
 | P07-C-10 | Names containing "token" are redacted and refused in event payloads; page 23 calls it `ActionToken` | `engine/redaction.py` | RESOLVED: `Idempotency-Key` online, `device_event_id` offline, `label_no` / `qr_text` for labels |
-| P07-C-11 | PHASE_06 lets a serial return up to "issued − returned"; consumption by Production is unknown to it, so consumed + returned could exceed issued | `warehouse/postings.py` `_issued_to`, `RETURN_EXCEEDS_ISSUE` | PROPOSED: Production refuses a return request above accepted − consumed; Warehouse posts only against a request once 07.6 is live. Needs a small change by the warehouse owner (section 18) |
+| P07-C-11 | PHASE_06 lets a serial return up to "issued − returned"; consumption by Production is unknown to it, so consumed + returned could exceed issued | `warehouse/postings.py` `_issued_to`, `RETURN_EXCEEDS_ISSUE` | BUILT (07.2 part B) on the side of Production: a return request or a use above what is left is refused, and what the warehouse takes back without a request counts at once. The warehouse can still take back more than is left; `overdrawn_qty` shows it. That the warehouse posts only against a request needs a change there (section 18) |
 | P07-C-12 | Extra leather after scrap: PHASE_06 reserves at most the BOM requirement of the serial | `warehouse/separations.py` | OPEN → DEC-115 (right) and a warehouse extension (path); until then an approved replacement that needs material waits with a task |
-| P07-C-13 | Opening stock is one unlotted lot per material (DEC-095 (c)), "complete genealogy" ends there | DECISION_LOG | PROPOSED: genealogy shows `lot_traceable = false`; WIP-02 is proven for batches and lines, not for such lots |
-| P07-C-14 | `warehouse.stock_transaction.issued` carries only ids of the transaction, no serial or lot | `docs/integration/EVENT_CATALOGUE.md` | PROPOSED: the consumer reads the ledger entries of the transaction through a warehouse read service |
+| P07-C-13 | Opening stock is one unlotted lot per material (DEC-095 (c)), "complete genealogy" ends there | DECISION_LOG | BUILT: genealogy shows `lot_traceable = false` and is never `complete` then; WIP-02 is proven for batches and lines, not for such lots |
+| P07-C-14 | `warehouse.stock_transaction.issued` carries only ids of the transaction, no serial or lot | `docs/integration/EVENT_CATALOGUE.md` | BUILT: consumer `production.material_receipts` reads the entries of the transaction in the ledger, read only |
 | P07-C-15 | DEC-012 is APPROVED as (b), but its text settles no rework credit; it moves the scale **and** the rework / setup policy before phase 7 | `control/decisions/DEC-084_PHASE05_PACKET.md` l.109–118 | RESOLVED for the credit, DEC-113 (a) APPROVED: rework and setup earn nothing. OPEN: the SWU number. Pages 22, 23, 28 and 48 show SWU in every mockup; until the number is given they show «در انتظار تصمیم» |
 | P07-C-16 | No time standard is published (DEC-011 method sheet unsigned), so percent of target cannot be computed | DEC-011; TC/03 | PROPOSED: `NO_APPROVED_STANDARD`, minutes null, never 0 |
 | P07-C-17 | A schedule can be committed only with published standards; requiring a committed schedule would stop production | PHASE_05 commit rule | RESOLVED by DEC-116 (a): warning, not a block |
@@ -125,7 +125,7 @@ operator accounts), DEC-082 (release pins BOM and OPC), DEC-095 (c); the shift f
 | ~~DEC-119~~ stops: APPROVED (a), 2026-12-23 | P1 | nothing more: the supervisor records, the production manager approves reasons | machine stops (PHASE_05) |
 | ~~DEC-120~~ personal data: APPROVED (c), 2026-12-23 | P1 | nothing more; how long the figures are kept is open (F-10), nothing is deleted | recording work |
 | ~~DEC-121~~ hall board: APPROVED (a), 2026-12-24, with an account of its own for the screen | P1 | the percent (SWU number) | `getPublicLineBoard`, the account of the screen |
-| DEC-122 material | P1 | `acceptIssuedMaterial`, `recordMaterialConsumption` | — |
+| ~~DEC-122~~ material: APPROVED (a), 2026-12-24 | P1 | nothing more; open: which items are leather, lining or upper, and the reasons for waste (both lists are empty, 8.3) | — |
 | DEC-123 cancelling | P1 | `cancelWorkOrder` | hold / resume |
 | ~~DEC-124~~ maintenance: APPROVED (a), 2026-12-24 | P2 | nothing more: the maintenance officer opens and ends repair orders and records calibrations, Quality reads the instruments; the list of instruments with their certificates (F-11) comes from the factory | machine stops (PHASE_05) |
 | DEC-018 labels, devices, limits. Its offline part is APPROVED (a), 2026-12-23 06:40 UTC: for now nothing is recorded while the hall network is down | P1 | `registerTerminalDevice`, `revokeTerminalDevice`, `issueBundleLabel`, `lookUpBundleLabel`, `syncOfflineEvents`, `resolveOfflineConflict` | online terminal |
@@ -169,9 +169,10 @@ this branch ends at 0056 and other branches also add migrations.
 | `production_rework_order` | batch_operation_id, origin (STATION, QUALITY, RETURNED_GOODS), qc_submission_id?, disposition_id?, qty, returned_qty, scrapped_qty, state | returned + scrapped ≤ qty |
 | `production_replacement_request`, `…_scrap`, `…_allowance` | work_batch_id, scrapped operation, qty, needs_material, status, requested_by, decided_by; scrap entries; extra intake per operation | decided_by ≠ requested_by; units a scrap entry gives to live requests ≤ its quantity; K ≤ scrap (trigger, also on reversal) |
 | `production_fg_receipt` | receipt_id, work_batch_id, qc_submission_id, qc_release_id, disposition_id, qty, reversal_id?, reversal_reason?, reversed_at? | UNIQUE(receipt_id); UNIQUE(reversal_id); written only by the two receipt services; append-only except the reversal fields, once; sum per batch and per submission ≤ released (trigger) |
-| `production_material_receipt`, `…_batch` | stock_ledger_entry_id, serial_id, accepted_qty?, state | UNIQUE(stock_ledger_entry_id); accepted ≥ 0 |
-| `production_material_consumption` | material_receipt_id, batch_operation_id, qty, kind, reverses_id? | qty > 0; append-only |
-| `production_material_return_request` | material_receipt_id, qty, as_remnant, status, posted_entry_id? | UNIQUE(posted_entry_id) |
+| `production_material_receipt`, `…_batch` | stock_ledger_entry_id, serial_id, accepted_qty?, state, accepted_by?, difference_note; batch rows | UNIQUE(stock_ledger_entry_id); an ISSUE entry of this serial; counted once, by another person than who issued it; ACCEPTED exactly when counted = issued, otherwise DISPUTED; at least one live batch of the serial |
+| `production_material_consumption` | material_receipt_id, batch_operation_id, qty, kind, reason_code_id?, reverses_id? | qty > 0; append-only; only a named item; WASTE exactly with a reason; not more than is left; taken back once |
+| `production_measured_material` | material_id, material_group (LEATHER, LINING, UPPER), status, reason | one ACTIVE row per item; empty until the employer fills it (8.3) |
+| `production_material_return_request` | material_receipt_id, qty, as_remnant, reason, status, posted_entry_id? | UNIQUE(posted_entry_id); not more than is left; POSTED only with a RETURN of the same serial, lot, form and quantity |
 | `production_batch_transfer` | work_batch_id, from_line, to_line, proposed_qty, received_qty?, status; sent_back_qty?, _by?, _at?, send_back_reason, recount_of? | from ≠ to; receiver ≠ sender; an accepted count never changes, it is sent back once and counted again once; sent_back_qty ≤ received_qty + what earlier counts sent back left there (REV-1216) |
 | `production_shift_instance` | line_id, business_date, calendar_revision_id, shift_id, planned_start / end, status, supervisor; replaced_supervisor?, supervisor_replaced_by?, _at?, supervisor_replace_reason | UNIQUE(line, business_date, shift); all four or none; the new supervisor ≠ the old one, ≠ who named him, ≠ who handed over |
 | `production_shift_target_revision`, `production_shift_presence` | revision_no, target, source, reason; member_id, present | append-only targets; UNIQUE(shift, member) |
@@ -425,8 +426,9 @@ machine and another day would change (REV-1217, `INVALID` on `machine_downtime_i
 *Our readings:* the day of a stop is that of the shift holding its start, else its own calendar day; no late stop before the day of the
 first shift of the line; no limit of age, because nobody named one.
 Maintenance may release a machine **after** a late stop was recorded with it, with a time that is not after the beginning of that stop. Maintenance
-says when the machine ran again and is not hindered; the stop then gives no minutes to any day (`performance._stood_then`), and the production
-manager voids it and records the right one.
+says when the machine ran again and is not hindered; the stop then gives no minutes to any day, and the production
+manager voids it and records the right one. The list says so: `counts_for_people` is false (`performance.counts_for_people`, REV-2103), also when the
+stop of the machine was cancelled. If the late stop still ran, the line ends it with any time after its beginning (REV-2102; also in the database).
 
 **A late stop that was entered wrongly** (DEC-164 (a), APPROVED by the employer 2026-12-30 13:17:54 UTC;
 one line in `policy.APPROVED` switches it off, then `VOID_STOP_RULE_NOT_APPROVED`): the production manager voids a
@@ -629,7 +631,8 @@ Not proven here: concurrency, the DB triggers, transfers between lines.
   first sends everything back at once.
   *Limit:* if the right count is zero there is nothing to hand over again; the sender corrects his entries and the old row keeps waiting. Without
   a next count the sets of REV-1216 stay with the receiving line too, so there the wrong entry has to be undone first.
-- **Material receipt:** PENDING → ACCEPTED | DISPUTED.
+- **Material receipt:** PENDING → ACCEPTED | DISPUTED. **Return request:** OPEN → POSTED (by the RETURN of the warehouse) |
+  CANCELLED. **Measured item:** ACTIVE → RETIRED. Rules: 8.3.
 - **Shift:** OPEN → HANDOVER_PENDING → CLOSED; OPEN → WITHDRAWN. **Handover:** SUBMITTED → ACCEPTED | DISPUTED. A dispute closes the shift
   too; differences are corrected by ledger entries. A handover does not stop running activities, it lists them.
   **DEC-118 (a), APPROVED 2026-12-23 06:31 UTC:** the supervisor closes the day (open pieces, running work, stops, note). The
@@ -712,7 +715,10 @@ work now or not, never where or on what. `getStartNeeds` gives for one operation
 and for every chosen person yes or no: has what the operation asks for. Neither the skill nor the reason of a "no" is said. Like the other reads of
 PHASE_07 both stand in the access log (path and result, without the words of the search) and not in the audit.
 **Two people of one name (REV-1964).** Both lists to choose from (`findLineHelpers`, the candidates of `getShiftSupervisorChoice`) carry `name_mark`: null,
-or the username when another active user goes by the same name, on his account or in the list of people. Without an account there is no username and no mark. The people of the own lines carry the same mark
+or the username when somebody else goes by the same name: everybody in the list of people who can be chosen, with or without an account, and every
+account that is not disabled; several spaces are one (REV-2101). For a person without an account the mark is his crew code, which the list of people holds already, if no
+other such person of that name has the same one. Nothing else we hold tells two people without an account apart (no personnel number is stored): then there is no mark, and
+nothing is invented. The people of the own lines carry the same mark
 in the presence of a shift (`getShiftPresence`) and in the list of the people (`listWorkforceMembers`, contract of PHASE_05, optional there);
 one query for all of them (`workforce/namesakes.py`).
 Switch of the own line rule: `policy.APPROVED`, "b" = every line as before.
@@ -726,6 +732,27 @@ Unknown, not assumed: end-of-day handling of work left running overnight (DEC-11
 Of the records up to today the latest **day** counts. PASS and FAIL on that day: FAILED, because the records carry no
 time and their order is not known; it ends with a PASS of a later day. Two PASS on one day: the shorter validity. The
 last day of validity still counts as valid. No record up to today: NEVER_CALIBRATED.
+
+### 8.3 Material on the floor (07.2 part B, DEC-122 (a) APPROVED)
+
+- **Only the warehouse posts stock.** Every ISSUE entry becomes one delivery (`production_material_receipt`), made by the event of
+  the warehouse; Production writes nothing in its ledger.
+- **Count.** The supervisor counts each delivery once and names the batches. Another count than issued is DISPUTED, with a task
+  for who issued it; usable is the smaller of the two. A batch made later is added with the same count.
+- **What is left** of a delivery is one figure of the database (`phase07_material_left`): the smaller of its own balance and that
+  of its lot and serial. Use, waste, open requests and everything the warehouse took back count in it once.
+- **Measured or calculated.** Use and waste are recorded per item, only for leather, lining and upper. The material master cannot
+  tell these groups: its kinds know no "upper", the kind comes from an optional column of the import, and the roles of the BOM have no
+  upper either. So the items stand in an explicit list, `production_measured_material`. **It is empty**, and nobody may fill it until the
+  employer says who does. Every other item shows the quantity of the BOM and is labelled `CALCULATED`.
+- **Waste** needs a reason of the kind `MATERIAL_WASTE`. The employer has given none, so none is seeded and waste answers
+  `REASON_CODE_NOT_ACTIVE`. No percentage or figure of waste exists anywhere.
+- **Start.** `MATERIAL_NOT_ACCEPTED` until every item of the BOM was counted for the batch in the whole quantity of the order and no
+  delivery of the serial waits for its count. **Closing:** not with an open return request, not with an uncounted delivery.
+- **Return.** A request holds the quantity; the RETURN entry of the warehouse with the same serial, lot, form and quantity makes it
+  POSTED, the oldest request first. The warehouse books no return on a remnant, so none is asked for.
+- **Strict readings, each one switch in `production/materials.py` (`MaterialRules`), to be asked:** whole order before the start;
+  an uncounted delivery stops the start; it stops the closing; nobody names the measured items.
 
 ## 9. Permissions — matrix v7.0 (DEC-112 (a), APPROVED)
 
@@ -749,7 +776,7 @@ line. Other roles: nothing. The owner may give himself a role; being admin appro
 | `production.line_split.approve` **BA MFA** | PLM (≠ requester) | `approveLineSplit`, `rejectLineSplit` |
 | `production.label.issue` | LSUP line | `issueBundleLabel` |
 | `production.ledger.read` | LSUP line, PM, QA | `listBatchLedgerEntries` |
-| `production.ledger.reverse` | OPT own, LSUP line, PM (who until when: DEC-117 (a), 7.3.2) | `reverseProductionEntry`, `sendBackBatchTransfer` (receiving line; no operator) |
+| `production.ledger.reverse` | OPT own, LSUP line, PM (who until when: DEC-117 (a), 7.3.2) | `reverseProductionEntry`, `sendBackBatchTransfer` (receiving line; no operator), `reverseMaterialConsumption` (no operator: he records none) |
 | `production.activity.read` | OPT own, LSUP line, PM | `listProductionActivities`, `getMyTerminalWork`, `lookUpBundleLabel` |
 | `production.activity.record` | OPT own, LSUP line | `startOperation`, `pauseActivity`, `resumeActivity`, `closeActivity`, `recordOperationOutput`, `recordScrap`, `sendToStationRework`, `startReworkActivity`, `findLineHelpers` and `getStartNeeds` (line only, 8.1), `syncOfflineEvents`, `closeCommand` (own keys; also with any other write permission, below) |
 | `production.qc.submit` | LSUP line | `submitToQuality` |
@@ -758,7 +785,7 @@ line. Other roles: nothing. The owner may give himself a role; being admin appro
 | `production.rework.manage` | LSUP line, PM | `planRework`, `completeReworkOrder` |
 | `production.replacement.request` | LSUP line | `requestReplacement` |
 | `production.replacement.approve` **BA MFA** | PM (≠ requester) | `approveReplacement`, `rejectReplacement`, `cancelReplacement` |
-| `production.material.read` | LSUP line, PM, WH | `listProductionMaterialReceipts`, `listMaterialReturnRequests` |
+| `production.material.read` | LSUP line, PM, WH | `listProductionMaterialReceipts`, `listMaterialReturnRequests`, `getBatchMaterialUse` |
 | `production.material.accept` | LSUP line | `acceptIssuedMaterial`, `requestMaterialReturn`, `cancelMaterialReturnRequest` |
 | `production.material.consume` | LSUP line | `recordMaterialConsumption` |
 | `production.transfer.propose` | LSUP line (sender) | `proposeBatchTransfer`, `withdrawBatchTransfer` |
@@ -814,7 +841,7 @@ BOUND = operation exists in this contract or is served today; LATER = other phas
 | Page | Element | Binding |
 |---|---|---|
 | 21 | complete sets delivered, active batches, table, "limiting part" | BOUND `getCuttingBoard`, `listBatchTransfers` |
-| 21 | waiting for leather | BOUND `listProductionMaterialReceipts` (PENDING); accept blocked DEC-122 |
+| 21 | waiting for leather | BOUND `listProductionMaterialReceipts` (PENDING), `acceptIssuedMaterial`; use, waste and returns: 8.3 |
 | 21 | lot quality state | BOUND, PHASE_06 lot read; `InspectLeather` LATER (PHASE_08) |
 | 21 | match rate at delivery | computed from transfers, accepted ÷ proposed units; definition confirmed at sign-off |
 | 21 | extra material | request and approval DEC-115 (a); needs warehouse extension (P07-C-12) |
@@ -849,14 +876,14 @@ Operator terminal: large touch targets, one action per step, Persian digits show
 
 `docs/api/planned/phase-07.yaml`: valid OpenAPI 3.1; all operations `planned`, step 07.4, session required,
 `Idempotency-Key` on every mutation, `If-Match` on every action on an existing record, no DELETE. 6 operations blocked by
-DEC-018, 3 wait for open proposals (DEC-122, DEC-123), 102 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
+DEC-018, 1 wait for open proposals (DEC-123), 103 refusal reasons under existing error codes, 5 permissions with MFA. 30 components
 are exact copies of the shared contract (listed in the file, dropped at the merge); the test proves equality and that
 nothing else collides.
 
-**Served since 07.4 (work ahead):** every operation except the 6 about material, marked `x-aleekhan-served: work-ahead` in
+**Served since 07.4 (work ahead):** every operation, since 07.2 part B also those about material, marked `x-aleekhan-served: work-ahead` in
 the file; `openapi-draft.yaml` and its version are unchanged. As in PHASE_05 and PHASE_06, an operation whose rule is undecided is
 routed and answers 409 `RULE_NOT_APPROVED` with `decision_id` (DEC-018, 123);
-`syncOfflineEvents` answers 409 `OFFLINE_NOT_ALLOWED`. An operation without an engine (material) is not routed. No answer carries an SWU figure:
+`syncOfflineEvents` answers 409 `OFFLINE_NOT_ALLOWED`. No answer carries an SWU figure:
 `standard_state` is always NOT_DECIDED and the earned minutes are null. Bundles are served without labels and
 devices: the active bundles of a batch hold no more than its planned units. Changed against the first draft of the
 contract: `rework_no` is gone (no column stores such a number), the pinned ids of an order are null before its release,
@@ -906,7 +933,7 @@ Naming follows `engine/events.py`: dotted lower case. No quantity, person name o
 | `production.qc_submission.submitted` | ProductionQcSubmitted | qc_submission_id, work_batch_id, submission_no | Quality |
 | `production.rework.opened` / `.completed` | — | rework_order_id, qc_submission_id | Quality |
 | `production.replacement.approved` | — | request id, serial_id | Warehouse, Planning |
-| `production.material.accepted` / `.disputed`, `production.material_return.requested` | — | receipt or request id, stock_ledger_entry_id | Warehouse |
+| `production.material.issued` / `.accepted` / `.disputed` / `.batches_added`, `production.material_consumption.recorded` / `.reversed`, `production.material_return.requested` / `.posted` / `.cancelled`, `production.measured_material.named` / `.retired` | — | receipt or request id, stock_ledger_entry_id | Warehouse |
 | `production.shift.presence_recorded` | — | shift_instance_id, line_id; nobody is named | page 28 |
 | `production.shift.supervisor_replaced` | — | shift_instance_id, line_id; nobody is named | page 28 |
 | `production.shift.handed_over` | — | shift_instance_id, handover_id, status code, same_person | notifications |
@@ -914,7 +941,7 @@ Naming follows `engine/events.py`: dotted lower case. No quantity, person name o
 | `production.offline_conflict.raised` | — | offline_conflict_id, line_id | supervisor task |
 
 Built in 07.3 part B and in the catalogue (`docs/integration/EVENT_CATALOGUE.md` is the exact list): the rows above except
-`.cancelled` of an order, material and offline, whose commands wait for DEC-123, DEC-122 and DEC-018. Added for
+`.cancelled` of an order and offline, whose commands wait for DEC-123 and DEC-018; material since 07.2 part B. Added for
 the other commands: `work_order.created/.held/.resumed/.closed`, `batch.created/.line_assigned/.route_decided`,
 `line_split.requested/.withdrawn`, `activity.started/.paused/.resumed/.closed`, `rework.planned`,
 `replacement.requested/.rejected/.cancelled`, `transfer.proposed/.received/.withdrawn/.sent_back`,
@@ -950,6 +977,8 @@ service).
 | P07-R-14 | Skill records or tool records are incomplete on day one and the strict start rule stops work | H / H | enter and approve both for the pilot line before the start; list of missing records per line; F-8, F-14 |
 
 ## 14. What can be built before PHASE_06 is accepted
+
+**Past:** PHASE_06 was accepted on 2026-12-30; the material tables, rules and operations are built (07.2 part B, 8.3).
 
 Technical view only. **Formally nothing starts before the employer starts PHASE_07**; the phase file forbids dependent work
 before the earlier Gate, and only the employer can allow an exception.
@@ -1019,8 +1048,8 @@ net of reversals, so a unit released twice is credited once.
 existing maintenance read). No personal field in any of them. Personal performance is not offered to PHASE_11.
 
 **Ports (07.3 part B).** Production reads the other phases through `production/ports.py`: Quality (`qc_release`,
-`quality_hold_state`), finished goods (`customer_return`), material (`material_accepted`, `lots`, `open_returns`). Nothing is
-connected yet: a receipt, a customer return and closing an order are refused (`INTERFACE_NOT_CONNECTED`,
+`quality_hold_state`), finished goods (`customer_return`), material (`material_accepted`, `lots`, `open_returns`, `uncounted`). Material is
+connected to the own tables since 07.2 part B (8.3); the others are not connected yet: a receipt, a customer return and closing an order are refused (`INTERFACE_NOT_CONNECTED`,
 `WORK_ORDER_NOT_SETTLED`), and no work starts.
 
 **Who may write (REV-1005).** The calling phase checks its right with its own record scope. Production checks again, so that a

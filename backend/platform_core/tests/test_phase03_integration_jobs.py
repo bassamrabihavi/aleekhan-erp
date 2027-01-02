@@ -112,11 +112,20 @@ def test_runner_command_status_prints_counts_only(engo: Who, capsys: pytest.Capt
 # ---------------------------------------------------------------------------------------- dispatcher
 def test_dispatcher_registry_wires_the_projection_consumer() -> None:
     from platform_core.planning import integration as planning_inputs  # 05.6: the second consumer
+    from platform_core.production import integration as production_inputs  # 07.2 part B: the fourth
     from platform_core.warehouse import integration as warehouse_inputs  # 06.6: the third consumer
 
     reg = dispatcher.build_registry()
-    assert reg.consumers == sorted([projection.CONSUMER, planning_inputs.CONSUMER, warehouse_inputs.CONSUMER])
-    assert reg.event_types == projection.EVENTS | planning_inputs.EVENTS | warehouse_inputs.EVENTS
+    assert reg.consumers == sorted(
+        x.CONSUMER for x in (projection, planning_inputs, warehouse_inputs, production_inputs)
+    )
+    assert (
+        reg.event_types
+        == projection.EVENTS
+        | planning_inputs.EVENTS
+        | warehouse_inputs.EVENTS
+        | production_inputs.HANDLER.event_types
+    )
     assert [h.consumer for h in reg.handlers_for("toolroom.instance.moved")] == sorted(
         [projection.CONSUMER, planning_inputs.CONSUMER]
     )

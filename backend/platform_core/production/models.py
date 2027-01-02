@@ -1,7 +1,8 @@
-"""Production tables (PHASE_07 / 07.2 part A, work ahead - the phase is not formally started): work orders,
+"""Production tables (PHASE_07 / 07.2): work orders,
 batches with their frozen route, the quantity ledger and WIP balance, split / merge / returned goods, bundles
 and labels, activities, quality submissions, rework, replacement, finished-goods receipts, handover between
-lines, shifts, stops, stations, devices, offline events and the PHASE_07 part of maintenance.
+lines, shifts, stops, stations, devices, offline events, the PHASE_07 part of maintenance and the material on
+the floor.
 
 Specification: docs/discovery/PHASE_07_DISCOVERY.md sections 6 - 8 and 15; physical choices:
 docs/db/PHASE_07_ERD.md. The quantity rules are those of the pure engine (``production.book``); the guards of
@@ -11,7 +12,8 @@ the ``phase07_db_guards`` migration repeat them underneath.
 * **Written only by triggers** (a session cannot write them): ``production_wip_balance``, the withdrawn and
   replaced units (``BatchRouteEdge``, ``BatchOperation.replaced_qty`` / ``replacement_qty``) and the progress
   of a rework order.
-* The tables that link to the warehouse (material receipt, consumption, return request) are part B.
+* The tables that link to the warehouse (material receipt, consumption, return request) stand at the end (part
+  B). They point to its ledger and never write it; their quantities have no stock effect.
 * Ids that belong to PHASE_08 / PHASE_09 have no table yet: plain UUID columns with a comment.
 """
 
@@ -45,7 +47,7 @@ from platform_core.production.offline import ActivityState, EventKind
 from platform_core.production.route import Decision
 from platform_core.production.status import BatchState, OrderState
 from platform_core.schema_common import SHA256_PATTERN, min_length, trimmed_nonempty
-from platform_core.warehouse.common import json_array
+from platform_core.warehouse.common import json_array, qty
 
 NO_MAX: Final = 32  # every ``*_no`` (OpenAPI maxLength)
 CODE_PATTERN: Final = r"^[A-Z][A-Z0-9_-]{1,39}$"  # station / reason code, refusal reason (OpenAPI)
@@ -2138,3 +2140,222 @@ class CalibrationCertificate(models.Model):
 
     def __str__(self) -> str:
         return f"{self.calibration_record_id} {self.document_revision_id}"
+
+
+# ------------------------------------------------------------------------------ material on the floor (part
+# B)
+class MaterialReceiptState(StrEnum):
+    PENDING = "PENDING"
+    ACCEPTED = "ACCEPTED"
+    DISPUTED = "DISPUTED"
+
+
+class ProductionMaterialReceipt(AuditColumns):
+    """The production side of one warehouse ISSUE entry (P07-INV-11). Made from the event of the warehouse,
+    exactly once, never by a person; material, lot, unit, quantity and who issued it are read from the entry
+    and never copied. It is no stock: the stock left the warehouse with the issue.
+
+    The supervisor counts once (DEC-122 (a)). A count other than the issued quantity is DISPUTED; only the
+    smaller of the two is usable. The count and the issue stay as they are."""
+
+    id = _pk()
+    stock_ledger_entry = _fk("platform_core.StockLedgerEntry")
+    serial = _fk("platform_core.Serial")
+    state = _state(MaterialReceiptState, default=MaterialReceiptState.PENDING, size=12)
+    accepted_qty = qty(null=True)
+    accepted_by = _user_fk()
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    difference_note = models.CharField(max_length=500, blank=True, db_default="")
+
+    class Meta:
+        db_table = "production_material_receipt"
+        constraints = [
+            UniqueConstraint(fields=["stock_ledger_entry"], name="uq_production_material_receipt_issue"),
+            _in("production_material_receipt", "state", MaterialReceiptState),
+            _ck(
+                "production_material_receipt_counted",
+                (Q(state="PENDING") & Q(accepted_qty__isnull=True, accepted_by__isnull=True))
+                | (~Q(state="PENDING") & Q(accepted_qty__isnull=False, accepted_by__isnull=False)),
+            ),
+            _ck("production_material_receipt_counted_at", _both("accepted_by", "accepted_at")),
+            _ck(
+                "production_material_receipt_accepted_qty_nonneg",
+                Q(accepted_qty__isnull=True) | Q(accepted_qty__gte=0),
+            ),
+            _ck("production_material_receipt_note", Q(difference_note="") | Q(state="DISPUTED")),
+            _row_version("production_material_receipt"),
+        ]
+        indexes = [
+            models.Index(fields=["serial", "state"], name="ix_pmr_serial_state"),
+            *_ix("pmr", "accepted_by"),
+            *_audit_indexes("pmr"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.stock_ledger_entry_id} [{self.state}]"
+
+
+class MaterialReceiptBatch(models.Model):
+    """A batch the supervisor named for a counted delivery (append-only). Its parts after a split or merge
+    need no line of their own (``BatchLink``)."""
+
+    id = _pk()
+    material_receipt = _fk("platform_core.ProductionMaterialReceipt")
+    work_batch = _fk("platform_core.WorkBatch")
+    added_by = _user_fk(null=False)
+    added_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "production_material_receipt_batch"
+        constraints = [
+            UniqueConstraint(
+                fields=["material_receipt", "work_batch"], name="uq_production_material_receipt_batch"
+            ),
+        ]
+        indexes = _ix("pmrb", "work_batch", "added_by")
+
+    def __str__(self) -> str:
+        return f"{self.material_receipt_id} {self.work_batch_id}"
+
+
+class MeasuredGroup(StrEnum):
+    """The three groups the employer named (DEC-122, 2026-12-24)."""
+
+    LEATHER = "LEATHER"
+    LINING = "LINING"
+    UPPER = "UPPER"
+
+
+class MeasuredState(StrEnum):
+    ACTIVE = "ACTIVE"
+    RETIRED = "RETIRED"
+
+
+class MeasuredMaterial(AuditColumns):
+    """An item whose real use and waste are measured, and its group. Per item, because the types of one group
+    waste differently. Empty: the material master cannot tell the three groups (it knows no "upper", and its
+    kind comes from an optional column of the import), so nothing is guessed from it. No figure stands
+    here."""
+
+    id = _pk()
+    material = _fk("platform_core.MaterialItem")
+    material_group = _state(MeasuredGroup, size=8)
+    status = _state(MeasuredState, default=MeasuredState.ACTIVE, size=8)
+    reason = models.CharField(max_length=500)
+
+    class Meta:
+        db_table = "production_measured_material"
+        constraints = [
+            UniqueConstraint(
+                fields=["material"], condition=Q(status="ACTIVE"), name="uq_production_measured_material_once"
+            ),
+            _in("production_measured_material", "material_group", MeasuredGroup),
+            _in("production_measured_material", "status", MeasuredState),
+            _ck("production_measured_material_reason", _reason("reason")),
+            _row_version("production_measured_material"),
+        ]
+        indexes = [*_ix("pmm", "material"), *_audit_indexes("pmm")]
+
+    def __str__(self) -> str:
+        return f"{self.material_id} {self.material_group} [{self.status}]"
+
+
+class ConsumptionKind(StrEnum):
+    USED = "USED"
+    WASTE = "WASTE"
+
+
+class MaterialConsumption(models.Model):
+    """What was really used or wasted of a counted delivery, at one operation of one batch (append-only).
+    Waste names an approved reason. A wrong entry is taken back by its mirror, once. No stock effect."""
+
+    id = _pk()
+    material_receipt = _fk("platform_core.ProductionMaterialReceipt")
+    batch_operation = _fk("platform_core.BatchOperation")
+    kind = _state(ConsumptionKind, size=8)
+    qty = qty()
+    reason_code = _fk("platform_core.ProductionReasonCode", null=True)
+    reverses = _fk("platform_core.MaterialConsumption", null=True)
+    reason = models.CharField(max_length=500, blank=True, db_default="")
+    transaction = _fk("platform_core.ProductionPosting")
+    recorded_by = _user_fk(null=False)
+    recorded_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "production_material_consumption"
+        constraints = [
+            UniqueConstraint(fields=["transaction"], name="uq_production_material_consumption_posting"),
+            UniqueConstraint(
+                fields=["reverses"],
+                condition=Q(reverses__isnull=False),
+                name="uq_production_material_consumption_reverses_once",
+            ),
+            _in("production_material_consumption", "kind", ConsumptionKind),
+            _ck("production_material_consumption_qty_pos", Q(qty__gt=0)),
+            _ck("production_material_consumption_waste", _exactly_when("reason_code", Q(kind="WASTE"))),
+            _ck(
+                "production_material_consumption_reversal_reason",
+                (Q(reverses__isnull=True) & Q(reason="")) | (Q(reverses__isnull=False) & _reason("reason")),
+            ),
+        ]
+        indexes = _ix("pmc", "material_receipt", "batch_operation", "reason_code", "reverses", "recorded_by")
+
+    def __str__(self) -> str:
+        return f"{self.kind} {self.qty}"
+
+
+class MaterialReturnState(StrEnum):
+    OPEN = "OPEN"
+    POSTED = "POSTED"
+    CANCELLED = "CANCELLED"
+
+
+class MaterialReturnRequest(AuditColumns):
+    """Production asks the warehouse to take material back; the quantity is no longer free from then on. Only
+    the RETURN entry of the warehouse makes it POSTED, and one entry answers one request."""
+
+    id = _pk()
+    material_receipt = _fk("platform_core.ProductionMaterialReceipt")
+    qty = qty()
+    as_remnant = models.BooleanField()
+    reason = models.CharField(max_length=500)
+    status = _state(MaterialReturnState, default=MaterialReturnState.OPEN, size=12)
+    posted_entry = _fk("platform_core.StockLedgerEntry", null=True)
+    transaction = _fk("platform_core.ProductionPosting")
+    requested_by = _user_fk(null=False)
+    cancelled_by = _user_fk()
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancel_reason = models.CharField(max_length=500, blank=True, db_default="")
+
+    class Meta:
+        db_table = "production_material_return_request"
+        constraints = [
+            UniqueConstraint(fields=["transaction"], name="uq_production_material_return_request_posting"),
+            UniqueConstraint(fields=["posted_entry"], name="uq_production_material_return_request_entry"),
+            _in("production_material_return_request", "status", MaterialReturnState),
+            _ck("production_material_return_request_qty_pos", Q(qty__gt=0)),
+            _ck("production_material_return_request_reason", _reason("reason")),
+            _ck(
+                "production_material_return_request_posted",
+                _exactly_when("posted_entry", Q(status="POSTED")),
+            ),
+            _ck(
+                "production_material_return_request_cancelled",
+                _exactly_when("cancelled_by", Q(status="CANCELLED")),
+            ),
+            _ck("production_material_return_request_cancelled_at", _both("cancelled_by", "cancelled_at")),
+            _ck(
+                "production_material_return_request_cancel_reason",
+                (Q(status="CANCELLED") & _reason("cancel_reason"))
+                | (~Q(status="CANCELLED") & Q(cancel_reason="")),
+            ),
+            _row_version("production_material_return_request"),
+        ]
+        indexes = [
+            models.Index(fields=["material_receipt", "status"], name="ix_pmrr_receipt_status"),
+            *_ix("pmrr", "requested_by", "cancelled_by"),
+            *_audit_indexes("pmrr"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.qty} [{self.status}]"

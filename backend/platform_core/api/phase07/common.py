@@ -10,7 +10,7 @@ the planned file ``docs/api/planned/phase-07.yaml`` (work ahead; ``openapi-draft
 * Writes: ``Idempotency-Key`` -> :func:`write`. Commands on quantities pass the key on to the service, where
   it is kept for ever (P07-INV-05); the others take ``If-Match``, or refuse a second record of the same thing.
 * Operations whose rule is not decided are routed and answer 409 ``RULE_NOT_APPROVED`` with the decision
-  (:func:`undecided`), as in the earlier phases. The material operations have no service and are not routed.
+  (:func:`undecided`), as in the earlier phases.
 """
 
 from __future__ import annotations

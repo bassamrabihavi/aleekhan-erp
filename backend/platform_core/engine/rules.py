@@ -90,6 +90,8 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     "DEC-124": "APPROVED option (a) (employer 2026-12-24 04:36 UTC); 07.4; reports/phase-07/step-4/REPORT.md",
     # the hall board, with a display account of its own (card of 08:28 UTC)
     "DEC-121": "APPROVED option (a) (employer 2026-12-24 08:23 UTC); 07.4; reports/phase-07/step-4/REPORT.md",
+    # material on the floor; the three measured groups were named at 08:28 UTC
+    "DEC-122": "APPROVED option (a) (employer 2026-12-24 06:54 UTC); 07.2; reports/phase-07/step-4/REPORT.md",
     # own work only on an own line; another supervisor for an absent one; voiding a late stop that was
     # entered wrongly (cards of 2026-12-30). DEC-165 of the same day (which stop reasons are outside the
     # control of the operator) opens no operation, so it has no line here: migration 0702 holds the answer

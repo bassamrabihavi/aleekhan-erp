@@ -97,6 +97,8 @@ class R7(StrEnum):
     REPLACEMENT_EXCEEDS_SCRAP = "REPLACEMENT_EXCEEDS_SCRAP"
     ISSUE_ALREADY_ACCEPTED = "ISSUE_ALREADY_ACCEPTED"
     CONSUMPTION_EXCEEDS_ACCEPTED = "CONSUMPTION_EXCEEDS_ACCEPTED"
+    # the item is not in the list of those whose real use is measured (DEC-122): its use is calculated
+    MATERIAL_NOT_MEASURED = "MATERIAL_NOT_MEASURED"
     COMPLETE_SETS_EXCEEDED = "COMPLETE_SETS_EXCEEDED"
     # another line counted and accepted these units (REV-1003)
     UNITS_HANDED_OVER = "UNITS_HANDED_OVER"

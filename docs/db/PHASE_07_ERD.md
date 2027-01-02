@@ -1,4 +1,4 @@
-# ERD - PHASE_07 production (07.2 part A, work ahead)
+# ERD - PHASE_07 production (07.2, work ahead)
 
 Status: work ahead; PHASE_07 is not started, PHASE_06 is not accepted. To be merged into `ERD.md` at integration.
 Source: `backend/platform_core/production/models.py` and the four migrations. Specification:
@@ -8,11 +8,11 @@ Source: `backend/platform_core/production/models.py` and the four migrations. Sp
 
 | File | Content | Reverse |
 |---|---|---|
-| `0700_phase07_schema` | 45 tables, CHECK, UNIQUE, indexes; on `platform_user` (PHASE_01) the kind DISPLAY and `ck_user_display_internal_only` (DEC-121), no row is rewritten | drops the tables; the earlier CHECK comes back |
+| `0700_phase07_schema` | 50 tables, CHECK, UNIQUE, indexes; on `platform_user` (PHASE_01) the kind DISPLAY and `ck_user_display_internal_only` (DEC-121), no row is rewritten | drops the tables; the earlier CHECK comes back |
 | `0701_phase07_db_guards` | trigger functions `phase07_*`, triggers, composite foreign keys, conventional names | drops them; names go back |
 | `0701` and the serial guard of 0020 | `identity_serial_guard` keeps every rule and gets one more step: ALLOCATED → IN_PRODUCTION, only when an activity exists on a batch of the serial | the exact text of 0020 comes back |
-| `0702_phase07_rollback_guard` | the six decided reasons of a line stop (F-3, DEC-119), ACTIVE, `outside_operator_control` true except for `QUALITY_PROBLEM` (DEC-165, employer 2026-12-30) | removes the six while nobody touched them; **refused** (`PHASE07_ROLLBACK_REFUSED`) while any of the 45 tables has another row |
-| `0703_phase07_matrix_v70` | matrix v7.0 (DEC-112): 44 permissions, 39 of them granted, eleven roles to 7.0; new TECHNICAL role `hall_display` with one right (DEC-121) | removes them; roles back to their version; **refused** (`PHASE07_MATRIX_ROLLBACK_REFUSED`) while an account of a hall screen exists or anybody ever held its role |
+| `0702_phase07_rollback_guard` | the six decided reasons of a line stop (F-3, DEC-119), ACTIVE, `outside_operator_control` true except for `QUALITY_PROBLEM` (DEC-165, employer 2026-12-30) | removes the six while nobody touched them; **refused** (`PHASE07_ROLLBACK_REFUSED`) while any of the 50 tables has another row |
+| `0703_phase07_matrix_v70` | matrix v7.0 (DEC-112): 44 permissions, 40 of them granted, eleven roles to 7.0; new TECHNICAL role `hall_display` with one right (DEC-121) | removes them; roles back to their version; **refused** (`PHASE07_MATRIX_ROLLBACK_REFUSED`) while an account of a hall screen exists or anybody ever held its role |
 
 **The numbers are temporary.** To renumber: rename the four files, change the one dependency name in each, the first
 dependency (now `0064`), `SCHEMA_MIGRATION_HEAD` in `engine/events.py`, the head in `event_catalogue.golden.json`, `BEFORE` in
@@ -126,7 +126,7 @@ Errors: SQLSTATE 23514 for a broken rule, 23001 for a change of history. Text: `
 | a shift is opened on its own calendar day (Asia/Tehran), once per line, day and shift; a WITHDRAWN one does not count (partial unique) | `ck_..._shift_instance_today`, `uq_production_shift_instance` |
 | no order is released and no work on a STANDARD batch starts while the serial is CANCELLED (REV-1016) | `phase07_work_order_guard` (`ck_production_work_order_serial`), `phase07_activity_guard` (`ck_production_activity_serial`) |
 | an accepted count between lines changes only by being sent back, its first figures never; a new count names one that was sent back, of the same order and lines (DEC-158); at most the count and what earlier ones sent back left there goes back (REV-1216); how much is unused is a rule of the services | `phase07_transfer_guard` |
-| a stop recorded after its day (DEC-159) carries its reason for good, lies in the past and over no recorded stop of its line, and a machine stop it names ran in its time (REV-1217), asked again when a stop that still ran gets its end (REV-1941, `trg_production_downtime_late_end`); judged at the commit; who may, and which day has ended, are rules of the services | `phase07_late_downtime` |
+| a stop recorded after its day (DEC-159) carries its reason for good, lies in the past and over no recorded stop of its line, and a machine stop it names ran in its time (REV-1217), asked again when a stop that still ran gets its end (REV-1941, `trg_production_downtime_late_end`), unless that machine was released before it or its stop cancelled (REV-2102); judged at the commit; who may, and which day has ended, are rules of the services | `phase07_late_downtime` |
 | only a finished late stop is voided, once, with who, when and why; its first entry stays (DEC-164) | `phase07_void_guard`, `ck_production_downtime_voided`; `TERMINAL_WHEN` |
 | a shift is withdrawn on its day, by who opened it, while no target, presence or handover hangs on it and no handover of the line was decided since (REV-1001) | `phase07_shift_withdraw_guard` |
 | the supervisor of a shift changes only while a handover waits for him, with whom, who, when and why, never to who handed over, and nothing else changes with him; this alone still changes a CLOSED shift (DEC-161) | `phase07_supervisor_guard`, `ck_..._shift_instance_replaced`, `..._replaced_by_other`; `TERMINAL_WHEN` |
@@ -190,7 +190,18 @@ of an activity are shown only to the holder of the line and to the person himsel
 decided**; nothing is deleted, and the append-only audit therefore holds no presence. **The read-only database role sees both
 tables**: it is for technical staff, not for reports about people.
 
-## 8. Part B (needs accepted PHASE_06)
+## 8. Part B: material (PHASE_06 accepted 2026-12-30)
 
-`production_material_receipt` (with its batches), `production_material_consumption`, `production_material_return_request`, their
-lifecycle, reason kind `MATERIAL_WASTE` in use, and "no open material return" in the closing check.
+In the same four migrations. The only foreign keys of PHASE_07 to the warehouse are `stock_ledger_entry_id` and `posted_entry_id`, both to
+`warehouse_stock_ledger`; that ledger is read and never written.
+
+| Table | Written | Rules in the database (`0701`, `MATERIAL_SQL`) |
+|---|---|---|
+| `production_material_receipt` | PENDING by the event; counted once | one row per ISSUE entry and only for its serial (`ck_production_material_receipt_issue`); who issued does not count (`_other`); ACCEPTED exactly when counted = issued (`_difference`); a counted delivery names a batch (deferred); no delete |
+| `production_material_receipt_batch` | append-only | live batch of the same serial |
+| `production_measured_material` | ACTIVE → RETIRED | one ACTIVE row per item; group LEATHER, LINING or UPPER; empty after the migration |
+| `production_material_consumption` | append-only, one posting each | item ACTIVE in the list above; delivery counted and named for the batch, its split and merge sources included; WASTE exactly with a `MATERIAL_WASTE` reason; not more than `phase07_material_left`; one mirror per entry |
+| `production_material_return_request` | OPEN → POSTED, CANCELLED | not more than is left; POSTED with one RETURN entry of the same serial, lot, form and quantity, each entry once; no delete |
+
+`phase07_check_order` refuses to close an order with an OPEN return request. That no delivery waits for its count is checked by
+the service only (a switch, `MaterialRules.uncounted_stops_closing`).

@@ -23,7 +23,7 @@ from platform_core.authz import policy as authz
 from platform_core.authz.policy import Caller, RecordScope
 from platform_core.engine.errors import AccessDenied
 from platform_core.identity.models import AssignmentStatus, RoleAssignment, User
-from platform_core.workforce.namesakes import name_mark, plain
+from platform_core.workforce.namesakes import account_mark, plain
 
 from .models import ShiftHandover, ShiftInstance
 from .p7common import (
@@ -87,7 +87,7 @@ def _fit(shift: ShiftInstance, user_id: uuid.UUID, caller: Caller, givers: Itera
 class Candidate:
     user_id: uuid.UUID
     display_name: str
-    name_mark: str | None  # the username, only when another active user has the same name
+    name_mark: str | None  # the username, only when somebody else has the same name
 
 
 @dataclass(frozen=True)
@@ -110,7 +110,7 @@ def supervisor_choice(caller: Caller, shift_instance_id: Any) -> SupervisorChoic
         named = RoleAssignment.objects.filter(role__code=_LINE, status=AssignmentStatus.ACTIVE)
         rows = User.objects.filter(pk__in=named.values("user_id")).exclude(pk=shift.supervisor_id)
         givers = {h.given_by_id for h in open_ones}
-        rows = rows.annotate(label=plain("display_name")).annotate(mark=name_mark("label", ""))
+        rows = rows.annotate(label=plain("display_name")).annotate(mark=account_mark("label"))
         named_ = rows.order_by("display_name", "pk").values_list("pk", "display_name", "mark")
         people = [Candidate(*u) for u in named_ if _fit(shift, u[0], caller, givers) is None]
     return SupervisorChoice(shift, User.objects.get(pk=shift.supervisor_id), open_ones, people)

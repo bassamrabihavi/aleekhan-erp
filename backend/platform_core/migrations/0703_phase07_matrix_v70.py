@@ -28,6 +28,8 @@ THE NUMBERS 0700 - 0703 ARE TEMPORARY (see ``phase07_schema``): renumbering = re
   is granted, and to ``management_viewer`` too.
   DEC-124 (N7-13, repair orders and calibration) is APPROVED (a) since 2026-12-24 04:36 UTC, therefore
   ``maintenance.order.manage`` and ``maintenance.instrument.manage`` are granted, to ``maintenance_officer`` only.
+  DEC-122 (N7-11, material on the floor) is APPROVED (a) since 2026-12-24 06:54 UTC; its operations wait no more since
+  PHASE_06 was accepted, therefore ``production.material.consume`` is granted.
 
 Reverse: removes grants, permissions and the new role and puts each other role back to its earlier version. Refused
 (``PHASE07_MATRIX_ROLLBACK_REFUSED``) while an account of a hall screen exists or anybody ever held the role: an account
@@ -186,7 +188,6 @@ SENSITIVITY = {"production.performance.read": "S3"}  # working times of a person
 WITHHELD: dict[str, tuple[str, ...]] = {
     "production.order.cancel": ("DEC-123",),
     "production.label.issue": ("DEC-018",),
-    "production.material.consume": ("DEC-122",),
     "production.terminal_device.manage": ("DEC-018",),
     "production.offline_conflict.resolve": ("DEC-018",),
 }

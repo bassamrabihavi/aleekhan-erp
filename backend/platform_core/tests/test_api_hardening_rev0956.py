@@ -27,7 +27,7 @@ from platform_core.models import AuditEvent, OutboxEvent
 
 from . import openapi_contract as oc
 from . import phase06_world as w
-from .phase01_api import API, body, code, get, idem, session_client
+from .phase01_api import API, body, code, get, idem, session_client, superuser
 from .phase06_world import People
 
 L = "/warehouse/locations"
@@ -196,3 +196,35 @@ def test_location_list_cursor_with_nul_is_400(p: People, position: str) -> None:
     # a well-formed cursor still works
     ok = get(c, L, {"page_size": 1})
     assert ok.status_code == 200, ok.content[:400]
+
+
+# ------------------------------------------------------------------------- NUL in a query parameter
+# (REV-2105)
+@pytest.mark.usefixtures("api_db", "clear_cache")
+def test_nul_in_any_query_parameter_is_400_everywhere() -> None:
+    """One check in the base view: the eight filters of the review, a name no view knows, and every other
+    collection of every contract. Who may not call the operation hears that first."""
+    c = session_client(superuser())
+    named = {
+        "/identity/external-refs": "value",
+        "/commercial/customer-orders": "external_po_number",
+        "/engineering/jigs": "jig_type",
+        "/materials/items": "material_kind",
+        "/documents": "entity_id",
+        "/integration/import-profiles": "source_code",
+        "/integration/import-batches": "source_code",
+        "/warehouse/lots": "lot_no",
+    }
+    routed = {p: oc.spec()["paths"][p] for p in oc.implemented_paths()}
+    ahead = oc.work_ahead_paths()
+    routed |= {p: item for p, item in oc.spec07()["paths"].items() if p in ahead}
+    gate = "/access-gate/check"  # a stub without a session: nobody is let in (PHASE_00)
+    paths = sorted(p for p, item in routed.items() if "get" in item and "{" not in p and p != gate)
+    assert set(named) <= set(paths) and len(paths) > 90
+    for path in paths:
+        for name in {named.get(path, "q"), "no_such_parameter"}:
+            r = c.get(f"{API}{path}", {name: "a\x00b"})
+            assert r.status_code == 400, (path, name, r.content)
+            assert [(e["field"], e["code"]) for e in body(r)["errors"]] == [(name, "INVALID")], path
+    assert c.get(f"{API}/materials/items", {"a\x00b": "x"}).status_code == 400
+    assert Client().get(f"{API}/materials/items", {"q": "a\x00b"}).status_code == 401

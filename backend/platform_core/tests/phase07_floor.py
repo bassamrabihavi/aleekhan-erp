@@ -132,6 +132,9 @@ class Doubles:
     def open_returns(self, work_order_id: uuid.UUID) -> bool | None:
         return self.returns_open
 
+    def uncounted(self, work_order_id: uuid.UUID) -> bool:
+        return False
+
     @property
     def ports(self) -> ports.Ports:
         return ports.Ports(quality=self, finished_goods=self, material=self)

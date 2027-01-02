@@ -39,7 +39,7 @@ SHORT = {
     "DSP": ("hall_display",),
 }
 # APPROVED (a) by the employer (control/decisions/PHASE_07_WORKAHEAD_DECISIONS.md, 2026-12-22 and 2026-12-23)
-DECIDED = {f"DEC-{n}" for n in (*range(112, 122), 124)}
+DECIDED = {f"DEC-{n}" for n in range(112, 125) if n != 123}
 
 
 def _section_9() -> dict[str, tuple[str, str, set[str]]]:
@@ -126,7 +126,7 @@ def test_the_database_has_these_rights_and_no_other() -> None:
     )
     assert grants == {(a, r, V70.grant_mode(a, r), "") for a, codes in V70.GRANTS.items() for r in codes}
     assert not {a for a, *_ in grants} & set(V70.WITHHELD)
-    assert (len({a for a, *_ in grants}), len(V70.WITHHELD)) == (39, 5)
+    assert (len({a for a, *_ in grants}), len(V70.WITHHELD)) == (40, 4)
     assert {(r, mode) for a, r, mode, _ in grants if a == "production.ledger.reverse"} == {  # DEC-117 (a)
         ("operator_terminal", "OWN"),
         ("line_supervisor", "SCOPE"),

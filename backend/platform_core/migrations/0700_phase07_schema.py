@@ -1,4 +1,4 @@
-"""PHASE_07 / 07.2 part A: production tables - generated from ``platform_core/production/models.py``.
+"""PHASE_07 / 07.2: production tables - generated from ``platform_core/production/models.py``.
 
 THE NUMBERS 0700 - 0703 ARE TEMPORARY: PHASE_07 is work ahead and is renumbered when PHASE_06 is accepted. That is a
 rename of the files plus the ``dependencies`` of each; no other file names them (tests and fixtures look a migration up by
@@ -6,9 +6,10 @@ the part after the number, ``platform_core.devtools.phase07_factories.migration`
 Until then the four files are also edited in place: a database that applied them is recreated, or goes back with
 its own files to the migration they were built on, 0063 until 2027-01-02, 0064 since (REV-0971; today only scratch databases did).
 
-45 tables (docs/discovery/PHASE_07_DISCOVERY.md section 6, docs/db/PHASE_07_ERD.md). Not here, because they reference the
-warehouse tables of the not yet accepted PHASE_06 (part B): ``production_material_receipt`` with its batches,
-``production_material_consumption``, ``production_material_return_request``. Ids of PHASE_08 / PHASE_09 are UUID columns
+50 tables (docs/discovery/PHASE_07_DISCOVERY.md section 6, docs/db/PHASE_07_ERD.md). The last five are part B, added here
+once PHASE_06 was accepted: ``production_material_receipt`` with its batches, ``production_material_consumption``,
+``production_material_return_request`` and ``production_measured_material``, the (empty) list of the items whose use is
+measured (DEC-122). They point to the ledger of the warehouse and never change it. Ids of PHASE_08 / PHASE_09 are UUID columns
 without a foreign key; their comment says so.
 
 Every key, foreign key (PROTECT), CHECK and index stands in the ``CreateModel`` options, so the way back is linear.
@@ -19,7 +20,7 @@ device, instrument, line, quantity, limit or number (the six decided reasons of 
 One table of PHASE_01 changes, additive: ``platform_user.account_kind`` gets DISPLAY, the account of the hall screen
 (DEC-121, employer 2026-12-24 08:28:33 UTC, the exception to one account per person of DEC-052).
 
-The 49 steps are one operation (:class:`InOneStep`): the statements and their order are those of the single operations, but
+The 54 steps are one operation (:class:`InOneStep`): the statements and their order are those of the single operations, but
 Django builds its historical models once, not once per step. Going back to 0061 (then the head of PHASE_06) took 43 s before and takes a few now.
 
 Reverse: drops the tables (``phase07_rollback_guard`` refuses first while one of them has a row).
@@ -5719,6 +5720,577 @@ class Migration(migrations.Migration):
                     models.CheckConstraint(
                         condition=models.Q(("content_hash__regex", "^[0-9a-f]{64}$")),
                         name="ck_maintenance_posting_content_hash",
+                    ),
+                ],
+            },
+        ),
+        # part B: material on the floor, linked to the ledger of the warehouse
+        migrations.CreateModel(
+            name="ProductionMaterialReceipt",
+            fields=[
+                ("created_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+                ("updated_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+                ("row_version", models.BigIntegerField(db_default=1)),
+                (
+                    "id",
+                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
+                ),
+                (
+                    "state",
+                    models.CharField(
+                        choices=[("PENDING", "PENDING"), ("ACCEPTED", "ACCEPTED"), ("DISPUTED", "DISPUTED")],
+                        db_default="PENDING",
+                        max_length=12,
+                    ),
+                ),
+                ("accepted_qty", models.DecimalField(blank=True, decimal_places=6, max_digits=24, null=True)),
+                ("accepted_at", models.DateTimeField(blank=True, null=True)),
+                ("difference_note", models.CharField(blank=True, db_default="", max_length=500)),
+                (
+                    "accepted_by",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                (
+                    "created_by",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                (
+                    "serial",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.serial",
+                    ),
+                ),
+                (
+                    "stock_ledger_entry",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.stockledgerentry",
+                    ),
+                ),
+                (
+                    "updated_by",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+            ],
+            options={
+                "db_table": "production_material_receipt",
+                "indexes": [
+                    models.Index(fields=["serial", "state"], name="ix_pmr_serial_state"),
+                    models.Index(fields=["accepted_by"], name="ix_pmr_accepted_by"),
+                    models.Index(fields=["created_by"], name="ix_pmr_created_by"),
+                    models.Index(fields=["updated_by"], name="ix_pmr_updated_by"),
+                ],
+                "constraints": [
+                    models.UniqueConstraint(
+                        fields=("stock_ledger_entry",), name="uq_production_material_receipt_issue"
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("state__in", ["PENDING", "ACCEPTED", "DISPUTED"])),
+                        name="ck_production_material_receipt_state",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(
+                                ("state", "PENDING"),
+                                ("accepted_by__isnull", True),
+                                ("accepted_qty__isnull", True),
+                            ),
+                            models.Q(
+                                models.Q(("state", "PENDING"), _negated=True),
+                                ("accepted_by__isnull", False),
+                                ("accepted_qty__isnull", False),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_production_material_receipt_counted",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(("accepted_at__isnull", True), ("accepted_by__isnull", True)),
+                            models.Q(("accepted_at__isnull", False), ("accepted_by__isnull", False)),
+                            _connector="OR",
+                        ),
+                        name="ck_production_material_receipt_counted_at",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("accepted_qty__isnull", True), ("accepted_qty__gte", 0), _connector="OR"
+                        ),
+                        name="ck_production_material_receipt_accepted_qty_nonneg",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("difference_note", ""), ("state", "DISPUTED"), _connector="OR"),
+                        name="ck_production_material_receipt_note",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("row_version__gte", 1)),
+                        name="ck_production_material_receipt_row_version_pos",
+                    ),
+                ],
+            },
+        ),
+        migrations.CreateModel(
+            name="MaterialReturnRequest",
+            fields=[
+                ("created_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+                ("updated_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+                ("row_version", models.BigIntegerField(db_default=1)),
+                (
+                    "id",
+                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
+                ),
+                ("qty", models.DecimalField(decimal_places=6, max_digits=24)),
+                ("as_remnant", models.BooleanField()),
+                ("reason", models.CharField(max_length=500)),
+                (
+                    "status",
+                    models.CharField(
+                        choices=[("OPEN", "OPEN"), ("POSTED", "POSTED"), ("CANCELLED", "CANCELLED")],
+                        db_default="OPEN",
+                        max_length=12,
+                    ),
+                ),
+                ("cancelled_at", models.DateTimeField(blank=True, null=True)),
+                ("cancel_reason", models.CharField(blank=True, db_default="", max_length=500)),
+                (
+                    "cancelled_by",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                (
+                    "created_by",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                (
+                    "posted_entry",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.stockledgerentry",
+                    ),
+                ),
+                (
+                    "requested_by",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                (
+                    "transaction",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.productionposting",
+                    ),
+                ),
+                (
+                    "updated_by",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                (
+                    "material_receipt",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.productionmaterialreceipt",
+                    ),
+                ),
+            ],
+            options={
+                "db_table": "production_material_return_request",
+                "indexes": [
+                    models.Index(fields=["material_receipt", "status"], name="ix_pmrr_receipt_status"),
+                    models.Index(fields=["requested_by"], name="ix_pmrr_requested_by"),
+                    models.Index(fields=["cancelled_by"], name="ix_pmrr_cancelled_by"),
+                    models.Index(fields=["created_by"], name="ix_pmrr_created_by"),
+                    models.Index(fields=["updated_by"], name="ix_pmrr_updated_by"),
+                ],
+                "constraints": [
+                    models.UniqueConstraint(
+                        fields=("transaction",), name="uq_production_material_return_request_posting"
+                    ),
+                    models.UniqueConstraint(
+                        fields=("posted_entry",), name="uq_production_material_return_request_entry"
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("status__in", ["OPEN", "POSTED", "CANCELLED"])),
+                        name="ck_production_material_return_request_status",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("qty__gt", 0)),
+                        name="ck_production_material_return_request_qty_pos",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            django.db.models.lookups.GreaterThanOrEqual(
+                                django.db.models.functions.text.Length("reason"), 3
+                            )
+                        ),
+                        name="ck_production_material_return_request_reason",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(("status", "POSTED"), ("posted_entry__isnull", False)),
+                            models.Q(
+                                models.Q(("status", "POSTED"), _negated=True), ("posted_entry__isnull", True)
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_production_material_return_request_posted",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(("status", "CANCELLED"), ("cancelled_by__isnull", False)),
+                            models.Q(
+                                models.Q(("status", "CANCELLED"), _negated=True),
+                                ("cancelled_by__isnull", True),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_production_material_return_request_cancelled",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(("cancelled_at__isnull", True), ("cancelled_by__isnull", True)),
+                            models.Q(("cancelled_at__isnull", False), ("cancelled_by__isnull", False)),
+                            _connector="OR",
+                        ),
+                        name="ck_production_material_return_request_cancelled_at",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(
+                                ("status", "CANCELLED"),
+                                django.db.models.lookups.GreaterThanOrEqual(
+                                    django.db.models.functions.text.Length("cancel_reason"), 3
+                                ),
+                            ),
+                            models.Q(models.Q(("status", "CANCELLED"), _negated=True), ("cancel_reason", "")),
+                            _connector="OR",
+                        ),
+                        name="ck_production_material_return_request_cancel_reason",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("row_version__gte", 1)),
+                        name="ck_production_material_return_request_row_version_pos",
+                    ),
+                ],
+            },
+        ),
+        migrations.CreateModel(
+            name="MaterialReceiptBatch",
+            fields=[
+                (
+                    "id",
+                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
+                ),
+                ("added_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+                (
+                    "added_by",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                (
+                    "work_batch",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.workbatch",
+                    ),
+                ),
+                (
+                    "material_receipt",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.productionmaterialreceipt",
+                    ),
+                ),
+            ],
+            options={
+                "db_table": "production_material_receipt_batch",
+                "indexes": [
+                    models.Index(fields=["work_batch"], name="ix_pmrb_work_batch"),
+                    models.Index(fields=["added_by"], name="ix_pmrb_added_by"),
+                ],
+                "constraints": [
+                    models.UniqueConstraint(
+                        fields=("material_receipt", "work_batch"), name="uq_production_material_receipt_batch"
+                    )
+                ],
+            },
+        ),
+        migrations.CreateModel(
+            name="MaterialConsumption",
+            fields=[
+                (
+                    "id",
+                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
+                ),
+                ("kind", models.CharField(choices=[("USED", "USED"), ("WASTE", "WASTE")], max_length=8)),
+                ("qty", models.DecimalField(decimal_places=6, max_digits=24)),
+                ("reason", models.CharField(blank=True, db_default="", max_length=500)),
+                ("recorded_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+                (
+                    "batch_operation",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.batchoperation",
+                    ),
+                ),
+                (
+                    "reason_code",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.productionreasoncode",
+                    ),
+                ),
+                (
+                    "recorded_by",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                (
+                    "reverses",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.materialconsumption",
+                    ),
+                ),
+                (
+                    "transaction",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.productionposting",
+                    ),
+                ),
+                (
+                    "material_receipt",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.productionmaterialreceipt",
+                    ),
+                ),
+            ],
+            options={
+                "db_table": "production_material_consumption",
+                "indexes": [
+                    models.Index(fields=["material_receipt"], name="ix_pmc_material_receipt"),
+                    models.Index(fields=["batch_operation"], name="ix_pmc_batch_operation"),
+                    models.Index(fields=["reason_code"], name="ix_pmc_reason_code"),
+                    models.Index(fields=["reverses"], name="ix_pmc_reverses"),
+                    models.Index(fields=["recorded_by"], name="ix_pmc_recorded_by"),
+                ],
+                "constraints": [
+                    models.UniqueConstraint(
+                        fields=("transaction",), name="uq_production_material_consumption_posting"
+                    ),
+                    models.UniqueConstraint(
+                        condition=models.Q(("reverses__isnull", False)),
+                        fields=("reverses",),
+                        name="uq_production_material_consumption_reverses_once",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("kind__in", ["USED", "WASTE"])),
+                        name="ck_production_material_consumption_kind",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("qty__gt", 0)), name="ck_production_material_consumption_qty_pos"
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(("kind", "WASTE"), ("reason_code__isnull", False)),
+                            models.Q(
+                                models.Q(("kind", "WASTE"), _negated=True), ("reason_code__isnull", True)
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_production_material_consumption_waste",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(("reverses__isnull", True), ("reason", "")),
+                            models.Q(
+                                ("reverses__isnull", False),
+                                django.db.models.lookups.GreaterThanOrEqual(
+                                    django.db.models.functions.text.Length("reason"), 3
+                                ),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_production_material_consumption_reversal_reason",
+                    ),
+                ],
+            },
+        ),
+        migrations.CreateModel(
+            name="MeasuredMaterial",
+            fields=[
+                ("created_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+                ("updated_at", models.DateTimeField(db_default=django.db.models.functions.datetime.Now())),
+                ("row_version", models.BigIntegerField(db_default=1)),
+                (
+                    "id",
+                    models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False),
+                ),
+                (
+                    "material_group",
+                    models.CharField(
+                        choices=[("LEATHER", "LEATHER"), ("LINING", "LINING"), ("UPPER", "UPPER")],
+                        max_length=8,
+                    ),
+                ),
+                (
+                    "status",
+                    models.CharField(
+                        choices=[("ACTIVE", "ACTIVE"), ("RETIRED", "RETIRED")],
+                        db_default="ACTIVE",
+                        max_length=8,
+                    ),
+                ),
+                ("reason", models.CharField(max_length=500)),
+                (
+                    "created_by",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                (
+                    "material",
+                    models.ForeignKey(
+                        db_index=False,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.materialitem",
+                    ),
+                ),
+                (
+                    "updated_by",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+            ],
+            options={
+                "db_table": "production_measured_material",
+                "indexes": [
+                    models.Index(fields=["material"], name="ix_pmm_material"),
+                    models.Index(fields=["created_by"], name="ix_pmm_created_by"),
+                    models.Index(fields=["updated_by"], name="ix_pmm_updated_by"),
+                ],
+                "constraints": [
+                    models.UniqueConstraint(
+                        condition=models.Q(("status", "ACTIVE")),
+                        fields=("material",),
+                        name="uq_production_measured_material_once",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("material_group__in", ["LEATHER", "LINING", "UPPER"])),
+                        name="ck_production_measured_material_material_group",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("status__in", ["ACTIVE", "RETIRED"])),
+                        name="ck_production_measured_material_status",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            django.db.models.lookups.GreaterThanOrEqual(
+                                django.db.models.functions.text.Length("reason"), 3
+                            )
+                        ),
+                        name="ck_production_measured_material_reason",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("row_version__gte", 1)),
+                        name="ck_production_measured_material_row_version_pos",
                     ),
                 ],
             },

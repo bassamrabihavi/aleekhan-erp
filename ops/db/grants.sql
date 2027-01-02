@@ -138,7 +138,7 @@ REVOKE UPDATE, DELETE ON warehouse_stock_ledger, warehouse_receipt, integration_
 REVOKE UPDATE, DELETE ON warehouse_input_signal FROM :"app";
 REVOKE DELETE ON warehouse_input_need FROM :"app";
 
--- PHASE_07 / 07.2 part A (phase07_schema, phase07_db_guards). Defence in depth on top of the triggers.
+-- PHASE_07 / 07.2 (phase07_schema, phase07_db_guards). Defence in depth on top of the triggers.
 -- no hard delete of an order, batch, operation, balance, request, bundle, activity, shift, station, device, downtime,
 -- maintenance order or instrument; a receipt, label and handover count is only closed once
 REVOKE DELETE ON maintenance_instrument, maintenance_order, maintenance_spare_part_need, production_activity,
@@ -147,14 +147,15 @@ REVOKE DELETE ON maintenance_instrument, maintenance_order, maintenance_spare_pa
     production_reason_code, production_replacement_request, production_rework_order,
     production_shift_handover, production_shift_instance, production_shift_presence, production_station,
     production_terminal_device, production_wip_balance, production_work_batch, production_work_order,
-    production_fg_receipt, production_shift_handover_line, production_bundle_label FROM :"app";
+    production_fg_receipt, production_shift_handover_line, production_bundle_label,
+    production_material_receipt, production_material_return_request, production_measured_material FROM :"app";
 -- append-only: posting, quantity ledger, links, QC history, request lines, targets, offline events, calibration
 REVOKE UPDATE, DELETE ON maintenance_calibration_record, maintenance_calibration_certificate, maintenance_posting, production_batch_link, production_line_split_request_operation,
     production_line_split_request_share, production_offline_event, production_posting, production_work_order_separate_pair,
     production_qc_disposition_entry, production_qc_disposition_reversal, production_qc_submission,
     production_quantity_ledger, production_quantity_ledger_withdrawal,
     production_replacement_request_allowance, production_replacement_request_scrap,
-    production_shift_target_revision FROM :"app";
+    production_shift_target_revision, production_material_receipt_batch, production_material_consumption FROM :"app";
 
 -- migration bookkeeping and the schema contract are owned by the deploy step, never written at runtime
 REVOKE INSERT, UPDATE, DELETE ON django_migrations FROM :"app";

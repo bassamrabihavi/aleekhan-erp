@@ -164,7 +164,8 @@ PROPOSED and are not asked here.
   "calculated", never as measured. (b) Measure everything. (c) Accept only, no use recorded.
 - **Consequences.** (b) heavy work for thread or glue; (c) no waste figure, returns cannot be checked.
 - **Recommendation «فقط پیشنهاد»:** (a). **Safe as PROVISIONAL:** yes; the list of measured materials is F-5.
-- **Blocks:** `acceptIssuedMaterial`, `recordMaterialConsumption`.
+- **APPROVED (a)**, 2026-12-24 06:54 UTC; measured are leather, lining and upper, each item with its own waste. Built in 07.2 part B
+  (discovery 8.3). **Blocks:** nothing any more. Open: the items of the three groups and who names them (F-5), the reasons for waste.
 
 ## 12. DEC-123 (P1) — cancelling an order already in production
 - **Question.** What happens to pieces already made?

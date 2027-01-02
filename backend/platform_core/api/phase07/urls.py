@@ -1,12 +1,13 @@
 """PHASE_07 routes (docs/api/planned/phase-07.yaml, step 07.4). Every path is marked ``x-aleekhan-served`` in
-the planned contract (route parity). The six material operations have no service yet (DEC-122, PHASE_06) and
-are not routed; operations whose rule is not decided are routed and answer 409 ``RULE_NOT_APPROVED``."""
+the planned contract (route parity). Operations whose rule is not
+decided are routed and answer 409 ``RULE_NOT_APPROVED``."""
 
 from __future__ import annotations
 
 from django.urls import URLPattern, path
 
 from . import floor_views as L
+from . import material_views as X
 from . import order_views as O
 from . import shift_views as T
 
@@ -25,6 +26,7 @@ STOP = f"{P}/downtimes/{U('production_downtime_id')}"
 REASON = f"{P}/reason-codes/{U('reason_code_id')}"
 SPLIT = f"{P}/line-split-requests/{U('line_split_request_id')}"
 BUNDLE = f"{P}/bundles/{U('bundle_id')}"
+RECEIPT = f"{P}/material-receipts/{U('material_receipt_id')}"
 REPAIR = f"{M}/orders/{U('maintenance_order_id')}"
 
 urlpatterns: list[URLPattern] = [
@@ -92,6 +94,17 @@ urlpatterns: list[URLPattern] = [
     path(f"{TRANSFER}/receive", L.ReceiveTransferView.as_view()),
     path(f"{TRANSFER}/withdraw", L.WithdrawTransferView.as_view()),
     path(f"{TRANSFER}/send-back", L.SendBackTransferView.as_view()),
+    # material on the floor
+    path(f"{P}/material-receipts", X.MaterialReceiptsView.as_view()),
+    path(f"{RECEIPT}/accept", X.AcceptMaterialView.as_view()),
+    path(f"{RECEIPT}/consumptions", X.RecordConsumptionView.as_view()),
+    path(f"{RECEIPT}/return-requests", X.RequestMaterialReturnView.as_view()),
+    path(f"{P}/material-consumptions/{U('consumption_id')}/reversals", X.ReverseConsumptionView.as_view()),
+    path(f"{P}/material-return-requests", X.MaterialReturnRequestsView.as_view()),
+    path(
+        f"{P}/material-return-requests/{U('return_request_id')}/cancel", X.CancelMaterialReturnView.as_view()
+    ),
+    path(f"{BATCH}/material-use", X.BatchMaterialUseView.as_view()),
     # shifts and stops
     path(f"{P}/shifts", T.ShiftsView.as_view()),
     path(f"{P}/shift-plan", T.ShiftPlanView.as_view()),

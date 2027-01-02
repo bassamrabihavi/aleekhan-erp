@@ -14,10 +14,6 @@ from .p7common import has_action, undecided
 #: command -> (permission, open decision)
 WAITING: Final[Mapping[str, tuple[str, str]]] = MappingProxyType(
     {
-        "acceptIssuedMaterial": ("production.material.accept", "DEC-122"),
-        "requestMaterialReturn": ("production.material.accept", "DEC-122"),
-        "cancelMaterialReturnRequest": ("production.material.accept", "DEC-122"),
-        "recordMaterialConsumption": ("production.material.consume", "DEC-122"),
         "issueBundleLabel": ("production.label.issue", "DEC-018"),
         "lookUpBundleLabel": ("production.activity.read", "DEC-018"),
         "registerTerminalDevice": ("production.terminal_device.manage", "DEC-018"),

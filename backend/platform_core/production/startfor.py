@@ -6,8 +6,8 @@ without an owner), so an operator, who holds it for his own work only, reads nei
 
 * :func:`helpers`: people whose home line is another one, or who have none. Those of the own line are in the
   list of people he may read already. Only by a part of the name, so nobody lists the whole factory, and only
-  what is needed to choose: name, id, home line, at work now or not, and the username of who shares his name
-  with another active user (``workforce.namesakes``). Neither where nor on what.
+  what is needed to choose: name, id, home line, at work now or not, and a mark for who shares his name with
+  somebody else (``workforce.namesakes``). Neither where nor on what.
 * :func:`start_needs`: of a person only yes or no. Which skill is missing, since when or why (no record,
   expired, revoked, learner) is not said, and neither is the name of the skill the operation asks for.
 
@@ -28,7 +28,7 @@ from platform_core.engine.errors import NotFound
 from platform_core.engineering.opc_models import ResourceClass, ResourceKind
 from platform_core.resources.models import LineInstance
 from platform_core.workforce.models import MemberStatus, WorkforceMember
-from platform_core.workforce.namesakes import FROM, TO, name_mark, plain
+from platform_core.workforce.namesakes import name_mark, plain, plain_text
 
 from .facts import required_classes, skilled
 from .floor import RECORD, active_people, most_people
@@ -48,7 +48,7 @@ class Helper:
     home_line_id: uuid.UUID | None
     home_line_title_fa: str | None
     busy: bool
-    name_mark: str | None  # the username, only when another active user has the same name
+    name_mark: str | None  # only when somebody else has the same name (``namesakes``)
 
 
 def helpers(caller: Caller, line_id: Any, q: Any) -> tuple[list[Helper], bool]:
@@ -58,15 +58,17 @@ def helpers(caller: Caller, line_id: Any, q: Any) -> tuple[list[Helper], bool]:
     if not LineInstance.objects.filter(pk=line).exists():
         raise NotFound()
     part = q.strip() if isinstance(q, str) else ""
-    if not SHORTEST <= len(part) <= 64 or "\x00" in part:  # PostgreSQL has no NUL in a text (REV-1942)
+    if (
+        not SHORTEST <= len(plain_text(part)) <= len(part) <= 64 or "\x00" in part
+    ):  # PostgreSQL has no NUL in a text (REV-1942)
         refuse(R7.INVALID, field="q", detail=f"a part of the name, {SHORTEST} to 64 characters")
     at_work = ActivityParticipant.objects.filter(member=OuterRef("pk"), to_at__isnull=True)
     rows = (
         WorkforceMember.objects.filter(status=MemberStatus.ACTIVE)
         .exclude(home_line_id=line)
         .annotate(label=plain("display_label"), busy=Exists(at_work))
-        .annotate(mark=name_mark("label", "user"))
-        .filter(label__contains=part.translate(str.maketrans(FROM, TO)).lower())
+        .annotate(mark=name_mark("label"))
+        .filter(label__contains=plain_text(part))
         .order_by("display_label", "pk")
         .values_list("pk", "display_label", "home_line_id", "home_line__title_fa", "busy", "mark")
     )

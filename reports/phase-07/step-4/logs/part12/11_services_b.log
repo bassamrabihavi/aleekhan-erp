@@ -1,0 +1,20 @@
+................................................F....................... [ 42%]
+........................................................................ [ 85%]
+........................                                                 [100%]
+=================================== FAILURES ===================================
+__________________ test_nothing_connected_keeps_an_order_open __________________
+
+running = <platform_core.tests.phase07_plant.Plant object at 0x7f9a4de21ac0>
+
+    def test_nothing_connected_keeps_an_order_open(running: Plant) -> None:
+>       assert ports.open_returns(running.order.pk) is None
+E       AssertionError: assert False is None
+E        +  where False = <function open_returns at 0x7f9a4f33e160>(UUID('8dcd0cf0-f40b-45f4-8384-c6ba31422c2c'))
+E        +    where <function open_returns at 0x7f9a4f33e160> = ports.open_returns
+E        +    and   UUID('8dcd0cf0-f40b-45f4-8384-c6ba31422c2c') = <WorkOrder: WO-1405-C372AA7F94>.pk
+E        +      where <WorkOrder: WO-1405-C372AA7F94> = <platform_core.tests.phase07_plant.Plant object at 0x7f9a4de21ac0>.order
+
+platform_core/tests/test_phase07_orders.py:405: AssertionError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase07_orders.py::test_nothing_connected_keeps_an_order_open
+1 failed, 167 passed in 285.40s (0:04:45)

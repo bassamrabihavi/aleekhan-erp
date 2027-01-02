@@ -37,7 +37,6 @@ from django.db.models import Q
 from platform_core.authz.policy import Caller, RecordScope
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import NotFound
-from platform_core.maintenance.models import Downtime
 
 from .models import (
     STOP_UNDONE,
@@ -115,9 +114,17 @@ class _Stop:
         return self.station_id is None or self.station_id == work.station_id
 
 
-def _stood_then(d: ProductionDowntime, stop: Downtime) -> bool:
-    """A late stop names a machine that stood in its own time (REV-1217). Maintenance may release that machine
-    afterwards with an earlier time: then the stop gives no minutes, else another day would change."""
+def counts_for_people(d: ProductionDowntime) -> bool:
+    """False when the stop of the machine it names gives it no minutes (REV-2103): that one was cancelled, or
+    a late stop no longer lies in its time. A late stop names a machine that stood in its own time (REV-1217);
+    Maintenance may release that machine afterwards with an earlier time: then the stop gives no minutes, else
+    another day would change. A stop that is itself cancelled or voided counts for nobody: its status says
+    so."""
+    stop = d.machine_downtime
+    if stop is None:
+        return True
+    if stop.status == "CANCELLED":
+        return False
     if not d.late_reason:
         return True
     begins = d.ended_at is None or stop.start_at < d.ended_at
@@ -147,7 +154,7 @@ def _stops(line_id: uuid.UUID, window: Span) -> list[_Stop]:
         stop = d.machine_downtime
         if stop is None:
             span = _cut(d.started_at, d.ended_at, window)
-        elif stop.status == "CANCELLED" or not _stood_then(d, stop):
+        elif not counts_for_people(d):
             continue
         else:
             span = _cut(stop.start_at, stop.actual_recovery_at, window)

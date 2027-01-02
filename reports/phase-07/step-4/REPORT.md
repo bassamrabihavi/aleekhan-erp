@@ -650,7 +650,7 @@ Not run: route parity, BOLA and the contracts of PHASE_02 to 06 (no route or rig
 **Rollback:** as in section 19.
 
 ## 21. DEC-164, DEC-165, people of the own line with one name, NUL in the shared search, a machine released earlier (part 11, 2026-12-30 and 2027-01-02)
-Commit: saved as WIP `668eb5e0`, built on `66dde803`; what was finished after it is not committed when this is written. Not reviewed. Pages: section 57 of step 5.
+Commit: saved as WIP `668eb5e0`, built on `66dde803`; the whole part is commit `7bfb88d9` (REV-2104). Judged in review round 6. Pages: section 57 of step 5.
 
 ### 21.1 What changed
 | Point | Built |
@@ -696,7 +696,7 @@ Not run: full CI (DEC-083), schemas and migrations of the other phases. The NUL 
 ---
 
 ## 22. Merge of PHASE_06 up to 0064 (matrix 6.4, style time groups, contract 0.23.0-draft) (2027-01-02)
-Merge of `ad6651a` into `7bfb88d9`; staged, not committed when this is written. Not reviewed. 15 files had conflicts.
+Merge of `ad6651a` into `7bfb88d9`; commit `fc901adc` (REV-2104). 15 files had conflicts.
 
 ### 22.1 What was resolved
 | Place | Resolved to |

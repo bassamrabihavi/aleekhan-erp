@@ -6,7 +6,7 @@ info:
   version: 0.0.0-planned-phase07
   summary: 'Cutting & Production MES operations planned for step 07.4. Work ahead: PHASE_07 is not formally started.'
   description: 'Planned contract of step 07.1; the paths marked `x-aleekhan-served: work-ahead` are
-    served since step 07.4, the others (material on the floor, DEC-122) are not routed. It is a self-contained part that is merged
+    served since step 07.4. It is a self-contained part that is merged
     into docs/api/openapi-draft.yaml at integration: paths, tags, operationIds and new components are added as they are;
     the components listed in x-aleekhan-conventions.shared_components are exact copies of the shared contract and are dropped
     at the merge. Pinned by backend/platform_core/tests/test_api_contract_planned_phase07.py. Design: docs/discovery/PHASE_07_DISCOVERY.md.
@@ -464,7 +464,8 @@ paths:
       summary: Close a COMPLETED work order (accepts a remaining short quantity)
       description: Requires permission `production.order.manage` (deny by default; no role holds it before the PHASE_07
         permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). COMPLETED only,
-        every finished unit received as finished goods, no open replacement or material return request (WORK_ORDER_NOT_SETTLED),
+        every finished unit received as finished goods, no open replacement or material return request and no
+        uncounted delivery of material (WORK_ORDER_NOT_SETTLED),
         no work running or paused (BATCH_HAS_OPEN_WORK).
         An order that is short needs a reason; goods of a reversed receipt that became scrap make it short (DEC-146 (a) APPROVED).
         If-Match = the row version (ETag) of the resource.
@@ -728,6 +729,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/WorkBatch'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /production/batches/{work_batch_id}/material-use:
+    x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
+    x-aleekhan-step: '07.4'
+    parameters:
+    - $ref: '#/components/parameters/WorkBatchId'
+    get:
+      tags:
+      - production-material
+      operationId: getBatchMaterialUse
+      summary: Material of one batch, item by item, measured or calculated
+      description: >-
+        Requires permission `production.material.read` (docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
+        DEC-122 (a) APPROVED: use_basis MEASURED only for the named items of leather, lining and upper, each
+        item with its own waste; CALCULATED means that the quantity comes from the BOM and nobody measured it.
+      x-aleekhan-permission: production.material.read
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchMaterialUse'
         '400':
           $ref: '#/components/responses/ValidationFailed'
         '401':
@@ -2845,14 +2884,17 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/material-receipts:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
       - production-material
       operationId: listProductionMaterialReceipts
       summary: 'Material issued to Production: waiting, accepted, disputed'
-      description: Requires permission `production.material.read` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
+      description: >-
+        Requires permission `production.material.read` (docs/discovery/PHASE_07_DISCOVERY.md section 9,
+        DEC-112 (a) APPROVED). Deliveries of the orders that stand on a line of the caller. use_basis says
+        for each item whether its use is measured or calculated from the BOM (DEC-122).
       x-aleekhan-permission: production.material.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -2899,6 +2941,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/material-receipts/{material_receipt_id}/accept:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/MaterialReceiptId'
@@ -2907,13 +2950,14 @@ paths:
       - production-material
       operationId: acceptIssuedMaterial
       summary: Confirm the material of one warehouse ISSUE entry (no stock posting)
-      description: 'Requires permission `production.material.accept` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). If-Match = the row
-        version (ETag) of the resource. PENDING DECISION DEC-122: 409 RULE_NOT_APPROVED until
-        the employer decides it.'
+      description: >-
+        Requires permission `production.material.accept` (docs/discovery/PHASE_07_DISCOVERY.md section 9,
+        DEC-112 (a) APPROVED). If-Match = the row version (ETag) of the resource. DEC-122 (a) APPROVED: the
+        supervisor counts every delivery once. Another count than issued_qty is DISPUTED, with a task for
+        the person who issued it; a wrong count is not changed here (ISSUE_ALREADY_ACCEPTED). The same
+        accepted_qty again, without a note, with further batches adds those batches. Who issued the material
+        does not count it (RECEIVER_IS_SENDER). No stock posting.
       x-aleekhan-permission: production.material.accept
-      x-aleekhan-pending-proposal:
-      - DEC-122
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2958,6 +3002,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/material-receipts/{material_receipt_id}/consumptions:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/MaterialReceiptId'
@@ -2966,12 +3011,15 @@ paths:
       - production-material
       operationId: recordMaterialConsumption
       summary: Record used or wasted material
-      description: 'Requires permission `production.material.consume` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED). PENDING DECISION
-        DEC-122: 409 RULE_NOT_APPROVED until the employer decides it.'
+      description: >-
+        Requires permission `production.material.consume` (docs/discovery/PHASE_07_DISCOVERY.md section 9,
+        DEC-112 (a) APPROVED). DEC-122 (a) APPROVED: only for the items the factory named as leather, lining
+        or upper; for every other item 409 MATERIAL_NOT_MEASURED, its use is calculated from the BOM. That
+        list is empty until the employer fills it. WASTE needs a reason of the kind MATERIAL_WASTE; the
+        employer has given none yet, so waste answers REASON_CODE_NOT_ACTIVE until one is approved; USED has
+        no reason. More than available_qty - CONSUMPTION_EXCEEDS_ACCEPTED. Not counted yet -
+        MATERIAL_NOT_ACCEPTED. No stock posting.
       x-aleekhan-permission: production.material.consume
-      x-aleekhan-pending-proposal:
-      - DEC-122
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -3011,8 +3059,66 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /production/material-consumptions/{consumption_id}/reversals:
+    x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
+    x-aleekhan-step: '07.4'
+    parameters:
+    - $ref: '#/components/parameters/ConsumptionId'
+    post:
+      tags:
+      - production-material
+      operationId: reverseMaterialConsumption
+      summary: Take back one wrong entry of used or wasted material
+      description: >-
+        Requires permission `production.ledger.reverse` (docs/discovery/PHASE_07_DISCOVERY.md section 9,
+        DEC-112 (a) APPROVED) on the line of the entry. The entry stays and gets one mirror with a reason;
+        the quantity is available again. Who and until when as for every entry of a line (DEC-117 (a)
+        APPROVED, line_corrects_until), otherwise REVERSAL_WINDOW_CLOSED. Twice - ALREADY_REVERSED.
+        Consumptions are listed by getBatchMaterialUse.
+      x-aleekhan-permission: production.ledger.reverse
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '201':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/Idempotent-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductionMaterialReceipt'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /production/material-receipts/{material_receipt_id}/return-requests:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/MaterialReceiptId'
@@ -3021,8 +3127,14 @@ paths:
       - production-material
       operationId: requestMaterialReturn
       summary: Ask Warehouse to take material back (Warehouse posts it)
-      description: Requires permission `production.material.accept` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
+      description: >-
+        Requires permission `production.material.accept` (docs/discovery/PHASE_07_DISCOVERY.md section 9,
+        DEC-112 (a) APPROVED). Only a request; the quantity is not available for anything else from now on.
+        It becomes POSTED when the warehouse posts a RETURN for the same serial, lot, form (as_remnant) and
+        quantity; with another quantity it stays OPEN until it is cancelled, and the posted quantity counts
+        all the same. More than available_qty - CONSUMPTION_EXCEEDS_ACCEPTED. A delivery from a remnant -
+        STATE_NOT_ALLOWED, the warehouse books no return on a remnant. An open request stops the closing of
+        the order.
       x-aleekhan-permission: production.material.accept
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -3065,19 +3177,30 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/material-return-requests:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     get:
       tags:
       - production-material
       operationId: listMaterialReturnRequests
       summary: List return requests (Warehouse work list)
-      description: Requires permission `production.material.read` (deny by default; no role holds it before the PHASE_07
-        permission matrix is seeded - docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED).
+      description: >-
+        Requires permission `production.material.read` (docs/discovery/PHASE_07_DISCOVERY.md section 9,
+        DEC-112 (a) APPROVED).
       x-aleekhan-permission: production.material.read
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/PageSize'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - OPEN
+          - POSTED
+          - CANCELLED
       responses:
         '200':
           description: Success
@@ -3098,6 +3221,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
   /production/material-return-requests/{return_request_id}/cancel:
     x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
     x-aleekhan-step: '07.4'
     parameters:
     - $ref: '#/components/parameters/ReturnRequestId'
@@ -5118,6 +5242,8 @@ paths:
       - production.ledger.reverse
       - production.line_split.approve
       - production.line_split.request
+      - production.material.accept
+      - production.material.consume
       - production.offline_conflict.resolve
       - production.order.cancel
       - production.order.manage
@@ -5900,6 +6026,13 @@ components:
         format: uuid
     MaintenanceOrderId:
       name: maintenance_order_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ConsumptionId:
+      name: consumption_id
       in: path
       required: true
       schema:
@@ -6778,10 +6911,138 @@ components:
             the server still works on it (at most 5 minutes); ask again.
         as_of:
           $ref: '#/components/schemas/UtcTimestamp'
+    BatchMaterialUse:
+      type: object
+      additionalProperties: false
+      description: >-
+        entries are the newest 1000, also those taken back.
+      required:
+      - work_batch_id
+      - items
+      - entries
+      properties:
+        work_batch_id:
+          type: string
+          format: uuid
+        items:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/BatchMaterialItem'
+        entries:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/MaterialConsumptionEntry'
+    BatchMaterialItem:
+      type: object
+      additionalProperties: false
+      description: >-
+        calculated_qty = BOM quantity of the order x planned pieces of the batch / pieces of the order, null while it is not known. used_qty and waste_qty are null for an item that is not measured.
+      required:
+      - material_id
+      - material_code
+      - material_name
+      - uom
+      - use_basis
+      - material_group
+      - calculated_qty
+      - used_qty
+      - waste_qty
+      properties:
+        material_id:
+          type: string
+          format: uuid
+        material_code:
+          type: string
+        material_name:
+          type: string
+        uom:
+          $ref: '#/components/schemas/UomCode'
+        use_basis:
+          type: string
+          enum:
+          - MEASURED
+          - CALCULATED
+          description: CALCULATED - the quantity of the BOM, measured by nobody (DEC-122).
+        material_group:
+          type:
+          - string
+          - 'null'
+          enum:
+          - LEATHER
+          - LINING
+          - UPPER
+          - null
+        calculated_qty:
+          oneOf:
+          - $ref: '#/components/schemas/StockQuantityText'
+          - type: 'null'
+        used_qty:
+          oneOf:
+          - $ref: '#/components/schemas/StockQuantityText'
+          - type: 'null'
+        waste_qty:
+          oneOf:
+          - $ref: '#/components/schemas/StockQuantityText'
+          - type: 'null'
+    MaterialConsumptionEntry:
+      type: object
+      additionalProperties: false
+      description: >-
+        corrected_by says whose turn it is to take the entry back.
+      required:
+      - consumption_id
+      - material_receipt_id
+      - material_id
+      - batch_operation_id
+      - kind
+      - qty
+      - uom
+      - reason_code_id
+      - recorded_at
+      - reversed
+      - corrected_by
+      properties:
+        consumption_id:
+          type: string
+          format: uuid
+        material_receipt_id:
+          type: string
+          format: uuid
+        material_id:
+          type: string
+          format: uuid
+        batch_operation_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - USED
+          - WASTE
+        qty:
+          $ref: '#/components/schemas/StockQuantityText'
+        uom:
+          $ref: '#/components/schemas/UomCode'
+        reason_code_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        recorded_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+        reversed:
+          type: boolean
+        corrected_by:
+          type: string
+          enum:
+          - LINE
+          - PRODUCTION_MANAGER
     ConsumptionRequest:
       type: object
       additionalProperties: false
-      description: consumed + returned never exceeds accepted.
+      description: used + wasted + returned never exceeds the smaller of counted and issued.
       required:
       - qty
       - batch_operation_id
@@ -7528,11 +7789,19 @@ components:
       required:
       - return_request_id
       - material_receipt_id
+      - serial_id
+      - serial_number
+      - material_id
+      - material_code
+      - material_name
+      - material_lot_id
       - qty
       - uom
       - as_remnant
+      - reason
       - status
       - posted_entry_id
+      - requested_at
       - row_version
       properties:
         return_request_id:
@@ -7541,12 +7810,29 @@ components:
         material_receipt_id:
           type: string
           format: uuid
+        serial_id:
+          type: string
+          format: uuid
+        serial_number:
+          type: string
+        material_id:
+          type: string
+          format: uuid
+        material_code:
+          type: string
+        material_name:
+          type: string
+        material_lot_id:
+          type: string
+          format: uuid
         qty:
           $ref: '#/components/schemas/StockQuantityText'
         uom:
           $ref: '#/components/schemas/UomCode'
         as_remnant:
           type: boolean
+        reason:
+          type: string
         status:
           type: string
           enum:
@@ -7558,6 +7844,8 @@ components:
           - string
           - 'null'
           format: uuid
+        requested_at:
+          $ref: '#/components/schemas/UtcTimestamp'
         row_version:
           type: integer
           minimum: 1
@@ -7611,8 +7899,10 @@ components:
           - string
           - 'null'
           maxLength: 64
-          description: The username of the person, only when another active user goes by the same name (account or list of people;
-            Arabic and Persian letters are the same); else null. Also null for a person without an account.
+          description: Only when somebody else goes by the same name, else null (REV-2101). Compared with everybody in the list
+            of people who can be chosen, with or without an account, and with every account that is not disabled; Arabic and Persian
+            letters are the same, several spaces are one. The username; for a person without an account his crew code, if no other
+            such person of that name has the same one. Nothing else tells two people without an account apart, then it is null.
     LineHelpers:
       type: object
       additionalProperties: false
@@ -8360,6 +8650,7 @@ components:
       - recorded_at
       - recorded_late
       - late_reason
+      - counts_for_people
       - voided_by
       - voided_at
       - void_reason
@@ -8414,6 +8705,12 @@ components:
           type:
           - string
           - 'null'
+        counts_for_people:
+          type: boolean
+          description: False when this stop gives no minutes to the figures of people because it no longer matches the stop of the
+            machine it names, a late stop whose machine was released with a time not after its beginning (late_stop_rule), or any
+            stop whose machine stop was cancelled. The production manager voids such a late stop and records the right one. True
+            says nothing about status - a CANCELLED or VOIDED stop counts for nobody, whatever this says.
         voided_by:
           description: Who voided a wrong late stop (void_stop_rule); null = it was not voided.
           oneOf:
@@ -8647,21 +8944,35 @@ components:
       type: object
       additionalProperties: false
       description: 'Production side of one warehouse ISSUE entry, created PENDING exactly once from the warehouse event.
-        Never a stock posting: the stock already left the warehouse with the ISSUE.'
+        Never a stock posting: the stock already left the warehouse with the ISSUE.
+        consumed_qty = used + wasted (waste_qty is its part). returned_qty = posted requests of this delivery. available_qty =
+        what is still free, never more than what the warehouse left here; null before the count. overdrawn_qty = taken back by
+        the warehouse beyond that. lot_traceable false = opening stock without lots (DEC-095 (c)).'
       required:
       - material_receipt_id
       - stock_ledger_entry_id
       - serial_id
+      - serial_number
       - work_batch_ids
       - material_id
+      - material_code
+      - material_name
       - material_lot_id
       - lot_traceable
+      - issued_at
       - issued_qty
       - accepted_qty
       - consumed_qty
+      - waste_qty
+      - return_open_qty
       - returned_qty
+      - available_qty
+      - overdrawn_qty
       - uom
+      - use_basis
+      - material_group
       - state
+      - difference_note
       - accepted_by
       - accepted_at
       - row_version
@@ -8675,6 +8986,8 @@ components:
         serial_id:
           type: string
           format: uuid
+        serial_number:
+          type: string
         work_batch_ids:
           type: array
           maxItems: 100
@@ -8684,11 +8997,17 @@ components:
         material_id:
           type: string
           format: uuid
+        material_code:
+          type: string
+        material_name:
+          type: string
         material_lot_id:
           type: string
           format: uuid
         lot_traceable:
           type: boolean
+        issued_at:
+          $ref: '#/components/schemas/UtcTimestamp'
         issued_qty:
           $ref: '#/components/schemas/StockQuantityText'
         accepted_qty:
@@ -8697,16 +9016,48 @@ components:
           - type: 'null'
         consumed_qty:
           $ref: '#/components/schemas/StockQuantityText'
+        waste_qty:
+          $ref: '#/components/schemas/StockQuantityText'
+        return_open_qty:
+          $ref: '#/components/schemas/StockQuantityText'
         returned_qty:
           $ref: '#/components/schemas/StockQuantityText'
+        available_qty:
+          oneOf:
+          - $ref: '#/components/schemas/StockQuantityText'
+          - type: 'null'
+        overdrawn_qty:
+          oneOf:
+          - $ref: '#/components/schemas/StockQuantityText'
+          - type: 'null'
         uom:
           $ref: '#/components/schemas/UomCode'
+        use_basis:
+          type: string
+          enum:
+          - MEASURED
+          - CALCULATED
+          description: CALCULATED - the quantity of the BOM, measured by nobody (DEC-122).
+        material_group:
+          type:
+          - string
+          - 'null'
+          enum:
+          - LEATHER
+          - LINING
+          - UPPER
+          - null
         state:
           type: string
           enum:
           - PENDING
           - ACCEPTED
           - DISPUTED
+        difference_note:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
         accepted_by:
           type:
           - string
@@ -10010,7 +10361,7 @@ components:
           - string
           - 'null'
           maxLength: 64
-          description: The username, only when another active user goes by the same name (as in LineHelper); else null.
+          description: The username, only when somebody else goes by the same name (as in LineHelper); else null.
     ShiftSupervisorPerson:
       type: object
       additionalProperties: false
@@ -10840,7 +11191,8 @@ components:
     WorkOrderGenealogy:
       type: object
       additionalProperties: false
-      description: complete is false while the material of the order can not be traced (material part, DEC-122).
+      description: complete is true when every item of the BOM was counted in whole, from lots that can be traced, and no
+        delivery waits for its count.
       required:
       - work_order_id
       - batch_ids
@@ -11070,6 +11422,7 @@ x-aleekhan-conventions:
     - qc-submissions
     - replacement-requests
     - return-requests
+    - reversals
     - scraps
     - spare-part-needs
     - station-reworks
@@ -11091,10 +11444,6 @@ x-aleekhan-conventions:
     pending_new_decisions:
       cancelWorkOrder:
       - DEC-123
-      acceptIssuedMaterial:
-      - DEC-122
-      recordMaterialConsumption:
-      - DEC-122
     offline_rule: 'DEC-018, offline part (a) APPROVED, 2026-12-23, for now: nothing is recorded while the network of the hall
       is down; the screen says "not saved". syncOfflineEvents answers OFFLINE_NOT_ALLOWED. Labels, devices and limits are still
       open, therefore six operations keep DEC-018 as a block.'
@@ -11158,8 +11507,9 @@ x-aleekhan-conventions:
       first shift of the line, lies in the past and over no recorded, neither cancelled nor voided stop of the same line, whatever station
       (STOP_OVERLAPS). A machine stop it names overlaps its own time (INVALID on machine_downtime_id; asked again when a stop that still ran gets its
       end, INVALID on ended_at). The figures of that day are read from it like from any other stop, but
-      when Maintenance later releases that machine with a time that is not after the beginning of the late stop, it gives no minutes to
-      any day.'
+      when Maintenance later releases that machine with a time that is not after the beginning of the late stop, or cancels its stop, it
+      gives no minutes to any day (counts_for_people is false). If it still ran then, resolveProductionDowntime ends it with any time
+      after its beginning, because no end could lie in the stop of the machine any more (REV-2102).'
     void_stop_rule: 'DEC-164 (a) APPROVED, 2026-12-30 (one line in
       production/policy.py switches it off, then VOID_STOP_RULE_NOT_APPROVED). A finished late stop (recorded_late, RESOLVED) that was
       entered wrongly: only the production manager voids it (REVERSAL_WINDOW_CLOSED), with a written reason, once. The row becomes VOIDED,
@@ -11223,6 +11573,10 @@ x-aleekhan-conventions:
       ids, <= the quantity of that receipt (RETURN_EXCEEDS_RETURNED_QTY); refused when they were received again (GOODS_ALREADY_RECEIVED)
       or their release was taken back (DISPOSITION_REVERSED). They do not count as sent back.
     material_rule: Production never writes warehouse_stock_ledger. ISSUE and RETURN stay Warehouse postings (PHASE_06).
+      One ISSUE entry is mirrored once. DEC-122 (a) APPROVED - counted by the supervisor; use and waste measured per item only
+      for leather, lining and upper, everything else CALCULATED from the BOM. No waste figure or percentage is assumed. Work
+      starts when every item of the BOM was counted in the whole quantity of the order (MATERIAL_NOT_ACCEPTED). An uncounted
+      delivery or an open return request stops the closing (WORK_ORDER_NOT_SETTLED).
     machine_stop_rule: Machine stops stay in maintenance_downtime (recordDowntime); production_downtime only references
       them.
     performance_rule: 'DEC-120 (c) APPROVED, 2026-12-23. Figures of one person are seen by the person, the supervisor of the line, the
@@ -11247,6 +11601,7 @@ x-aleekhan-conventions:
       WORK_ORDER_EXISTS: STATE_TRANSITION_NOT_ALLOWED
       WORK_ORDER_ON_HOLD: STATE_TRANSITION_NOT_ALLOWED
       MATERIAL_NOT_ACCEPTED: STATE_TRANSITION_NOT_ALLOWED
+      MATERIAL_NOT_MEASURED: STATE_TRANSITION_NOT_ALLOWED
       TRANSFER_NOT_RECEIVED: STATE_TRANSITION_NOT_ALLOWED
       MACHINE_DOWN: STATE_TRANSITION_NOT_ALLOWED
       TOOL_NOT_READY: STATE_TRANSITION_NOT_ALLOWED

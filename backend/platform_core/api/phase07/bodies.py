@@ -2,13 +2,14 @@
 
 They mirror the request schemas (``additionalProperties: false``); ``test_api_phase07_contract`` compares
 names, required sets and limits. Pieces are JSON integers, never text or a fraction; person-minutes are
-decimal text. The material bodies are absent: that part is not served (DEC-122)."""
+decimal text. Material quantities are decimal text."""
 
 from __future__ import annotations
 
 from typing import Final
 
 from ..phase01.common import BODIES, F
+from ..phase06.bodies import QTY_REQ
 
 PHASE07_BODIES: Final[dict[str, dict[str, F]]] = {
     "WorkOrderCreateRequest": {
@@ -116,6 +117,22 @@ PHASE07_BODIES: Final[dict[str, dict[str, F]]] = {
     "TransferReceiveRequest": {
         "received_qty": F("int", required=True, minimum=0, maximum=100000000),
         "note": F("str", max_len=500),
+    },
+    "AcceptMaterialRequest": {
+        "work_batch_ids": F("strlist", required=True, max_items=100, min_items=1),
+        "accepted_qty": QTY_REQ,
+        "difference_note": F("str", max_len=500),
+    },
+    "ConsumptionRequest": {
+        "qty": QTY_REQ,
+        "batch_operation_id": F("uuid", required=True),
+        "kind": F("str", required=True, choices=("USED", "WASTE")),
+        "reason_code_id": F("uuid", required=True, nullable=True),
+    },
+    "MaterialReturnRequestCreate": {
+        "qty": QTY_REQ,
+        "as_remnant": F("bool", required=True),
+        "reason": F("str", required=True, min_len=3, max_len=500),
     },
     "OpenShiftRequest": {
         "line_id": F("uuid", required=True),

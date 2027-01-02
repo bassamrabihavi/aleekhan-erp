@@ -2,7 +2,7 @@
 0701 (``production/figures``); a page is serialised in one batch, never row by row.
 
 What is not decided is never invented: ``standard_state`` is NOT_DECIDED and the earned minutes are null (no
-SWU number, DEC-113), the materials of the genealogy are missing and say so (DEC-122)."""
+SWU number, DEC-113)."""
 
 from __future__ import annotations
 
@@ -24,8 +24,9 @@ from platform_core.production import models as m
 from platform_core.production.boards import CuttingRow, LineRow, OwnDay, PublicLine, WorkItem
 from platform_core.production.calibration import Calibration, calibration_state
 from platform_core.production.maintenance import CertificateState, certificates
+from platform_core.production.materials import traced
 from platform_core.production.performance import READ as FIGURES_READ
-from platform_core.production.performance import PersonRow
+from platform_core.production.performance import PersonRow, counts_for_people
 from platform_core.production.policy import line_corrects_until
 from platform_core.production.preview import parallel_operations, start_blockers
 from platform_core.production.refusals import R7
@@ -35,6 +36,7 @@ from platform_core.production.shifts import PlannedShift, next_shift, presence_l
 from platform_core.production.standin import SupervisorChoice
 from platform_core.production.startfor import Helper, StartNeeds
 from platform_core.resources.models import LineInstance
+from platform_core.warehouse.models import LotKind
 from platform_core.warehouse.pure import text6
 
 from ..phase01.common import sid, utc, utc_req
@@ -194,8 +196,15 @@ def progress(order: m.WorkOrder, now: dt.datetime) -> Row:
 
 
 def genealogy(order_id: uuid.UUID) -> Row:
+    """``complete``: every item of the BOM was counted in whole, from lots that can be traced, and no delivery
+    waits for its count."""
     batches = m.WorkBatch.objects.filter(work_order_id=order_id).order_by("created_at", "pk")
     links = m.BatchLink.objects.filter(work_order_id=order_id).order_by("created_at", "pk")
+    named = list(
+        m.MaterialReceiptBatch.objects.filter(work_batch__work_order_id=order_id)
+        .select_related("material_receipt__stock_ledger_entry__lot")
+        .order_by("added_at", "pk")[:2001]
+    )
     return {
         "work_order_id": str(order_id),
         "batch_ids": ids(batches.values_list("pk", flat=True)[:500]),
@@ -211,8 +220,17 @@ def genealogy(order_id: uuid.UUID) -> Row:
             }
             for x in links[:1000]
         ],
-        "materials": [],
-        "complete": False,  # the material part is not built
+        "materials": [
+            {
+                "material_receipt_id": str(x.material_receipt_id),
+                "work_batch_id": str(x.work_batch_id),
+                "stock_ledger_entry_id": str(x.material_receipt.stock_ledger_entry_id),
+                "material_lot_id": str(x.material_receipt.stock_ledger_entry.lot_id),
+                "lot_traceable": x.material_receipt.stock_ledger_entry.lot.lot_kind != LotKind.UNLOTTED,
+            }
+            for x in named[:2000]
+        ],
+        "complete": len(named) <= 2000 and traced(m.WorkOrder.objects.get(pk=order_id)),
     }
 
 
@@ -841,6 +859,7 @@ def downtimes(rows: Sequence[m.ProductionDowntime]) -> list[Row]:
             "recorded_at": utc_req(d.created_at),
             "recorded_late": bool(d.late_reason),
             "late_reason": d.late_reason or None,
+            "counts_for_people": counts_for_people(d),
             "voided_by": None if d.voided_by is None else named(d.voided_by),
             "voided_at": utc(d.voided_at),
             "void_reason": d.void_reason or None,

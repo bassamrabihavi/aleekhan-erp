@@ -162,11 +162,22 @@ def _at_that_time(
 ) -> None:
     """The minutes of such a stop are those of the machine (P07-INV-12), so a late stop names one that ran in
     its own time; otherwise the figures of another day would change (REV-1217). Asked when it is recorded and
-    again when it gets its end (REV-1941)."""
+    again when it gets its end (REV-1941, :func:`_ends_with_it`)."""
     rows = Downtime.objects.filter(pk=machine_downtime_id)
     rows = rows.filter(Q(actual_recovery_at__isnull=True) | Q(actual_recovery_at__gt=at))
     if not (rows if end is None else rows.filter(start_at__lt=end)).exists():
         refuse(R7.INVALID, field=field, detail="that machine did not stand at this time")
+
+
+def _ends_with_it(row: ProductionDowntime, machine_downtime_id: uuid.UUID, end: dt.datetime) -> None:
+    """When Maintenance meanwhile released that machine with a time not after the beginning of this stop, or
+    cancelled its stop, no end could ever lie in it. The stop gives no minutes then
+    (``performance.counts_for_people``), so its own end is free and the line is not left with it
+    (REV-2102)."""
+    stop = Downtime.objects.get(pk=machine_downtime_id)
+    gone = stop.actual_recovery_at is not None and stop.actual_recovery_at <= row.started_at
+    if stop.status != "CANCELLED" and not gone:
+        _at_that_time(stop.pk, row.started_at, end, "ended_at")
 
 
 def start_downtime(
@@ -280,7 +291,7 @@ def _end(
             refuse(R7.STATE_NOT_ALLOWED, field="status", detail="only a stop recorded late is voided")
         edge7("production_downtime", row.status, state)
         if state == "RESOLVED" and row.late_reason and row.machine_downtime_id is not None:
-            _at_that_time(row.machine_downtime_id, row.started_at, values["ended_at"], "ended_at")
+            _ends_with_it(row, row.machine_downtime_id, values["ended_at"])
         ProductionDowntime.objects.filter(pk=row.pk).update(
             status=state, **values, updated_by_id=caller.user_id, updated_at=Now()
         )
@@ -298,7 +309,8 @@ def resolve_downtime(
     request_id: uuid.UUID | None = None,
 ) -> ProductionDowntime:
     """The line runs again. A ``note`` replaces the one of the start. A late stop that names the stop of a
-    machine does not end before that one began; one recorded with the wrong machine is cancelled."""
+    machine does not end before that one began; one recorded with the wrong machine is cancelled. When that
+    machine was released before this stop began, the stop ends like any other (REV-2102)."""
     row = _find(caller, production_downtime_id)
     at = _past(ended_at, "ended_at")
     if at <= row.started_at:

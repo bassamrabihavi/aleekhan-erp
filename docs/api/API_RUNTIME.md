@@ -723,6 +723,10 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
 - PHASE_07 / 07.4 part 11, an addition on top of `0.23.0-draft`: `listWorkforceMembers` carries the optional `name_mark`
   (`workforce/namesakes.py`): the username, only when another active user goes by the same name. `q` with a NUL character
   answers 400 (`errors[].code` INVALID) in every list that uses `phase02.common.search_q`.
+- PHASE_07 / 07.4 part 12, on top of `0.23.0-draft`: a NUL character in any query parameter of any operation answers 400
+  `VALIDATION_FAILED` with the parameter in `errors[].field` (`api/base.py`, after the session and the permission). `name_mark`
+  compares with every active member and every account that is not disabled, several spaces count as one, and a member
+  without an account gets his crew code when that tells the two apart, otherwise null.
 - Rahkaran stays import only: `createImportBatch` reads a CLEAN xlsx document revision (sha256 must match) from the
   encrypted store; raw cells are an offset page (`offset` >= 0, 1 <= `limit` <= 100, `next_offset`); the snapshot
   list and the availability carry the stale banner (`as_of`, `freshness`, `threshold_hours`, `threshold_basis`

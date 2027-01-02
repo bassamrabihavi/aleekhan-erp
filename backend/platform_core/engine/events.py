@@ -1646,6 +1646,27 @@ _FLOOR: Mapping[str, tuple[str, Mapping[str, F], tuple[str, ...]]] = {
         {"bundle_id": U, "work_batch_id": U},
         ("created", "voided"),
     ),
+    # 07.2 part B, DEC-122. No item, lot, quantity or person
+    "production.material": (
+        "delivery of material to the floor (one ISSUE entry of the warehouse)",
+        {"material_receipt_id": U, "stock_ledger_entry_id": U, "status": CODE},
+        ("issued", "accepted", "disputed", "batches_added"),
+    ),
+    "production.material_consumption": (
+        "material really used or wasted at one operation",
+        {"consumption_id": U, "material_receipt_id": U, "batch_operation_id": U, "kind": CODE},
+        ("recorded", "reversed"),
+    ),
+    "production.material_return": (
+        "request to take material back to the warehouse",
+        {"return_request_id": U, "material_receipt_id": U, "status": CODE},
+        ("requested", "posted", "cancelled"),
+    ),
+    "production.measured_material": (
+        "item whose real use is measured",
+        {"measured_material_id": U, "material_id": U, "status": CODE},
+        ("named", "retired"),
+    ),
     "production.station": ("station of a line", {"station_id": U, "line_id": U}, ("created", "updated")),
 }
 # 07.4, DEC-124 (a): page 51. No description, quantity, certificate or date.

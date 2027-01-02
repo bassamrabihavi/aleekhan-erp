@@ -438,8 +438,5 @@ def test_what_the_employer_has_not_decided(hall: Hall) -> None:
             held.add(command)
     assert rows() == before
     assert held == {  # their permission has other, decided operations; the other commands nobody may call yet
-        "acceptIssuedMaterial",
-        "requestMaterialReturn",
-        "cancelMaterialReturnRequest",
         "lookUpBundleLabel",
     }

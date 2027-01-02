@@ -238,6 +238,25 @@ def create_task(
     return t
 
 
+def system_task(
+    uow: UnitOfWork, *, subject: str, assignee_user_id: uuid.UUID, related_type: str, related_id: str
+) -> WorkTask:
+    """A task another module raises inside its own command (07.2 part B: a count that differs from the issue):
+    the command was authorised there, nobody is its author, and its receiver may pass it on like every
+    other."""
+    t = WorkTask.objects.create(
+        subject=subject[:300],
+        related_type=related_type,
+        related_id=related_id,
+        status=TaskStatus.ASSIGNED,
+        assignee_kind=AssigneeKind.USER,
+        assignee_user_id=assignee_user_id,
+    )
+    t.refresh_from_db()
+    _audit(uow, "create", t, before=None)
+    return t
+
+
 def _transition(
     caller: Caller,
     task_id: uuid.UUID,

@@ -95,6 +95,7 @@ def test_a_helper_of_another_line_is_found_and_checked_before_the_start(
     twin, _ = h.p.person(h.line, display_label="SYN کمکی خط دیگر")  # of the own line, so not in the answer
     marked = {**row, "name_mark": User.objects.get(pk=guest.user_id).username}
     assert h.sup.get(path, q="کمکی")["items"] == [marked]
+    WorkforceMember.objects.filter(user_id=twin.user_id).update(status="INACTIVE")
     User.objects.filter(pk=twin.user_id).update(status="DISABLED")
     for bad in ("x", f"{member.pk},", f"{member.pk},{member.pk}", str(uuid.uuid4())):
         h.sup.get(needs, 400, member_ids=bad)

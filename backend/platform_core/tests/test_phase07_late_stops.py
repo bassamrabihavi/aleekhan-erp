@@ -269,6 +269,44 @@ def test_a_late_stop_that_gets_its_end_later_is_asked_again(plant: Plant, day: m
     assert done.status == "RESOLVED"
 
 
+@pytest.mark.parametrize("gone", ["released", "cancelled"])
+def test_a_late_stop_that_still_runs_ends_when_its_machine_is_gone(
+    plant: Plant, day: m.ShiftInstance, gone: str
+) -> None:
+    """REV-2102: no end could lie in the stop of the machine any more, and the line stays able to end it. It
+    counts for nobody, and the row says so (REV-2103)."""
+    needs = f7.reason("LINE_STOP", needs_machine=True, outside_operator_control=True)
+    at = day.planned_start_at + 60 * MINUTE
+    broken = Downtime.objects.create(
+        machine=f5.machine(user(), home_line=plant.line),
+        kind="BREAKDOWN",
+        reason_text=WHY,
+        start_at=day.planned_start_at,
+        recorded_by=user(),
+    )
+    d = late(plant, at, None, reason_code_id=needs.pk, machine_downtime_id=broken.pk)
+    settle()
+    assert performance.counts_for_people(d)
+    left: dict[str, Any] = {"status": "CANCELLED", "cancel_reason": WHY, "start_at": at + 20 * MINUTE}
+    if gone == "released":
+        left = {"status": "RELEASED", "actual_recovery_at": at - 30 * MINUTE, "released_by": user()}
+    with as_owner():
+        Downtime.objects.filter(pk=broken.pk).update(**left)
+    with refuses(R7.INVALID, field="ended_at"):  # a stop still ends after it began
+        downtimes.resolve_downtime(plant.sup, d.pk, ended_at=at, expected_version=d.row_version)
+    done = downtimes.resolve_downtime(
+        plant.sup, d.pk, ended_at=at + 10 * MINUTE, expected_version=d.row_version
+    )
+    settle()
+    assert done.status == "RESOLVED" and not performance.counts_for_people(
+        m.ProductionDowntime.objects.get(pk=d.pk)
+    )
+    # a new late stop is asked as before: also the database takes no machine that ran again
+    if gone == "released":
+        with refuses(R7.INVALID, field="machine_downtime_id"):
+            late(plant, at + 20 * MINUTE, None, reason_code_id=needs.pk, machine_downtime_id=broken.pk)
+
+
 def test_a_late_stop_ends_beside_a_stop_of_today(plant: Plant, day: m.ShiftInstance) -> None:
     """Only the machine is asked again: a stop recorded in time while the late one ran hinders nobody."""
     runs = late(plant, day.planned_start_at, None)
@@ -311,6 +349,8 @@ def test_a_machine_released_before_the_late_stop_that_names_it(plant: Plant, day
             )
             settle()
             (row,) = performance.shift_performance(plant.pm, day.pk)[1]
+            stop = m.ProductionDowntime.objects.get(pk=mine.pk)
+            assert performance.counts_for_people(stop) == (row.excluded_min > 0)
             transaction.set_rollback(True)
         return row.excluded_min
 

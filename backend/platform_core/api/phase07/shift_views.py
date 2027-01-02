@@ -255,7 +255,7 @@ class DowntimesView(Phase07View):
         late = query_bool(request, "recorded_late")
         if late is not None:
             qs = qs.exclude(late_reason="") if late else qs.filter(late_reason="")
-        qs = qs.select_related("voided_by")
+        qs = qs.select_related("voided_by", "machine_downtime")
         return paginate_batch(request, self, qs, S.downtimes, ordering=("-started_at", "-id"))
 
     def post(self, request: Request) -> Response:

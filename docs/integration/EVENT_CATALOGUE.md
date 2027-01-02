@@ -352,6 +352,17 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `production.line_split.decided` | 1 | `platform_core.production` | `production.line_split` | `line_split_request_id`:uuid, `work_order_id`:uuid, `status`:code | request to run operations of one order on several lines: decided |
 | `production.line_split.requested` | 1 | `platform_core.production` | `production.line_split` | `line_split_request_id`:uuid, `work_order_id`:uuid, `status`:code | request to run operations of one order on several lines: requested |
 | `production.line_split.withdrawn` | 1 | `platform_core.production` | `production.line_split` | `line_split_request_id`:uuid, `work_order_id`:uuid, `status`:code | request to run operations of one order on several lines: withdrawn |
+| `production.material.accepted` | 1 | `platform_core.production` | `production.material` | `material_receipt_id`:uuid, `status`:code, `stock_ledger_entry_id`:uuid | delivery of material to the floor (one ISSUE entry of the warehouse): accepted |
+| `production.material.batches_added` | 1 | `platform_core.production` | `production.material` | `material_receipt_id`:uuid, `status`:code, `stock_ledger_entry_id`:uuid | delivery of material to the floor (one ISSUE entry of the warehouse): batches added |
+| `production.material.disputed` | 1 | `platform_core.production` | `production.material` | `material_receipt_id`:uuid, `status`:code, `stock_ledger_entry_id`:uuid | delivery of material to the floor (one ISSUE entry of the warehouse): disputed |
+| `production.material.issued` | 1 | `platform_core.production` | `production.material` | `material_receipt_id`:uuid, `status`:code, `stock_ledger_entry_id`:uuid | delivery of material to the floor (one ISSUE entry of the warehouse): issued |
+| `production.material_consumption.recorded` | 1 | `platform_core.production` | `production.material_consumption` | `batch_operation_id`:uuid, `consumption_id`:uuid, `kind`:code, `material_receipt_id`:uuid | material really used or wasted at one operation: recorded |
+| `production.material_consumption.reversed` | 1 | `platform_core.production` | `production.material_consumption` | `batch_operation_id`:uuid, `consumption_id`:uuid, `kind`:code, `material_receipt_id`:uuid | material really used or wasted at one operation: reversed |
+| `production.material_return.cancelled` | 1 | `platform_core.production` | `production.material_return` | `material_receipt_id`:uuid, `return_request_id`:uuid, `status`:code | request to take material back to the warehouse: cancelled |
+| `production.material_return.posted` | 1 | `platform_core.production` | `production.material_return` | `material_receipt_id`:uuid, `return_request_id`:uuid, `status`:code | request to take material back to the warehouse: posted |
+| `production.material_return.requested` | 1 | `platform_core.production` | `production.material_return` | `material_receipt_id`:uuid, `return_request_id`:uuid, `status`:code | request to take material back to the warehouse: requested |
+| `production.measured_material.named` | 1 | `platform_core.production` | `production.measured_material` | `material_id`:uuid, `measured_material_id`:uuid, `status`:code | item whose real use is measured: named |
+| `production.measured_material.retired` | 1 | `platform_core.production` | `production.measured_material` | `material_id`:uuid, `measured_material_id`:uuid, `status`:code | item whose real use is measured: retired |
 | `production.operation.output_recorded` | 1 | `platform_core.production` | `production.operation` | `transaction_id`:uuid, `batch_operation_id`:uuid, `work_batch_id`:uuid | good units of an operation were counted (OperationAccepted, ProductionOperationCompleted) |
 | `production.qc_submission.disposed` | 1 | `platform_core.production` | `production.qc_submission` | `qc_submission_id`:uuid, `work_batch_id`:uuid, `disposition_id`:uuid, `transaction_id`:uuid | a disposition of Quality was booked on the units of a submission |
 | `production.qc_submission.submitted` | 1 | `platform_core.production` | `production.qc_submission` | `qc_submission_id`:uuid, `work_batch_id`:uuid, `submission_no`:count | units were given to Quality (ProductionQcSubmitted) |
@@ -454,6 +465,6 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `workforce.skill.rejected` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity rejected (approver != proposer, DEC-086 (a)) |
 | `workforce.skill.revoked` | 1 | `platform_core.workforce` | `workforce.skill` | `id`:uuid, `member_id`:uuid, `resource_class_id`:uuid, `status`:code | skill validity revoked (approver != proposer, DEC-086 (a)) |
 
-423 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
+434 event types. Adding or changing one = edit `events.py` + regenerate the golden and this
 table + reviewed commit; a payload change that is not additive-compatible needs a new version with an upcaster from
 the previous one (consumers keep accepting N-1 for one release).

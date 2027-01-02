@@ -19,7 +19,7 @@ pytestmark = pytest.mark.django_db
 GUARDS = f7.migration("phase07_db_guards")
 TABLES = list(GUARDS.PHASE07_TABLES)
 FILES = ("phase07_schema", "phase07_db_guards", "phase07_rollback_guard", "phase07_matrix_v70")
-# warehouse links: part B, after PHASE_06 is accepted
+# warehouse links: part B, since PHASE_06 is accepted
 PART_B = {
     "production_material_receipt",
     "production_material_consumption",
@@ -39,24 +39,28 @@ def _models() -> list[Any]:
 
 def test_the_tables_are_the_models_and_the_rollback_guard_covers_them() -> None:
     tables = {r[0] for r in _rows("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")}
-    assert len(TABLES) == len(set(TABLES)) == 45
+    assert len(TABLES) == len(set(TABLES)) == 50
     assert set(TABLES) == {x._meta.db_table for x in _models()} <= tables
     assert set(f7.migration("phase07_rollback_guard").DATA_TABLES) == set(TABLES)
     assert all(t.startswith(("production_", "maintenance_")) for t in TABLES)
     assert {t for t in tables if t.startswith("production_")} <= set(TABLES)
-    assert not PART_B & tables
+    assert PART_B <= tables
 
 
-def test_no_foreign_key_points_to_the_warehouse() -> None:
+def test_only_the_material_part_points_to_the_warehouse() -> None:
     targets = {
-        r[0]
+        (r[0], r[1])
         for r in _rows(
-            "SELECT DISTINCT r.relname FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid "
+            "SELECT DISTINCT t.relname, r.relname FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid "
             "JOIN pg_class r ON r.oid = c.confrelid WHERE c.contype = 'f' AND t.relname = ANY(%s)",
             [TABLES],
         )
     }
-    assert targets and not {t for t in targets if t.startswith(("warehouse_", "supply_"))}
+    there = {(a, b) for a, b in targets if b.startswith(("warehouse_", "supply_"))}
+    assert there == {
+        ("production_material_receipt", "warehouse_stock_ledger"),
+        ("production_material_return_request", "warehouse_stock_ledger"),
+    }
 
 
 def test_names_follow_the_convention_and_none_is_cut() -> None:

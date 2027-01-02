@@ -287,9 +287,9 @@ def close_work_order(
     reason: Any = "",
     request_id: uuid.UUID | None = None,
 ) -> WorkOrder:
-    """COMPLETED and settled only. A short quantity is accepted with a reason. Material returns are read
-    through the port; while nothing is connected the order is not settled. Work that runs or is paused is
-    closed first (REV-1009); returned goods live on their own, also after the closing."""
+    """COMPLETED and settled only. A short quantity is accepted with a reason. No return of material is open
+    and no delivery waits to be counted; while that cannot be read the order is not settled. Work that runs
+    or is paused is closed first (REV-1009); returned goods live on their own, also after the closing."""
     authorize(caller, MANAGE)
     order, why = _find(work_order_id), text7(reason, field="reason")
     with changing(caller, order.pk, lambda: authorize(caller, MANAGE), request_id) as uow:
@@ -306,6 +306,10 @@ def close_work_order(
         returns = ports.open_returns(order.pk)
         if returns is None:
             refuse(R7.WORK_ORDER_NOT_SETTLED, detail="material returns of the order cannot be read")
+        if returns:
+            refuse(R7.WORK_ORDER_NOT_SETTLED, detail="a return of material to the warehouse is still open")
+        if ports.uncounted_delivery(order.pk):
+            refuse(R7.WORK_ORDER_NOT_SETTLED, detail="a delivery of material was not counted yet")
         book = Store(order.pk).book
         status.close_order(
             book, status.OrderState(order.status), open_material_returns=returns, short_reason=why

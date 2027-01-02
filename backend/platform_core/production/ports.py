@@ -1,14 +1,16 @@
 """What Production reads from phases whose tables do not exist here (07.3 part B): one small port per owner.
 
-Nothing is connected in this step. A read that decides about goods then refuses
-(``INTERFACE_NOT_CONNECTED``); a fact of the start check is answered with "not known", which blocks the start
-(discovery 8.1). The owning phase connects its port when it is integrated; test doubles exist only in tests.
+Only the material is connected, with our own tables (``materials``, 07.2 part B). Of the others, a read that
+decides about goods refuses (``INTERFACE_NOT_CONNECTED``); a fact of the start check is answered with "not
+known", which blocks the start (discovery 8.1). The owning phase connects its port when it is integrated;
+test doubles exist only in tests.
 
 * :class:`QualityPort` (PHASE_08): the release record behind a receipt, the hold state of a batch or lot, the
   decision behind goods it blocked, and the names of its rights.
 * :class:`FinishedGoodsPort` (PHASE_09): the case of a customer return, and the names of its rights
   to receive.
-* :class:`MaterialPort` (07.6, needs the accepted PHASE_06): is the material of a batch accepted, which lots.
+* :class:`MaterialPort` (07.2 part B): is the material of a batch accepted, which lots, and what of it is
+  still open.
 """
 
 from __future__ import annotations
@@ -17,7 +19,7 @@ import uuid
 from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from platform_core.authz.policy import Caller
 
@@ -107,6 +109,17 @@ class MaterialPort(Protocol):
 
     def open_returns(self, work_order_id: uuid.UUID) -> bool | None: ...
 
+    def uncounted(self, work_order_id: uuid.UUID) -> bool: ...
+
+
+class _Own:
+    """``materials.OwnMaterial``, loaded at the first question: it builds on modules that ask here."""
+
+    def __getattr__(self, name: str) -> Any:
+        from .materials import OwnMaterial
+
+        return getattr(OwnMaterial(), name)
+
 
 @dataclass(frozen=True)
 class Ports:
@@ -115,7 +128,7 @@ class Ports:
     material: MaterialPort | None = None
 
 
-_connected = Ports()
+_connected = Ports(material=cast(MaterialPort, _Own()))
 
 
 def connect(
@@ -189,6 +202,12 @@ def open_returns(work_order_id: uuid.UUID) -> bool | None:
     """Is a return of material of the order still open? ``None``: cannot be read."""
     port = _connected.material
     return None if port is None else port.open_returns(work_order_id)
+
+
+def uncounted_delivery(work_order_id: uuid.UUID) -> bool:
+    """Does a delivery of the order still wait to be counted, and does that stop its closing?"""
+    port = _connected.material
+    return port is None or port.uncounted(work_order_id)
 
 
 def lot_holds(caller: Caller, work_batch_id: uuid.UUID) -> tuple[Hold, ...]:

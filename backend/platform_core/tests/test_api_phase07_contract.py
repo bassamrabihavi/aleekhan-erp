@@ -32,14 +32,6 @@ MUTATING = {"post", "patch"}
 ANY_OF = "x-aleekhan-permission-any-of"
 NESTED = {"SeparatePiecePair", "BatchRouteDecision", "LineSplitShare", "ShiftPresenceEntry", "HandoverCount",
           "OfflineEvent"}  # fmt: skip
-NOT_SERVED = {
-    "listProductionMaterialReceipts",
-    "acceptIssuedMaterial",
-    "recordMaterialConsumption",
-    "requestMaterialReturn",
-    "listMaterialReturnRequests",
-    "cancelMaterialReturnRequest",
-}
 GRID = ("operator_terminal", "line_supervisor", "production_manager", "planning_manager", "planning_officer",
         "maintenance_officer", "warehouse_officer", "warehouse_manager", "qa_inspector", "management_viewer",
         "it_ops", "owner_admin", "employee")  # fmt: skip
@@ -86,7 +78,7 @@ def _probe(c: Any, path: str, method: str) -> Any:
 
 # ---------------------------------------------------------------------------------------- static
 def test_what_is_served() -> None:
-    assert len(OPS) == len(EVERY) - 6 and set(_names(EVERY)) - set(_names(OPS)) == NOT_SERVED
+    assert _names(OPS) == _names(EVERY)  # the material too, since PHASE_06 was accepted
     routed = {
         re.sub(r"<(?:[a-z]+:)?([a-z_]+)>", r"{\1}", route).removeprefix("api/v1"): view
         for route, view in production_routes()
@@ -209,7 +201,7 @@ def test_an_unknown_record_and_an_undecided_rule() -> None:
         else:
             assert (r.status_code, code(r)) == (404, "NOT_FOUND"), (name, r.status_code, r.content)
         seen.add(name)
-    assert set(WAITING) - NOT_SERVED <= seen
+    assert set(WAITING) <= seen
 
 
 @pytest.mark.django_db(transaction=True)

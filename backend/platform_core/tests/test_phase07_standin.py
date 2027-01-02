@@ -143,7 +143,7 @@ def test_who_can_take_over(w: Waiting) -> None:
 
 
 def test_two_candidates_of_one_name_are_told_apart(w: Waiting) -> None:
-    """REV-1964: the username, and only while another active user has the name."""
+    """REV-1964: the username, and only while somebody else has the name."""
     second = supervisor(w.p.line)
     people = {x.user_id: User.objects.get(pk=x.user_id).username for x in (w.mate, second)}
 
