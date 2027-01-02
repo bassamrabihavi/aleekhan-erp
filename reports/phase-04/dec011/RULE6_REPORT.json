@@ -5,7 +5,7 @@
   "status": "COMPLETE",
   "scope": [
     "PHASE_04 follow-up after the PHASE_06 Gate packet: DEC-011 signed time-study method sheet item 6 (style time groups) and item 8 (re-study causes); closes REV-1115. The schema has no own step number for follow-ups, so 04.8 (the last PHASE_04 step) is used.",
-    "Rework 1 for REV-1116 (report + interpretations), REV-1117 (two tests), REV-1118 (fresh logs + screenshots), REV-1119 (docs); test_schema 0064 tables; exact price assertion in the Rahkaran HTTP test. Rework is NOT committed yet (working tree on top of ef35f13)."
+    "Rework 1 for REV-1116 (report + interpretations), REV-1117 (two tests), REV-1118 (fresh logs + screenshots), REV-1119 (docs); test_schema 0064 tables; exact price assertion in the Rahkaran HTTP test. Rework committed in 30aae84; CI fix (phase03 matrix pins) in f376c64."
   ],
   "changes": [
     "backend/platform_core/engineering/time_groups.py, time_models.py, time_standards.py, planning/snapshot.py, api/phase04/* (commit 34feced)",
