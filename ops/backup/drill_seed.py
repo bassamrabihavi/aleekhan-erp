@@ -76,6 +76,16 @@ builder rows only (no v6.0 role holder): scenario L then stops BY DESIGN at 0053
 (the rehearsal scenarios of PHASE_05 and older roll back below 0058, as on a system on which the PHASE_06
 consumer never ran).
 
+PHASE_09 / 09.7: also a labelled PHASE_09 row set (migrations 0900-0909,
+``platform_core.devtools.phase09_factories.seed_phase09``) with the PHASE_07 / PHASE_08 rows under it (a QC
+release needs production and an inspection): sales documents and shipments, receipts with a discrepancy,
+moves, two approved counts, a serial delivered with refusals and returns until it is closed, and a serial
+with pieces at the customer (masked name of the receiver) and pieces picked. **Builder rows, not the engine**:
+nobody has a permission of PHASE_09 before the matrix, so no command can run here and these rows have no audit
+and no outbox event. Every trigger and every check at commit runs. ``DRILL_SKIP_PHASE09=1`` leaves them out
+(scenarios A-L of the rollback rehearsal), ``DRILL_SKIP_PHASE09_DELIVERY=1`` seeds only documents and stock
+(scenario N).
+
 Usage: python ops/backup/drill_seed.py [N]   (N = number of audit/outbox pairs and staging rows, default 200)
 """
 
@@ -163,10 +173,12 @@ def main() -> int:
     with warehouse_consumer(os.environ.get("DRILL_WAREHOUSE_CONSUMER", "1") != "0"):
         phase05 = {} if os.environ.get("DRILL_SKIP_PHASE05", "") == "1" else seed_phase05()
     phase06 = {} if os.environ.get("DRILL_SKIP_PHASE06", "") == "1" else seed_phase06()
+    phase09 = {} if os.environ.get("DRILL_SKIP_PHASE09", "") == "1" else seed_phase09()
     print(
         f"drill_seed: seeded n={n} source={source.code} phase01_rows={phase01} phase02_rows={phase02} "
         f"phase03_runs={phase03} phase04={json.dumps(phase04, sort_keys=True)} "
-        f"phase05={json.dumps(phase05, sort_keys=True)} phase06={json.dumps(phase06, sort_keys=True)}"
+        f"phase05={json.dumps(phase05, sort_keys=True)} phase06={json.dumps(phase06, sort_keys=True)} "
+        f"phase09={json.dumps(phase09, sort_keys=True)}"
     )
     return 0
 
@@ -427,6 +439,13 @@ def seed_phase06() -> dict[str, int]:
         signals=os.environ.get("DRILL_SKIP_PHASE06_SIGNALS", "") != "1",
         v60_roles=os.environ.get("DRILL_SKIP_PHASE06_V60_ROLES", "") != "1",
     )
+
+
+def seed_phase09() -> dict[str, int]:
+    """One labelled PHASE_09 row set (see the module docstring). Returns counts only."""
+    from platform_core.devtools.phase09_factories import seed_phase09 as seed
+
+    return seed(delivery=os.environ.get("DRILL_SKIP_PHASE09_DELIVERY", "") != "1")
 
 
 @contextlib.contextmanager

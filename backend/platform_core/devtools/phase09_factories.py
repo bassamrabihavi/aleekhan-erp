@@ -4,7 +4,8 @@ numbers start with ``SYN``.
 
 The builders write rows directly (use cases, permissions, audit and outbox are the 09.3 engine). Every step is
 one UPDATE that names its person. :func:`seed_dispatch_core`, :func:`seed_fg_stock` and
-:func:`seed_fg_delivery` run the whole path once (also as the app role, ``ops/db/roles_check.sh``)."""
+:func:`seed_fg_delivery` run the whole path once (also as the app role, ``ops/db/roles_check.sh``);
+:func:`seed_phase09` is all of it for the backup drill."""
 
 from __future__ import annotations
 
@@ -916,3 +917,28 @@ def seed_fg_delivery(
     shipped(g, made_again, place, 1, more)
     rows = DispatchSerialCloseout.objects.filter(serial=g.serial).order_by("seq")
     return {"open_after_three": open_after_three, "closeouts": [x.action for x in rows], **facts(g.serial)}
+
+
+def seed_phase09(*, delivery: bool = True) -> dict[str, int]:
+    """Rows for ``ops/backup/drill_seed.py`` (09.7): the documents, the stock path and, with ``delivery``, the
+    whole delivery path of one serial plus a serial in the middle: 3 pieces at the customer, with the masked
+    name of the receiver, and 2 picked that wait for the truck. Counts only."""
+    seed_dispatch_core()
+    seed_fg_stock()
+    grades = {g.code: g for g in QualityGrade.objects.filter(applies_to="PRODUCT", status="APPROVED")}
+    if delivery:
+        seed_fg_delivery(grades)
+        g = p8.Goods(grades=grades)
+        rec, loc = in_store(g, g.released(10))
+        dl = document_for(g.line, 10)
+        sh = shipped(g, rec, loc, 3, dl)
+        deliver(sh, received=3)
+        with transaction.atomic():
+            proof(sh, receiver_name_masked="S*** S***")
+        pick_all(matched_shipment(g.line, 2, dl), rec, loc)
+    return {
+        "ledger_entries": FgStockLedgerEntry.objects.count(),
+        "shipments": DispatchShipment.objects.count(),
+        "proofs": DispatchDeliveryProof.objects.count(),
+        "returns": DispatchReturn.objects.count(),
+    }

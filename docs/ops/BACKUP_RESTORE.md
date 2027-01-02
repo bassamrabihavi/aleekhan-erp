@@ -60,7 +60,7 @@ set -a; . <test DB env file outside the repo>; set +a     # libpq env; password 
 PG_BIN=<postgres 17 bin dir> bash ops/backup/drill.sh reports/phase-00/step-7/logs/drill
 ```
 
-Throw-away databases `aleekhan_drill_src` / `aleekhan_drill_restored` (refuses other prefixes). Steps: migrate,
+Throw-away databases `test_aleekhan_drill_src` / `test_aleekhan_drill_restored` (refuses other prefixes). Steps: migrate,
 seed SYNTHETIC labelled rows through the real write path (`ops/backup/drill_seed.py`, refuses any database not
 named `aleekhan_drill_*`), fingerprint every public table (row count + md5 of the ordered rows) plus triggers
 and functions, `pg_dump -Fc`, sha256, drop the source, re-verify sha256, restore into a new database, compare
@@ -199,3 +199,25 @@ archiving above and is not demonstrated by one dump. Repeat on staging with prod
 - Extra checks: migrations `0051`-`0059` recorded; `job_status` reads the `warehouse_inputs` block after the restore
   (no lost input, no import failure).
 - Rollback rehearsal of the PHASE_06 migrations: docs/ops/ROLLBACK.md section 3f.
+
+## 12. PHASE_09 / 09.7 drill additions
+
+- The seed also writes a labelled PHASE_09 row set (`platform_core.devtools.phase09_factories.seed_phase09`, synthetic
+  only) with the production and inspection rows under it: sales documents and shipments, receipts with a discrepancy,
+  moves, two approved counts, a serial delivered with refusals and returns until it is closed, and a serial with 3
+  pieces at the customer (masked name of the receiver) and 2 picked. **The rows come from the builders, not from the
+  engine**, because nobody has a permission of PHASE_09 before the matrix: every trigger and every check at commit runs,
+  but these rows have no audit row and no outbox event. Change the seed to the engine when the matrix is seeded.
+  `DRILL_SKIP_PHASE09=1` leaves the set out, `DRILL_SKIP_PHASE09_DELIVERY=1` seeds only documents and stock.
+- `ops/backup/drill_verify_phase09.py` (read-only, `[test_]aleekhan_drill_*` only, counts and booleans only) runs before
+  the dump and after the restore: every balance equals its ledger sum, of releases and of returns; nothing negative, and
+  picked goods are exactly the living picks; one posting per pick of a departure; never more gone than ordered, no
+  document overdrawn; the status of serials and orders is the one the quantities give; documents, discrepancies and
+  counts decided by another person; the receiver only masked; **no permission of this phase exists** (replace this check
+  by the matrix when it is seeded). `VERIFY_SCOPE=stock` for a seed without deliveries.
+- Extra checks: counts identical before / after; migrations `0900`-`0909` recorded.
+- The default prefix is `test_aleekhan_drill` now, and another one is refused: the builders of PHASE_06 and later write
+  only to databases whose name starts with `test_`.
+- `drill_verify_phase02.py` leaves out numbers of the year 1300: the builders make them up, no counter issued them.
+- PHASE_07 and PHASE_08 have no verifier of their own yet; their rows are covered by the fingerprint of all tables.
+- Rollback rehearsal of the PHASE_09 migrations: docs/ops/ROLLBACK.md section 3g.

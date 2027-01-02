@@ -35,7 +35,8 @@
 # or logged. Privilege checks use the current role exactly as for a login of that role.
 #
 # Usage: ops/db/roles_check.sh <output-dir>      (writes roles_check.json; human log on stdout)
-# Env:   PG_BIN, PYTHON (default: repo .venv python), ROLES_DB (default aleekhan_roles_check)
+# Env:   PG_BIN, PYTHON (default: repo .venv python), ROLES_DB (default test_aleekhan_roles_check; the
+#        PHASE_08 builders of the runtime part refuse a name without test_)
 set -uo pipefail
 
 OUT="${1:?usage: roles_check.sh <output-dir>}"
@@ -43,7 +44,7 @@ mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PSQL="${PG_BIN:+$PG_BIN/}psql"
-DB="${ROLES_DB:-aleekhan_roles_check}"
+DB="${ROLES_DB:-test_aleekhan_roles_check}"
 case "$DB" in *[!a-z0-9_]*|"") echo "ROLES_DB must match [a-z0-9_]+" >&2; exit 2 ;; esac
 if [ -z "${PYTHON:-}" ]; then
   if [ -x "$ROOT/.venv/Scripts/python.exe" ]; then PYTHON="$ROOT/.venv/Scripts/python.exe"; else PYTHON="$ROOT/.venv/bin/python"; fi

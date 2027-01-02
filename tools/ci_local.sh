@@ -136,7 +136,9 @@ stage_perf() {
     && ALEEKHAN_PERF_OUT="$OUT/perf_phase05.json" "$PYTHON" -m pytest -q -s -m perf platform_core/tests/test_perf_phase05.py \
     && { [ ! -f "$OUT/perf_phase05.json" ] || cat "$OUT/perf_phase05.json"; } \
     && ALEEKHAN_PERF_OUT="$OUT/perf_phase06.json" "$PYTHON" -m pytest -q -s -m perf platform_core/tests/test_perf_phase06.py \
-    && { [ ! -f "$OUT/perf_phase06.json" ] || cat "$OUT/perf_phase06.json"; })
+    && { [ ! -f "$OUT/perf_phase06.json" ] || cat "$OUT/perf_phase06.json"; } \
+    && ALEEKHAN_PERF_OUT="$OUT/perf_phase09.json" "$PYTHON" -m pytest -q -s -m perf platform_core/tests/test_perf_phase09.py \
+    && { [ ! -f "$OUT/perf_phase09.json" ] || cat "$OUT/perf_phase09.json"; })
 }
 stage_security() {
   local rc=0

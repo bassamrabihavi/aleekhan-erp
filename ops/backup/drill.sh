@@ -45,13 +45,20 @@
 # hold; migrations 0051-0059 are recorded; job_status still reads the warehouse_inputs block (no lost input, no
 # import failure).
 #
+# PHASE_09 / 09.7: the seed also writes PHASE_09 rows with the builders (documents, receipts, counts, a serial
+# delivered with returns until it is closed, one with pieces at the customer and pieces picked);
+# ops/backup/drill_verify_phase09.py runs before the dump and after the restore - same counts, and the ledger =
+# balances / one posting per departure / never more than ordered / second person / masked receiver / nobody has a
+# right invariants hold; migrations 0900-0909 are recorded.
+#
 # Connection: libpq env (PGHOST/PGPORT/PGUSER/PGPASSWORD or ~/.pgpass); the password is never printed. The
 # dump holds only synthetic rows and is written to a temporary work dir that is deleted at the end (it is
 # never placed in the repository); only its sha256 and size are reported.
 #
 # Usage: ops/backup/drill.sh <output-dir>
 # Env:   PG_BIN, PYTHON (default repo .venv python), DRILL_ROWS (default 500), DRILL_PREFIX (default
-#        aleekhan_drill), ALEEKHAN_MACHINE (label in the report)
+#        test_aleekhan_drill; since 09.7 a prefix without test_ is refused by the PHASE_08 builders of the
+#        seed), ALEEKHAN_MACHINE (label in the report)
 set -uo pipefail
 
 OUT="${1:?usage: drill.sh <output-dir>}"
@@ -61,9 +68,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PSQL="${PG_BIN:+$PG_BIN/}psql"
 PG_DUMP="${PG_BIN:+$PG_BIN/}pg_dump"
 PG_RESTORE="${PG_BIN:+$PG_BIN/}pg_restore"
-PREFIX="${DRILL_PREFIX:-aleekhan_drill}"
+PREFIX="${DRILL_PREFIX:-test_aleekhan_drill}"
 ROWS="${DRILL_ROWS:-500}"
-case "$PREFIX" in aleekhan_drill*|test_aleekhan_drill*) ;; *) echo "DRILL_PREFIX must start with aleekhan_drill or test_aleekhan_drill" >&2; exit 2 ;; esac
+case "$PREFIX" in test_aleekhan_drill*) ;; *) echo "DRILL_PREFIX must start with test_aleekhan_drill" >&2; exit 2 ;; esac
 case "$PREFIX$ROWS" in *[!a-z0-9_]*) echo "DRILL_PREFIX/DRILL_ROWS: [a-z0-9_] only" >&2; exit 2 ;; esac
 SRC="${PREFIX}_src"
 DST="${PREFIX}_restored"
@@ -144,6 +151,10 @@ cat "$OUT/phase05_before.json"
 echo "== [1f] PHASE_06 invariants before the dump"
 (cd "$ROOT" && PGDATABASE="$SRC" "$PYTHON" ops/backup/drill_verify_phase06.py) > "$OUT/phase06_before.json" 2>"$WORK/verify06_before.err"   || { echo "FAIL: PHASE_06 invariants of the source"; cat "$OUT/phase06_before.json"; }
 cat "$OUT/phase06_before.json"
+
+echo "== [1g] PHASE_09 invariants before the dump"
+(cd "$ROOT" && PGDATABASE="$SRC" "$PYTHON" ops/backup/drill_verify_phase09.py) > "$OUT/phase09_before.json" 2>"$WORK/verify09_before.err"   || echo "FAIL: PHASE_09 invariants of the source"
+cat "$OUT/phase09_before.json"
 
 echo "== [2] fingerprint before"
 fingerprint "$SRC" > "$OUT/fingerprint_before.txt" || { echo "FAIL: fingerprint of $SRC" >&2; exit 1; }
@@ -273,6 +284,17 @@ m06="$(admin -d "$DST" -c "SELECT count(*) FROM django_migrations WHERE app = 'p
 if [ "$m06" = "11" ]; then check "migrations 0051-0061 recorded in the restored DB" PASS; else check "migrations 0051-0061 recorded in the restored DB" FAIL "found $m06"; fi
 c06="$("$PYTHON" -c 'import json,sys; c=json.load(open(sys.argv[1]))["warehouse_inputs"]; print("%s/%s/%s" % (c["lost_inputs"], c["import"]["failures_since_success"], int(c["consumer"] == "warehouse.material_inputs")))' "$WORK/jobs.json" 2>/dev/null)"
 if [ "$c06" = "0/0/1" ]; then check "warehouse_inputs health readable after restore (no lost input, no import failure)" PASS; else check "warehouse_inputs health after restore" FAIL "lost/failures/consumer=$c06"; fi
+# PHASE_09 / 09.7: documents, stock ledger and balances, picks, departures, proofs, returns and closing rows
+if (cd "$ROOT" && PGDATABASE="$DST" "$PYTHON" ops/backup/drill_verify_phase09.py) > "$OUT/phase09_after.json" 2>"$WORK/verify09_after.err"; then
+  check "PHASE_09 invariants after restore (balances = ledger, one posting per departure, never more than ordered, statuses follow, second person, masked receiver, no right)" PASS
+else
+  check "PHASE_09 invariants after restore" FAIL "see phase09_after.json"
+fi
+b09="$("$PYTHON" -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["counts"], sort_keys=True))' "$OUT/phase09_before.json" 2>/dev/null)"
+a09="$("$PYTHON" -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["counts"], sort_keys=True))' "$OUT/phase09_after.json" 2>/dev/null)"
+if [ -n "$b09" ] && [ "$b09" = "$a09" ]; then check "PHASE_09 row counts identical before dump / after restore" PASS; else check "PHASE_09 counts identical" FAIL; fi
+m09="$(admin -d "$DST" -c "SELECT count(*) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^090[0-9]_'")"
+if [ "$m09" = "10" ]; then check "migrations 0900-0909 recorded in the restored DB" PASS; else check "migrations 0900-0909 recorded in the restored DB" FAIL "found $m09"; fi
 T5="$(ms)"
 
 [ "$FAILS" -eq 0 ] && STATUS="PASS"

@@ -23,6 +23,7 @@ from collections.abc import Callable, Iterable, Mapping
 from typing import Any, Final
 
 from django.db.models import Model, QuerySet
+from rest_framework.request import Request
 from rest_framework.response import Response
 
 from platform_core.authz.policy import Caller
@@ -43,7 +44,13 @@ Answer = Callable[[Caller, Outcome], dict[str, Any]]
 
 
 class Phase09View(Phase03View):
-    """Session, action permission, GLOBAL record scope (a grant for one org unit sees nothing)."""
+    """Session, action permission, GLOBAL record scope (a grant for one org unit sees nothing). No answer may
+    be kept by a browser or a proxy: also the writes give customer, goods and serial numbers back (09.7)."""
+
+    def finalize_response(self, request: Request, response: Response, *args: Any, **kwargs: Any) -> Response:
+        done: Response = super().finalize_response(request, response, *args, **kwargs)
+        done["Cache-Control"] = "no-store"
+        return done
 
 
 def plain(value: Any) -> Any:

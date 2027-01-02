@@ -85,6 +85,7 @@ CHECKS: dict[str, str] = {
             ON c.kind = CASE n.kind WHEN 'CU' THEN 'customer' WHEN 'SO' THEN 'order' ELSE 'change_request' END
            AND c.jalali_year = split_part(n.no, '-', 2)::int
           WHERE n.no ~ '^(CU|SO|CR)-[0-9]{4}-[0-9]{6,}$'
+            AND split_part(n.no, '-', 2) <> '1300'  -- the year of the synthetic builders, never drawn
             AND (c.kind IS NULL OR split_part(n.no, '-', 3)::bigint > c.last_value))""",
     "planning_batch_applied_with_staging_and_codes": """
         SELECT EXISTS (SELECT 1 FROM platform_import_batch b

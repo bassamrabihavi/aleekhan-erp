@@ -303,3 +303,25 @@ Evidence: `backend/platform_core/tests/test_phase05_step7_ops.py`.
   not retried (one attempt, then 503); the client's retry runs at top level.
 
 Evidence: `backend/platform_core/tests/test_phase06_step7_ops.py`.
+
+## 09.7 additions (finished goods and dispatch)
+
+PHASE_09 adds **no job, no import and no consumer**. What it can leave behind without a message:
+
+- **Events.** Every command writes its events (`fg.*`, `dispatch.*`) in its own transaction. Nobody consumes them today:
+  Production, Quality and the order are called directly in the same transaction, so a failure there refuses the whole
+  command and nothing is lost in between. The dispatcher only acknowledges the events. `outbox_status` counts them in
+  the families `fg` and `dispatch` (waiting, dead letters) without any change; the alerts on the outbox and on the
+  dispatcher timer apply as for every family. A later consumer needs its own block here, as `warehouse_inputs` has.
+- **The links to PHASE_07 / PHASE_08** are made at start-up (`PlatformCoreConfig.ready`). If one is missing, the command
+  is refused; it does not pass in silence.
+- **Work that waits for a person.** No timer and no message exists for: a pick that never leaves (it keeps its goods for
+  good, there is no expiry), a document in CONFLICT, an open discrepancy, a submitted count, a return that is open.
+  Pages 26 and 27 show them to whoever opens them. Whether and after how many days somebody is told is a decision of
+  the employer (security checklist, section 7).
+- **Balance and ledger** are kept equal by triggers. Nothing compares them on a schedule in production; the SELECTs of
+  `ops/backup/drill_verify_phase09.py` do it in the drill (the script refuses every other database). Proposal: a monthly
+  read-only check after the restore drill, on the restored copy.
+
+Evidence: `backend/platform_core/tests/test_phase09_delivery_engine.py::test_events_and_audit_name_ids_and_states_only`,
+`reports/phase-09/step-7/logs/04_backup_drill.log`.

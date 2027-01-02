@@ -84,6 +84,12 @@ the current role exactly as for a login of that role, so no password is ever gen
   signals, or replace the guard functions; the PHASE_06 runtime runs as the app role
   (`devtools.phase06_engine.seed_phase06`: item import, profile approval, stock import with retries, locations, a
   move, a QA hold, a count approval, the input consumer; `job_status`, `outbox_status`);
+- PHASE_09 (09.2 / 09.7): DELETE refused on every table of finished goods and dispatch except the lines of a DRAFT
+  shipment, UPDATE and DELETE refused on the stock ledger, the outcomes of returns and the closing rows; a consistency
+  check proves that every guarded table has the privilege revoked and is in the probed list; the app role cannot disable
+  or replace the `phase09_*` guards nor the function of 0909 that says what the quantities give; the whole path runs as
+  the app role (documents and matches, the stock path, the delivery path with returns). No permission of this phase
+  exists, so the path uses the builders of `devtools.phase09_factories`;
 - the audit triggers are still enabled and the audit rows written by the app are intact.
 
 It always drops the database and the roles (trap). Result: `roles_check.json` + the log.

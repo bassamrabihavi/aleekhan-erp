@@ -70,6 +70,14 @@
 #   BY DESIGN at 0053 (PHASE06_ROLLBACK_REFUSED: PHASE_06 rows exist - a used warehouse history needs a
 #   compensation plan, never a silent delete); schema == fresh 0053; forward to head is clean (matrix v6.0
 #   again) and the stock invariants of drill_verify_phase06.py pass (VERIFY_SCOPE=stock).
+# PHASE_09 / 09.7 - rollback of the PHASE_09 migrations 0900-0909. Scenarios A-L seed no PHASE_09 rows
+# (DRILL_SKIP_PHASE09=1), so they pass through 0909-0900 on their way down.
+# Scenario M - all PHASE_09 rows, with serials and orders in a delivery state: rollback to 0808 is refused BY
+#   DESIGN at the first step (PHASE09_ROLLBACK_REFUSED of 0909); the DB stays at head (schema == fresh head), rows
+#   kept, forward clean and ops/backup/drill_verify_phase09.py passes.
+# Scenario N - documents and stock, but nothing picked and nothing gone (DRILL_SKIP_PHASE09_DELIVERY=1): rollback
+#   to 0808 reverses 0909-0906 and stops BY DESIGN at 0905 (PHASE09_ROLLBACK_REFUSED: receipts and ledger entries
+#   exist); schema == fresh 0905; forward to head is clean and the stock invariants pass (VERIFY_SCOPE=stock).
 #
 # Database names must start with test_ (throw-away only; the seed additionally refuses anything that is not
 # test_aleekhan_drill_*). Connection: libpq env; the password is never printed. All databases are dropped at
@@ -102,12 +110,15 @@ T48="0048_phase05_seed_catalogue"
 T50="0050_phase05_integration"
 T53="0053_phase06_rollback_guard"
 T58="0058_phase06_integration"
+T808="0808_phase08_matrix_v81"
+T905="0905_phase09_fg_stock_rollback_guard"
 case "$PREFIX" in test_aleekhan_drill*) ;; *) echo "REHEARSAL_PREFIX must start with test_aleekhan_drill" >&2; exit 2 ;; esac
 case "$PREFIX$ROWS" in *[!a-z0-9_]*) echo "REHEARSAL_PREFIX/REHEARSAL_ROWS: [a-z0-9_] only" >&2; exit 2 ;; esac
 DBS=("${PREFIX}_ref10" "${PREFIX}_ref11" "${PREFIX}_ref18" "${PREFIX}_ref22" "${PREFIX}_ref37" "${PREFIX}_ref43"
      "${PREFIX}_head" "${PREFIX}_a" "${PREFIX}_b" "${PREFIX}_c" "${PREFIX}_d" "${PREFIX}_e" "${PREFIX}_f" "${PREFIX}_g"
      "${PREFIX}_h" "${PREFIX}_ref45" "${PREFIX}_ref48" "${PREFIX}_i" "${PREFIX}_j" "${PREFIX}_ref50"
-     "${PREFIX}_ref53" "${PREFIX}_ref58" "${PREFIX}_k" "${PREFIX}_l")
+     "${PREFIX}_ref53" "${PREFIX}_ref58" "${PREFIX}_k" "${PREFIX}_l"
+     "${PREFIX}_ref0905" "${PREFIX}_m" "${PREFIX}_n")
 if [ -z "${PYTHON:-}" ]; then
   if [ -x "$ROOT/.venv/Scripts/python.exe" ]; then PYTHON="$ROOT/.venv/Scripts/python.exe"; else PYTHON="$ROOT/.venv/bin/python"; fi
 fi
@@ -153,7 +164,8 @@ seed() {  # db skip_job_runs(0|1) [skip_phase02(0|1), default 1 = the PHASE_01 s
           #    [skip_phase04_v40_roles(0|1), default 0] [skip_phase05(0|1), default 1 = scenarios A-H]
           #    [skip_phase05_signals(0|1), default 0] [skip_phase05_v50_roles(0|1), default 0]
           #    [skip_phase06(0|1), default 1 = scenarios A-J] [skip_phase06_signals(0|1), default 0]
-          #    [skip_phase06_v60_roles(0|1), default 0]
+          #    [skip_phase06_v60_roles(0|1), default 0] [skip_phase09(0|1), default 1 = scenarios A-L]
+          #    [skip_phase09_delivery(0|1), default 0]
   local wh_consumer=1
   [ "${12:-1}" = "1" ] && wh_consumer=0  # 06.7: no PHASE_06 rows -> the 06.6 warehouse consumer never ran
   manage "$1" migrate --noinput >/dev/null || return 1
@@ -162,7 +174,14 @@ seed() {  # db skip_job_runs(0|1) [skip_phase02(0|1), default 1 = the PHASE_01 s
     DRILL_SKIP_PHASE04_MAP="${7:-0}" DRILL_SKIP_PHASE04_V40_ROLES="${8:-0}" DRILL_SKIP_PHASE05="${9:-1}" \
     DRILL_SKIP_PHASE05_SIGNALS="${10:-0}" DRILL_SKIP_PHASE05_V50_ROLES="${11:-0}" \
     DRILL_SKIP_PHASE06="${12:-1}" DRILL_SKIP_PHASE06_SIGNALS="${13:-0}" DRILL_SKIP_PHASE06_V60_ROLES="${14:-0}" \
+    DRILL_SKIP_PHASE09="${15:-1}" DRILL_SKIP_PHASE09_DELIVERY="${16:-0}" \
     DRILL_WAREHOUSE_CONSUMER="$wh_consumer" "$PYTHON" ops/backup/drill_seed.py "$ROWS")
+}
+counts09() {  # documents and stock: the tables that exist at 0905
+  admin -d "$1" -c "SELECT 'locations=' || (SELECT count(*) FROM fg_location) || ' documents=' || (SELECT count(*) FROM dispatch_sales_document) || ' shipments=' || (SELECT count(*) FROM dispatch_shipment) || ' receipts=' || (SELECT count(*) FROM fg_receipt) || ' discrepancies=' || (SELECT count(*) FROM fg_receipt_discrepancy) || ' ledger=' || (SELECT count(*) FROM fg_stock_ledger) || ' balances=' || (SELECT count(*) FROM fg_stock_balance) || ' counts=' || (SELECT count(*) FROM fg_count) || ' releases=' || (SELECT count(*) FROM quality_release_record) || ' audit=' || (SELECT count(*) FROM platform_audit_event)"
+}
+counts09m() {  # + the delivery tables (present only while 0906 is applied)
+  admin -d "$1" -c "SELECT 'picks=' || (SELECT count(*) FROM dispatch_pick) || ' proofs=' || (SELECT count(*) FROM dispatch_delivery_proof) || ' returns=' || (SELECT count(*) FROM dispatch_return) || ' closing_rows=' || (SELECT count(*) FROM dispatch_serial_closeout)"
 }
 counts05() {
   admin -d "$1" -c "SELECT 'lines=' || (SELECT count(*) FROM resource_line) || ' calendar_revisions=' || (SELECT count(*) FROM resource_calendar_revision) || ' members=' || (SELECT count(*) FROM workforce_member) || ' absences=' || (SELECT count(*) FROM workforce_planned_absence) || ' machines=' || (SELECT count(*) FROM maintenance_machine) || ' downtimes=' || (SELECT count(*) FROM maintenance_downtime) || ' programs=' || (SELECT count(*) FROM planning_program) || ' runs=' || (SELECT count(*) FROM planning_scenario_run) || ' run_allocations=' || (SELECT count(*) FROM planning_resource_allocation) || ' versions=' || (SELECT count(*) FROM planning_schedule_version) || ' committed_allocations=' || (SELECT count(*) FROM planning_committed_allocation) || ' commitments=' || (SELECT count(*) FROM planning_commitment) || ' job_runs=' || (SELECT count(*) FROM platform_job_run WHERE job_type = 'capacity_solve') || ' audit=' || (SELECT count(*) FROM platform_audit_event)"
@@ -208,7 +227,7 @@ STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 SERVER="$(admin -d postgres -c 'SHOW server_version')"
 echo "== server $SERVER | machine ${ALEEKHAN_MACHINE:-unnamed} | rows $ROWS"
 
-echo "== [0] reference schemas: fresh 0010, 0011, 0018, 0022, 0037, 0043, 0045, 0048, 0050, 0053, 0058, head"
+echo "== [0] reference schemas: fresh 0010, 0011, 0018, 0022, 0037, 0043, 0045, 0048, 0050, 0053, 0058, 0905, head"
 fresh "${PREFIX}_ref10" && manage "${PREFIX}_ref10" migrate platform_core "$T10" --noinput >/dev/null || { echo "FAIL: ref 0010" >&2; exit 1; }
 dump_schema "${PREFIX}_ref10" "$OUT/schema_ref_0010.sql"
 fresh "${PREFIX}_ref11" && manage "${PREFIX}_ref11" migrate platform_core "$T11" --noinput >/dev/null || { echo "FAIL: ref 0011" >&2; exit 1; }
@@ -225,7 +244,7 @@ fresh "${PREFIX}_ref45" && manage "${PREFIX}_ref45" migrate platform_core "$T45"
 dump_schema "${PREFIX}_ref45" "$OUT/schema_ref_0045.sql"
 fresh "${PREFIX}_ref48" && manage "${PREFIX}_ref48" migrate platform_core "$T48" --noinput >/dev/null || { echo "FAIL: ref 0048" >&2; exit 1; }
 dump_schema "${PREFIX}_ref48" "$OUT/schema_ref_0048.sql"
-for ref in "$T50" "$T53" "$T58"; do  # 06.7: PHASE_05 end state, PHASE_06 guard and integration states
+for ref in "$T50" "$T53" "$T58" "$T905"; do  # 06.7: PHASE_05 end state, PHASE_06 guard and integration states; 09.7
   n="${ref:0:4}"; n="${n#00}"
   fresh "${PREFIX}_ref$n" && manage "${PREFIX}_ref$n" migrate platform_core "$ref" --noinput >/dev/null || { echo "FAIL: ref $ref" >&2; exit 1; }
   dump_schema "${PREFIX}_ref$n" "$OUT/schema_ref_${ref:0:4}.sql"
@@ -596,11 +615,69 @@ else
   check "L: PHASE_06 stock invariants after forward" FAIL "see phase06_L_forward.json"
 fi
 
+# ------------------------------------------------------------------------------------------- scenario M
+M="${PREFIX}_m"
+echo "== [M] PHASE_09 data with deliveries: the 0909 reverse must refuse, DB stays at head"
+fresh "$M" && seed "$M" 0 1 1 0 1 0 0 1 0 0 1 0 0 0 0 || { echo "FAIL: scenario M seed" >&2; exit 1; }
+M_BEFORE="$(counts09 "$M") $(counts09m "$M")"
+echo "M before: $M_BEFORE"
+if manage "$M" migrate platform_core "$T808" --noinput > "$OUT/rollback_M.log" 2>&1; then
+  check "M: rollback of 0909 is refused while serials are in a delivery state" FAIL "it was not refused"
+elif grep -q "PHASE09_ROLLBACK_REFUSED: delivery states exist" "$OUT/rollback_M.log"; then
+  check "M: rollback of 0909 is refused while serials are in a delivery state (PHASE09_ROLLBACK_REFUSED, by design)" PASS
+else
+  check "M: rollback of 0909 is refused" FAIL "unexpected error, see rollback_M.log"
+fi
+state="$(admin -d "$M" -c "SELECT count(*) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^090[0-9]_'")"
+if [ "$state" = "10" ]; then check "M: stopped at a consistent state (0900-0909 still applied)" PASS; else check "M: stopped at a consistent state" FAIL "applied: $state"; fi
+M_AFTER="$(counts09 "$M") $(counts09m "$M")"
+if [ "$M_AFTER" = "$M_BEFORE" ]; then check "M: PHASE_09 rows kept ($M_AFTER)" PASS; else check "M: PHASE_09 rows kept" FAIL "$M_BEFORE -> $M_AFTER"; fi
+forward_checks "$M" M
+if (cd "$ROOT" && PGDATABASE="$M" "$PYTHON" ops/backup/drill_verify_phase09.py) > "$OUT/phase09_M.json" 2>&1; then
+  check "M: PHASE_09 invariants (balances = ledger, departures, statuses, second person, masked receiver, no right)" PASS
+else
+  check "M: PHASE_09 invariants" FAIL "see phase09_M.json"
+fi
+
+# ------------------------------------------------------------------------------------------- scenario N
+N="${PREFIX}_n"
+echo "== [N] PHASE_09 documents and stock without deliveries: 0909-0906 reverse, 0905 refuses, forward + invariants"
+fresh "$N" && seed "$N" 0 1 1 0 1 0 0 1 0 0 1 0 0 0 1 || { echo "FAIL: scenario N seed" >&2; exit 1; }
+N_BEFORE="$(counts09 "$N")"
+echo "N before: $N_BEFORE"
+if manage "$N" migrate platform_core "$T808" --noinput > "$OUT/rollback_N.log" 2>&1; then
+  check "N: rollback below 0905 is refused while stock rows exist" FAIL "it was not refused"
+elif grep -q "PHASE09_ROLLBACK_REFUSED: stock rows exist" "$OUT/rollback_N.log"; then
+  check "N: rollback below 0905 is refused while stock rows exist (PHASE09_ROLLBACK_REFUSED, by design)" PASS
+else
+  check "N: rollback below 0905 is refused" FAIL "unexpected error, see rollback_N.log"
+fi
+state="$(admin -d "$N" -c "SELECT string_agg(substr(name, 1, 4), ',' ORDER BY name) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^09'")"
+if [ "$state" = "0900,0901,0902,0903,0904,0905" ]; then
+  check "N: stopped at a consistent state (0905 applied, 0906-0909 reversed)" PASS
+else
+  check "N: stopped at a consistent state" FAIL "applied: $state"
+fi
+dump_schema "$N" "$OUT/schema_N_0905.sql"
+if diff -u "$OUT/schema_ref_0905.sql" "$OUT/schema_N_0905.sql" > "$OUT/schema_diff_N_0905.txt"; then
+  check "N: schema == fresh 0905 schema (delivery tables and the guard bodies of 0907 / 0909 gone)" PASS
+else
+  check "N: schema == fresh 0905 schema" FAIL "see schema_diff_N_0905.txt"
+fi
+N_AFTER="$(counts09 "$N")"
+if [ "$N_AFTER" = "$N_BEFORE" ]; then check "N: PHASE_09 rows kept by the 0909-0906 reverse ($N_AFTER)" PASS; else check "N: PHASE_09 rows kept" FAIL "$N_BEFORE -> $N_AFTER"; fi
+forward_checks "$N" N
+if (cd "$ROOT" && PGDATABASE="$N" VERIFY_SCOPE=stock "$PYTHON" ops/backup/drill_verify_phase09.py) > "$OUT/phase09_N_forward.json" 2>&1; then
+  check "N: PHASE_09 stock invariants after forward (balances = ledger, no negative stock, second person, no right)" PASS
+else
+  check "N: PHASE_09 stock invariants after forward" FAIL "see phase09_N_forward.json"
+fi
+
 [ "$FAILS" -eq 0 ] && STATUS="PASS"
 FINISHED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
 {
-  printf '{\n  "rehearsal": "rollback-to-0010 (PHASE_01), 0028-0027-0018 (PHASE_02), 0038-0037-0036 (PHASE_03), 0045-0038 / 0045-0041 (PHASE_04), 0050-0045 (PHASE_05), 0059-0050 (PHASE_06)",\n  "status": "%s",\n  "started_at": "%s",\n  "finished_at": "%s",\n' "$STATUS" "$STARTED" "$FINISHED"
+  printf '{\n  "rehearsal": "rollback-to-0010 (PHASE_01), 0028-0027-0018 (PHASE_02), 0038-0037-0036 (PHASE_03), 0045-0038 / 0045-0041 (PHASE_04), 0050-0045 (PHASE_05), 0059-0050 (PHASE_06), 0909-0808 (PHASE_09)",\n  "status": "%s",\n  "started_at": "%s",\n  "finished_at": "%s",\n' "$STATUS" "$STARTED" "$FINISHED"
   printf '  "machine": "%s",\n  "commit": "%s",\n  "server_version": "%s",\n  "synthetic_rows": %s,\n' "${ALEEKHAN_MACHINE:-unnamed}" "$COMMIT" "$SERVER" "$ROWS"
   printf '  "scenario_a_counts": "%s",\n  "scenario_b_counts": "%s",\n' "$A_BEFORE" "$B_BEFORE"
   printf '  "scenario_c_counts": "%s",\n  "scenario_d_counts": "%s",\n' "$C_BEFORE" "$D_BEFORE"
@@ -608,6 +685,7 @@ COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
   printf '  "scenario_g_counts": "%s",\n  "scenario_h_counts": "%s",\n' "$G_BEFORE" "$H_BEFORE"
   printf '  "scenario_i_counts": "%s",\n  "scenario_j_counts": "%s",\n' "$I_BEFORE" "$J_BEFORE"
   printf '  "scenario_k_counts": "%s",\n  "scenario_l_counts": "%s",\n' "$K_BEFORE" "$L_BEFORE"
+  printf '  "scenario_m_counts": "%s",\n  "scenario_n_counts": "%s",\n' "$M_BEFORE" "$N_BEFORE"
   printf '  "checks": [\n'
   for i in "${!CHECKS[@]}"; do sep=","; [ "$i" -eq $((${#CHECKS[@]} - 1)) ] && sep=""; printf '    %s%s\n' "${CHECKS[$i]}" "$sep"; done
   printf '  ]\n}\n'
