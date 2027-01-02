@@ -3,7 +3,7 @@
 // «دسترسی محدود» - never 0 and never a sample number.
 import { toFaDigits } from "./format";
 import type { ToneLabel } from "./labels";
-import type { CostComponent, HiddenReason, MetricState, PayStage, PriceBasis, RateKind } from "../api/phase10";
+import type { CostComponent, HiddenReason, MetricState, PayCancellation, PayStage, PriceBasis, RateKind, WaitingFor } from "../api/phase10";
 
 export const RESTRICTED = "دسترسی محدود";
 
@@ -44,6 +44,8 @@ export const REASON10: Readonly<Record<string, string>> = {
   PAY_STAGE_ALREADY_DECIDED: "شما در یک مرحله همین درخواست تصمیم گرفته‌اید؛ مرحله بعد با شخص دیگری است.",
   OWN_RECORD: "هیچ‌کس پرونده خودش را ثبت یا تأیید نمی‌کند.",
   PAY_MEMBER_INACTIVE: "این فرد دیگر فعال نیست؛ حقوق فرد غیرفعال تغییر نمی‌کند.",
+  PAY_CANCEL_TOO_LATE: "تاریخ شروع این تغییر رسیده است؛ دیگر لغو نمی‌شود.",
+  PAY_CANCEL_PENDING: "یک درخواست لغو برای همین تغییر منتظر تصمیم است.",
   LABOUR_GROUP_EMPTY: "در این روز هیچ فرد فعالی مهارت تأییدشده این گروه را ندارد.",
   LABOUR_PAY_MISSING: "برای یک یا چند عضو گروه در این روز حقوق ثبت‌شده‌ای نیست.",
   LABOUR_ASSIGNMENT_MISSING: "یک یا چند عضو گروه در این روز دقیقاً یک تخصیص شیفت ندارند.",
@@ -88,6 +90,29 @@ export const MASKED = "[REDACTED]";
 export const PAY_MEANING = "هزینه کامل کارفرما برای یک سال کامل شمسی (ریال)، شامل مزایا، بیمه سهم کارفرما، عیدی و سنوات";
 /** DEC-022: who decides each stage. */
 export const STAGE_DECIDER: Partial<Record<PayStage, string>> = { PERFORMANCE_REVIEW: "مدیر تولید", HR_REVIEW: "مدیر منابع انسانی", MANAGEMENT_APPROVAL: "مالک" };
+/** P10-D18 and P10-D11: who can decide now. `stage` is the one that decides: for an open cancellation the management stage. */
+export function waitingText(w: WaitingFor | null | undefined, stage: PayStage): string | null {
+  const who = STAGE_DECIDER[stage] ?? "تصمیم‌گیرنده این مرحله";
+  switch (w) {
+    case "STAGE_HOLDER": return `منتظر ${who}`;
+    case "DEPUTY": return `درباره خود ${who} است؛ منتظر جانشین او`;
+    case "DEPUTY_MISSING": return `درباره خود ${who} است و جانشینی که بتواند تصمیم بگیرد تعیین نشده؛ منتظر می‌ماند`;
+    case "STAGE_HOLDER_MISSING": return `اکنون کسی با نقش ${who} نمی‌تواند درباره آن تصمیم بگیرد؛ منتظر می‌ماند`;
+    default: return null;
+  }
+}
+export const CANCELLATION: Record<PayCancellation["status"], ToneLabel> = {
+  REQUESTED: { label: "لغو: منتظر تصمیم", tone: "warning" },
+  APPROVED: { label: "لغو: تأیید شد", tone: "neutral" },
+  REJECTED: { label: "لغو: رد شد", tone: "danger" },
+  LAPSED: { label: "لغو: بی‌تصمیم ماند", tone: "neutral" },
+};
+/** What each state of a cancellation means for the change itself. */
+export const CANCELLATION_EFFECT: Record<Exclude<PayCancellation["status"], "REQUESTED">, string> = {
+  APPROVED: "تغییر لغو شده است و اجرا نمی‌شود.",
+  REJECTED: "تغییر همچنان تأییدشده است.",
+  LAPSED: "تا تاریخ شروع کسی تصمیم نگرفت و تغییر اجرا شد.",
+};
 
 export const COMPONENT_FA: Record<CostComponent, { label: string; basis: string }> = {
   MATERIAL: { label: "مواد اولیه", basis: "BOM × قیمت معتبر" },
@@ -146,8 +171,17 @@ export const NEXT10: Readonly<Record<string, string>> = {
   ESTIMATE_REVIEW_BY_OWNER: "چیزی ثبت نشد. از مالک بخواهید این برآورد را بازبینی کند.",
   ESTIMATE_REVIEW_BY_FINANCE: "چیزی ثبت نشد. از مدیر مالی بخواهید این برآورد را بازبینی کند.",
   PAY_MEMBER_INACTIVE: "چیزی ثبت نشد. رد درخواست، یا پس‌گرفتن پیش‌نویس، همچنان ممکن است. اگر این فرد دوباره فعال شود، همین کار را از نو انجام دهید.",
+  PAY_CANCEL_TOO_LATE: "چیزی ثبت نشد. لغو فقط تا روز پیش از تاریخ شروع ممکن است و این تغییر اجرا می‌شود. برای اصلاح، درخواست تازه‌ای با تاریخ شروع بعدی بسازید.",
+  PAY_CANCEL_PENDING: "درخواست دیگری ثبت نشد. مالک، یا اگر تغییر درباره خود اوست جانشین او، درباره همان درخواست لغو تصمیم می‌گیرد.",
   MASTER_NOT_ACTIVE: "مشتری غیرفعال است و پیشنهاد قیمت برای او ساخته، بازبینی یا صادر نمی‌شود. مشتری دیگری انتخاب کنید یا فعال‌شدن او را از مسئول مشتریان بخواهید.",
 };
+
+/** DEC-011, item 7: a label, never a block. Nothing is said about measured times (false). */
+export const TIME_KIND: { readonly estimated: ToneLabel & { why: string }; readonly unknown: ToneLabel & { why: string } } = {
+  estimated: { label: "زمان تخمینی", tone: "warning", why: "دست‌کم یکی از زمان‌های استاندارد این برآورد تخمین مهندسی است، نه اندازه‌گیری. محاسبه، بازبینی و پیشنهاد قیمت بسته نمی‌شود؛ فقط هنگام تصمیم به آن توجه کنید." },
+  unknown: { label: "نوع زمان ثبت نشده", tone: "neutral", why: "این برآورد پیش از آن محاسبه شده که سامانه تخمینی یا اندازه‌گیری‌بودن زمان را ثبت کند. اگر لازم است بدانید، برآورد تازه‌ای محاسبه کنید." },
+};
+export const timeKind = (v: boolean | null | undefined): (typeof TIME_KIND)["estimated"] | null => (v === true ? TIME_KIND.estimated : v === null ? TIME_KIND.unknown : null);
 
 export const ESTIMATE_STATUS: Record<string, ToneLabel> = {
   DRAFT: { label: "پیش‌نویس", tone: "neutral" },
@@ -205,6 +239,7 @@ export const PAY_STAGE: Record<PayStage, ToneLabel> = {
   EFFECTIVE: { label: "اجراشده", tone: "success" },
   REJECTED: { label: "ردشده", tone: "danger" },
   WITHDRAWN: { label: "پس‌گرفته‌شده", tone: "neutral" },
+  CANCELLED: { label: "لغوشده", tone: "neutral" },
 };
 export const METRIC_STATE: Record<MetricState, ToneLabel> = {
   OK: { label: "به‌روز و کامل", tone: "success" },

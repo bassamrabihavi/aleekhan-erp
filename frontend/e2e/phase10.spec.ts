@@ -19,6 +19,10 @@
 //          time and logout; it is never in storage, cookies, URL, title, console or another response
 //   PAY-02: a pay change request: draft, list on demand without a value, submit; production manager, HR manager, owner
 //          decide one stage each; 404 after somebody else decided; OWN_RECORD
+//   PAY-04 (P10-D18): a deputy with that role alone sees and decides the one request about the production manager; who it waits for
+//   PAY-05 (P10-D11): HR asks to cancel an approved change, the owner refuses, then approves (MFA); about the owner his deputy;
+//          too late and already waiting; reason and note only in the logged view
+//   TIME-01 (DEC-011): an estimate on an estimated time standard says so, and the offer on it too; nothing is blocked
 //   PAY-03: Finance and the administrator never see pay: UI, every network answer, direct API calls (403)
 //   REP-01 (page 35): honest empty state; [simulated] OK / STALE / lineage on a rewritten answer (no metric can exist)
 //   PERF-01 (page 37): «PHASE_07», no figure, no request to a performance source
@@ -1129,6 +1133,179 @@ test("PAY-02: a pay change request without a value in any list; production manag
   await shots10(owner.page, "pay-owner", () => readableRow(rowOf(owner, no)));
 });
 
+/** Who may see a pay value somewhere. */
+const PAY_ROLES: readonly string[] = ["hr", "hrm", "pm", "pm2", "owner", "dep", "depo"];
+/** Page 38 with the request list read. */
+async function payList(k: Who10, browser: Parameters<typeof login>[0]): Promise<Session> {
+  const x = await who(k, browser);
+  await go(x.page, "/hr/skills", "page-hr-skills");
+  await x.page.getByTestId("pay-list-load").click();
+  await answerStepUp(x.page, x.totp, 2500);
+  await expect(x.page.getByTestId("pay-list-load")).toHaveText("به‌روزرسانی فهرست");
+  return x;
+}
+const payRow = (x: Session, no: string): Locator => x.page.getByTestId("pay-request-row").filter({ hasText: no });
+async function payView(x: Session, no: string): Promise<void> {
+  await payRow(x, no).getByTestId("pay-request-view").click();
+  await x.page.getByTestId("pay-request-purpose").fill(`هدف ساختگی ${RUN}`);
+  await x.page.getByTestId("pay-request-show").click();
+  await answerStepUp(x.page, x.totp, 2500);
+  await expect(x.page.getByTestId("pay-request-value")).toBeVisible();
+}
+async function payDecide(x: Session, no: string, note: string, button = "pay-request-decide", choice = "decision-approve"): Promise<void> {
+  await payRow(x, no).getByTestId(button).click();
+  await x.page.getByTestId(choice).check();
+  await x.page.getByTestId("decision-note").fill(note);
+  await x.page.getByTestId("decision-submit").click();
+  await answerStepUp(x.page, x.totp, 2500);
+}
+
+test("PAY-04 (P10-D18): a deputy with that role alone finds the one request about the production manager and decides it", async ({ browser }) => {
+  const hr = await payList("hr", browser);
+  await expect(payRow(hr, seed.own.pm.no).getByTestId("pay-waiting")).toHaveText("درباره خود مدیر تولید است؛ منتظر جانشین او");
+  await expect(payRow(hr, seed.w.performance_request_no).getByTestId("pay-waiting")).toHaveText("منتظر مدیر تولید");
+  const d = await payList("dep", browser);
+  await expect(d.page.locator('nav a[href="#/hr/skills"]').first()).toBeAttached();
+  await expect(d.page.getByTestId("pay-restricted")).toHaveText("دسترسی محدود");
+  await expect(d.page.getByTestId("pay-request-row")).toHaveCount(1);
+  await expect(payRow(d, seed.own.pm.no)).toContainText(seed.own.pm.name);
+  await expect(d.page.getByTestId("pay-approvers")).toContainText("به‌عنوان جانشین");
+  await expectNoAxeViolations(d.page);
+  await wholeRowAt390(d.page, payRow(d, seed.own.pm.no));
+  await shots10(d.page, "pay-deputy", () => readableRow(payRow(d, seed.own.pm.no)));
+  ageMfa10(seed.people.dep.username); // view and decision ask for the code again
+  await payView(d, seed.own.pm.no);
+  await d.page.keyboard.press("Escape");
+  expect(holds(await whereItCouldStay(d.page))).toBe(false);
+  await payRow(d, seed.own.pm.no).getByTestId("pay-request-decide").click();
+  await expect(d.page.getByTestId("decide-deputy")).toContainText("جانشین او");
+  await expectNoAxeViolations(d.page);
+  await shots10(d.page, "pay-deputy-decide", async () => { await expect(d.page.getByTestId("decide-deputy")).toBeVisible(); });
+  await d.page.keyboard.press("Escape");
+  await payDecide(d, seed.own.pm.no, `تأیید جانشین ساختگی ${RUN}`);
+  await expect(d.page.getByTestId("pay-decision-dialog")).toBeHidden();
+  await expect(d.page.getByTestId("pay-request-row")).toHaveCount(0);
+  await d.page.goto("/#/work"); // his menu has no other page of HR or pricing
+  await expect(d.page.locator('nav a[href^="#/pricing"], nav a[href="#/hr/performance"]')).toHaveCount(0);
+  // the deputy of the owner: the stage of the owner, about the owner
+  const o = await payList("depo", browser);
+  await payDecide(o, seed.own.owner.no, `تأیید جانشین ساختگی ${RUN}`);
+  await expect(o.page.getByTestId("pay-decision-dialog")).toBeHidden();
+  await expect(o.page.getByTestId("pay-request-row")).toHaveCount(0);
+});
+
+test("PAY-05 (P10-D11): an approved change is cancelled with a reason and the owner's approval; refused, too late, already waiting", async ({ browser }) => {
+  const reason = `دلیل لغو ساختگی ${RUN}`;
+  const note = `یادداشت لغو ساختگی ${RUN}`;
+  const hr = await payList("hr", browser);
+  const approved = hr.page.locator('[data-testid="pay-request-row"][data-stage="APPROVED"]').filter({ hasText: seed.w.member_label }).first();
+  const no = ((await approved.locator("td").first().textContent()) ?? "").trim();
+  expect(no).not.toBe("");
+  const ask = async (number: string): Promise<void> => {
+    await payRow(hr, number).getByTestId("pay-request-cancel").click();
+    await hr.page.getByTestId("pay-cancel-reason").fill(reason);
+    await hr.page.getByTestId("pay-cancel-submit").click();
+    await answerStepUp(hr.page, hr.totp, 2500);
+  };
+  await payRow(hr, no).getByTestId("pay-request-cancel").click();
+  await expect(hr.page.getByTestId("cancel-still-starts")).toContainText("تغییر را متوقف نمی‌کند");
+  await expectNoAxeViolations(hr.page);
+  await shots10(hr.page, "pay-cancel-ask", async () => { await expect(hr.page.getByTestId("cancel-still-starts")).toBeVisible(); });
+  await hr.page.keyboard.press("Escape");
+  await ask(no);
+  await expect(hr.page.getByTestId("pay-cancel-dialog")).toBeHidden();
+  await expect(payRow(hr, no).getByTestId("pay-cancel-open")).toContainText("بدون تأیید، از");
+  await expect(payRow(hr, no)).toHaveAttribute("data-stage", "APPROVED");
+  await expect(payRow(hr, no).getByTestId("pay-waiting")).toHaveText("منتظر مالک");
+  await expect(payRow(hr, no).getByTestId("pay-request-cancel")).toHaveCount(0);
+  await expectNoAxeViolations(hr.page);
+  await wholeRowAt390(hr.page, payRow(hr, no));
+  await shots10(hr.page, "pay-cancel-open", () => readableRow(payRow(hr, no)));
+
+  // the owner reads the reason in the logged view and refuses; it can be asked again
+  const owner = await payList("owner", browser);
+  await payView(owner, no);
+  await expect(owner.page.getByTestId("pay-cancellations")).toContainText(reason);
+  await owner.page.keyboard.press("Escape");
+  expect(await whereItCouldStay(owner.page)).not.toContain(reason);
+  ageMfa10(seed.people.owner.username);
+  await payDecide(owner, no, note, "pay-cancel-decide", "decision-reject");
+  await expect(owner.page.getByTestId("pay-cancel-decision")).toBeHidden();
+  await expect(payRow(owner, no)).toHaveAttribute("data-stage", "APPROVED");
+  await expect(payRow(owner, no).getByTestId("pay-cancel-open")).toHaveCount(0);
+  await payList("hr", browser);
+  await ask(no);
+  await expect(payRow(hr, no).getByTestId("pay-cancel-open")).toBeVisible();
+
+  // [simulated list, real refusals]: the browser is told that nothing waits, and that the start date is still to come
+  const LIST = /\/api\/v1\/hr\/pay-change-requests\?/;
+  await hr.page.route(LIST, async (r) => {
+    const a = await r.fetch();
+    const body = (await a.json()) as { items: Record<string, unknown>[] };
+    await r.fulfill({ response: a, json: { ...body, items: body.items.map((x) => (x.request_no === no ? { ...x, cancellation_open: false, waiting_for: null } : x.request_no === seed.w.due_request_no ? { ...x, effective_from: "2099-01-01" } : x)) } });
+  });
+  await expect(payRow(hr, seed.w.due_request_no).getByTestId("pay-request-cancel")).toHaveCount(0); // it starts today
+  await payList("hr", browser);
+  await ask(no);
+  await expect(hr.page.getByTestId("action-next")).toContainText("درباره همان درخواست لغو");
+  await hr.page.keyboard.press("Escape");
+  await ask(seed.w.due_request_no);
+  await expect(hr.page.getByTestId("action-next")).toContainText("روز پیش از تاریخ شروع");
+  await expectNoAxeViolations(hr.page);
+  await shots10(hr.page, "pay-cancel-too-late", async () => { await expect(hr.page.getByTestId("action-next")).toBeVisible(); });
+  await hr.page.unroute(LIST);
+
+  await payList("owner", browser);
+  await payRow(owner, no).getByTestId("pay-cancel-decide").click();
+  await expectNoAxeViolations(owner.page);
+  await shots10(owner.page, "pay-cancel-decide", async () => { await expect(owner.page.getByTestId("cancel-still-starts")).toBeVisible(); });
+  await owner.page.keyboard.press("Escape");
+  await payDecide(owner, no, note, "pay-cancel-decide");
+  await expect(payRow(owner, no)).toHaveAttribute("data-stage", "CANCELLED");
+  await expect(payRow(owner, no).getByRole("button")).toHaveCount(1); // only the view
+
+  // about the owner himself: his deputy
+  await payList("hr", browser);
+  await ask(seed.own.owner.no);
+  await expect(payRow(hr, seed.own.owner.no).getByTestId("pay-waiting")).toHaveText("درباره خود مالک است؛ منتظر جانشین او");
+  const o = await payList("depo", browser);
+  await payDecide(o, seed.own.owner.no, note, "pay-cancel-decide");
+  await expect(o.page.getByTestId("pay-request-row")).toHaveCount(0);
+  await payList("hr", browser);
+  await expect(payRow(hr, seed.own.owner.no)).toHaveAttribute("data-stage", "CANCELLED");
+  await payView(hr, no);
+  await expect(hr.page.locator('[data-testid="pay-cancellations"] > li')).toHaveCount(2);
+  await expect(hr.page.getByTestId("pay-cancellations")).toContainText(note);
+  await hr.page.keyboard.press("Escape");
+  await Promise.race([Promise.all(reading), new Promise((ok) => setTimeout(ok, 3000))]);
+  const told = seen.filter((x) => x.body.includes(reason) || x.body.includes(note));
+  expect(told.length).toBeGreaterThan(0);
+  expect(told.filter((x) => !x.url.endsWith("/view")).map((x) => `${x.method} ${x.url}`)).toEqual([]);
+});
+
+test("TIME-01 (DEC-011, item 7): an estimated time standard is said at the estimate, in the lists and on the offer; nothing is blocked", async ({ browser }) => {
+  const { page: p } = await who("cost", browser);
+  await go(p, `/pricing/estimates/${seed.w.estimated_time_id}`, "page-pricing");
+  const badge = p.getByTestId("estimate-chips").getByTestId("estimated-time");
+  await expect(badge).toContainText("زمان تخمینی");
+  await expect(badge.locator("p")).toBeHidden();
+  await badge.locator("summary").focus();
+  await p.keyboard.press("Enter");
+  await expect(badge.locator("p")).toContainText("بسته نمی‌شود");
+  await expect(p.getByTestId("estimate-completeness")).toContainText("کامل");
+  await expect(p.getByTestId("calc-submit")).toBeEnabled();
+  await expect(p.getByTestId("estimate-row").filter({ hasText: "زمان تخمینی" })).toHaveCount(1); // the others are measured
+  await expectNoAxeViolations(p);
+  await shots10(p, "pricing-estimated-time", async () => { await expect(badge.locator("p")).toBeVisible(); });
+  const { page: c } = await who("com", browser);
+  await go(c, "/pricing", "page-pricing");
+  await c.getByTestId("quote-new").click();
+  await c.getByTestId("offer-estimate").selectOption(seed.w.estimated_time_id);
+  await expect(c.getByTestId("quote-new-dialog").getByTestId("estimated-time")).toContainText("زمان تخمینی");
+  await shots10(c, "quote-estimated-time", async () => { await expect(c.getByTestId("quote-new-dialog")).toBeVisible(); });
+  await c.keyboard.press("Escape");
+});
+
 test("PAY-03: Finance and the administrator never see pay (UI, every answer, direct API calls)", async ({ browser }) => {
   for (const k of ["fin", "cost", "it"] as const) {
     const { page: p } = await who(k, browser);
@@ -1168,9 +1345,9 @@ test("PAY-03: Finance and the administrator never see pay (UI, every answer, dir
   await h.unroute("**/api/v1/me/permissions");
 
   await Promise.race([Promise.all(reading), new Promise((ok) => setTimeout(ok, 5000))]); // a closed page never answers
-  expect([...unread].filter(([, k]) => !["hr", "hrm", "pm", "pm2", "owner"].includes(k)).map(([u]) => u).filter((u) => /\/(hr|costing)\//.test(u)), "unread answers").toEqual([]);
+  expect([...unread].filter(([, k]) => !PAY_ROLES.includes(k)).map(([u]) => u).filter((u) => /\/(hr|costing)\//.test(u)), "unread answers").toEqual([]);
   const leaks = seen.filter((x) => holds(x.body));
-  expect(leaks.filter((x) => !["hr", "hrm", "pm", "pm2", "owner"].includes(x.who)).map((x) => `${x.who} ${x.url}`)).toEqual([]);
+  expect(leaks.filter((x) => !PAY_ROLES.includes(x.who)).map((x) => `${x.who} ${x.url}`)).toEqual([]);
   // even for HR a value comes only in the logged views, never in a list or another answer
   expect(leaks.filter((x) => !/\/(pay\/view|view)$/.test(x.url)).map((x) => `${x.method} ${x.url}`)).toEqual([]);
   expect(leaks.length).toBeGreaterThan(0); // the scan does see the marker

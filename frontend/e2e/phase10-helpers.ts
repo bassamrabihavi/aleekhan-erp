@@ -22,6 +22,8 @@ export const ROLES10 = {
   pm: "production_manager",
   pm2: "production_manager",
   owner: "owner_admin",
+  dep: "pay_deputy_production",
+  depo: "pay_deputy_owner",
   it: "it_ops",
   viewer: "management_viewer",
 } as const;
@@ -101,11 +103,11 @@ export function seedPhase10(run: string): Seed10 {
 /** The fidelity run: the same world and ONE viewer who can open pages 34 / 35 / 37 / 38. It is a separate person, so
  * that the menu and the permissions of the earlier pages' viewer stay as they were measured before. */
 export interface SeedFidelity10 {
-  people: Record<"viewer" | "pm" | "owner" | "hrm" | "fin" | "com", Person>;
-  w: Omit<World10, "groups" | "run_pay_markers" | "year_start" | "swap">;
+  people: Record<"viewer" | "pm" | "owner" | "hrm" | "fin" | "com" | "dep", Person>;
+  w: Omit<World10, "groups" | "run_pay_markers" | "year_start" | "swap" | "due_request_no" | "estimated_time_id">;
   /** Estimates of more bases: no labour rate; no overhead rate; no labour, machine and overhead rate and material price;
-   * work minutes on a waiting operation (no rule for it); a replaced BOM. */
-  gaps: { labour: string; overhead: string; inputs: string; waiting: string; replaced: string };
+   * work minutes on a waiting operation (no rule for it); a replaced BOM; an estimated time standard. */
+  gaps: { labour: string; overhead: string; inputs: string; waiting: string; replaced: string; estimated: string };
 }
 export function seedFidelity10(run: string): SeedFidelity10 {
   const viewer = { username: `syn.fid.p10.${run}`, label: "بیننده", roles: ["cost_officer", "commercial_manager", "hr_officer", "management_viewer"] };
@@ -114,7 +116,8 @@ export function seedFidelity10(run: string): SeedFidelity10 {
   const hrm = { username: `syn.fid.hrm.${run}`, label: "مدیر منابع انسانی", roles: ["hr_manager"] };
   const fin = { username: `syn.fid.fin.${run}`, label: "مدیر مالی", roles: ["finance_manager"] };
   const com = { username: `syn.fid.com.${run}`, label: "کارشناس بازرگانی", roles: ["commercial_officer"] };
-  return JSON.parse(seedWith({ viewer, pm, owner, hrm, fin, com }, GAP_WORLDS10)) as SeedFidelity10;
+  const dep = { username: `syn.fid.dep.${run}`, label: "جانشین مدیر تولید", roles: ["pay_deputy_production"] };
+  return JSON.parse(seedWith({ viewer, pm, owner, hrm, fin, com, dep }, GAP_WORLDS10)) as SeedFidelity10;
 }
 
 /** Full-page screenshots at 1440/1180/768/390 (phase10-<name>-<size>.png); the page never scrolls sideways. */

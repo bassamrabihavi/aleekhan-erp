@@ -1,7 +1,7 @@
 {
  "phase": "PHASE_10",
  "step": "10.5",
- "commit_sha": "440d804",
+ "commit_sha": "fb2781f",
  "status": "COMPLETE",
  "scope": [
   "Step 10.5h (the schema pattern allows only 10.5): REV-1496 to REV-1500, REV-1512, REV-1479, may_review and the fresh MFA of 10.3k, P10-D12 on page 38"

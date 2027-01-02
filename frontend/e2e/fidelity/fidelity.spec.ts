@@ -530,8 +530,8 @@ async function structureOf(browser: Browser, helper: Page, s: Session, spec: Pag
 // content (REV-1221), always, not behind a switch. The mockup and its spec are the same for all of them.
 /** `noShot`: a state with amounts that only the owner may see is measured, but no picture of it is kept (P10-D16). */
 interface Variant { noShot?: boolean; id: string; title: string; route: string; reasons: number | null; session?: Session; ready?: () => Promise<unknown>; before?: () => Promise<unknown>; after?: () => Promise<unknown> }
-const P34_VARIANTS = 19;
-const P38_VARIANTS = 7;
+const P34_VARIANTS = 20;
+const P38_VARIANTS = 8;
 /** Every problem code of the contract with a component that can carry it. */
 const ALL_REASONS: readonly (readonly [string, string])[] = [
   ["MATERIAL", "MATERIAL_PRICE_MISSING"], ["MATERIAL", "MATERIAL_PRICE_EXPIRED"], ["MATERIAL", "UOM_CONVERSION_MISSING"], ["MATERIAL", "BOM_INCOMPLETE"],
@@ -597,6 +597,7 @@ async function p34Variants(viewer: Session, fin: Session, com: Session, owner: S
     { id: "34-outdated", title: "outdated: a price and a rate were replaced", route: at(sd.w.aged.reviewed_id), reasons: null, ready: () => expect(page.getByTestId("calc-submit")).toHaveText("محاسبه دوباره با همین مبنا و تعداد") },
     { id: "34-outdated-fin", title: "finance manager, outdated, review closed", route: at(sd.w.aged.calculated_id), reasons: null, session: fin, ready: () => expect(fin.page.getByTestId("outdated-kinds")).toHaveText("نرخ، قیمت مواد") },
     { id: "34-replaced", title: "outdated: a newer BOM revision, calculate on the present basis", route: at(sd.gaps.replaced), reasons: null, ready: () => expect(page.getByTestId("present-basis")).toContainText("نسخه ۲") },
+    { id: "34-estimated", title: "COMPLETE, an estimated time standard", route: at(sd.gaps.estimated), reasons: null, ready: () => expect(page.getByTestId("estimate-chips").getByTestId("estimated-time")).toContainText("زمان تخمینی") },
     {
       id: "34-nobasis", title: "[simulated] outdated, the style has no approved basis now", route: at(sd.gaps.replaced), reasons: null,
       before: () => page.route(BASES, (r) => r.fulfill({ json: { items: [], page: { page_size: 1, next_cursor: null } } })),
@@ -632,7 +633,7 @@ async function allPermissions(page: Page): Promise<void> {
 }
 
 /** Page 38 per role, before and after the request list is asked for. No state shows a pay value. */
-function p38Variants(viewer: Session, pm: Session, hrm: Session, owner: Session): Variant[] {
+function p38Variants(viewer: Session, pm: Session, hrm: Session, owner: Session, dep: Session): Variant[] {
   const base = { route: "/hr/skills", reasons: null };
   const load = (s: Session) => async (): Promise<void> => {
     await s.page.getByTestId("pay-list-load").click();
@@ -649,6 +650,7 @@ function p38Variants(viewer: Session, pm: Session, hrm: Session, owner: Session)
     { ...base, id: "38-pm-list", title: "production manager, requests at his stage", session: pm, ready: load(pm) },
     { ...base, id: "38-hrm-list", title: "HR manager, list of requests", session: hrm, ready: load(hrm) },
     { ...base, id: "38-owner-list", title: "owner, list of requests", session: owner, ready: load(owner) },
+    { ...base, id: "38-deputy-list", title: "deputy of the production manager, the request about him", session: dep, ready: load(dep) },
     { ...base, id: "38-run", title: "[simulated] only hr.labour_rate.run", before: () => withoutPermissions(viewer.page, (p) => p.startsWith("hr.") && p !== "hr.labour_rate.run"), after: () => allPermissions(viewer.page), ready: closed(viewer) },
   ];
 }
@@ -688,9 +690,10 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
   const pm = p38on ? await login(browser, seed10.people.pm) : null;
   const owner = p38on || p34on ? await login(browser, seed10.people.owner) : null;
   const hrm = p38on ? await login(browser, seed10.people.hrm) : null;
-  for (const x of [pm, owner, hrm, fin, com]) await x?.page.emulateMedia({ reducedMotion: "reduce" });
+  const dep = p38on ? await login(browser, seed10.people.dep) : null;
+  for (const x of [pm, owner, hrm, fin, com, dep]) await x?.page.emulateMedia({ reducedMotion: "reduce" });
   const p34 = p10 && fin && com && owner && seed10 ? await p34Variants(p10, fin, com, owner, seed10) : [];
-  const p38 = p10 && pm && owner && hrm ? p38Variants(p10, pm, hrm, owner) : [];
+  const p38 = p10 && pm && owner && hrm && dep ? p38Variants(p10, pm, hrm, owner, dep) : [];
   const vars: Record<string, string> = {
     product_id: sd.product_id,
     style_id: sd.style_id,
@@ -745,7 +748,7 @@ test("@fidelity built pages: score per page per width, baseline + side-by-side s
     }
   }
   await helper.close();
-  for (const x of [main, p10, pm, owner, hrm, fin, com]) await x?.ctx.close();
+  for (const x of [main, p10, pm, owner, hrm, fin, com, dep]) await x?.ctx.close();
   const commit = process.env.ALEEKHAN_BUILD_COMMIT ?? "unknown";
   // REV-0481: record whether the measured tree is the commit (reports/ excluded: the run writes there) and the runtime
   const st = spawnSync("git", ["status", "--porcelain", "--untracked-files=no", "--", ".", ":(exclude)reports"], { cwd: REPO, encoding: "utf8" });

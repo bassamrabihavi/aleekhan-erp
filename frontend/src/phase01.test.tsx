@@ -2,7 +2,7 @@
 // bodies follow docs/api/openapi-draft.yaml 0.6.3-draft with synthetic values. The E2E suite runs the same
 // flows against the real Django backend.
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
@@ -502,5 +502,38 @@ describe("10.5h an assignment that waits for a second person (P10-D17, REV-1479)
     await screen.findByTestId("grant-result");
     if (reason) expect(screen.getByTestId("grant-waits")).toHaveTextContent(`${reason}؛ انتساب تا تصمیم نفر دوم`);
     else expect(screen.queryByTestId("grant-waits")).toBeNull();
+  });
+});
+
+describe("10.5i the first deputy for pay is approved by a second person (P10-D18)", () => {
+  const A = "platform.identity.";
+  const roleId = "dddddddd-0000-4000-8000-000000000009";
+  const assignment = { assignment_id: "eeeeeeee-0000-4000-8000-000000000001", user_id: ME_ID, role_id: roleId, scope: { kind: "GLOBAL" }, status: "PENDING_APPROVAL", valid_from: NOW, valid_to: null, reason: "ساختگی", self_assignment: false, granted_by: ME_ID, row_version: 1 };
+  const approval = { approval_id: "cccccccc-0000-4000-8000-000000000001", action: `${A}assignment.grant`, resource: { entity_type: "role_assignment", entity_id: assignment.assignment_id, revision: 1 }, status: "PENDING", requested_by: ME_ID, requested_at: NOW, decided_by: null, decided_at: null, row_version: 1 };
+  const list = (items: unknown[]) => () => ok({ items, page: { page_size: 100, next_cursor: null } });
+  const open = async (permissions: string[], more: Parameters<typeof signedIn>[1] = {}) => {
+    const user = userEvent.setup();
+    stub(signedIn(["platform.workflow.approval.read", `${A}assignment.grant`, `${A}assignment.read`, `${A}role.read`], {
+      "GET /workflow/approvals": list([approval]),
+      [`GET /workflow/approvals/${approval.approval_id}`]: () => ok(approval),
+      [`GET /admin/role-assignments/${assignment.assignment_id}`]: () => ok(assignment),
+      "GET /admin/roles": list([{ role_id: roleId, code: "x", name_fa: "x", kind: "BUSINESS", status: "ACTIVE", permissions, row_version: 1 }]),
+      ...more,
+    }));
+    renderAt("#/work");
+    await user.click(await screen.findByTestId("approval-open"));
+    await screen.findByTestId("approval-own-hint");
+  };
+  it.each(["hr.payroll_performance.deputise", "hr.payroll_management.deputise"])("%s: no approval by the owner alone, with the reason", async (p) => {
+    await open(["hr.payroll_request.decide", p]);
+    await waitFor(() => { expect(screen.getByTestId("approval-own-hint")).toHaveTextContent("همیشه نفر دوم تأیید می‌کند"); });
+    expect(screen.queryByTestId("approval-bootstrap")).toBeNull();
+  });
+  it("every other role keeps it, also when the role cannot be read", async () => {
+    await open(["hr.payroll_hr.decide"]);
+    expect(await screen.findByTestId("approval-bootstrap")).toBeInTheDocument();
+    cleanup();
+    await open([], { [`GET /admin/role-assignments/${assignment.assignment_id}`]: () => new Response("{}", { status: 404 }) });
+    expect(await screen.findByTestId("approval-bootstrap")).toBeInTheDocument();
   });
 });

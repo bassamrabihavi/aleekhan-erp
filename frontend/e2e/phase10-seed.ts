@@ -45,6 +45,9 @@ export interface World10 {
   /** COMPLETE estimates of yesterday (300 pieces, reviewed; 600 pieces, not reviewed) on a basis of their own; its material
    *  price is still the one in force. */
   aged: { material_id: string; uom: string; reviewed_id: string; calculated_id: string };
+  /** e2e only: an approved change whose start date is today and that the job has not applied yet; an estimate on an estimated time standard. */
+  due_request_no: string;
+  estimated_time_id: string;
   /** e2e only: a basis without an estimate; the test calculates on it and then replaces its BOM (REV-1371). */
   swap: { style_revision_id: string; bom_revision_id: string; bom_no: string; opc_no: string };
   performance_request_id: string;
@@ -175,9 +178,13 @@ _g3, _ = _tl10.group(*_pays[4:6], cal=_cal)
 _g4 = _f5.resource_class("SKILL")
 _g5, _ = _tl10.group(_pays[6], cal=_tl10.calendar(valid_from=_days[0] + _dt10.timedelta(days=40)))
 _g6, _mp = _tl10.group(_pays[6], cal=_cal)
-f10.approved_pay_request(_mp[0], start=_t, value=_pays[5])  # due today, no pay record yet
+_due = f10.approved_pay_request(_mp[0], start=_t, value=_pays[5])  # due today, no pay record yet
 _swap = _w10.world(price_amount="28000", labour_amount="40000", machine_amount="60000", members=3)
+_we = _w10.world(price_amount="28000", labour_amount="40000", machine_amount="60000", members=3, labour_minutes={"basis": "ESTIMATE"})
+_et = _est10.create_estimate(_caller10(_cost10), style_revision_id=str(_we.bom.style_revision_id), bom_revision_id=str(_we.bom.pk), opc_revision_id=str(_we.opc.pk), quantity="500", as_of=(_t - _dt10.timedelta(days=1)).isoformat())  # of yesterday: the others stay the newest
+assert _et.estimated_time is True and _et.completeness == "COMPLETE"
 world10.update({
+    "due_request_no": _due.request_no, "estimated_time_id": str(_et.pk),
     "swap": {"style_revision_id": str(_swap.bom.style_revision_id), "bom_revision_id": str(_swap.bom.pk), "bom_no": _swap.bom.bom_no, "opc_no": _swap.opc.opc_no},
     "run_pay_markers": _pays, "groups": {"visible": str(_g1.pk), "comparison": str(_g2.pk), "small": str(_g3.pk), "empty": str(_g4.pk), "gap": str(_g5.pk), "pending": str(_g6.pk)},
     "year_start": _days[0].isoformat(),
@@ -207,7 +214,13 @@ _replaced = [_est10.create_estimate(_caller10(_cost10), style_revision_id=str(_w
 assert all(_e.completeness == "COMPLETE" for _e in _replaced)
 with _tx10.atomic():
     replace_bom10(_wn.bom.style_revision_id)
-gaps10 = {"replaced": str(_replaced[1].pk), "labour": _gap10("labour"), "overhead": _gap10(overhead=False), "inputs": _gap10("labour", "machine", "price", overhead=False), "waiting": _gap10(wait={"std_person_min_per_unit": _D10("1")})}
+_we = _w10.world(price_amount="28000", labour_amount="40000", machine_amount="60000", members=3, labour_minutes={"basis": "ESTIMATE"})
+_estimated = [_est10.create_estimate(_caller10(_cost10), style_revision_id=str(_we.bom.style_revision_id), bom_revision_id=str(_we.bom.pk), opc_revision_id=str(_we.opc.pk), quantity=_q, as_of=(_t - _dt10.timedelta(days=1)).isoformat()) for _q in ("250", "500", "1000", "2000")]
+assert all(_e.completeness == "COMPLETE" and _e.estimated_time is True for _e in _estimated)
+from platform_core.hr.models import PayChangeCancellation as _Cancel10
+_stop = f10.approved_pay_request(_f5.member(), start=_dt10.date(2099, 1, 1), value="${PAY_REQUEST_MARKER}")
+_Cancel10.objects.create(request=_stop, reason="دلیل ساختگی", requested_by=_maker10, created_by=_maker10)
+gaps10 = {"estimated": str(_estimated[1].pk), "replaced": str(_replaced[1].pk), "labour": _gap10("labour"), "overhead": _gap10(overhead=False), "inputs": _gap10("labour", "machine", "price", overhead=False), "waiting": _gap10(wait={"std_person_min_per_unit": _D10("1")})}
 `;
 
 /** Python after the people: a request about the production manager and one about the owner, each at the stage of that person. */

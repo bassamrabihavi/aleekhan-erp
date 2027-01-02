@@ -55,6 +55,7 @@
     display: block;
     width: 100%;
     margin: 0;
+    padding-inline: 5px;
   }
   .p10fit--p38 [data-fid="requests"] .cell-actions .btn + .btn {
     margin: 4px 0 0;
@@ -129,6 +130,66 @@
 .p10why p {
   margin: 0;
   padding-block-end: 6px;
+}
+/* an estimated time: the badge opens its explanation over the page, so nothing moves */
+.p10time {
+  position: relative;
+  display: inline-block;
+}
+.p10time > summary {
+  list-style: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.p10time > summary::-webkit-details-marker {
+  display: none;
+}
+.p10time > summary .chip {
+  text-decoration: underline;
+}
+.p10time > p {
+  position: absolute;
+  z-index: 5;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-end: 0;
+  width: max-content;
+  max-width: min(300px, 70vw);
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 12%);
+  color: var(--color-ink);
+  font-size: var(--font-size-xs);
+  line-height: 1.8;
+  white-space: normal;
+}
+.dialog .p10time > p {
+  position: static; /* a dialog scrolls and would cut it */
+  max-width: none;
+  box-shadow: none;
+}
+/* page 38: the table fills the panel and its rule stands at the lower edge, as in the prototype */
+.p10fit--p38 [data-fid="skill-file"] {
+  display: flex;
+  flex-direction: column;
+}
+.p10fit--p38 [data-fid="skill-file"] .p3tablewrap {
+  flex: 1 0 auto;
+}
+/* who a pay request waits for, and an open cancellation */
+.p10wait {
+  display: block;
+  min-width: 150px;
+  max-width: 230px;
+  color: var(--color-muted);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: normal;
+}
+.p10wait--stuck {
+  color: var(--color-danger);
 }
 @media (max-width: 1100px) {
   /* the ids of the technical basis stay readable in a narrow field */

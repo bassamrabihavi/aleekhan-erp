@@ -411,16 +411,16 @@ issue and revisions) only **below all mockup content**, or in a separate tab or 
 
 Pages 34, 35 (sheet `29_36_commercial_planning_admin`) and 37, 38 (`37_44_hr_workflow_docs_data`) have HTML mockups;
 their specs are extracted (`MOCKUPS_P10` in `config.ts`). Weights, threshold and tolerances are unchanged. The full run
-has 34 pages (page 34 in nineteen states, page 38 in seven); its run-time limit is 2700 s.
+has 34 pages (page 34 in twenty states, page 38 in eight); its run-time limit is 2700 s.
 
 - **Seed and page 03.** The skill groups for labour rate runs are seeded for the e2e run only: each of their people gets a
   production line, and the line list of page 03 grows with the number of lines (with 11 lines instead of 4 it scored 95.0 /
   91.6 / 87.2 / 85.6). That is a property of page 03 (PHASE_05), found in 10.5b and still open.
 - **Own viewers.** The PHASE_10 pages are opened by a separate synthetic person (`seedFidelity10`: cost officer,
   commercial manager, HR officer, management viewer), so the menu of the earlier pages' viewer does not change. Some
-  states are opened by a person with ONE role: finance manager, commercial officer, production manager, HR manager, owner.
-- **Page 34 states (REV-1221, 10.3c).** Every full run, and `FIDELITY_PAGES=34`, scores page 34 in nineteen states against the
-  same mockup; the threshold holds for each. A full run therefore has 34 pages and 58 result rows (with page 38 below).
+  states are opened by a person with ONE role: finance manager, commercial officer, production manager, HR manager, owner, deputy of the production manager.
+- **Page 34 states (REV-1221, 10.3c).** Every full run, and `FIDELITY_PAGES=34`, scores page 34 in twenty states against the
+  same mockup; the threshold holds for each. A full run therefore has 34 pages and 60 result rows (with page 38 below).
   All seeded estimates come from the engine with the shipped cost policy; no policy is changed anywhere.
 
   | Row | State | Data |
@@ -440,6 +440,7 @@ has 34 pages (page 34 in nineteen states, page 38 in seven); its run-time limit 
   | `34-outdated` | outdated (P10-D13): a price and a rate were replaced; «calculate again» open | seeded; the replacement is an approved revision from today |
   | `34-outdated-fin` | the same seen by Finance: review closed | seeded; a real finance manager |
   | `34-replaced` | outdated: a newer BOM revision; «calculate again» on the present basis, by name (P10-D15) | seeded |
+  | `34-estimated` | COMPLETE, on an estimated time standard (DEC-011): the badge at the estimate and in its rows | seeded |
   | `34-nobasis` | the same estimate, the style has no approved basis now | `[simulated]` empty answer of `/costing/estimate-bases` |
   | `34-empty` | no estimate and no quote yet | `[simulated]` empty lists |
   | `34-all` | INCOMPLETE with every reason of the contract | `[simulated]` rewritten answer |
@@ -451,7 +452,8 @@ has 34 pages (page 34 in nineteen states, page 38 in seven); its run-time limit 
   The line of the outdated warning is taken from the scrolling cost table (`--p10-strip`), so the panels below keep their place.
 - **Page 38 states (10.5b).** The same rule, one row per role and per state of the request list: `38` HR officer before the
   list is asked for, `38-list` after it, `38-pm` / `38-pm-list` a real production manager, `38-hrm-list` a real HR manager,
-  `38-owner-list` a real owner, `38-run` `[simulated]` only `hr.labour_rate.run`. No state shows a pay value; every
+  `38-owner-list` a real owner, `38-deputy-list` a real deputy of the production manager (P10-D18), `38-run` `[simulated]` only `hr.labour_rate.run`. The lists hold an open cancellation (P10-D11)
+  and requests about the production manager and the owner. No state shows a pay value; every
   row of a list names its person. The page is scrolled back to its top after the click that loads the list, as for every
   other page. «محاسبه نرخ گروه مهارت» is below all mockup regions, so it is a free extra section.
 - **Page 37** is `later_phase: PHASE_07` in its four panels: an honest note, no figure.

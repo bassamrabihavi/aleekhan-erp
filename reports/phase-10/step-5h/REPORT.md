@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_10 (work ahead of the formal start)
 STEP: 10.5h
-COMMIT SHA: 440d804 (base; holds the unfinished part of this step as ba65088; the rest was measured uncommitted)
+COMMIT SHA: ba65088 and fb2781f (measured before the second commit, on the base 440d804; REV-1553)
 BRANCH/PR: claude/project-thread-nqm510
 STATUS: done and self-checked; waits for the orchestrator and the review
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)

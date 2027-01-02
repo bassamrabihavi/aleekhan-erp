@@ -13,6 +13,7 @@ import { Field, ReasonDialog, Requester, ShortId, TabPanel, Tabs } from "../comp
 import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime } from "../lib/format";
 import { APPROVAL_ACTION, APPROVAL_STATUS, TASK_STATUS, toneLabel } from "../lib/labels";
+import { DEPUTY_SECOND, useDeputyAssignment } from "../lib/payDeputy";
 import { QK, useCursor } from "../lib/queries";
 import { useAction } from "../lib/useAction";
 import { DecisionsTab } from "./DecisionInbox";
@@ -148,6 +149,8 @@ function ApprovalActions({ approval, onClose }: { approval: Approval; onClose: (
     queryFn: async ({ signal }) => read(`/workflow/approvals/${approval.approval_id}`, workGuards.approval, undefined, signal),
   });
   const mine = approval.requested_by === me?.user.user_id;
+  const first = mine && approval.action === P.grant && can(P.grant);
+  const deputy = useDeputyAssignment(approval.resource.entity_id, first);
   const decider = can(P.decide) || can(P.docApprove) || can(P.publish);
 
   return (
@@ -175,16 +178,16 @@ function ApprovalActions({ approval, onClose }: { approval: Approval; onClose: (
                 {mine && can(P.apprRequest) ? (
                   <button type="button" className="btn btn--secondary" onClick={() => { action.reset(); setOp("withdraw"); }} data-testid="approval-withdraw">پس گرفتن درخواست</button>
                 ) : null}
-                {mine && a.action === P.grant && can(P.grant) ? (
+                {first && deputy === false ? (
                   <button type="button" className="btn btn--primary" onClick={() => { action.reset(); setOp("bootstrap"); }} data-testid="approval-bootstrap">
                     تأیید اولیه نخستین دارنده (DEC-055)
                   </button>
                 ) : null}
               </div>
               {mine ? (
-                <p className="field__hint">
-                  این درخواست را خودتان ثبت کرده‌اید؛ تأیید عادی آن با نفر دوم است (DEC-032). تأیید اولیه فقط برای نخستین
-                  دارنده هر نقش تأییدی، یک بار، با دلیل و تأیید دومرحله‌ای تازه مجاز است و سرور شرایط را بررسی می‌کند.
+                <p className="field__hint" data-testid="approval-own-hint">
+                  این درخواست را خودتان ثبت کرده‌اید؛ تأیید عادی آن با نفر دوم است (DEC-032). {deputy === true ? DEPUTY_SECOND : deputy === null ? null : <>تأیید اولیه فقط برای نخستین
+                  دارنده هر نقش تأییدی، یک بار، با دلیل و تأیید دومرحله‌ای تازه مجاز است و سرور شرایط را بررسی می‌کند.</>}
                 </p>
               ) : null}
               {!mine && !decider ? <p className="field__hint">برای تصمیم درباره این درخواست مجوز ندارید.</p> : null}

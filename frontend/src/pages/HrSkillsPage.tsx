@@ -86,7 +86,7 @@ function Workspace() {
   const who = (id: string) => label(id) ?? <code dir="ltr" title={id}>{shortId(id)}</code>;
   const rows = ofMember(skills.data?.items).sort((a, b) => b.assessed_on.localeCompare(a.assessed_on));
   const expired = certs.data?.items.filter((c) => c.status === "EXPIRED").length;
-  const openPay = pay.rows?.filter((r) => !["EFFECTIVE", "REJECTED", "WITHDRAWN", "APPROVED"].includes(r.stage)).length;
+  const openPay = pay.rows?.filter((r) => ["DRAFT", "PERFORMANCE_REVIEW", "HR_REVIEW", "MANAGEMENT_APPROVAL"].includes(r.stage)).length;
   const active = members.list.filter((m) => m.active).length;
   const close = () => { setDlg(null); };
   return (
@@ -98,9 +98,9 @@ function Workspace() {
         actions={
           <>
             <PageInfoButtons
-              help={<p>فرد را انتخاب کنید تا مهارت، گواهی و آموزش او را ببینید. سطح مهارت پیشنهاد و با نفر دوم تأیید می‌شود. زمان‌بندی از اعتبار مهارت استفاده می‌کند، نه از شماره سطح. مبلغ حقوق در هیچ فهرستی نیست؛ دیدن آن هدف و کد دومرحله‌ای می‌خواهد، ثبت می‌شود و پس از چند ثانیه پنهان می‌شود. درخواست تغییر حقوق را به ترتیب مدیر تولید، مدیر منابع انسانی و مالک تأیید می‌کنند؛ هر نفر فقط یک مرحله و هیچ‌کس درباره خودش.</p>}
+              help={<p>فرد را انتخاب کنید تا مهارت، گواهی و آموزش او را ببینید. سطح مهارت پیشنهاد و با نفر دوم تأیید می‌شود. زمان‌بندی از اعتبار مهارت استفاده می‌کند، نه از شماره سطح. مبلغ حقوق در هیچ فهرستی نیست؛ دیدن آن هدف و کد دومرحله‌ای می‌خواهد، ثبت می‌شود و پس از چند ثانیه پنهان می‌شود. درخواست تغییر حقوق را به ترتیب مدیر تولید، مدیر منابع انسانی و مالک تأیید می‌کنند؛ هر نفر فقط یک مرحله و هیچ‌کس درباره خودش. درباره حقوق خود یک تصمیم‌گیرنده، جانشین تعیین‌شده او تصمیم می‌گیرد. تغییر تأییدشده را تا روز پیش از شروع می‌توان با دلیل و تأیید مالک لغو کرد؛ تا لغو تأیید نشود، تغییر سر تاریخ خود اجرا می‌شود.</p>}
               owner="منابع انسانی"
-              sources={[{ label: "مهارت", detail: "ارزیابی ثبت‌شده و تأیید نفر دوم" }, { label: "نام فرد", detail: "فهرست نیروی برنامه‌ریزی، فقط برای دیدن؛ جایی که نام خوانده نشود، شناسه کوتاه می‌آید. نام فرد در درخواست حقوق همراه خود درخواست می‌آید" }, { label: "حقوق", detail: "پرونده رمزگذاری‌شده؛ فقط منابع انسانی مجاز و مالک؛ مدیر تولید فقط مبلغ درخواستی را که در مرحله اوست" }]}
+              sources={[{ label: "مهارت", detail: "ارزیابی ثبت‌شده و تأیید نفر دوم" }, { label: "نام فرد", detail: "فهرست نیروی برنامه‌ریزی، فقط برای دیدن؛ جایی که نام خوانده نشود، شناسه کوتاه می‌آید. نام فرد در درخواست حقوق همراه خود درخواست می‌آید" }, { label: "حقوق", detail: "پرونده رمزگذاری‌شده؛ فقط منابع انسانی مجاز و مالک؛ مدیر تولید و جانشین‌ها فقط مبلغ درخواستی را که منتظر تصمیم آن‌هاست" }]}
             />
             <NewPayRequestButton onOpen={() => { setDlg({ kind: "pay" }); }} />
           </>
@@ -115,7 +115,6 @@ function Workspace() {
       </ul>
       <div className="grid-main grid-main--p51">
         <Section fid="skill-file" title="پرونده مهارت و صلاحیت فرد" titleId="p38-file" testId="skill-file" extra={manage ? <button type="button" className="btn btn--outline btn--compact" onClick={() => { setDlg({ kind: "assess" }); }} data-testid="skill-new">پیشنهاد سطح مهارت</button> : undefined}>
-          {!may ? <p className="state" role="status" data-testid="skills-restricted">مهارت و آموزش برای نقش شما باز نیست (hr.skill.read).</p> : null}
           <div className="formgrid">
             <Field label="انتخاب کارمند">
               {(id) => (
@@ -155,6 +154,7 @@ function Workspace() {
               )}
             </DataView>
           ) : <TableWrap><table className="table table--plain" data-testid="skills-table"><thead><tr><th scope="col">مهارت</th><th scope="col">سطح (۱ تا ۵)</th><th scope="col">اعتبار</th><th scope="col">تاریخ بازبینی</th></tr></thead><tbody><tr><td colSpan={4} className="table__empty"><span className="p10vis">{RESTRICTED}</span></td></tr></tbody></table></TableWrap>}
+          {!may ? <p className="p10hint" role="status" data-testid="skills-restricted">مهارت و آموزش برای نقش شما باز نیست (hr.skill.read).</p> : null}
           <p className="ruleline ruleline--warning ruleline--tight">زمان‌بندی فقط از مهارت و گواهی معتبر استفاده می‌کند؛ شماره سطح به‌تنهایی برای عملیات حساس کافی نیست.</p>
         </Section>
         <Section fid="pay-effect" title="عملکرد، آموزش و تأثیر بر حقوق" titleId="p38-pay" testId="pay-effect">

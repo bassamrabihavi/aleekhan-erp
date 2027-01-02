@@ -41,6 +41,7 @@ import {
   useUnitOptions,
   useUserOptions,
 } from "../lib/queries";
+import { DEPUTY_GLOBAL, DEPUTY_SECOND, isPayDeputy } from "../lib/payDeputy";
 import { useAction } from "../lib/useAction";
 
 const A = {
@@ -554,7 +555,7 @@ function AssignmentsTab() {
       </div>
       <p className="lead">
         انتساب نقشی که حق تأیید کسب‌وکار دارد یا حقوق افراد را می‌بیند، تا تأیید نفر دوم «در انتظار» می‌ماند (DEC-032). نخستین دارنده هر نقش
-        تأییدی را مالک یک بار و با دلیل و تأیید دومرحله‌ای تأیید می‌کند (DEC-055) — در صفحه «کارها و تأییدها».
+        تأییدی را مالک یک بار و با دلیل و تأیید دومرحله‌ای تأیید می‌کند (DEC-055) — در صفحه «کارها و تأییدها»؛ جز نقش‌های جانشین تأیید حقوق، که همیشه نفر دوم تأیید می‌کند.
       </p>
       <div className="filters">
         <Field label="کاربر">
@@ -660,7 +661,7 @@ function GrantDialog({ onClose }: { onClose: () => void }) {
         </p>
         {result.status === "PENDING_APPROVAL" ? (
           <p className="notice notice--info" data-testid="grant-waits">
-            {waits ? `${waits}؛ ` : ""}انتساب تا تصمیم نفر دوم در صفحه «کارها و تأییدها» در انتظار می‌ماند (DEC-032).
+            {waits ? `${waits}؛ ` : ""}انتساب تا تصمیم نفر دوم در صفحه «کارها و تأییدها» در انتظار می‌ماند (DEC-032).{isPayDeputy(role) ? ` ${DEPUTY_SECOND}` : ""}
           </p>
         ) : null}
         <div className="form__actions">
@@ -704,7 +705,7 @@ function GrantDialog({ onClose }: { onClose: () => void }) {
         </Field>
         {waits ? (
           <p className="notice notice--warning" data-testid="grant-needs-second">
-            {waits}: انتساب تا تأیید نفر دوم «در انتظار» می‌ماند (DEC-032).
+            {waits}: انتساب تا تأیید نفر دوم «در انتظار» می‌ماند (DEC-032).{isPayDeputy(role) ? ` ${DEPUTY_SECOND}` : ""}
           </p>
         ) : null}
         <Field label="دامنه">
@@ -716,6 +717,7 @@ function GrantDialog({ onClose }: { onClose: () => void }) {
             </select>
           )}
         </Field>
+        {isPayDeputy(role) && scopeKind !== "GLOBAL" ? <p className="notice notice--warning" role="status" data-testid="grant-deputy-scope">{DEPUTY_GLOBAL}</p> : null}
         {scopeKind !== "GLOBAL" ? (
           <Field label="واحد سازمانی">
             {(id) => (

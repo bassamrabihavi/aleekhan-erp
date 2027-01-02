@@ -22,14 +22,14 @@ import { bothUnits, fixedOffer, useCurrency } from "../lib/currency10";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { formatJalaliDate, todayTehranIso } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
-import { COMPLETENESS, COMPONENT_FA, ESTIMATE_STATUS, IN_OVERHEAD, knownOld, needsNewBasis, outdatedNames, problemName, problemWhy, QUOTE_STATUS, RESTRICTED } from "../lib/labels10";
+import { COMPLETENESS, COMPONENT_FA, ESTIMATE_STATUS, IN_OVERHEAD, knownOld, needsNewBasis, outdatedNames, problemName, problemWhy, QUOTE_STATUS, RESTRICTED, TIME_KIND } from "../lib/labels10";
 import { barShare, basisKey, comparison, componentRows, faNumber, newestFirst, problemCounts, quantityInput, type ComponentRow } from "../lib/money10";
 import { useCustomerNames, useEstimate, useEstimates, useQuotes } from "../lib/queries10";
 import { notShown, reviewerName, useHiddenAmounts, useReviewer, useSeesHidden, type HiddenAmounts } from "../lib/review10";
 import { navigate } from "../lib/router";
 import { shortId } from "../lib/labels06";
 import { Section, ToggleBar } from "./phase05Shared";
-import { ActionError10, CurrencyField, DeniedPage, Money, P10Tabs, ShowAmounts, TextDialog } from "./phase10Shared";
+import { ActionError10, CurrencyField, DeniedPage, Money, P10Tabs, ShowAmounts, TextDialog, TimeBadge, TimeChip } from "./phase10Shared";
 import { BasisDialog } from "./PricingBasis";
 import { NewQuoteDialog, QuoteDialog } from "./PricingQuotes";
 
@@ -97,7 +97,7 @@ function Pricing({ estimateId }: { estimateId: string | null }) {
         actions={
           <>
             <PageInfoButtons
-              help={<p>تعداد و مبنای فنی را بدهید و «محاسبه» را بزنید. بهای هر بخش از قیمت مصوب مواد، زمان استاندارد و نرخ مصوب می‌آید. راه‌اندازی هر عملیات یک بار برای کل سفارش حساب و بر تعداد پخش می‌شود؛ پس سفارش کوچک برای هر واحد گران‌تر است. هزینه ابزار، بسته‌بندی، انتظار و هزینه ثابت سفارش «در نرخ سربار» است و ردیف جدا ندارد. اگر ورودی‌ای نباشد، همان بخش با نام علت نشان داده می‌شود و برآورد «ناقص» می‌ماند؛ عدد صفر یا حدسی نوشته نمی‌شود. مقایسه فقط در تیراژهایی است که محاسبه شده‌اند. پیشنهاد صادرشده تغییر نمی‌کند؛ برای تغییر، نسخه تازه بسازید.</p>}
+              help={<p>تعداد و مبنای فنی را بدهید و «محاسبه» را بزنید. بهای هر بخش از قیمت مصوب مواد، زمان استاندارد و نرخ مصوب می‌آید. راه‌اندازی هر عملیات یک بار برای کل سفارش حساب و بر تعداد پخش می‌شود؛ پس سفارش کوچک برای هر واحد گران‌تر است. هزینه ابزار، بسته‌بندی، انتظار و هزینه ثابت سفارش «در نرخ سربار» است و ردیف جدا ندارد. اگر ورودی‌ای نباشد، همان بخش با نام علت نشان داده می‌شود و برآورد «ناقص» می‌ماند؛ عدد صفر یا حدسی نوشته نمی‌شود. مقایسه فقط در تیراژهایی است که محاسبه شده‌اند. پیشنهاد صادرشده تغییر نمی‌کند؛ برای تغییر، نسخه تازه بسازید. «{TIME_KIND.estimated.label}»: {TIME_KIND.estimated.why}</p>}
               owner="مالی (بها) و بازرگانی (پیشنهاد قیمت)"
               sources={[
                 { label: "مقدار مواد", detail: "نسخه تأییدشده BOM" },
@@ -276,6 +276,7 @@ function EstimateChips({ e }: { e: Estimate }) {
     <span className="chips-inline" data-testid="estimate-chips">
       <StatusChip {...toneLabel(ESTIMATE_STATUS, e.status)} testId="estimate-status" />
       <StatusChip {...toneLabel(COMPLETENESS, e.completeness)} testId="estimate-completeness" />
+      <TimeBadge value={e.estimated_time} />
     </span>
   );
 }
@@ -374,7 +375,7 @@ function LineDetails({ e }: { e: Estimate }) {
             {(e.lines ?? []).map((l, i) => (
               <tr key={`${l.component}-${l.source_id ?? ""}-${l.opc_operation_id ?? ""}-${String(i)}`}>
                 <td>{COMPONENT_FA[l.component].label}</td>
-                <td>{l.input_qty === null ? "نامعلوم" : faNumber(l.input_qty)} <bdi dir="ltr">{l.input_unit}</bdi></td>
+                <td>{l.input_qty === null ? "نامعلوم" : faNumber(l.input_qty)} <bdi dir="ltr">{l.input_unit}</bdi> <TimeChip value={l.estimated_time} /></td>
                 <td>{l.amount_rial === null ? <span className="p10missing">{problemName(l.problem, l.component)}</span> : <Money value={l.amount_rial} />}</td>
                 <td>{l.source_id ? <code dir="ltr" title={l.source_id}>{shortId(l.source_id)}</code> : "—"}{l.source_revision_no ? ` · نسخه ${toFaDigits(l.source_revision_no)}` : ""}</td>
               </tr>
@@ -453,7 +454,7 @@ function Versions({ offers, estimates, quotes, selectedId, old, listQuery, quote
                   row.kind === "estimate" ? (
                     <tr key={row.e.id} aria-selected={row.e.id === selectedId} data-testid="estimate-row">
                       {/* the mark beside the number: this column is in sight on a phone (REV-1418) */}
-                      <td>برآورد <bdi dir="ltr">{row.e.estimate_no}</bdi> {(row.e.id === selectedId && old !== null ? old : knownOld(row.e)) ? <span className="p10mark"><StatusChip tone="warning" label="قدیمی" testId="estimate-old" /></span> : null}</td>
+                      <td>برآورد <bdi dir="ltr">{row.e.estimate_no}</bdi> {(row.e.id === selectedId && old !== null ? old : knownOld(row.e)) ? <span className="p10mark"><StatusChip tone="warning" label="قدیمی" testId="estimate-old" /></span> : null}{row.e.estimated_time === true || row.e.estimated_time === null ? <span className="p10mark"><TimeChip value={row.e.estimated_time} /></span> : null}</td>
                       <td>{faNumber(row.e.quantity)}</td>
                       <td><Money value={row.e.unit_cost_rial} /></td>
                       <td><StatusChip {...toneLabel(ESTIMATE_STATUS, row.e.status)} /> {row.e.completeness === "INCOMPLETE" ? <StatusChip {...toneLabel(COMPLETENESS, "INCOMPLETE")} /> : null}</td>
@@ -465,7 +466,7 @@ function Versions({ offers, estimates, quotes, selectedId, old, listQuery, quote
                       <td>پیشنهاد <bdi dir="ltr">{row.q.quote_no}</bdi> · نسخه {toFaDigits(row.r.revision_no)} · {names.get(row.q.customer_id) ?? <>مشتری <code dir="ltr" title={row.q.customer_id}>{shortId(row.q.customer_id)}</code></>}</td>
                       <td>{byId.has(row.r.estimate_id) ? faNumber(byId.get(row.r.estimate_id)?.quantity ?? "") : "—"}</td>
                       <td>{byId.has(row.r.estimate_id) ? <Money value={byId.get(row.r.estimate_id)?.unit_cost_rial} fixed={fixedOffer(row.r)} /> : "—"} <span className="p10price">قیمت: <Money value={row.r.unit_price_rial} fixed={fixedOffer(row.r)} /></span></td>
-                      <td><StatusChip {...toneLabel(QUOTE_STATUS, row.r.status)} testId="quote-row-status" /></td>
+                      <td><StatusChip {...toneLabel(QUOTE_STATUS, row.r.status)} testId="quote-row-status" /> <TimeChip value={row.r.estimated_time} /></td>
                       <td>{row.r.issued_at ? formatJalaliDateTime(row.r.issued_at) : row.r.valid_until ? `اعتبار تا ${formatJalaliDate(row.r.valid_until)}` : "—"}</td>
                       <td><button type="button" className="linkbtn" onClick={() => { onQuote(row.q.id); }} data-testid="quote-open">{row.r.status === "ISSUED" || row.r.status === "WITHDRAWN" || row.r.status === "EXPIRED" || row.r.status === "REVISED" ? "جزئیات" : "جزئیات و اقدام"}</button></td>
                     </tr>

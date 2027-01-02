@@ -1,0 +1,83 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.5",
+ "commit_sha": "2cac301",
+ "status": "COMPLETE",
+ "scope": [
+  "Step 10.5i (the schema pattern allows only 10.5): deputies, estimated_time, cancellation of an approved pay change; REV-1527, 1529, 1530, 1551, 1552, 1553"
+ ],
+ "changes": [
+  "frontend/src: lib/{payDeputy (new),amounts10,review10,action10,labels10}.ts, api/phase10.ts, pages/{HrPay,HrSkillsPage,PricingPage,PricingQuotes,phase10Shared,SecurityPage,WorkPage}.tsx, styles/phase10.css, phase01.test.tsx, phase10.test.tsx",
+  "frontend/e2e: phase01.spec.ts, phase10.spec.ts, phase10-helpers.ts, phase10-seed.ts, fidelity/{fidelity.spec.ts,README.md}",
+  "docs/ui/PHASE_10_UI.md; commit in reports/phase-10/step-5h/REPORT.{md,json}"
+ ],
+ "migrations": [],
+ "test_evidence": [
+  {
+   "command": "npm run lint",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5i/logs/lint.log"
+  },
+  {
+   "command": "npm run typecheck",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5i/logs/typecheck.log"
+  },
+  {
+   "command": "npm test: 23 files, 412 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5i/logs/vitest.log"
+  },
+  {
+   "command": "npm run build",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5i/logs/build.log"
+  },
+  {
+   "command": "p10_fit_css.py --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5i/logs/fit_css_check.log"
+  },
+  {
+   "command": "scripts/fidelity.sh, pages 34, 38, earlier state: lowest 94.8",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-5i/logs/failed_fidelity_first_run.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase01.spec.ts): 11 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5i/logs/e2e_phase01.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase10.spec.ts): 24 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5i/logs/e2e_phase10.log"
+  },
+  {
+   "command": "scripts/fidelity.sh, pages 34, 35, 37, 38: 30 rows x 4 widths >= 95, lowest 95.3",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5i/logs/fidelity.log"
+  }
+ ],
+ "security_evidence": [
+  "e2e PAY-05: reason and note of a cancellation only in the logged view",
+  "e2e PAY-04: a deputy sees one request and nothing else",
+  "e2e PHASE_01: no approval by the owner alone for a deputy",
+  "e2e PAY-03: no pay value for Finance, cost officer and administrator"
+ ],
+ "decisions": [
+  "P10-D18, P10-D11 and P10-D12 (employer) followed; P10-D20 prepared in the texts only; no new rule"
+ ],
+ "risks": [
+  "Measured on uncommitted files",
+  "The 15-minute window is a constant in the page; the server field mfa_fresh_until is missing (REV-1552)",
+  "Nobody is notified of a waiting cancellation (REV-1530, needs the server)"
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-5i/logs",
+  "reports/phase-10/step-5i/fidelity",
+  "reports/phase-10/step-5i/screenshots"
+ ],
+ "rollback": "Revert the commit of this step",
+ "review_request": "PASS"
+}

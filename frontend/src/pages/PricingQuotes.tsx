@@ -18,15 +18,15 @@ import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { formatJalaliDate } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
 import { shortId } from "../lib/labels06";
-import { COMPLETENESS, ESTIMATE_STATUS, knownOld, outdatedNames, QUOTE_STATUS, UUID } from "../lib/labels10";
+import { COMPLETENESS, ESTIMATE_STATUS, knownOld, outdatedNames, QUOTE_STATUS, TIME_KIND, UUID } from "../lib/labels10";
 import { faNumber, moneyInput, rial } from "../lib/money10";
 import { pickCustomer } from "../lib/pickers10";
 import { useCustomerNames, useEstimate, useQuote } from "../lib/queries10";
 import { useHiddenAmounts, useSeesHidden } from "../lib/review10";
-import { ActionError10, FormButtons, Money, RefField, ShowAmounts } from "./phase10Shared";
+import { ActionError10, FormButtons, Money, RefField, ShowAmounts, TimeBadge } from "./phase10Shared";
 
 /** `mark`: say «قدیمی» where the list knows it; not for an offer that is fixed on its estimate. */
-const estimateLabel = (e: Estimate, mark: boolean): string => `${e.estimate_no} · ${faNumber(e.quantity)} عدد · ${formatJalaliDate(e.as_of)} · ${toneLabel(ESTIMATE_STATUS, e.status).label}${e.completeness === "INCOMPLETE" ? ` (${toneLabel(COMPLETENESS, "INCOMPLETE").label})` : ""}${mark && knownOld(e) ? " (قدیمی)" : ""}`;
+const estimateLabel = (e: Estimate, mark: boolean): string => `${e.estimate_no} · ${faNumber(e.quantity)} عدد · ${formatJalaliDate(e.as_of)} · ${toneLabel(ESTIMATE_STATUS, e.status).label}${e.completeness === "INCOMPLETE" ? ` (${toneLabel(COMPLETENESS, "INCOMPLETE").label})` : ""}${mark && knownOld(e) ? " (قدیمی)" : ""}${e.estimated_time === true ? ` (${TIME_KIND.estimated.label})` : ""}`;
 
 /** Early warning where the role may read the estimate; the server decides again when the form is sent (P10-D13). */
 function OutdatedNote({ estimateId, text }: { estimateId: string; text: string }) {
@@ -57,6 +57,7 @@ function OfferFields({ estimates, value, onChange }: { estimates: Estimate[]; va
           </select>
         )}
       </Field>
+      <TimeBadge value={chosen?.estimated_time} />
       <OutdatedNote estimateId={value.estimate_id} text="پیشنهاد روی آن ساخته نمی‌شود؛ برآورد تازه‌ای انتخاب کنید یا از کارشناس بهای تمام‌شده بخواهید." />
       <Field label="قیمت واحد پیشنهادی (ریال)" hint={price ? bothUnits(price) : RIAL_ENTRY}>
         {(id, h) => <input id={id} aria-describedby={h} className="input" inputMode="decimal" dir="ltr" autoComplete="off" value={value.unit_price_rial} aria-invalid={value.unit_price_rial !== "" && !price} onChange={(e) => { onChange({ ...value, unit_price_rial: e.target.value }); }} data-testid="offer-price" />}
@@ -149,6 +150,7 @@ function Revisions({ quote, estimates, onMode }: { quote: Quote; estimates: Esti
           return (
             <li key={r.id} className="p10rev" data-testid="quote-revision" data-status={r.status}>
               <p className="p10rev__head"><strong>نسخه {toFaDigits(r.revision_no)}</strong> <StatusChip {...toneLabel(QUOTE_STATUS, r.status)} testId="quote-status" /></p>
+              <TimeBadge value={r.estimated_time} />
               <dl className="meta meta--rows">
                 <div><dt>قیمت واحد</dt><dd><Money value={r.unit_price_rial} fixed={!open} testId="quote-price" /></dd></div>
                 <div><dt>برآورد مبنا</dt><dd>{e ? estimateLabel(e, open) : <code dir="ltr">{shortId(r.estimate_id)}</code>}</dd></div>

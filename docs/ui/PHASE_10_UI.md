@@ -125,9 +125,14 @@ Added, not in the prototype: rates and material prices as own pages, metric dict
   HR manager in one person. It covers total, unit cost and lines of an estimate with `review_by` OWNER, and margin and margin basis of an offer on it.
 - **When they appear.** As soon as the server sends them: right after a login also without a click. Without them «دیدن مبلغ‌ها (با MFA)» reads again and asks
   for the code only when it is needed.
-- **When they go.** At `mfa_verified_at` plus 15 minutes, when the tab is hidden, the page is printed or the session ends, and with the page. Not when
+- **When they go.** When the MFA is 15 minutes old, when the tab is hidden, the page is printed or the session ends, and with the page. Not when
   another estimate of the same page is opened. An answer that arrives later comes in without them; only the button brings them back. When the
-  session cannot be read they are not shown.
+  session cannot be read they are not shown, and the text says so.
+- **Clock.** The age of the MFA is `last_seen_at` minus `mfa_verified_at`, two times of the server; the clock of the computer is not used (REV-1551). Too old asks
+  for the code, also when the server would still accept it. Left, hidden or printed asks again without a code.
+- **Window.** The 15 minutes are fixed in the page. The owner can change `mfa_step_up_window_minutes` and no answer carries it. **Missing server field:** in
+  `GET /auth/session`, `mfa_fresh_until` (UTC, null without MFA). Until then a smaller value leaves amounts on the page longer than the server
+  gives them, so the parameter must not be lowered; a larger one only asks for the code early (REV-1552).
 - **Log.** The server logs every read with amounts, also those that no click asked for: opening the page, a change of the estimate, the list beside it.
   **Several rows are one visit; a row is no proof of a deliberate view.** The window getting the focus back makes no read any more for these people.
 - **Not like the pay box.** There a value stays 30 seconds; here up to 15 minutes, because an estimate has to be read before it is reviewed. Open for the employer.
@@ -153,6 +158,31 @@ hint asks for no amount and no name of a person.
 
 A pay value is always named: «هزینه کامل کارفرما برای یک سال کامل شمسی (ریال)، شامل مزایا، بیمه سهم کارفرما، عیدی و سنوات» (new
 request, pay box, request view).
+
+## Who a request waits for, and the deputies (10.5i; P10-D18, answered by the employer on 2026-12-30)
+- The path column of the list and the stage in the view say `waiting_for` in plain words; `null` says nothing. A missing decider (`DEPUTY_MISSING`,
+  `STAGE_HOLDER_MISSING`) is said in the colour of a problem, because the request then waits until somebody is named.
+- «تصمیم» is offered to the holder of the stage and, when the server says `DEPUTY`, to a deputy of that stage. The server decides again. A deputy has
+  no other permission: page 38 shows him the requests about the person he stands in for, and nothing else (no skills, pay box, runs, names of others).
+- **Third deputy (P10-D20, HR stage).** The texts are built from the name of the stage's holder. The page needs one line: its permission in `DEPUTY_PERM`
+  (`lib/payDeputy.ts`) and in `PERM10`.
+- Names of the roles and their permissions come from the server (`name_fa`, `description_fa`); page 46 shows them as every other role.
+- Page 46 and page 39 (`lib/payDeputy.ts`): a role with one of these permissions is never approved by the owner alone, so «تأیید اولیه نخستین دارنده» is not
+  offered and the text says that a second person approves it. The page asks for the assignment and the roles; if it may not read them, the
+  button stays and the server refuses. A scope other than GLOBAL gets a warning, because it has no effect.
+
+## Cancelling an approved change (10.5i; P10-D11, answered by the employer on 2026-12-30)
+- «درخواست لغو» for `hr.payroll_request.create`, when the change is APPROVED, starts after today in Tehran and has no open cancellation; a reason is needed.
+- «تصمیم لغو» for the owner, or the deputy when `waiting_for` is `DEPUTY`; note and fresh MFA. The two answers are written out («تأیید لغو؛ تغییر حقوق اجرا
+  نمی‌شود» / «رد لغو؛ تغییر حقوق تأییدشده می‌ماند»), because a bare «تأیید» could be read as approving the change.
+- The row, the request and the decision say that asking stops nothing, and on which day the change starts. Waiting cancellations stand first in the list, with the days that are left (REV-1530);
+  nobody is notified.
+- Reason and note are pay texts: only in the logged view, under the same rules as the amount. The dialogs of the decision point to the view.
+- Every step sends the version of the list row; after a step, a 412, a 404 or a `PAY_CANCEL_*` refusal the list is read again.
+
+## Estimated times (10.5i; DEC-011, item 7)
+`estimated_time` true = «زمان تخمینی», null = «نوع زمان ثبت نشده», false = nothing. At the estimate and on an offer the badge opens its explanation (keyboard
+and touch); in the lines and the list it is a label: the estimate or offer that the row opens explains it, and so does the help of the page. It closes no button and changes no figure.
 
 ## Pay (`src/lib/payReveal.ts`)
 - A value exists only in the state of the mounted box. It is never a query or mutation cache entry, and it has no query
@@ -214,3 +244,6 @@ may be recorded as one more view (`RequestKind` in `labels10.ts`). After a 412 t
 8. `/hr/members` has approved skills only: a level on a skill that is not approved, or no longer, has no group name for HR.
 9. A decided request disappears for the production manager; he has no list of his own decisions.
 10. (closed by 10.3k: `may_review`)
+11. An approval request names the assignment but not its role: page 39 needs two more reads to know that it is one of a deputy.
+12. The session answer has no end of a fresh MFA (`mfa_fresh_until`), see «Hidden amounts on the page».
+13. `hr.pay_change_request` in the list does not say who asked for the change or its cancellation: an owner who did so sees «تصمیم لغو» and is refused.

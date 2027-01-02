@@ -13,7 +13,7 @@ import { AUTH_LOST_EVENT } from "./api/http";
 import { COMPONENTS, PERM10, type Estimate, type EstimateLine } from "./api/phase10";
 import { AuthCtx, type AuthState, type AuthStatus } from "./auth/context";
 import { outcomeUnknown, useAction10 } from "./lib/action10";
-import { COMPONENT_FA, IN_OVERHEAD, LABOUR_AGAIN, LABOUR_FIX, LABOUR_RUN_429, LABOUR_UNKNOWN, NEXT10, nextStep, OLD_RULE_WHY, OPEN10, OUTDATED_FA, PROBLEM_FA, problemWhy, REASON10, RESTRICTED } from "./lib/labels10";
+import { COMPONENT_FA, IN_OVERHEAD, LABOUR_AGAIN, LABOUR_FIX, LABOUR_RUN_429, LABOUR_UNKNOWN, NEXT10, nextStep, OLD_RULE_WHY, OPEN10, OUTDATED_FA, PROBLEM_FA, problemWhy, REASON10, RESTRICTED, TIME_KIND, waitingText } from "./lib/labels10";
 import { bothUnits, CURRENCY_KEY, moneyText, setCurrency } from "./lib/currency10";
 import { todayTehranIso } from "./lib/jalali";
 import { barShare, comparison, componentRows, faNumber, moneyInput, perUnit, quantityInput, rial, scaled, tomanOf } from "./lib/money10";
@@ -1157,6 +1157,8 @@ describe("10.5g who reviews an estimate (P10-D16)", () => {
 describe("10.5h how long hidden amounts stay (REV-1496 to REV-1500)", () => {
   const COST = [PERM10.estimateRead, PERM10.estimateReview, PERM10.breakdownRead, PERM10.marginRead, PERM10.payRead];
   const MIN = 60_000;
+  const asks = vi.fn();
+  beforeEach(() => { asks.mockClear(); });
   const amounts: Partial<Estimate> = { total_amount_rial: "500", unit_cost_rial: "50", lines: [line("MATERIAL", "500")] };
   const revision = (n: number, estimate: number, margin: string) => ({ id: id(n), row_version: 1, quote_id: id(300), revision_no: n - 300, estimate_id: id(estimate), unit_price_rial: "77", valid_until: null, status: "DRAFT", created_by: id(5), issued_by: null, issued_at: null, margin_amount_rial: margin, margin_basis: "مبنای ساختگی" });
   /** Everything fresh for `age` ms less than the window; the server stops at the same moment as the page should. */
@@ -1219,6 +1221,54 @@ describe("10.5h how long hidden amounts stay (REV-1496 to REV-1500)", () => {
     act(() => { vi.advanceTimersByTime(1000); });
     await waitFor(() => { expect(qc.isFetching()).toBe(0); });
     gone(kept);
+  });
+  it.each([3, 20])("REV-1551: a computer %i minutes ahead: shown to the end of the server's window, then the button asks for the code and they come back", async (ahead) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // the page lives `ahead` minutes later than the server, whose times the answers carry
+    const mfa = { at: Date.now() - (ahead + 10) * MIN };
+    const fresh = () => Date.now() - ahead * MIN < mfa.at + MFA_WINDOW_MS;
+    const e = est(1, "10", { outdated_kinds: [], review_by: "OWNER", may_review: true });
+    const now = (): Estimate => (fresh() ? { ...e, ...amounts } : e);
+    const { kept, step } = await show(["owner_admin"], COST, 0, {
+      "/api/v1/auth/session": () => json({ ...session(mfa.at), last_seen_at: new Date(Date.now() - ahead * MIN).toISOString() }),
+      "/api/v1/costing/estimates": () => json({ items: [now()], page: { page_size: 100, next_cursor: null } }),
+      [`/api/v1/costing/estimates/${e.id}`]: () => json(now(), 200, { ETag: '"1"' }),
+    }, { requireStepUp: () => { mfa.at = Date.now() - ahead * MIN; asks(); return Promise.resolve(); } });
+    expect(step).not.toHaveBeenCalled();
+    expect(screen.getByTestId("kpi-total")).toHaveTextContent("۵۰۰ ریال");
+    act(() => { vi.advanceTimersByTime(4 * MIN); });
+    expect(screen.getByTestId("kpi-total")).toHaveTextContent("۵۰۰ ریال");
+    act(() => { vi.advanceTimersByTime(MIN + 1000); });
+    await waitFor(() => { gone(kept); });
+    fireEvent.click(screen.getByTestId("amounts-show"));
+    await waitFor(() => { expect(screen.getByTestId("kpi-total")).toHaveTextContent("۵۰۰ ریال"); });
+    expect(asks).toHaveBeenCalledTimes(1);
+    expect(document.body).not.toHaveTextContent("با ترک، قفل یا چاپ");
+    expect(screen.getByTestId("estimate-review")).toBeEnabled();
+  });
+  it("REV-1551: too old for the page but not for the server (a longer window): the button asks for the code, no false text", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const e = { ...est(1, "10", { outdated_kinds: [], review_by: "OWNER", may_review: true }), ...amounts };
+    const { mfa, step } = await show(["owner_admin"], COST, 20 * MIN, { [`/api/v1/costing/estimates/${e.id}`]: () => json(e, 200, { ETag: '"1"' }) });
+    expect(screen.getByTestId("kpi-total")).toHaveTextContent(RESTRICTED);
+    fireEvent.click(screen.getByTestId("amounts-show"));
+    await waitFor(() => { expect(screen.getByTestId("kpi-total")).toHaveTextContent("۵۰۰ ریال"); });
+    expect(step).toHaveBeenCalledTimes(1);
+    expect(Date.now() - mfa.at).toBeLessThan(MIN);
+  });
+  it("REV-1551: a session that cannot be read has its own text, asks for no code, and the button works once it can", async () => {
+    let down = true;
+    const at = Date.now();
+    const { kept, step } = await show(["owner_admin"], COST, 0, { "/api/v1/auth/session": () => (down ? problem({ code: "SERVICE_UNAVAILABLE", message_fa: "x", request_id: id(9) }, 503) : json(session(at))) });
+    gone(kept);
+    fireEvent.click(screen.getByTestId("amounts-show"));
+    await waitFor(() => { expect(document.body).toHaveTextContent("زمان آخرین کد شما از سرور خوانده نشد"); });
+    expect(document.body).not.toHaveTextContent("با ترک، قفل یا چاپ");
+    gone(kept);
+    down = false;
+    fireEvent.click(screen.getByTestId("amounts-show"));
+    await waitFor(() => { expect(screen.getByTestId("kpi-total")).toHaveTextContent("۵۰۰ ریال"); });
+    expect(step).not.toHaveBeenCalled();
   });
   it("a session that cannot be read shows nothing: not known is not fresh", async () => {
     const { kept } = await show(["owner_admin"], COST, 0, { "/api/v1/auth/session": () => problem({ code: "SERVICE_UNAVAILABLE", message_fa: "x", request_id: id(9) }, 503) });
@@ -1592,5 +1642,156 @@ describe("10.5f the basis by name and the mark in lists (P10-D15, REV-1371, REV-
     expect(inOffer).toContain(id(2));
     expect(inOffer).not.toContain(id(3));
     expect(inOffer).not.toContain(id(4));
+  });
+});
+
+describe("10.5i deputies, cancellation of an approved change (P10-D18, P10-D11)", () => {
+  const LIST = "/api/v1/hr/pay-change-requests";
+  const row = (n: number, over: Record<string, unknown> = {}) => ({ id: id(n), row_version: 3, request_no: `PR-${String(n)}`, member_id: id(1), member_name: "فرد ساختگی یک", stage: "APPROVED", effective_from: "2099-01-01", waiting_for: null, cancellation_open: false, ...over });
+  const open = async (perms: readonly string[], rows: unknown[] | (() => unknown[]), more: Parameters<typeof stubFetch>[0] = {}) => {
+    const list = vi.fn(() => json({ items: typeof rows === "function" ? rows() : rows, page: { page_size: 100, next_cursor: null } }));
+    stubFetch({ [LIST]: list, ...more });
+    render(<Shell perms={perms} qc={client()}><HrSkillsPage /></Shell>);
+    fireEvent.click(screen.getByTestId("pay-list-load"));
+    await screen.findAllByTestId("pay-request-row");
+    return list;
+  };
+  const DEPUTY: string[] = [PERM10.payRequestRead, PERM10.payRequestDecide, PERM10.payPerformanceDeputise];
+  const OWNER: string[] = [PERM10.payRequestRead, PERM10.payRead, PERM10.payRequestDecide, PERM10.payManagementDecide];
+  const HR: string[] = [PERM10.payRequestRead, PERM10.payRead, PERM10.payRequestCreate];
+  const headers = (path: string): Headers[] => vi.mocked(fetch).mock.calls.filter((c) => typeof c[0] === "string" && c[0].endsWith(path)).map((c) => new Headers(c[1]?.headers));
+
+  it("every value of waiting_for has its text, null and an unknown one have none", () => {
+    expect(waitingText("STAGE_HOLDER", "HR_REVIEW")).toBe("منتظر مدیر منابع انسانی");
+    expect(waitingText("DEPUTY", "PERFORMANCE_REVIEW")).toContain("منتظر جانشین او");
+    expect(waitingText("DEPUTY", "HR_REVIEW")).toBe("درباره خود مدیر منابع انسانی است؛ منتظر جانشین او"); // P10-D20
+    expect(waitingText("DEPUTY_MISSING", "MANAGEMENT_APPROVAL")).toMatch(/درباره خود مالک.*تعیین نشده/);
+    expect(waitingText("STAGE_HOLDER_MISSING", "HR_REVIEW")).toContain("کسی با نقش مدیر منابع انسانی");
+    for (const x of [null, undefined, "NEW" as never]) expect(waitingText(x, "HR_REVIEW")).toBeNull();
+  });
+  it("the page works with the role of a deputy alone: he decides what waits for a deputy at his stage and nothing else", async () => {
+    await open(DEPUTY, [
+      row(61, { stage: "PERFORMANCE_REVIEW", waiting_for: "DEPUTY" }), row(62, { stage: "PERFORMANCE_REVIEW", waiting_for: "STAGE_HOLDER" }),
+      row(63, { stage: "PERFORMANCE_REVIEW", waiting_for: "DEPUTY_MISSING" }), row(64, { stage: "MANAGEMENT_APPROVAL", waiting_for: "DEPUTY" }), row(65, { stage: "EFFECTIVE" }),
+    ]);
+    expect(screen.queryByTestId("page-hr-skills-denied")).toBeNull();
+    expect(screen.getAllByTestId("pay-request-decide").map((b) => b.closest("tr")?.textContent.slice(0, 5))).toEqual(["PR-61"]);
+    expect(screen.getAllByTestId("pay-waiting")).toHaveLength(4); // nothing at the one that is in effect
+    expect(screen.getByTestId("pay-approvers")).toHaveTextContent("به‌عنوان جانشین");
+    fireEvent.click(screen.getByTestId("pay-request-decide"));
+    expect(screen.getByTestId("decide-deputy")).toHaveTextContent("درباره خود مدیر تولید است؛ جانشین او");
+    expect(asked()).not.toContain("/hr/members");
+  });
+  it("the cancellation is offered to an HR officer, only before the start in Tehran and while none is open", async () => {
+    const rows = [row(61), row(62, { effective_from: todayTehranIso() }), row(63, { cancellation_open: true, waiting_for: "STAGE_HOLDER" }), row(64, { stage: "EFFECTIVE" }), row(65, { stage: "CANCELLED" })];
+    await open(HR, rows);
+    expect(screen.getAllByTestId("pay-request-cancel").map((b) => b.closest("tr")?.textContent.slice(0, 5))).toEqual(["PR-61"]);
+    expect(screen.getByTestId("pay-cancel-open")).toHaveTextContent("بدون تأیید، از ۱۲ دی ۱۴۷۷ اجرا می‌شود");
+    expect(screen.queryByTestId("pay-cancel-decide")).toBeNull();
+    cleanup();
+    await open(OWNER, rows);
+    expect(screen.queryByTestId("pay-request-cancel")).toBeNull();
+    expect(screen.getByTestId("pay-cancel-decide").closest("tr")).toHaveTextContent("PR-63");
+  });
+  it("each step sends the version of the moment; the decision says what happens to the change", async () => {
+    let now = row(61);
+    await open([...HR, PERM10.payRequestDecide, PERM10.payManagementDecide], () => [now], {
+      [`${LIST}/${id(61)}/cancel`]: () => { now = row(61, { row_version: 4, cancellation_open: true, waiting_for: "STAGE_HOLDER" }); return json(now); },
+      [`${LIST}/${id(61)}/cancellation/decide`]: () => { now = row(61, { row_version: 5, stage: "CANCELLED" }); return json(now); },
+    });
+    fireEvent.click(screen.getByTestId("pay-request-cancel"));
+    expect(screen.getByTestId("cancel-still-starts")).toHaveTextContent(/تغییر را متوقف نمی‌کند.*اجرا می‌شود/);
+    expect(screen.getByTestId("pay-cancel-submit")).toBeDisabled();
+    fireEvent.change(screen.getByTestId("pay-cancel-reason"), { target: { value: "دلیل ساختگی" } });
+    fireEvent.click(screen.getByTestId("pay-cancel-submit"));
+    fireEvent.click(await screen.findByTestId("pay-cancel-decide"));
+    expect(screen.queryByTestId("pay-cancel-dialog")).toBeNull();
+    const dialog = screen.getByTestId("pay-cancel-decision");
+    expect(dialog).toHaveTextContent("تأیید لغو؛ تغییر حقوق اجرا نمی‌شود");
+    expect(dialog).not.toHaveTextContent("دلیل ساختگی"); // the reason is in the logged view only
+    fireEvent.change(screen.getByTestId("decision-note"), { target: { value: "یادداشت" } });
+    fireEvent.click(screen.getByTestId("decision-submit"));
+    await waitFor(() => { expect(screen.getByTestId("pay-request-row")).toHaveAttribute("data-stage", "CANCELLED"); });
+    expect(headers("/cancel").map((h) => h.get("If-Match"))).toEqual(['"3"']);
+    expect(headers("/cancellation/decide").map((h) => h.get("If-Match"))).toEqual(['"4"']);
+    expect(screen.getByTestId("pay-stage")).toHaveTextContent("لغوشده");
+  });
+  it.each([["PAY_CANCEL_TOO_LATE", /تاریخ شروع این تغییر رسیده است.*درخواست تازه‌ای/], ["PAY_CANCEL_PENDING", /منتظر تصمیم است.*مالک/]])("%s is explained and the list is read again", async (code, text) => {
+    const list = await open(HR, [row(61)], { [`${LIST}/${id(61)}/cancel`]: () => problem({ code: "STATE_TRANSITION_NOT_ALLOWED", message_fa: "ممکن نیست.", request_id: id(9), errors: [{ field: "", code }] }, 409) });
+    fireEvent.click(screen.getByTestId("pay-request-cancel"));
+    fireEvent.change(screen.getByTestId("pay-cancel-reason"), { target: { value: "دلیل" } });
+    fireEvent.click(screen.getByTestId("pay-cancel-submit"));
+    await screen.findByTestId("action-next");
+    expect(screen.getByTestId("pay-cancel-dialog").textContent.replace(/\s+/g, " ")).toMatch(text);
+    await waitFor(() => { expect(list).toHaveBeenCalledTimes(2); });
+  });
+  it("REV-1529: a cancelled request, and a stage this page does not know, are drawn in list and view; neither is counted wrongly as open", async () => {
+    const detail = (n: number, stage: string) => () => json({ ...row(n, { stage }), proposed_salary_value: "1", reason: "علت", requested_by: id(5), decisions: [{ stage, decision: "APPROVE", decided_by: id(6), decided_at: "2026-01-05T00:00:00Z", note: "ن" }], access_log_id: id(8), cancellations: [] });
+    await open(HR, [row(62, { stage: "HR_REVIEW" }), row(61, { stage: "CANCELLED" }), row(60, { stage: "LATER" })], { [`${LIST}/${id(61)}/view`]: detail(61, "CANCELLED"), [`${LIST}/${id(60)}/view`]: detail(60, "LATER") });
+    expect(screen.getByTestId("kpi-pay")).toHaveTextContent("۱");
+    expect(screen.getAllByTestId("pay-stage").map((x) => x.textContent)).toEqual(["بررسی منابع انسانی", "لغوشده", "LATER"]);
+    for (const [n, text] of [[1, "لغوشده"], [2, "LATER"]] as const) {
+      fireEvent.click(screen.getAllByTestId("pay-request-view")[n] as HTMLElement);
+      fireEvent.change(screen.getByTestId("pay-request-purpose"), { target: { value: "هدف ساختگی" } });
+      fireEvent.click(screen.getByTestId("pay-request-show"));
+      expect(await screen.findByTestId("pay-request-values")).toHaveTextContent(text);
+      fireEvent.keyDown(screen.getByTestId("pay-request-dialog"), { key: "Escape" });
+    }
+  });
+  it("REV-1530: waiting cancellations stand first, with the days that are left", async () => {
+    const day = (n: number) => new Date(Date.parse(todayTehranIso()) + n * 86_400_000).toISOString().slice(0, 10);
+    await open(HR, [row(63), row(62, { cancellation_open: true, effective_from: day(1) }), row(61, { cancellation_open: true, effective_from: day(5) })]);
+    expect(screen.getAllByTestId("pay-request-row").map((r) => r.textContent.slice(0, 5))).toEqual(["PR-62", "PR-61", "PR-63"]);
+    expect(screen.getAllByTestId("pay-cancel-open").map((x) => /\((.*)\)/.exec(x.textContent)?.[1])).toEqual(["امروز آخرین روز تصمیم است", "۵ روز دیگر"]);
+  });
+  it("reason and note of every cancellation come with the logged view and leave with it", async () => {
+    const c = (status: string, n: number) => ({ status, reason: `دلیل ${String(n)}`, requested_by: id(5), requested_at: `2026-01-0${String(n)}T00:00:00Z`, decided_by: status === "REJECTED" ? id(6) : null, decided_at: status === "REJECTED" ? "2026-01-05T00:00:00Z" : null, note: status === "REJECTED" ? "یادداشت رد" : "" });
+    const detail = (over: Record<string, unknown>) => () => json({ ...row(61, over), proposed_salary_value: "1", reason: "علت", requested_by: id(5), decisions: [], access_log_id: id(8), cancellations: [c("REJECTED", 1), c("REQUESTED", 2)] });
+    let answer = detail({ cancellation_open: true, waiting_for: "STAGE_HOLDER" });
+    await open(HR, [row(61, { cancellation_open: true })], { [`${LIST}/${id(61)}/view`]: () => answer() });
+    expect(document.body).not.toHaveTextContent("دلیل 1");
+    const show = async () => {
+      fireEvent.change(screen.getByTestId("pay-request-purpose"), { target: { value: "هدف ساختگی" } });
+      fireEvent.click(screen.getByTestId("pay-request-show"));
+      return screen.findByTestId("pay-cancellations");
+    };
+    fireEvent.click(screen.getByTestId("pay-request-view"));
+    let shown = await show();
+    expect(shown).toHaveTextContent(/لغو: رد شد.*دلیل 1.*یادداشت رد.*لغو: منتظر تصمیم.*تغییر پابرجاست.*دلیل 2/);
+    fireEvent.click(screen.getByTestId("pay-request-hide"));
+    expect(document.body).not.toHaveTextContent(/دلیل [12]|یادداشت رد/);
+    answer = detail({ cancellation_open: false }); // the start date has come, the job has not run yet
+    shown = await show();
+    expect(shown).toHaveTextContent("دیگر درباره لغو تصمیم گرفته نمی‌شود");
+  });
+});
+
+describe("10.5i estimated time standards (DEC-011, item 7)", () => {
+  const open = async (v: boolean | null | undefined) => {
+    const e = est(1, "10", { total_amount_rial: "10", unit_cost_rial: "1", lines: [{ ...line("LABOUR", "10"), estimated_time: v ?? null }], ...(v === undefined ? {} : { estimated_time: v }) });
+    stubFetch({ "/api/v1/costing/estimates": page([e]), [`/api/v1/costing/estimates/${e.id}`]: () => json(e, 200, { ETag: '"1"' }), "/api/v1/costing/quotes": page([]) });
+    render(<Shell perms={[PERM10.estimateRead, PERM10.estimateManage, PERM10.breakdownRead]} qc={client()}><PricingPage estimateId={e.id} /></Shell>);
+    await screen.findByTestId("line-details");
+  };
+  it("true: a badge with its explanation at the estimate, its line and its row; the calculation stays open", async () => {
+    await open(true);
+    expect(within(screen.getByTestId("estimate-chips")).getByTestId("estimated-time")).toHaveTextContent(/زمان تخمینی.*تخمین مهندسی.*بسته نمی‌شود/);
+    expect(within(screen.getByTestId("line-details")).getByTestId("time-chip")).toHaveTextContent(TIME_KIND.estimated.label);
+    expect(within(screen.getByTestId("estimate-row")).getByTestId("time-chip")).toHaveTextContent(TIME_KIND.estimated.label);
+    expect(screen.getByTestId("calc-submit")).toBeEnabled();
+  });
+  it("null: not recorded, never «estimated»; false: nothing", async () => {
+    await open(null);
+    expect(screen.getByTestId("estimated-time")).toHaveTextContent(TIME_KIND.unknown.label);
+    cleanup();
+    await open(false);
+    expect(screen.queryByTestId("estimated-time")).toBeNull();
+    expect(screen.queryByTestId("time-chip")).toBeNull();
+  });
+  it("an offer says it too", async () => {
+    const revision = { id: id(21), row_version: 1, quote_id: id(20), revision_no: 1, estimate_id: id(1), estimated_time: true, unit_price_rial: "100", valid_until: null, status: "DRAFT", created_by: id(5), issued_by: null, issued_at: null };
+    stubFetch({ [`/api/v1/costing/quotes/${id(20)}`]: () => json({ id: id(20), row_version: 1, quote_no: "Q-SYN-1", customer_id: id(6), revisions: [revision] }) });
+    render(<Shell perms={[PERM10.quoteRead]} qc={client()}><QuoteDialog quoteId={id(20)} estimates={[]} onClose={vi.fn()} /></Shell>);
+    expect(within(await screen.findByTestId("quote-revision")).getByTestId("estimated-time")).toHaveTextContent(TIME_KIND.estimated.label);
   });
 });

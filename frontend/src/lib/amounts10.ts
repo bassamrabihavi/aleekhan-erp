@@ -12,14 +12,17 @@ import { K10, PERM10, type Estimate, type Quote, type QuoteRevision } from "../a
 import { useAuth } from "../auth/context";
 import { useDropOnLeave } from "./payReveal";
 
-/** The window of a fresh MFA (DEC-051: 15 minutes). */
+/** The window of a fresh MFA (DEC-051: 15 minutes). The owner can change it (parameter `mfa_step_up_window_minutes`) and no answer of the
+ * server carries it, so the page cannot follow (REV-1552). */
 export const MFA_WINDOW_MS = 15 * 60_000;
 
 type Answer = { data?: unknown; items?: readonly unknown[] };
 type Item = Partial<Estimate> & Partial<Quote>;
 
+/** Why no amounts are shown: the page was left, hidden or printed; the MFA is too old; its age could not be read. */
+export type Closed = "left" | "old" | "unread";
 /** One page at a time holds such amounts, so there is one state. `until` 0 = none are held. */
-let state: { closed: boolean; until: number } = { closed: false, until: 0 };
+let state: { closed: Closed | null; until: number } = { closed: null, until: 0 };
 const listeners = new Set<() => void>();
 const listen = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
 function set(next: typeof state): void {
@@ -27,8 +30,8 @@ function set(next: typeof state): void {
   state = next;
   for (const f of listeners) f();
 }
-export const openAmounts = (): void => { set({ closed: false, until: state.until }); };
-export const amountsClosed = (): boolean => state.closed;
+export const openAmounts = (): void => { set({ closed: null, until: state.until }); };
+export const amountsClosed = (): Closed | null => state.closed;
 
 /** The estimates known as Finance's: a margin on one of them is an ordinary one. Any other counts as hidden. */
 function financeIds(qc: QueryClient): ReadonlySet<string> {
@@ -59,30 +62,32 @@ export function strip<T>(answer: T, qc: QueryClient): T {
 }
 
 /** Takes the amounts off the page and out of the cache; answers on their way come in without them. */
-export function closeAmounts(qc: QueryClient): void {
-  set({ closed: true, until: 0 });
+export function closeAmounts(qc: QueryClient, why: Closed = "left"): void {
+  set({ closed: why, until: 0 });
   for (const queryKey of [K10.estimates, K10.quotes]) qc.setQueriesData<unknown>({ queryKey }, (d: unknown) => strip(d, qc));
 }
 
-/** When the MFA of this session is too old. A clock of this computer that is behind the server's does not stretch it. */
+/** When the MFA of this session is too old. Its age is the difference of two times of the server (`last_seen_at` is this request), so
+ * a clock of this computer that is wrong changes nothing (REV-1551). Counted from before the request: late by nothing. */
 async function mfaEnds(): Promise<number> {
+  const asked = Date.now();
   const s = (await auth.session()).data;
   if (!s.mfa_verified_at) return 0;
-  const verified = Date.parse(s.mfa_verified_at);
-  const age = Math.max(0, Date.parse(s.last_seen_at) - verified);
-  return Math.min(verified + MFA_WINDOW_MS, Date.now() + MFA_WINDOW_MS - age);
+  const age = Math.max(0, Date.parse(s.last_seen_at) - Date.parse(s.mfa_verified_at));
+  if (Number.isNaN(age)) throw new Error("session without times");
+  return asked + MFA_WINDOW_MS - age;
 }
 
 /** Lets an answer into the cache: with such amounts only while the page is open for them and the MFA is fresh. */
 async function admit<T>(answer: T, qc: QueryClient): Promise<T> {
   if (strip(answer, qc) === answer) return answer;
   if (!amountsClosed()) {
-    const ends = await mfaEnds().catch(() => 0); // not known = not shown
-    if (!amountsClosed() && Date.now() < ends) {
-      set({ closed: false, until: Math.max(state.until, ends) });
+    const ends = await mfaEnds().catch(() => null); // not known = not shown
+    if (!amountsClosed() && ends !== null && Date.now() < ends) {
+      set({ closed: null, until: Math.max(state.until, ends) });
       return answer;
     }
-    closeAmounts(qc);
+    if (!amountsClosed()) closeAmounts(qc, ends === null ? "unread" : "old");
   }
   return strip(answer, qc);
 }
@@ -106,12 +111,12 @@ export function useAmountsEnd(): void {
   const qc = useQueryClient();
   const reader = useAuth().can(PERM10.payRead);
   const until = useSyncExternalStore(listen, () => state.until);
-  const close = useCallback(() => { if (reader) closeAmounts(qc); }, [reader, qc]);
-  useDropOnLeave(close, false);
+  const close = useCallback((why: Closed) => { if (reader) closeAmounts(qc, why); }, [reader, qc]);
+  useDropOnLeave(useCallback(() => { close("left"); }, [close]), false);
   useEffect(() => {
     if (until === 0) return;
-    const t = setTimeout(close, Math.max(0, until - Date.now()));
+    const t = setTimeout(() => { close("old"); }, Math.max(0, until - Date.now()));
     return () => { clearTimeout(t); };
   }, [until, close]);
-  useEffect(() => () => { set({ closed: false, until: 0 }); }, []);
+  useEffect(() => () => { set({ closed: null, until: 0 }); }, []);
 }

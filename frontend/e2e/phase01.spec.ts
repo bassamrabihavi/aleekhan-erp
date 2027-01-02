@@ -271,6 +271,44 @@ test("page 39: own request is not decided normally; DEC-055 bootstrap approval w
   await expect(owner.getByTestId("tab-tasks")).toHaveCount(0);
 });
 
+test("pages 46 + 39: a deputy for pay is never approved by the owner alone, also not the first one (P10-D18)", async () => {
+  await go(owner, "/security", "page-security");
+  await owner.getByTestId("tab-roles").click();
+  for (const [code, name, right, text] of [
+    ["pay_deputy_production", "جانشین مدیر تولید در تغییر حقوق او", "hr.payroll_performance.deputise", "به‌جای مدیر تولید"],
+    ["pay_deputy_owner", "جانشین مالک در تغییر حقوق او", "hr.payroll_management.deputise", "به‌جای مالک"],
+  ] as const) {
+    const row = owner.getByTestId("roles-table").locator("tr", { hasText: code });
+    await expect(row).toContainText(name);
+    await owner.getByTestId(`role-open-${code}`).click();
+    await expect(owner.getByTestId(`role-perms-${code}`).locator("li", { hasText: right })).toContainText(text);
+  }
+  await owner.getByTestId("tab-assignments").click();
+  await owner.getByTestId("grant-open").click();
+  const role = owner.getByTestId("grant-role").locator("option", { hasText: "(pay_deputy_owner)" });
+  await owner.getByTestId("grant-role").selectOption((await role.getAttribute("value")) ?? "");
+  await owner.getByTestId("grant-user").selectOption({ label: `تأییدکننده ساختگی (${SYN_LABEL}) (${APPROVER})` });
+  await expect(owner.getByTestId("grant-needs-second")).toContainText("همیشه نفر دوم تأیید می‌کند");
+  await owner.getByTestId("grant-scope").selectOption("ORG_UNIT");
+  await expect(owner.getByTestId("grant-deputy-scope")).toBeVisible();
+  await owner.getByTestId("grant-scope").selectOption("GLOBAL");
+  await owner.getByTestId("grant-reason").fill("جانشین ساختگی");
+  await expectNoAxeViolations(owner);
+  await screenshots(owner, "security-grant-deputy", async () => { await expect(owner.getByTestId("grant-needs-second")).toBeVisible(); });
+  await owner.getByTestId("grant-submit").click();
+  await answerStepUp(owner, totp, 2500);
+  await expect(owner.getByTestId("grant-result-status")).toHaveText("در انتظار تأیید نفر دوم");
+  await expect(owner.getByTestId("grant-waits")).toContainText("همیشه نفر دوم تأیید می‌کند");
+  await owner.getByTestId("grant-result-close").click();
+  await go(owner, "/work", "page-work");
+  await owner.getByTestId("approval-inbox").selectOption("requested_by_me");
+  await owner.getByTestId("approval-card").first().getByTestId("approval-open").click();
+  await expect(owner.getByTestId("approval-own-hint")).toContainText("همیشه نفر دوم تأیید می‌کند");
+  await expect(owner.getByTestId("approval-bootstrap")).toHaveCount(0);
+  await expectNoAxeViolations(owner);
+  await screenshots(owner, "work-deputy", async () => { await expect(owner.getByTestId("approval-own-hint")).toBeVisible(); });
+});
+
 test("page 42: OWNER_POLICY value published by the owner in one step", async () => {
   await go(owner, "/parameters", "page-parameters");
   await expect(owner.getByTestId("parameters-table")).toBeVisible();

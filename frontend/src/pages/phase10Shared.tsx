@@ -9,13 +9,14 @@ import type { QueryKey } from "@tanstack/react-query";
 import { PERM10 } from "../api/phase10";
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
+import { StatusChip } from "../components/StatusChip";
 import { Dialog } from "../components/Dialog";
 import { Field } from "../components/Form";
 import { SearchPicker, type FetchPick, type PickOption } from "../components/SearchPicker";
 import { useAction10, useOnConflict, type Action10 } from "../lib/action10";
 import { shortId } from "../lib/labels06";
 import type { HiddenAmounts } from "../lib/review10";
-import { NEXT10, nextStep, problemName, RESTRICTED, UUID, type RequestKind } from "../lib/labels10";
+import { NEXT10, nextStep, problemName, RESTRICTED, timeKind, UUID, type RequestKind } from "../lib/labels10";
 import { CURRENCY_FA, moneyParts, setCurrency, useCurrency } from "../lib/currency10";
 import type { PickSource } from "../lib/pickers10";
 
@@ -175,7 +176,8 @@ export function FormButtons({ action, label, disabled = false, onClose, testId, 
 
 /** Approve / reject with a mandatory note (rates, material prices, skill levels, pay stages). The note stays with the
  * decision and is not copied into the audit (P10-C16). `noAmount`: it could give pay away. `blocked`: nothing to decide on. */
-export function DecisionDialog({ title, summary, send, invalidate, onClose, onDone, onConflict, next, blocked = false, noAmount = false, testId = "decision-dialog" }: { title: string; summary?: ReactNode; send: (body: { decision: "APPROVE" | "REJECT"; note: string }, key: string) => Promise<ApiResponse<unknown>>; invalidate: QueryKey[]; onClose: () => void; onDone?: () => void; onConflict?: () => void; next?: Readonly<Record<string, string>>; blocked?: boolean; noAmount?: boolean; testId?: string }) {
+/** `choices`: the two answers in other words than «تأیید» and «رد», where those could be read two ways. */
+export function DecisionDialog({ title, summary, choices = ["تأیید", "رد"], send, invalidate, onClose, onDone, onConflict, next, blocked = false, noAmount = false, testId = "decision-dialog" }: { title: string; summary?: ReactNode; choices?: readonly [string, string]; send: (body: { decision: "APPROVE" | "REJECT"; note: string }, key: string) => Promise<ApiResponse<unknown>>; invalidate: QueryKey[]; onClose: () => void; onDone?: () => void; onConflict?: () => void; next?: Readonly<Record<string, string>>; blocked?: boolean; noAmount?: boolean; testId?: string }) {
   const action = useAction10();
   useOnConflict(action.error, onConflict);
   const [decision, setDecision] = useState<"APPROVE" | "REJECT">("APPROVE");
@@ -187,8 +189,8 @@ export function DecisionDialog({ title, summary, send, invalidate, onClose, onDo
         {summary ? <div className="lead">{summary}</div> : null}
         <fieldset className="pickset pickset--inline">
           <legend>تصمیم</legend>
-          <label className="check"><input type="radio" name="decision" checked={decision === "APPROVE"} onChange={() => { setDecision("APPROVE"); }} data-testid="decision-approve" /> تأیید</label>
-          <label className="check"><input type="radio" name="decision" checked={decision === "REJECT"} onChange={() => { setDecision("REJECT"); }} data-testid="decision-reject" /> رد</label>
+          <label className="check"><input type="radio" name="decision" checked={decision === "APPROVE"} onChange={() => { setDecision("APPROVE"); }} data-testid="decision-approve" /> {choices[0]}</label>
+          <label className="check"><input type="radio" name="decision" checked={decision === "REJECT"} onChange={() => { setDecision("REJECT"); }} data-testid="decision-reject" /> {choices[1]}</label>
         </fieldset>
         <Field label="یادداشت (در سابقه همین تصمیم می‌ماند)" {...(noAmount ? { hint: "در یادداشت مبلغ یا نام افراد ننویسید." } : {})}>{(id, h) => <textarea id={id} {...(noAmount ? { "aria-describedby": h } : {})} className="input" rows={3} maxLength={2000} value={note} onChange={(e) => { setNote(e.target.value); }} data-testid="decision-note" />}</Field>
         <ActionError10 error={action.error} {...(next ? { next } : {})} />
@@ -214,6 +216,22 @@ export function TextDialog({ title, summary, label, submit, danger = false, bloc
       </form>
     </Dialog>
   );
+}
+
+/** DEC-011, item 7: times of this estimate are estimated, or it is not recorded. The badge opens its explanation. */
+export function TimeBadge({ value }: { value: boolean | null | undefined }) {
+  const k = timeKind(value);
+  return k ? (
+    <details className="p10time" data-testid="estimated-time">
+      <summary><StatusChip tone={k.tone} label={k.label} /></summary>
+      <p>{k.why}</p>
+    </details>
+  ) : null;
+}
+/** The same in a row of a list; the estimate or the offer that the row opens explains it, and so does the help of the page. */
+export function TimeChip({ value }: { value: boolean | null | undefined }) {
+  const k = timeKind(value);
+  return k ? <span title={k.why}><StatusChip tone={k.tone} label={k.label} testId="time-chip" /></span> : null;
 }
 
 /** A page the caller has no permission for (the route guard of the page itself; the server refuses as well). */

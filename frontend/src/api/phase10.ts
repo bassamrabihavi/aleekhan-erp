@@ -96,6 +96,8 @@ export interface EstimateLine {
   /** For the whole quantity, not per unit; null = could not be calculated (see `problem`). */
   amount_rial: string | null;
   problem: string | null;
+  /** true = rests on an estimated, not measured, time standard; null = calculated before this was recorded (DEC-011, item 7). */
+  estimated_time?: boolean | null;
 }
 export interface Estimate {
   id: string;
@@ -111,6 +113,8 @@ export interface Estimate {
   input_hash: string | null;
   rule_version: string | null;
   problem_count: number;
+  /** true = rests on an estimated, not measured, time standard; null = calculated before this was recorded (DEC-011, item 7). */
+  estimated_time?: boolean | null;
   /** Components that the overhead rate pays for: no line and no amount. Empty for an estimate of an older rule. */
   in_overhead_rate: CostComponent[];
   total_amount_rial?: string | null;
@@ -155,6 +159,8 @@ export interface QuoteRevision {
   quote_id: string;
   revision_no: number;
   estimate_id: string;
+  /** That of the estimate. */
+  estimated_time?: boolean | null;
   unit_price_rial: string;
   valid_until: string | null;
   status: QuoteStatus;
@@ -222,7 +228,19 @@ export interface TrainingRecord {
   result: "IN_PROGRESS" | "PASSED" | "NOT_PASSED";
   document_id: string | null;
 }
-export type PayStage = "DRAFT" | "PERFORMANCE_REVIEW" | "HR_REVIEW" | "MANAGEMENT_APPROVAL" | "APPROVED" | "EFFECTIVE" | "REJECTED" | "WITHDRAWN";
+export type PayStage = "DRAFT" | "PERFORMANCE_REVIEW" | "HR_REVIEW" | "MANAGEMENT_APPROVAL" | "APPROVED" | "EFFECTIVE" | "REJECTED" | "WITHDRAWN" | "CANCELLED";
+/** Who can decide now, the request or its open cancellation (P10-D18, P10-D11); null = nothing to decide. */
+export type WaitingFor = "STAGE_HOLDER" | "DEPUTY" | "STAGE_HOLDER_MISSING" | "DEPUTY_MISSING";
+/** P10-D11. LAPSED = nobody decided before the change took effect. The reason and the note are pay texts: only in the logged view. */
+export interface PayCancellation {
+  status: "REQUESTED" | "APPROVED" | "REJECTED" | "LAPSED";
+  reason: string;
+  requested_by: string;
+  requested_at: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  note: string;
+}
 /** The answer of every write: no value, no reason and no name (it is stored for repeated requests). */
 export interface PayRequestSummary {
   id: string;
@@ -236,6 +254,9 @@ export interface PayRequestSummary {
  * that nobody may decide without a name. */
 export interface PayRequestItem extends PayRequestSummary {
   member_name?: string;
+  waiting_for?: WaitingFor | null;
+  /** A cancellation waits for its decision and the start date has not come. */
+  cancellation_open?: boolean;
 }
 /** Pay data: only ever held in the state of the pay box (lib/payReveal.ts), never in the query cache. */
 export interface PayRequestDetail extends PayRequestItem {
@@ -243,6 +264,7 @@ export interface PayRequestDetail extends PayRequestItem {
   reason: string;
   requested_by: string;
   decisions: { stage: PayStage; decision: "APPROVE" | "REJECT"; decided_by: string; decided_at: string; note: string }[];
+  cancellations?: PayCancellation[];
   access_log_id: string;
 }
 export interface MemberPay {
@@ -394,6 +416,9 @@ export const PERM10 = {
   payHrDecide: "hr.payroll_hr.decide",
   payPerformanceDecide: "hr.payroll_performance.decide",
   payManagementDecide: "hr.payroll_management.decide",
+  /** P10-D18: the stage of that name, only for a request about somebody who holds it. */
+  payPerformanceDeputise: "hr.payroll_performance.deputise",
+  payManagementDeputise: "hr.payroll_management.deputise",
   performanceRead: "hr.performance.read",
   metricRead: "analytics.metric.read",
 } as const;

@@ -46,7 +46,9 @@ export function useHiddenAmounts(locked: boolean, read: () => Promise<boolean>, 
     show: () => void action.run(async () => {
       openAmounts();
       if (await read()) return;
-      if (amountsClosed()) throw notShown("با ترک، قفل یا چاپ صفحه مبلغ‌ها پنهان شد؛ دوباره بخواهید.");
+      const why = amountsClosed(); // too old, here or at the server, is the one case that a code helps
+      if (why === "unread") throw notShown("زمان آخرین کد شما از سرور خوانده نشد و بدون آن مبلغ‌ها نشان داده نمی‌شود. چند لحظه بعد دوباره بخواهید.");
+      if (why === "left") throw notShown("با ترک، قفل یا چاپ صفحه مبلغ‌ها پنهان شد؛ دوباره بخواهید.");
       throw new ApiError({ kind: "problem", status: 401, code: "MFA_REQUIRED", messageFa: "مبلغ‌ها بدون کد تازه MFA نشان داده نمی‌شوند." });
     }, more),
   };
