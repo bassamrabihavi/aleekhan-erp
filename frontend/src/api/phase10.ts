@@ -418,6 +418,7 @@ export const PERM10 = {
   payManagementDecide: "hr.payroll_management.decide",
   /** P10-D18: the stage of that name, only for a request about somebody who holds it. */
   payPerformanceDeputise: "hr.payroll_performance.deputise",
+  payHrDeputise: "hr.payroll_hr.deputise",
   payManagementDeputise: "hr.payroll_management.deputise",
   performanceRead: "hr.performance.read",
   metricRead: "analytics.metric.read",

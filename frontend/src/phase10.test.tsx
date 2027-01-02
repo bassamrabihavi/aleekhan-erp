@@ -1682,6 +1682,14 @@ describe("10.5i deputies, cancellation of an approved change (P10-D18, P10-D11)"
     expect(screen.getByTestId("decide-deputy")).toHaveTextContent("درباره خود مدیر تولید است؛ جانشین او");
     expect(asked()).not.toContain("/hr/members");
   });
+  it("the deputy of the HR manager decides at the HR stage only (P10-D20)", async () => {
+    await open([PERM10.payRequestRead, PERM10.payRequestDecide, PERM10.payHrDeputise], [
+      row(61, { stage: "HR_REVIEW", waiting_for: "DEPUTY" }), row(62, { stage: "HR_REVIEW", waiting_for: "STAGE_HOLDER" }), row(63, { stage: "PERFORMANCE_REVIEW", waiting_for: "DEPUTY" }),
+    ]);
+    expect(screen.getAllByTestId("pay-request-decide").map((b) => b.closest("tr")?.textContent.slice(0, 5))).toEqual(["PR-61"]);
+    fireEvent.click(screen.getByTestId("pay-request-decide"));
+    expect(screen.getByTestId("decide-deputy")).toHaveTextContent("درباره خود مدیر منابع انسانی است؛ جانشین او");
+  });
   it("the cancellation is offered to an HR officer, only before the start in Tehran and while none is open", async () => {
     const rows = [row(61), row(62, { effective_from: todayTehranIso() }), row(63, { cancellation_open: true, waiting_for: "STAGE_HOLDER" }), row(64, { stage: "EFFECTIVE" }), row(65, { stage: "CANCELLED" })];
     await open(HR, rows);

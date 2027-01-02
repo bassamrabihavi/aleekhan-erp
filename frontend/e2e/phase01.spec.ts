@@ -276,6 +276,7 @@ test("pages 46 + 39: a deputy for pay is never approved by the owner alone, also
   await owner.getByTestId("tab-roles").click();
   for (const [code, name, right, text] of [
     ["pay_deputy_production", "جانشین مدیر تولید در تغییر حقوق او", "hr.payroll_performance.deputise", "به‌جای مدیر تولید"],
+    ["pay_deputy_hr", "جانشین مدیر منابع انسانی در تغییر حقوق او", "hr.payroll_hr.deputise", "به‌جای مدیر منابع انسانی"],
     ["pay_deputy_owner", "جانشین مالک در تغییر حقوق او", "hr.payroll_management.deputise", "به‌جای مالک"],
   ] as const) {
     const row = owner.getByTestId("roles-table").locator("tr", { hasText: code });

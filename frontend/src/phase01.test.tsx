@@ -524,7 +524,7 @@ describe("10.5i the first deputy for pay is approved by a second person (P10-D18
     await user.click(await screen.findByTestId("approval-open"));
     await screen.findByTestId("approval-own-hint");
   };
-  it.each(["hr.payroll_performance.deputise", "hr.payroll_management.deputise"])("%s: no approval by the owner alone, with the reason", async (p) => {
+  it.each(["hr.payroll_performance.deputise", "hr.payroll_hr.deputise", "hr.payroll_management.deputise"])("%s: no approval by the owner alone, with the reason", async (p) => {
     await open(["hr.payroll_request.decide", p]);
     await waitFor(() => { expect(screen.getByTestId("approval-own-hint")).toHaveTextContent("همیشه نفر دوم تأیید می‌کند"); });
     expect(screen.queryByTestId("approval-bootstrap")).toBeNull();

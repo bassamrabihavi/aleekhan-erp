@@ -1,4 +1,4 @@
-// The roles that decide a pay change in place of the holder of a stage, when it is about himself (P10-D18). The server goes by the
+// The roles that decide a pay change in place of the holder of a stage, when it is about himself (P10-D18, P10-D20). The server goes by the
 // permission, not by the code of the role (phase10_role_is_pay_deputy), and so do the pages. The owner never approves
 // such an assignment alone, also not for the first holder: DEC-055 does not apply to them.
 import { useQuery } from "@tanstack/react-query";
@@ -8,9 +8,9 @@ import { PERM10, type PayStage } from "../api/phase10";
 import { useAuth } from "../auth/context";
 import { QK, useRoleOptions } from "./queries";
 
-/** The one place that knows which stage has a deputy. The HR stage gets one with P10-D20: its permission goes here, every text is
- * made of the name of the stage's holder (STAGE_DECIDER). */
-export const DEPUTY_PERM: Partial<Record<PayStage, string>> = { PERFORMANCE_REVIEW: PERM10.payPerformanceDeputise, MANAGEMENT_APPROVAL: PERM10.payManagementDeputise };
+/** The one place that knows which stage has a deputy (P10-D18, P10-D20); every text is made of the name of the stage's holder
+ * (STAGE_DECIDER). */
+export const DEPUTY_PERM: Partial<Record<PayStage, string>> = { PERFORMANCE_REVIEW: PERM10.payPerformanceDeputise, HR_REVIEW: PERM10.payHrDeputise, MANAGEMENT_APPROVAL: PERM10.payManagementDeputise };
 const DEPUTY_RIGHTS: ReadonlySet<string> = new Set(Object.values(DEPUTY_PERM));
 export const isPayDeputy = (role: Pick<Role, "permissions"> | undefined): boolean => role?.permissions.some((p) => DEPUTY_RIGHTS.has(p)) ?? false;
 

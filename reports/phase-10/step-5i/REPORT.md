@@ -96,3 +96,9 @@ Lowest cell: **95.3%** (`34-hidden` at 1440). New states: `34-estimated`, `38-de
 - «تأیید لغو» is preselected, like in every decision dialog, although it cannot be undone; the note is required before sending.
 - Page 39 makes two more reads to learn the role of an own waiting assignment. If it cannot read them the button stays and the server refuses.
 - The list does not say who asked: an owner who did so sees «تصمیم لغو» and is refused.
+
+## Addition by the orchestrator: the deputy of the HR manager (P10-D20)
+Commit of this step: the two commits named `[PHASE_10][10.5i]`. `hr.payroll_hr.deputise` is added to `PERM10` and `DEPUTY_PERM`, with one unit
+test at the HR stage and one row in the browser test of page 46. Run again on the code with 10.3n: 161 unit tests of phase10 and the lint and
+type checks; before that last test all 413 unit tests; phase01 browser suite 11 + 1 passed (`logs/orch_e2e_phase01.log`), phase10
+browser suite 24 + 1 passed (`logs/orch_e2e_phase10.log`). Fidelity was not measured again: no layout changed.
