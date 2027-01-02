@@ -107,7 +107,7 @@ function Terminal() {
       side={
         <>
           <section className="panel p3panel p7work" aria-labelledby="work-title" data-fid="work" data-testid="work-panel">
-            <div className="p3panel__head"><h2 id="work-title">کار فعلی اپراتور</h2></div>
+            <div className="p3panel__head"><div><h2 id="work-title">کار فعلی اپراتور</h2><p className="p7sub">فقط کار خودتان</p></div></div>
             <DataView query={work} loading="در حال دریافت کار شما…" errorTitle="کار شما دریافت نشد">
               {() => (
                 <>
@@ -121,25 +121,26 @@ function Terminal() {
                     <Big tone="pause" label="توقف" why={needsRunning} onClick={() => { open("pause"); }} testId="do-pause" />
                     <Big tone="scrap" label="ضایعات" why={needsRunning} onClick={() => { open("scrap"); }} testId="do-scrap" />
                   </div>
+                  <ScrollBox className="p7side" label="مشخصات کار فعلی" what="مورد" items=".p7why, .p7facts__row" testId="work-facts">
                   <WhyLine why={[startWhy, needsRunning]} testId="pad-why" />
-                  {mine.length > 1 ? (
-                    <Field label="کارهای باز من">
-                      {(id) => (
-                        <select id={id} className="input p7select" value={current?.batch_operation_id ?? ""} onChange={(e) => { setPicked(e.target.value); }} data-testid="my-open-work">
-                          {mine.map((x) => <option key={x.batch_operation_id} value={x.batch_operation_id}>{`${toFaDigits(x.serial_number)} · ${x.operation_title_fa}`}</option>)}
-                        </select>
-                      )}
-                    </Field>
-                  ) : null}
                   <FactLines
                     rows={[
+                      ...(mine.length > 1 ? [{
+                        label: "کارهای باز من",
+                        value: (
+                          <select className="input p7pick p7pick--wide" aria-label="کارهای باز من" value={current?.batch_operation_id ?? ""} onChange={(e) => { setPicked(e.target.value); }} data-testid="my-open-work">
+                            {mine.map((x) => <option key={x.batch_operation_id} value={x.batch_operation_id}>{`${toFaDigits(x.serial_number)} · ${x.operation_title_fa}`}</option>)}
+                          </select>
+                        ),
+                      }] : []),
                       { label: "اپراتور", value: me?.user.display_name ?? "—", testId: "fact-me" },
                       { label: "خط / ایستگاه", value: d?.line ? `${d.line.title_fa} / ${stations.data?.find((s) => s.station_id === act?.station_id)?.title_fa ?? "بدون ایستگاه"}` : "خطی برای شما ثبت نشده", testId: "fact-line" },
-                      { label: "OPC معتبر", value: current ? "نسخه آزادشده دستور کار" : "—" },
+                      { label: "OPC معتبر", value: current ? `${current.operation_title_fa} (نسخه آزادشده)` : "—", testId: "fact-opc" },
                       { label: "ابزار لازم", value: !current ? "—" : current.start_blockers.includes("TOOL_NOT_READY") ? "آماده نیست" : "مانعی ثبت نشده", testId: "fact-tool" },
                       { label: "وضعیت اتصال", value: online && !work.isError ? "وصل" : "قطع — چیزی ثبت نمی‌شود", testId: "fact-net" },
                     ]}
                   />
+                  </ScrollBox>
                   {act ? <button type="button" className="btn btn--outline p7end" disabled={why !== null} title={why ?? undefined} onClick={() => { open("close"); }} data-testid="do-close">پایان این کار</button> : null}
                 </>
               )}
@@ -248,6 +249,8 @@ function Recent({ work, mayFix, blocked, onWrong, onMine, canMine }: { work: Ret
         {(x) => {
           const rows = x.recent_entries.filter((e) => (!t || e.serial_number.includes(t) || toFaDigits(e.serial_number).includes(toFaDigits(t)) || e.operation_title_fa.includes(t)) && (!status || (status === "REVERSED") === e.reversed));
           return (
+            <>
+            {x.recent_truncated ? <p className="field__hint p7cut" data-testid="recent-cut">فقط ۱۰۰ ثبت آخر نشان داده شده است.</p> : null}
             <ScrollBox className="p3tablewrap" label="جدول ثبت‌های اخیر" what="ردیف" items="tbody tr" table>
               <table className="p3table p7table" data-testid="recent-table">
                 <thead><tr><th scope="col">زمان</th><th scope="col">سریال</th><th scope="col">عملیات</th><th scope="col">خروجی سالم</th><th scope="col">ضایعات</th><th scope="col">توقف (دقیقه)</th><th scope="col">وضعیت</th></tr></thead>
@@ -269,8 +272,8 @@ function Recent({ work, mayFix, blocked, onWrong, onMine, canMine }: { work: Ret
                   {rows.length === 0 ? <tr><td colSpan={7} className="table__empty" data-testid="recent-empty">{x.recent_entries.length > 0 ? "ثبتی با این جستجو نیست." : x.shift ? "در این شیفت هنوز چیزی ثبت نکرده‌اید." : "شیفت بازی برای خط شما نیست."}</td></tr> : null}
                 </tbody>
               </table>
-              {x.recent_truncated ? <p className="field__hint">فقط ۱۰۰ ثبت آخر نشان داده شده است.</p> : null}
             </ScrollBox>
+            </>
           );
         }}
       </DataView>

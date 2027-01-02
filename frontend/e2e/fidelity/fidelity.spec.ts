@@ -262,13 +262,26 @@ const count = (name: string): number => {
   if (!Number.isInteger(n) || n < 0 || n > 60) throw new Error(`${name} must be a whole number from 0 to 60`);
   return n;
 };
+function oneOf(name: string, known: readonly string[]): string {
+  const v = process.env[name] ?? "";
+  if (v !== "" && !known.includes(v)) throw new Error(`${name} must be one of ${known.join(", ")}`);
+  return v;
+}
 const FLOOR = {
   longNames: process.env.FIDELITY_FLOOR_LONG_NAMES === "1",
   people: count("FIDELITY_FLOOR_MORE_PEOPLE"),
   entries: count("FIDELITY_FLOOR_MORE_ENTRIES"),
   openStop: process.env.FIDELITY_FLOOR_OPEN_STOP === "1",
   lines: count("FIDELITY_FLOOR_MORE_LINES"),
+  // states of the floor and not only more of it (REV-2121)
+  noWork: process.env.FIDELITY_FLOOR_NO_WORK === "1",
+  noShift: process.env.FIDELITY_FLOOR_NO_SHIFT === "1",
+  twoWorks: oneOf("FIDELITY_FLOOR_TWO_WORKS", ["running", "paused"]),
+  machinesDown: count("FIDELITY_FLOOR_MACHINES_DOWN"),
+  handovers: count("FIDELITY_FLOOR_HANDOVERS"),
+  longest: process.env.FIDELITY_FLOOR_LONGEST === "1",
 };
+if (FLOOR.twoWorks && (FLOOR.noWork || FLOOR.noShift)) throw new Error("FIDELITY_FLOOR_TWO_WORKS contradicts _NO_WORK and _NO_SHIFT");
 /** Python that changes the seeded floor and prints what is there afterwards, so that a switch without effect is seen. Entries
  * beyond the pieces that are left are recorded and taken back; both kinds of line stand in the lists. */
 const moreFloor = (username: string): string => `
@@ -278,9 +291,15 @@ from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools.engine_fixtures import caller
 from platform_core.engine.context import db_now
 from platform_core.identity.models import User
-from platform_core.production import downtimes, floor
-from platform_core.production.models import ActivityParticipant, BatchOperation, ProductionDowntime, ProductionReasonCode, ProductionStation, QuantityLedgerEntry
+from django.db.models import F
+from platform_core.engineering.opc_models import OpcOperation
+from platform_core.maintenance.models import Machine
+from platform_core.planning.calendar_windows import local_day
+from platform_core.production import downtimes, floor, ports, shifts
+from platform_core.production.models import ActivityParticipant, BatchOperation, ProductionActivity, ProductionDowntime, ProductionReasonCode, ProductionStation, QuantityLedgerEntry, ShiftInstance
+from platform_core.production.start import Hold
 from platform_core.resources.models import LineInstance
+from platform_core.tests.phase07_floor import as_owner, days_ago
 from platform_core.workforce.models import WorkforceMember
 u = User.objects.get(username="${username}")
 me = caller(u)
@@ -298,6 +317,34 @@ for i in range(${String(FLOOR.people)}):
 if ${FLOOR.openStop ? "True" : "False"}:
     stop = ProductionReasonCode.objects.filter(kind="LINE_STOP", status="ACTIVE").order_by("title_fa").first()
     downtimes.start_downtime(me, line_id=line.pk, reason_code_id=stop.pk, started_at=db_now() - timedelta(minutes=1))
+if ${FLOOR.twoWorks ? "True" : "False"}:
+    # Quality and Warehouse answer inside this process only, as in the seed of the floor
+    class Goods:
+        def quality_hold_state(self, caller, **of): return Hold.CLEAR
+        def material_accepted(self, work_batch_id): return True
+        def lots(self, work_batch_id): return []
+        def open_returns(self, work_order_id): return False
+    second = BatchOperation.objects.exclude(pk=act.batch_operation_id).filter(line=line, opc_operation=act.batch_operation.opc_operation, work_batch__planned_qty=2).get()
+    with ports.connected(ports.Ports(quality=Goods(), material=Goods())):
+        floor.start_operation(me, second.pk, idempotency_key=key(), station_id=ProductionStation.objects.filter(line=line).order_by("code").last().pk)
+    if "${FLOOR.twoWorks}" == "paused":
+        act.refresh_from_db()
+        floor.pause_activity(me, act.pk, reason_code_id=ProductionReasonCode.objects.filter(kind="PAUSE", status="ACTIVE").first().pk, expected_version=act.row_version)
+if ${FLOOR.noWork || FLOOR.noShift ? "True" : "False"}:
+    for a in ProductionActivity.objects.filter(state__in=("RUNNING", "PAUSED")):
+        floor.close_activity(caller(a.participants.first().member.user), a.pk, expected_version=a.row_version)
+for i in range(${String(FLOOR.handovers)}):
+    now_open = ShiftInstance.objects.get(line=line, business_date=local_day(db_now()))
+    with as_owner(): ShiftInstance.objects.filter(pk=now_open.pk).update(business_date=F("business_date") + timedelta(days=30))
+    s = days_ago(shifts.open_shift(me, line_id=line.pk, business_date=local_day(db_now()), shift_id=now_open.shift_id), i + 2)
+    with as_owner(): ShiftInstance.objects.filter(pk=now_open.pk).update(business_date=F("business_date") - timedelta(days=30))
+    shifts.submit_handover(me, s.pk, expected_version=s.row_version)
+if ${FLOOR.noShift ? "True" : "False"}:
+    # a shift with work can not be withdrawn: today's is moved back behind the others, where it waits to be handed over
+    days_ago(ShiftInstance.objects.get(line=line, business_date=local_day(db_now())), ${String(FLOOR.handovers + 2)})
+for i in range(${String(FLOOR.machinesDown)}):
+    machine = f5.machine(u, title_fa=f"ماشین ساختگی دوخت سنگین دو سوزن خط یک با نام بلند شماره {i + 1}", home_line=line)
+    Machine.objects.filter(pk=machine.pk).update(status="DOWN")
 ${FLOOR.lines > 0 ? moreLines(FLOOR.lines) : ""}
 if ${FLOOR.longNames ? "True" : "False"}:
     for ln in LineInstance.objects.all():
@@ -306,7 +353,18 @@ if ${FLOOR.longNames ? "True" : "False"}:
         WorkforceMember.objects.filter(pk=m.pk).update(display_label=f"{m.display_label} سیدمحمدرضا حسینی طباطبایی یزدی‌نژاد")
     for st in ProductionStation.objects.filter(line__code__endswith="-${RUN.toUpperCase()}"):
         ProductionStation.objects.filter(pk=st.pk).update(title_fa=f"{st.title_fa} دوخت و پرداخت نهایی دسته و بند")
+if ${FLOOR.longest ? "True" : "False"}:
+    # the longest texts the system takes: 200 characters, 64 for a person (operations and reasons are locked once approved)
+    def full(x, n=200): return (x + " دوخت سفارشی مجلسی زنانه با پرداخت دستی" * 8)[:n].strip()
+    with as_owner():
+        for model, n in ((LineInstance, 200), (ProductionStation, 200), (Machine, 200), (OpcOperation, 200), (ProductionReasonCode, 200)):
+            for x in model.objects.all(): model.objects.filter(pk=x.pk).update(title_fa=full(x.title_fa, n))
+        for m in WorkforceMember.objects.all(): WorkforceMember.objects.filter(pk=m.pk).update(display_label=full(m.display_label, 64))
+        User.objects.filter(pk=u.pk).update(display_name=full(u.display_name))
 print("FLOOR: people", WorkforceMember.objects.filter(home_line=line).count(), "| entries of the line", QuantityLedgerEntry.objects.filter(batch_operation__line=line).count(),
+      "| open work", *(f"{x}={ProductionActivity.objects.filter(state=x, batch_operation__line=line).count()}" for x in ("RUNNING", "PAUSED")),
+      "| shift today", ShiftInstance.objects.filter(line=line, business_date=local_day(db_now())).count(), "| days waiting", ShiftInstance.objects.filter(line=line, status="HANDOVER_PENDING").count(),
+      "| machines down", Machine.objects.filter(status="DOWN").count(), "| longest machine", max(len(x.title_fa) for x in Machine.objects.all()),
       "| open stops", ProductionDowntime.objects.filter(line=line, status="OPEN").count(), "| lines", LineInstance.objects.count(),
       "| longest names", max(len(x.title_fa) for x in LineInstance.objects.all()), max(len(m.display_label) for m in WorkforceMember.objects.filter(home_line=line)))
 `;

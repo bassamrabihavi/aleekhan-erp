@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { expectNoAxeViolations, SCAN_WITH_TEST_DOUBLE } from "./phase01-helpers";
 import { login, type Session } from "./phase02-helpers";
-import { go7, python7, seedMaint51, shots7, status, type Seed51, type Who51 } from "./phase07-helpers";
+import { atRest, go7, python7, seedMaint51, shots7, status, type Seed51, type Who51 } from "./phase07-helpers";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(120_000);
@@ -442,6 +442,7 @@ mt.open_maintenance_order(c, machine_id="${seed.m51.machines[2]?.id ?? ""}", kin
   await go7(p, URL51, "instruments-table");
   await shots7(p, "maintenance");
   await p.setViewportSize({ width: 390, height: 844 });
+  await atRest(p); // the shell slides to its new width; a button under way lies under the head of its table (REV-2126)
   const cell = tool(p, "SYN-LONG").locator("td.p51long");
   await expect(cell).toHaveText(long);
   expect(await cell.evaluate((e) => e.scrollWidth <= e.clientWidth && getComputedStyle(e).textOverflow !== "ellipsis")).toBe(true);

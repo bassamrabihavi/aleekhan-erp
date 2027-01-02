@@ -147,6 +147,13 @@ dd .p7none {
 }
 
 /* ---- KPI cards and panel heads of the 21_28 render ---- */
+/* a long name in the note of a card ends with «…» after two lines and does not push the page down (REV-2121) */
+.p7t .p7kpi .p3kpi__note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .p7t .p7kpi {
   gap: 6px;
   border-block-end-width: 3px;
@@ -216,8 +223,34 @@ dd .p7none {
   display: flex;
   flex-direction: column;
 }
-.p7cyclepanel .p7cycle {
+/* the free height is shared above the steps, between them and the trace line, and below it, as in the render */
+.p7cyclepanel .p7cycle,
+.p7cyclepanel .p7strip {
+  margin-block: auto 0;
+}
+.p7cyclepanel > .p6trace:last-child {
   margin-block: auto;
+  padding-block: 12px;
+}
+.p7cyclepanel .p3panel__head .muted {
+  font-size: var(--font-size-xs);
+}
+/* the heads of these panels are higher on the phone, and the hint stands beside the title, as in the render */
+@media (max-width: 600px) {
+  .p7t .p7cyclepanel .p3panel__head {
+    flex-wrap: nowrap;
+    min-height: 64px;
+  }
+  .p7t .p7cyclepanel .p3panel__head h2 {
+    flex: none;
+  }
+  .p7t [data-fid="tasks"] .p3panel__head,
+  .p7t [data-fid="rules"] .p3panel__head {
+    min-height: 60px;
+  }
+  .p7t .btn.p7big {
+    min-height: 72px;
+  }
 }
 /* the five steps stay in one row on the phone, as in the render */
 @media (max-width: 600px) {
@@ -253,16 +286,38 @@ dd .p7none {
 }
 
 /* ---- current work (23) ---- */
-/* the two figures give way first when a long name needs more lines, so the panel keeps its height (page 23) */
-.p7work {
+/* The panels of the side column keep the height of the picture (phase07-fit.css) whatever they say (REV-2121). What the person
+   presses stays in place; the two figures give way first, then the facts scroll inside with the line of .p7scroll. */
+.p7t [data-fid="work"],
+.p7t [data-fid="resources"],
+.p7t [data-fid="oversight"] {
   display: flex;
   flex-direction: column;
 }
-.p7work > * {
+.p7t [data-fid="work"] > *,
+.p7t [data-fid="resources"] > *,
+.p7t [data-fid="oversight"] > * {
   flex: none;
 }
-.p7work > .p7tiles {
+.p7t .p3panel > .p7tiles {
+  flex: 1 1000 72px;
+  min-height: 56px;
+}
+.p7t .p3panel > .p7scroll.p7side {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 80px;
+}
+.p7side > * {
+  flex: none;
+}
+/* the lines share the free height; a long value makes only its own line taller */
+.p7side > .p7facts {
   flex: 1 0 auto;
+  display: grid;
+  grid-auto-rows: auto;
+  align-content: stretch;
 }
 .p7tiles {
   display: grid;
@@ -278,7 +333,6 @@ dd .p7none {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 72px;
   border: 1px solid var(--color-line);
   border-radius: 12px;
   background: var(--color-info-tint);
@@ -334,7 +388,7 @@ dd .p7none {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  min-height: 40px;
+  min-height: 34px;
   border-block-end: 1px solid var(--color-line);
   font-size: var(--font-size-xs);
 }
@@ -402,31 +456,37 @@ dd .p7none {
 @media (min-width: 1101px) {
   .p7t .p7t__main > [data-fid="table"],
   .p7t .p7t__side > [data-fid="alerts"] {
-    flex: 1 0 auto;
+    flex: 1 1 0;
     min-height: 0;
   }
 }
 .p7t .p3panel > .p7scroll {
   flex: 1 1 0;
-  min-height: 120px;
+  min-height: 96px;
   overflow: auto;
   overscroll-behavior: auto;
+}
+/* the table reaches from edge to edge of its panel, as in the render */
+.p7t [data-fid="table"] > .p7scroll {
+  margin-inline: -14px;
+  border-inline: 0;
+  border-radius: 0;
 }
 .p7t [data-fid="alerts"] > .p7scroll {
   min-height: 60px;
 }
-/* the last three events: long names wrap and scroll; the history somebody opens is shown whole */
-.p7t [data-fid="tasks"] > .p7scroll {
-  display: flex;
-  flex-direction: column;
-  min-height: 80px;
+/* the last three events have one line each; the history somebody opens is shown whole */
+.p7t [data-fid="tasks"]:has(> .p7tasks--all) {
+  height: auto;
 }
-.p7t [data-fid="tasks"] > .p7scroll > .p7tasks {
-  flex: 1 0 auto;
+.p7tasks--short .p7tasks__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.p7t [data-fid="tasks"] > .p7scroll--whole {
-  flex: 1 0 auto;
-  overflow: visible;
+/* what the list does not hold stands above it, in view (REV-2127) */
+.p7t .p7cut {
+  margin: 0 0 6px;
 }
 .p7t [data-fid="alerts"] {
   padding-block-end: 8px;
@@ -457,6 +517,9 @@ dd .p7none {
 }
 /* one column: the alerts close the page and have no picture, so they show everything */
 @media (max-width: 1100px) {
+  .p7t .p7t__side > [data-fid="alerts"] {
+    height: auto;
+  }
   .p7t [data-fid="alerts"] > .p7scroll {
     flex: none;
     overflow: visible;
@@ -469,6 +532,25 @@ dd .p7none {
 .p7alerts .p6alerts__item > .btn {
   flex: none;
   min-height: 44px;
+}
+/* and the smaller buttons of the pages keep their look and get an invisible edge (REV-2124); rows of wrapped buttons are at
+   least 44 px apart, so no edge lies over a neighbour */
+.p7t [data-fid] .btn,
+.p7saved .iconbtn {
+  position: relative;
+}
+.p7t [data-fid] .btn::after,
+.p7saved .iconbtn::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline: min(0px, (100% - 44px) / 2);
+  height: max(100%, 44px);
+  transform: translateY(-50%);
+}
+.p7t .p3panel__actions,
+.p7t .p7tools {
+  row-gap: 10px;
 }
 .p7step .btn--link {
   display: inline-flex;
@@ -501,6 +583,7 @@ dd .p7none {
   flex: 1;
   gap: 4px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: 1fr;
   margin: 0;
 }
@@ -509,7 +592,7 @@ dd .p7none {
   min-width: 0;
 }
 .p7tasks .p3tasks__item {
-  min-height: 36px;
+  min-height: 32px;
   border-block-end: 1px solid var(--color-line);
 }
 .p7tasks .p3tasks__item:last-child {
@@ -658,6 +741,11 @@ dd .p7none {
   min-height: 36px;
   max-width: 190px;
 }
+.p7pick--wide {
+  width: 100%;
+  max-width: 210px;
+  text-overflow: ellipsis;
+}
 .p7tools {
   display: flex;
   flex-wrap: wrap;
@@ -715,21 +803,6 @@ dd .p7none {
   height: 22px;
 }
 
-/* the lines of the resource panel fill its card down to the edge, as in the render */
-.p7t [data-fid="resources"] {
-  display: flex;
-  flex-direction: column;
-}
-.p7t [data-fid="resources"] > * {
-  flex: none;
-}
-/* the lines share the free height; a long name makes only its own line taller, not every line (page 22 at 1180) */
-.p7t [data-fid="resources"] > .p7facts {
-  flex: 1;
-  display: grid;
-  grid-auto-rows: auto;
-  align-content: stretch;
-}
 /* the second line of a panel head */
 .p7sub {
   margin: 4px 0 0;

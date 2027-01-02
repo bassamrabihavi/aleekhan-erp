@@ -9,6 +9,7 @@ import { useAuth } from "../auth/context";
 import { DataView } from "../components/DataView";
 import { Dialog } from "../components/Dialog";
 import { formatJalaliDateTime } from "../lib/format";
+import { stopCounts } from "../lib/labels07";
 import { useLateStops } from "../lib/queries07";
 import type { Intent } from "../lib/useIntent";
 import type { Save } from "../lib/useSaver";
@@ -18,6 +19,12 @@ import { FactLines, GoneDialog, StepDialog, WhyField } from "./phase07Shared";
 const TITLE = "باطل کردن توقف دیرهنگام";
 const SAYS: Readonly<Record<string, string>> = { REVERSAL_WINDOW_CLOSED: "ثبت دیرهنگام اشتباه را فقط مدیر تولید باطل می‌کند." };
 const until = (s: ProductionStop) => (s.ended_at ? formatJalaliDateTime(s.ended_at) : "اکنون");
+
+/** Beside a late stop whose minutes count for nobody (REV-2103). A voided or cancelled one says already that it is out. */
+export function NoMinutes({ stop }: { stop: ProductionStop }) {
+  if (stop.counts_for_people !== false || !stopCounts(stop)) return null;
+  return <strong className="p7late__void" data-testid="late-no-minutes">برای نفرات دقیقه‌ای حساب نمی‌شود؛ چون این توقف دیگر با توقف ماشین یکی نیست.</strong>;
+}
 
 export function LateEntriesDialog({ lineId, reasons, onVoid, onClose }: { lineId: string; reasons: ReadonlyMap<string, ReasonCode> | undefined; onVoid: (s: ProductionStop) => void; onClose: () => void }) {
   const manager = useAuth().rolesFor(PERM7.downtimeRecord).has("production_manager");
@@ -35,6 +42,7 @@ export function LateEntriesDialog({ lineId, reasons, onVoid, onClose }: { lineId
                     {name} — {formatJalaliDateTime(s.started_at)} تا {s.status === "CANCELLED" ? "—" : until(s)}. دلیل ثبت: {s.late_reason}
                     {s.status === "VOIDED" && s.voided_at ? <strong className="p7late__void" data-testid="late-void-note">باطل شده؛ {s.voided_by?.display_name ?? "—"} در {formatJalaliDateTime(s.voided_at)}. دلیل: {s.void_reason}</strong> : null}
                     {s.status === "CANCELLED" ? <strong className="p7late__void">لغو شده</strong> : null}
+                    <NoMinutes stop={s} />
                   </span>
                   {manager && s.status === "RESOLVED" ? <button type="button" className="btn btn--outline" aria-label={`باطل کردن ${name}، ${formatJalaliDateTime(s.started_at)}`} onClick={() => { onVoid(s); }} data-testid="late-void">باطل کردن</button> : null}
                 </li>

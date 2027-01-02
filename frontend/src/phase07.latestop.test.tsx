@@ -197,6 +197,24 @@ describe("page 28, a late stop that was entered wrongly", () => {
     return user;
   }
 
+  it("says beside a late stop that it gives no minutes once it no longer matches the machine stop (REV-2103)", async () => {
+    show("production_manager", () => [row({ counts_for_people: false }), row({ production_downtime_id: id(9), counts_for_people: true }), row({ production_downtime_id: id(10) }), row({ production_downtime_id: id(11), status: "VOIDED", voided_by: { user_id: ME, display_name: "مدیر ساختگی" }, voided_at: NOW, void_reason: "ساعت اشتباه", counts_for_people: false })]);
+    await openEntries();
+    const said = screen.getAllByTestId("late-entry").map((x) => x.textContent.includes("دقیقه‌ای حساب نمی‌شود؛ چون این توقف دیگر با توقف ماشین یکی نیست"));
+    expect(said).toEqual([true, false, false, false]); // without the field nothing is said; a voided one says already that it is out
+  });
+
+  it("says the same in the two other lists with late stops: before a new late entry, and among the open stops", async () => {
+    show("production_manager", () => [row({ status: "OPEN", ended_at: null, counts_for_people: false })]);
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("stops-open"));
+    expect(screen.getByTestId("open-stop")).toHaveTextContent("دقیقه‌ای حساب نمی‌شود");
+    await user.keyboard("{Escape}");
+    await openStop();
+    await user.click(screen.getByTestId("late-open"));
+    expect(await screen.findByTestId("late-list")).toHaveTextContent("دقیقه‌ای حساب نمی‌شود");
+  });
+
   it("is voided once with its version and a reason, and stays in the list with who, when and why", async () => {
     let now = row();
     const calls = show("production_manager", () => [now, row({ production_downtime_id: id(9), status: "OPEN", ended_at: null })], undefined, { [VOID]: () => { now = gone(); return json(now); } });

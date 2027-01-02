@@ -328,6 +328,9 @@ export interface ProductionStop {
   voided_by: NamedUser | null;
   voided_at: string | null;
   void_reason: string | null;
+  /** false: the minutes of this late stop count for nobody any more, because it no longer matches the stop of its machine
+   * (REV-2103); a server without the field sends nothing. */
+  counts_for_people?: boolean;
   row_version: number;
 }
 
