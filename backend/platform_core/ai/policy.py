@@ -32,6 +32,7 @@ RETENTION_DAYS: Final[int] = 90
 class Limits:
     max_question_chars: int = 4000  # contract
     max_answer_chars: int = 20000  # contract
+    max_note_chars: int = 4000  # contract
     max_provider_calls: int = 6  # per question
     max_rows: int = 50  # per list in a tool result
     max_message_bytes: int = 60_000

@@ -1,4 +1,4 @@
-// PHASE_11 operations (docs/api/planned/phase-11.yaml 0.18.0-unmerged; preparatory, not part of openapi-draft.yaml) used
+// PHASE_11 operations (docs/api/planned/phase-11.yaml 0.19.0-unmerged; preparatory, not part of openapi-draft.yaml) used
 // by the UI of step 11.5: rules (47), subsystems / queues / dead letters / retry (36), fields and layouts (42), assistant (45). Types mirror
 // the contract schemas; guards check the required keys of every body. Figures of a rule are TEXT, never JSON numbers.
 import { apiRequest, type ApiResponse, type Query } from "./http";
@@ -236,9 +236,19 @@ export interface LayoutProblem {
   field_key: string | null;
   code: string;
 }
+/** A field as the server lets this person see it, with what a page needs to draw it. */
+export interface LayoutPreviewField extends LayoutField {
+  label_fa: string;
+  datatype: string;
+  allowed_values: string[] | null;
+  reference_scope: string | null;
+  /** Closed list with its labels; null: no closed list, or one the module reads from its own records. */
+  options: { value: string; label_fa: string }[] | null;
+  required_now: boolean;
+}
 export interface LayoutPreview {
   revision_id: string;
-  fields: (LayoutField & { required_now: boolean })[];
+  fields: LayoutPreviewField[];
   problems: LayoutProblem[];
 }
 
@@ -257,6 +267,25 @@ export interface MyAiTools {
   stopped_by: StoppedBy;
   blockers: string[];
   items: AiTool[];
+}
+/** The limits the program enforces for this person; no provider, price or amount. */
+export interface MyAiLimits {
+  state: GatewayState;
+  stopped_by: StoppedBy;
+  blockers: string[];
+  questions_per_hour: { max: number; used: number };
+  open_questions: { max: number; used: number };
+  sends: { max: number; per_seconds: number };
+  max_question_chars: number;
+  max_answer_chars: number;
+  max_note_chars: number;
+  max_rows_per_read: number;
+  max_steps: number;
+  question_timeout_seconds: number;
+  queue_timeout_seconds: number;
+  text_retention_days: number;
+  /** null: the caller has no right to see it. */
+  budget_state: string | null;
 }
 export interface AiConversation {
   conversation_id: string;
@@ -385,6 +414,8 @@ const field = shape<DynamicField>("field_key", "entity_scope", "label_fa", "data
 const retirement = shape<FieldRetirement>("retirement_id", "field_key", "status", "requested_by", "barred_ids", "row_version");
 const layout = shape<FormLayout>("layout_id", "entity_scope", "label_fa", "published_revision_id", "row_version");
 const layoutRevision = shape<LayoutRevision>("revision_id", "layout_id", "revision_no", "fields", "effective_from", "status", "author_ids", "row_version");
+const previewField = shape<LayoutPreviewField>("field_key", "zone_key", "access", "label_fa", "datatype", "options", "required_now");
+const preview = (v: unknown): v is LayoutPreview => shape<LayoutPreview>("revision_id", "fields", "problems")(v) && Array.isArray(v.fields) && v.fields.every(previewField);
 const conversation = shape<AiConversation>("conversation_id", "title", "status", "created_at", "row_version");
 const question = shape<AiRequest>("request_id", "conversation_id", "state", "outbound_question", "references", "flagged_items", "answer_withheld", "sources", "row_version");
 const note = shape<AiNote>("proposal_id", "request_id", "text", "status", "row_version");
@@ -419,8 +450,9 @@ export const g11 = {
   choicePage: pageOf(shape<FieldChoice>("field_key", "source", "label_fa", "datatype", "editable", "mandatory")),
   layoutRevision,
   layoutRevisionPage: pageOf(layoutRevision),
-  preview: shape<LayoutPreview>("revision_id", "fields", "problems"),
+  preview,
   myTools,
+  myLimits: shape<MyAiLimits>("state", "blockers", "questions_per_hour", "open_questions", "sends", "text_retention_days", "budget_state"),
   tools: list(tool),
   conversationPage: pageOf(conversation),
   conversationRef: shape<{ conversation_id: string; status: string; row_version: number }>("conversation_id", "status", "row_version"),

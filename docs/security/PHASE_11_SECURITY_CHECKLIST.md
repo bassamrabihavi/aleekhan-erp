@@ -54,6 +54,7 @@ failed, so it can see it. In faults 6 and 11 one layer was removed and the next 
 | # | Requirement | Status | Evidence |
 |---|---|---|---|
 | 3.1a | A note is kept as written, so it can hold a name, an amount or a phone number | DONE: encrypted with the key of the month, read by its writer only, gone after 90 days. It stays readable for him if he loses a right in the meantime | `test_phase11_notes.py::test_a_note_is_kept_as_the_person_wrote_it`, `::test_the_text_goes_with_its_question` |
+| 3.1b | A user reads his limits (`GET /ai/limits`): could that tell him about cost, the provider or other people? | DONE: no amount, price, currency or provider; the state of the ceiling only with `ai.gateway.read`; only his own counts. A person without it can still learn from a refused question that the ceiling is reached, as before | `test_phase11_my_limits.py::test_the_ceiling_only_with_the_right_and_never_an_amount_or_provider`, `::test_the_numbers_used_are_his_own_and_those_of_the_quota` |
 | 3.1 | No title, question, answer, note, refused question or crash text readable in any table, log, refusal, health page or monitoring command | DONE | P test 1 (every public table, as text, hex and base64) with the control P test 2; faults 1, 2 |
 | 3.2 | The same for backups | DONE for the texts of the assistant, the data key and the keys of the months | drill, `scan` of the plain dump (`logs/keys-drill.log`) |
 | 3.3 | Values of S2 fields: not in audit, outbox, log, refusals; hidden from a person without the class | DONE | P test 1 |

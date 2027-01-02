@@ -580,13 +580,12 @@ def effective_layout(caller: Caller, entity_scope: str) -> dict[str, Any]:
     return {
         "entity_scope": own.scope,
         "revision_id": None if rev is None else str(rev.pk),
-        "fields": [{**e, **_described(own, dynamic, e["field_key"])} for e in shown],
+        "fields": [{**e, **_drawn(own, dynamic, e["field_key"])} for e in shown],
     }
 
 
 def _described(own: Form, dynamic: Mapping[str, DynamicFieldDefinition], key: str) -> dict[str, Any]:
-    """What a page needs to draw the field. The list of a module field (a status, a customer) stays with the
-    form of the module."""
+    """Name and type of the field."""
     if key in own.fields:
         kind = str(own.fields[key].kind)
         datatype = "STRING" if kind == "TEXT" else kind
@@ -603,6 +602,14 @@ def _described(own: Form, dynamic: Mapping[str, DynamicFieldDefinition], key: st
         "allowed_values": None if d.allowed_values is None else list(d.allowed_values),
         "reference_scope": d.reference_scope or None,
     }
+
+
+def _drawn(own: Form, dynamic: Mapping[str, DynamicFieldDefinition], key: str) -> dict[str, Any]:
+    """What a page needs to draw the field: name, type and, for a closed list, each code with its label. A
+    list that the module reads from its own table (a customer, a class) stays with the module: ``None``."""
+    out = _described(own, dynamic, key)
+    named = own.fields[key].options if key in own.fields else {v: v for v in out["allowed_values"] or ()}
+    return {**out, "options": [{"value": k, "label_fa": v} for k, v in named.items()] if named else None}
 
 
 def preview(
@@ -627,7 +634,12 @@ def preview(
     return {
         "revision_id": str(rev.pk),
         "fields": [
-            {**e, "required_now": e["access"] == "EDITABLE" and e["field_key"] in need} for e in entries
+            {
+                **e,
+                **_drawn(own, dynamic, e["field_key"]),
+                "required_now": e["access"] == "EDITABLE" and e["field_key"] in need,
+            }
+            for e in entries
         ],
         "problems": [{"field_key": k, "code": r.value} for k, r in problems(own, rev.fields)[:MAX_PROBLEMS]],
     }

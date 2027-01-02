@@ -204,13 +204,16 @@ def _check_text(question: object) -> None:
         refuse(R11.INVALID, field="question", detail=f"at most {LIMITS.max_question_chars} characters")
 
 
-def _quota(caller: Caller) -> None:
+def used(caller: Caller) -> tuple[int, int]:
+    """(questions of this person in the last hour, refused ones included; those that wait or run now)."""
     mine = AiRequest.objects.filter(conversation__owner_id=caller.user_id)
     recent = mine.filter(created_at__gt=db_now() - timedelta(hours=1)).count()
-    if (
-        recent >= LIMITS.questions_per_hour
-        or mine.filter(state__in=OPEN_STATES).count() >= LIMITS.open_questions
-    ):
+    return recent, mine.filter(state__in=OPEN_STATES).count()
+
+
+def _quota(caller: Caller) -> None:
+    recent, waiting = used(caller)
+    if recent >= LIMITS.questions_per_hour or waiting >= LIMITS.open_questions:
         refuse(R11.AI_QUOTA_EXCEEDED, detail="too many questions; wait for the open ones")
 
 
@@ -228,10 +231,7 @@ def confirm(
         check_version(r, expected_version)
         if r.state != S.NEEDS_CONFIRMATION:
             refuse(R11.STATE_NOT_ALLOWED, field="state", detail=f"not possible in {r.state}")
-        if (
-            AiRequest.objects.filter(conversation__owner_id=caller.user_id, state__in=OPEN_STATES).count()
-            >= LIMITS.open_questions
-        ):
+        if used(caller)[1] >= LIMITS.open_questions:
             refuse(R11.AI_QUOTA_EXCEEDED, detail="wait for the open questions")
         texts.hold(r.key_ref)  # a text nobody can read is not sent
         with db_guard():

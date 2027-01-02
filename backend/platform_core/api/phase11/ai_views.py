@@ -16,7 +16,7 @@ from typing import Any
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from platform_core.ai import budget, conversations, gateway, proposals, tool_policy
+from platform_core.ai import budget, conversations, gateway, my_limits, proposals, tool_policy
 from platform_core.ai.models import AiActionProposal, AiConversation, AiRequest
 from platform_core.ai.policy import USE
 from platform_core.authz.policy import Caller
@@ -25,6 +25,7 @@ from platform_core.engine.errors import AccessDenied, FieldError, MfaRequired, V
 from ..permissions import principal_of
 from ..phase01.common import if_match
 from ..phase05.common import query_date, query_ts
+from ..throttling import AssistantAskThrottle
 from .common import AskView, AssistantView, Phase11View, body11, page_of, plain, rows_of, versioned, write11
 
 
@@ -139,6 +140,18 @@ class MyToolsView(AssistantView):
     def get(self, request: Request) -> Response:
         items = tool_policy.my_tools(self.caller())  # checks the permission first
         return plain({**gateway.user_status(), "items": items})
+
+
+class MyLimitsView(AssistantView):
+    """The limits of the engine, and the narrow rate of :class:`AskView` as it is configured."""
+
+    required_action = USE
+
+    def get(self, request: Request) -> Response:
+        rate = AssistantAskThrottle()
+        most, seconds = rate.parse_rate(rate.get_rate())
+        sends = {"max": most, "per_seconds": seconds}
+        return plain({**my_limits.mine(self.caller()), "sends": sends})
 
 
 # ------------------------------------------------------------------------------------------ notes

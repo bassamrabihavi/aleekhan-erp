@@ -1,4 +1,4 @@
 # script not committed: names of tests, paths, commit ids, report schema
-checked {'tests': 102, 'paths': 193, 'shas': 52} schema errors (commit id still a placeholder, replaced for the check): []
-missing: none (r11-secret_scan.log was written after this check and is there)
+checked {'tests': 98, 'paths': 395, 'shas': 56} schema errors (commit id still a placeholder, replaced for the check): []
+missing: none
 unknown commit ids: none

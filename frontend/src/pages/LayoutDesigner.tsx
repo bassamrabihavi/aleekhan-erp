@@ -4,7 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { g11, K11, PERM11, send11, type FieldChoice, type FormLayout, type LayoutField, type LayoutPreview, type LayoutRevision } from "../api/phase11";
+import { g11, K11, PERM11, send11, type FieldChoice, type FormLayout, type LayoutField, type LayoutPreview, type LayoutPreviewField, type LayoutRevision } from "../api/phase11";
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
 import { DataView } from "../components/DataView";
@@ -237,7 +237,7 @@ function PreviewPanel({ layout, rev, dirty, zone, choices }: { layout: FormLayou
             <>
               <div className="preview11" role="group" aria-label="پیش‌نمایش فرم؛ چیزی ذخیره نمی‌شود" data-testid="preview-form">
                 {shown.map((f) => (
-                  <TrialField key={f.field_key} entry={f} choice={choices?.get(f.field_key)} value={mine[f.field_key] ?? ""} onChange={(v) => { setTyped({ of: id, values: v === "" ? Object.fromEntries(Object.entries(mine).filter(([k]) => k !== f.field_key)) : { ...mine, [f.field_key]: v } }); }} />
+                  <TrialField key={f.field_key} entry={f} value={mine[f.field_key] ?? ""} onChange={(v) => { setTyped({ of: id, values: v === "" ? Object.fromEntries(Object.entries(mine).filter(([k]) => k !== f.field_key)) : { ...mine, [f.field_key]: v } }); }} />
                 ))}
                 {shown.length === 0 ? <p className="field__hint">با مجوزهای شما فیلدی در این محل نمایش داده نمی‌شود؛ پیش‌نمایش با مجوزهای خود شما ساخته می‌شود.</p> : null}
               </div>
@@ -282,18 +282,18 @@ function PreviewPanel({ layout, rev, dirty, zone, choices }: { layout: FormLayou
   );
 }
 
-/** A trial input; the values go to the server for the preview only. */
-function TrialField({ entry, choice, value, onChange }: { entry: LayoutPreview["fields"][number]; choice: FieldChoice | undefined; value: string; onChange: (v: string) => void }) {
-  const label = `${choice?.label_fa ?? entry.field_key}${entry.required_now ? " *" : ""}`;
+/** A trial input as the server describes the field; the values go to the server for the preview only. */
+function TrialField({ entry, value, onChange }: { entry: LayoutPreviewField; value: string; onChange: (v: string) => void }) {
+  const label = `${entry.label_fa}${entry.required_now ? " *" : ""}`;
   const off = entry.access === "READ_ONLY";
-  const list = choice?.datatype === "BOOLEAN" ? [["true", "بله"], ["false", "خیر"]] : choice?.datatype === "ENUM" ? (choice.allowed_values ?? []).map((x) => [x, x]) : null;
-  if (choice?.datatype === "DATE" && !off) return <JalaliDateField label={label} value={value || null} onChange={(v) => { onChange(v ?? ""); }} hint=" " testId={`trial-${entry.field_key}`} />;
+  const list = entry.datatype === "BOOLEAN" ? [["true", "بله"], ["false", "خیر"]] : (entry.options?.map((o) => [o.value, o.label_fa]) ?? null);
+  if (entry.datatype === "DATE" && !off) return <JalaliDateField label={label} value={value || null} onChange={(v) => { onChange(v ?? ""); }} hint=" " testId={`trial-${entry.field_key}`} />;
   return (
     <Field label={label}>
       {(id) =>
         list ? (
           <select id={id} className="input" value={value} disabled={off} onChange={(e) => { onChange(e.target.value); }} data-testid={`trial-${entry.field_key}`}>
-            <option value="">انتخاب کنید…</option>
+            <option value="">{off ? "فقط خواندنی" : "انتخاب کنید…"}</option>
             {list.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         ) : (

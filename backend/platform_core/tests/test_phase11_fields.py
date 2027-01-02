@@ -14,6 +14,7 @@ import yaml
 from django.db import connection
 
 from platform_core.authz import policy
+from platform_core.commercial.models import CustomerOrder
 from platform_core.devtools import phase02_factories as f2
 from platform_core.devtools import phase11_factories as f
 from platform_core.devtools.phase02_engine import Who, confirmed_order, draft_order, holder
@@ -22,7 +23,7 @@ from platform_core.models import AuditEvent, OutboxEvent
 from platform_core.params import field_values, fields, form_fields, layouts, service
 from platform_core.params.layout_models import FormLayoutRevision
 from platform_core.params.models import DynamicFieldDefinition
-from platform_core.product_identity.models import Customer
+from platform_core.product_identity.models import Customer, Product, Serial, Style
 from platform_core.rules import gates
 from platform_core.rules.expression import CLASS_OF
 from platform_core.rules.refusals import R11
@@ -893,6 +894,56 @@ def test_the_effective_layout_describes_its_fields(p: w.People) -> None:
         (number.field_key, "فیلد ساختگی", "DECIMAL", None, None, False),
         (ref.field_key, "فیلد ساختگی", "REFERENCE", None, "style", False),
     ]  # the S2 field is absent, with its label
+    offered = {e["field_key"]: e["options"] for e in got if e["options"] is not None}
+    assert offered == {choice.field_key: [{"value": v, "label_fa": v} for v in ("الف", "ب")]}
+
+
+def test_the_preview_names_its_fields_like_the_effective_layout(p: w.People) -> None:
+    """Same label, type and options in both, for a module field and a dynamic one; nothing of a field the
+    caller may not see."""
+    choice = f.dynamic_field(datatype="ENUM", allowed_values=["الف", "ب"], label_fa="انتخاب ساختگی")
+    hidden = f.dynamic_field(security_class="S2", label_fa="برچسب محرمانه")
+    path = Path(__file__).resolve().parents[3] / "docs/api/planned/phase-11.yaml"
+    spec = yaml.safe_load(path.read_text(encoding="utf-8"))["components"]["schemas"]["LayoutPreviewField"]
+    lay = layout_of(p.author)
+    rev = in_force(
+        p,
+        lay,
+        f.entry("status", 2),
+        f.entry(choice.field_key, 3),
+        f.entry(hidden.field_key, 4),
+    )
+    got = layouts.preview(p.author.caller, lay.pk, rev.pk, values={})["fields"]
+    assert all(set(e) == set(spec["properties"]) == set(spec["required"]) for e in got)
+    now = [{k: v for k, v in e.items() if k != "required_now"} for e in got]
+    assert now == layouts.effective_layout(p.author.caller, "customer")["fields"]
+    seen = {e["field_key"]: e for e in got}
+    assert set(seen) == {MUST, "status", choice.field_key} and "برچسب محرمانه" not in str(got)
+    assert (seen["status"]["label_fa"], seen["status"]["datatype"]) == ("وضعیت", "STRING")
+    assert seen["status"]["options"] == [
+        {"value": "ACTIVE", "label_fa": "فعال"},
+        {"value": "INACTIVE", "label_fa": "غیرفعال"},
+    ]
+    assert seen[MUST]["options"] is None
+
+
+def test_the_options_of_a_module_field_are_those_the_module_stores() -> None:
+    """A status has all its values, in the order of the model; every other choice of a module comes from a
+    table of its own and is not offered here."""
+    models = {
+        "customer": Customer,
+        "product": Product,
+        "style": Style,
+        "order": CustomerOrder,
+        "serial": Serial,
+    }
+    assert set(models) == set(form_fields.FORMS)
+    for scope, own in form_fields.FORMS.items():
+        for key, x in own.fields.items():
+            column = {c.name: c for c in models[scope]._meta.concrete_fields}.get(x.attr)
+            stored = [str(v) for v, _ in column.choices or ()] if column is not None else []
+            assert list(x.options or ()) == stored, (scope, key)
+            assert all(label.strip() for label in (x.options or {}).values())
 
 
 def test_every_module_field_has_a_label_and_a_known_type() -> None:

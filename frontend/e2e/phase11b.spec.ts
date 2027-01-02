@@ -224,6 +224,9 @@ test("page 42: a wrong draft is not sent; states; the reader changes nothing; ax
   // a DRAFT that lacks one: the preview names it and the server refuses the submission
   await openForm(p, "style");
   await expect(p.getByTestId("layout-problems")).toContainText("دسته", { timeout: 15_000 });
+  // a status of the module is a list with the words of its pages
+  await p.getByTestId("layout-zone").selectOption("product_spec");
+  await expect(p.getByTestId("preview-form").getByLabel("وضعیت").locator("option")).toHaveText([/./, "پیش‌نویس", "فعال", "بازنشسته"]);
   await p.getByTestId("layout-submit").click();
   await expect(p.getByTestId("layout-preview").getByTestId("action-error")).toBeVisible({ timeout: 15_000 });
   await expect(p.getByTestId("layout-status")).toContainText("پیش‌نویس");
@@ -286,6 +289,12 @@ test("AI-01 (page 45): as delivered OFF, waiting for DEC-140, no sample conversa
   await expect(p.getByTestId("source-row")).toHaveCount(0);
   await expect(p.getByTestId("page-assistant")).not.toContainText(/۲۴۵۱|۹۴٪/); // the samples of the mockup
   await expect(p.getByTestId("data-policy")).toContainText("۹۰ روز");
+  // the limits of the server, OFF said plainly, and nothing about the ceiling for a plain user
+  await expect(p.getByTestId("limits-state")).toContainText("دستیار خاموش است");
+  await expect(p.getByTestId("limit-hour")).toContainText("۳۰ پرسش");
+  await expect(p.getByTestId("limit-hour")).toContainText("گذشته: ۰");
+  await expect(p.getByTestId("limit-retention")).toContainText("۹۰ روز");
+  await expect(p.getByTestId("limits-budget")).toContainText("با مجوزهای شما نشان داده نمی‌شود");
   await expectNoAxeViolations(p);
   await shots11(p, "page45-off", async () => { await expect(p.getByTestId("assistant-state")).toBeVisible(); });
 
@@ -431,6 +440,9 @@ test("AI-02 (page 45) [test server, scripted provider]: ask, confirm, sources, n
   await expect(p.getByTestId("assistant-state")).toContainText("سامانه خودش آن را متوقف کرد");
   await expect(p.getByTestId("assistant-state")).toContainText("فقط مالک");
   await expect(p.getByTestId("ask-disabled")).toBeDisabled();
+  await expect(p.getByTestId("limits-state")).toContainText("متوقف شده است");
+  await expect(p.getByTestId("limit-hour")).toContainText("گذشته: ۳"); // the cancelled and the failed one count too
+  await expect(p.getByTestId("limit-open")).toContainText("شما: ۰");
   await expect(p.getByTestId("answer-text").first()).toContainText("پاسخ ساختگی"); // his earlier texts stay readable
   await shots11(p, "page45-cost-stop", async () => { await expect(p.getByTestId("assistant-state")).toBeVisible(); });
   await go(it.page, "/assistant", "stop-reason");

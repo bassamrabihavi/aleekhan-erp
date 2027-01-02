@@ -109,7 +109,7 @@ f11.approve(_first11, checker11)
 f11.publish(_first11, checker11)
 f11.layout_draft(_lay11, _entries11, created_by=author11)
 # a DRAFT without the category the style module demands: the page must say so
-f11.layout_draft(f11.layout("style"), [f11.entry("name_fa", 1, zone_key="product_spec", required=True)], created_by=author11)
+f11.layout_draft(f11.layout("style"), [f11.entry("name_fa", 1, zone_key="product_spec", required=True), f11.entry("status", 2, zone_key="product_spec")], created_by=author11)
 layout11 = {"layout_id": str(_lay11.pk), "fields": [f.field_key for f in _fields11]}
 `;
 }

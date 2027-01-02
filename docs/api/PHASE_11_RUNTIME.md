@@ -1,6 +1,6 @@
 # API runtime of PHASE_11 (11.4)
 
-Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.18.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
+Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.19.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
 General behaviour (request id, errors, cursors, ETag, idempotency): [API_RUNTIME.md](API_RUNTIME.md). Engine:
 [../engine/PHASE_11_ENGINE.md](../engine/PHASE_11_ENGINE.md).
 
@@ -82,8 +82,10 @@ A test compares these markers with `rules/gates.py` and with the decision log.
 - **After an automatic stop** the status says `SUSPENDED` with `stopped_by = COST_REPORT`. No message is sent to the owner; he
   sees it on the status page and in the health of `ai_assistant` (`DOWN`, `AI_GATEWAY_COST_STOP`, 11.6; a stop by the owner stays `UNKNOWN`).
 - **A refused `revokeAiToolPermission`** is audited like a refused switch (`platform.ai_tool_permission.revoke`, outcome `DENIED`).
-- **`getEffectiveFormLayout`** gives for each field `label_fa`, `datatype`, `allowed_values`, `reference_scope`, `required` and `display_order`, sorted by
-  zone and order. A status or a customer of the module has type `STRING` and no options; the form of the module keeps its control.
+- **`getEffectiveFormLayout`** gives for each field `label_fa`, `datatype`, `allowed_values`, `reference_scope`, `options`, `required` and `display_order`, sorted by
+  zone and order. `options` (0.19.0) is the closed list of the field, each value with its Persian label: a status of the module, or a dynamic `ENUM` (label = value).
+  A module field keeps type `STRING`, because conditions compare its text, and `allowed_values` null. What a module reads from its own records (customer, brand, class, order type)
+  has `options` null: that list stays with the form and the permission of the module.
 - **`retryJob`** answers the new run, with another id.
 - **Health and queues (11.6).** New subsystem `ai_text_retention`; new values in `reason_codes`: `RUNNER_SLOW`, `RUN_SLOW`,
   `AI_GATEWAY_COST_STOP`, `AI_TEXTS_OVERDUE`. The schema is unchanged: subsystems and codes are open lists, so a client must show an
@@ -100,9 +102,12 @@ A test compares these markers with `rules/gates.py` and with the decision log.
 - **`listRuleSimulations`** (0.12.0) gives the simulations of one revision, newest first, with `requested_at` (new, also in `getRuleSimulation`), so page 47
   shows the last one after a reload. Whoever may simulate reads the runs of other people too, as before by id.
 - **`listFormLayoutFields`** (11.5) gives the designer the fields a layout may name: those of the module, then the published dynamic ones.
-  Labels of a preview come from it.
+  Since 0.19.0 a preview no longer needs it: `previewFormLayout` describes each field itself, with the same properties as `getEffectiveFormLayout`, and only fields the caller may see.
 - **`listMyAiTools`** (11.5) also gives `state`, `stopped_by` and `blockers`, so a user without `ai.gateway.read` sees that the assistant
   is off or stopped, and why.
+- **`getMyAiLimits`** (0.19.0, `GET /ai/limits`, `ai.assistant.use`) gives a user the limits the program enforces for him: questions in the last hour and open now, each with what **he** has used,
+  counted by the function that refuses; the configured `assistant_ask` rate (without what is used of it); lengths, rows, steps, times and days. `state` says plainly that the assistant is off.
+  `budget_state` (`NOT_SET`, `WITHIN`, `REACHED`) only for a holder of `ai.gateway.read`, else null. Never an amount, a price, a currency, a provider or another person. Reading it does not use the narrow rate.
 - **`author_ids`** (11.5) on a rule revision, a layout revision and the options of a field: who wrote on it and may therefore not decide.
   The page needs it, because `created_by` alone misses a later editor or submitter. The server decides again.
 - **Names of people (0.16.0).** Next to `created_by`, `approved_by`, `published_by` of a rule or layout revision and `requested_by`, `decided_by` of a

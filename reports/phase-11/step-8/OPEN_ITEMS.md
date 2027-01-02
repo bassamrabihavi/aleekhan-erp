@@ -116,8 +116,10 @@ Windows was not tried for the key directory.
 **Pages**
 - Names of authors, approvers and publishers are shown only to a reader who may see users; everybody else sees short ids. The list of rules and the operations page show no names. «حفاظت‌شده» shows the newest 25 of each kind, at most 100.
 - Page 42 at 768 px shows each parameter as a card: readable, but the page is long (32 parameters).
-- The preview of a layout carries no labels; page 42 takes them from another list.
-- Users of the assistant see no list of the limits. A new conversation is titled with its date.
+- Preview and effective layout offer the list of a status only. Customer, brand, class and order type have no options there; their list stays with the form and the permission of the module.
+- Four later states of a serial (in production, delivered in part, delivered, closed) have no word on a page yet. In the preview three of them use the words of an order; «در حال تولید» is our wording.
+- A user of the assistant sees how often he may send in a minute, but not how much of it he has used. The state of the cost ceiling is shown only with `ai.gateway.read`.
+- A new conversation is titled with its date.
 - Page 47 shows only the newest simulation of a version; the API lists all.
 - Setting an event aside by the owner is covered by unit and API tests only; the browser test shows that IT is refused.
 - Rules for die codes, waste and time policy have no web page in their own modules.
@@ -167,18 +169,17 @@ S = up to about 5 files, M = several modules with contract and tests, L = change
 
 **Done on 2026-12-24** (numbers of the first list): 1 Jalali time in the comparisons, 2 list of simulations, 6 missing tests, 9 ids in the log lines, 10 timer templates, 15 page 42 at 768 px, 5 older versions of rules and layouts and more of «حفاظت‌شده».
 **Done on 2026-12-30:** 3 names on pages 42 and 47, only for readers who may see users; 4 fewer statements, same answers (`step-8/logs/r9-before-after.log`).
+**Done in the last round:** 7 labels and options in the preview and the effective layout; 8 «حدهای استفاده شما» on page 45 (`GET /ai/limits`).
 Evidence: `PHASE_REPORT_DRAFT.md` section 5. The rest keeps its number and is not started.
 
 | # | Item | Size | Note |
 |---|---|---|---|
-| 7 | Labels in the layout preview; options of module fields in the effective layout | S | planned contract |
-| 8 | A place where a user of the assistant reads the limits | S | planned contract and page 45 |
 | 11 | Migration, backup and restore commands recorded as job runs (P11-C-06) | M | there is no production backup job yet; shared operations code |
 | 12 | Customer, product, style and order: the write path honours the layout and stores dynamic values in one transaction | L (each M) | changes PHASE_02 modules and their contract. **The code only:** who may read a layout waits for DEC-134 |
 | 13 | npm tools (part e) | S to M | shared by all phases |
 | 14 | Partial index for the hourly deletion of texts | S | only useful with many texts; changes migration 1101 |
 
-Recommended first: 7, 8. Number 12 is the only one that changes what a published layout does; it should wait until PHASE_06 no longer moves these files.
+No small item without a shared file or a migration is left. Number 12 is the only one that changes what a published layout does; it should wait until PHASE_06 no longer moves these files.
 
 Buildable as code but **not** counted, because it waits for a decision or a Gate before use: tools for capacity and downtime (DEC-141), GAP (DEC-141 and PHASE_06),
 health samples (DEC-142).

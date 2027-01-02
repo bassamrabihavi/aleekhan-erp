@@ -4,15 +4,17 @@
 // ceiling and taking a tool away belong to the owner alone (AssistantAdmin); everybody else sees the state and the reason.
 import { useState } from "react";
 
-import { AI_ANY, PERM11, type AiRequest, type GatewayState, type StoppedBy } from "../api/phase11";
+import { AI_ANY, PERM11, type AiRequest, type GatewayState, type MyAiLimits, type StoppedBy } from "../api/phase11";
 import { useAuth } from "../auth/context";
 import { Kpi, PageHead, PageInfoButtons } from "../components/Phase02";
 import { TableWrap } from "../components/Phase03";
+import { DataView } from "../components/DataView";
 import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { todayTehranIso } from "../lib/jalali";
-import { AI_REFUSAL, AI_STATE, GATEWAY_STATE } from "../lib/labels11";
-import { useAiUsage, useGateway, useMyTools, useNotes, useQuestions } from "../lib/queries11";
+import { toneLabel } from "../lib/labels";
+import { AI_REFUSAL, AI_STATE, BUDGET_STATE, GATEWAY_STATE } from "../lib/labels11";
+import { useAiUsage, useGateway, useMyLimits, useMyTools, useNotes, useQuestions } from "../lib/queries11";
 import { AdminSections } from "./AssistantAdmin";
 import { ChatPanel, NotesSection } from "./AssistantChat";
 import { TracePanel } from "./AssistantTrace";
@@ -81,6 +83,7 @@ export function AssistantPage({ conversationId }: { conversationId: string | nul
       </div>
       <TracePanel request={shown} off={off} />
       <DataPolicy />
+      {canAny([PERM11.aiUse]) ? <LimitsPanel /> : null}
       {canAny([PERM11.aiNote]) ? <NotesSection /> : null}
       {canAny(AI_ANY) ? <AdminSections /> : null}
     </div>
@@ -147,6 +150,61 @@ function DataPolicy() {
       </ul>
     </Section>
   );
+}
+
+/** Whole minutes as minutes, everything else as seconds. */
+const duration = (s: number) => (s % 60 === 0 ? `${toFaDigits(s / 60)} دقیقه` : `${toFaDigits(s)} ثانیه`);
+
+const LIMITS_STATE: Record<GatewayState, string> = {
+  OFF: "دستیار خاموش است و پرسشی نمی‌پذیرد؛ این حدها وقتی به‌کار می‌آید که روشن شود.",
+  SUSPENDED: "دستیار متوقف شده است و پرسشی نمی‌پذیرد؛ این حدها وقتی به‌کار می‌آید که دوباره روشن شود.",
+  ON: "دستیار روشن است و این حدها اکنون اجرا می‌شود.",
+};
+
+/** The limits of this person as the server enforces them. Cost: only whether the ceiling has room, and only with the right. */
+function LimitsPanel() {
+  const { can } = useAuth();
+  const limits = useMyLimits();
+  return (
+    <Section title="حدهای استفاده شما" titleId="p45-limits" testId="limits-panel">
+      <DataView query={limits} loading="در حال دریافت حدها…" errorTitle="حدهای استفاده دریافت نشد">
+        {(x) => (
+          <>
+            <p className={`ruleline ruleline--tight${x.state === "ON" ? "" : " ruleline--warning"}`} data-testid="limits-state">{LIMITS_STATE[x.state]}</p>
+            <TableWrap>
+              <table className="table table--plain">
+                <caption className="sr-only">حدهایی که برنامه برای شما اجرا می‌کند</caption>
+                <thead><tr><th scope="col">حد</th><th scope="col">حداکثر</th><th scope="col">توضیح</th></tr></thead>
+                <tbody>
+                  {limitRows(x, can(PERM11.aiNote)).map(([k, name, max, note]) => <tr key={k} data-testid={`limit-${k}`}><td className="wrap11">{name}</td><td className="wrap11">{max}</td><td className="wrap11">{note ?? "—"}</td></tr>)}
+                </tbody>
+              </table>
+            </TableWrap>
+            <p className="field__hint" data-testid="limits-budget">
+              {x.budget_state === null ? "سقف هزینه را فقط مالک تعیین می‌کند؛ وضعیت آن با مجوزهای شما نشان داده نمی‌شود." : <>سقف هزینه: <StatusChip {...toneLabel(BUDGET_STATE, x.budget_state)} /></>}
+            </p>
+          </>
+        )}
+      </DataView>
+    </Section>
+  );
+}
+
+function limitRows(x: MyAiLimits, notes: boolean): [string, string, string, string?][] {
+  const n = toFaDigits;
+  return [
+    ["hour", "پرسش در یک ساعت", `${n(x.questions_per_hour.max)} پرسش`, `شما در ۶۰ دقیقه گذشته: ${n(x.questions_per_hour.used)}`],
+    ["open", "پرسش هم‌زمان", `${n(x.open_questions.max)} پرسش`, `در صف یا در حال اجرای شما: ${n(x.open_questions.used)}`],
+    ["sends", "ساخت گفتگو، پرسش، تأیید و یادداشت، روی هم", `${n(x.sends.max)} بار در ${duration(x.sends.per_seconds)}`, "تلاش ردشده هم شمرده می‌شود"],
+    ["question", "طول پرسش", `${n(x.max_question_chars)} نویسه`],
+    ["answer", "طول پاسخ", `${n(x.max_answer_chars)} نویسه`],
+    ...(notes ? [["note", "طول یادداشت", `${n(x.max_note_chars)} نویسه`] as [string, string, string]] : []),
+    ["rows", "ردیف در هر بار خواندن داده", `${n(x.max_rows_per_read)} ردیف`],
+    ["steps", "گام برای یک پرسش", `${n(x.max_steps)} گام`],
+    ["run", "زمان پاسخ به یک پرسش", duration(x.question_timeout_seconds)],
+    ["queue", "انتظار در صف", duration(x.queue_timeout_seconds), "پس از آن فرستاده نمی‌شود"],
+    ["retention", "نگهداری متن پرسش و پاسخ", `${n(x.text_retention_days)} روز`, "سپس پاک می‌شود"],
+  ];
 }
 
 /** One line on how a question ended. */

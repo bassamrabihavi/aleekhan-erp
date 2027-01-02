@@ -157,6 +157,10 @@ Other codes of `NOT_AVAILABLE`: `INPUT_NOT_PROVIDED`, `UNIT_NOT_COMPARABLE`, `SC
   that makes an optional module field mandatory is shown, not enforced, until the module asks for it.
 - **Orders** take values only while they are a DRAFT.
 
+**Options of a module field** (`params/form_fields.py`, `Own.options`): the closed list of a status with its Persian words, for the preview and the effective layout. A test compares the codes with the
+model, `frontend/src/formOptions.test.ts` the words with those of the pages. The four later states of a serial (`IN_PRODUCTION`, `PARTIALLY_DELIVERED`, `DELIVERED`, `CLOSED`) have no word on a page yet;
+three use the words of an order and «در حال تولید» is ours. Whoever builds their page decides the words.
+
 ## 7. Database
 
 1102 was changed in place: a restored revision whose start lies before its publication starts at the publication.
@@ -279,6 +283,9 @@ Latin letter, a digit or «_» beside it is not left out in the first pass. In t
 replaced like every name; the rest is refused. Any other id is judged as before.
 
 **Stop.** Waiting questions are refused at once, each with its own audit row and event (11.6), a running one before its next step. A late answer is thrown away.
+
+**Limits a user can read** (`ai/my_limits.py`, page 45): the values of `ai/policy.py`, the entered period of the texts and his own counts. `conversations.used` counts for the display and for the refusal,
+so the two cannot differ. Changing a limit in `policy.py` changes the page; nothing is written twice. The state of the ceiling needs `ai.gateway.read`.
 
 ## 10. Assistant: opening it later
 

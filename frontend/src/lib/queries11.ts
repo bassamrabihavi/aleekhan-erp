@@ -188,6 +188,17 @@ export function useMyTools() {
   });
 }
 
+/** The limits that apply to this person, with what he has used (needs ai.assistant.use). */
+export function useMyLimits() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K11.ai, "my-limits"],
+    enabled: can(PERM11.aiUse),
+    refetchInterval: 60_000,
+    queryFn: async ({ signal }) => (await get11("/ai/limits", g11.myLimits, undefined, signal)).data,
+  });
+}
+
 export function useGateway() {
   const { can } = useAuth();
   return useQuery({

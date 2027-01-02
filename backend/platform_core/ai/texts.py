@@ -2,8 +2,8 @@
 
 AES-256-GCM with the key of the month (``ai/text_keys.py``), never with a data key of the server. The row and
 the column are part of the associated data, so a text copied to another row or column does not open.
-Questions, answers and titles already hold placeholders instead of customer names when they arrive here. A note does
-not: it is never sent, so it is kept as the person wrote it (``ai/proposals.py``)."""
+Questions, answers and titles already hold placeholders instead of customer names when they arrive here. A
+note does not: it is never sent, so it is kept as the person wrote it (``ai/proposals.py``)."""
 
 from __future__ import annotations
 

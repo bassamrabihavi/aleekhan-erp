@@ -1,0 +1,66 @@
+# command: python /tmp/r13/faults.py
+# cwd: /tmp/r13/copy
+# env: ALEEKHAN_ENV=test db=test_p11c
+# started (UTC): 2027-01-02T06:55:52Z
+# ---- output
+ 1. CAUGHT: preview without labels
+       FAILED platform_core/tests/test_phase11_fields.py::test_the_preview_names_its_fields_like_the_effective_layout
+ 2. CAUGHT: a hidden field of the draft is described in the preview
+       FAILED platform_core/tests/test_phase11_fields.py::test_the_preview_names_its_fields_like_the_effective_layout
+ 3. CAUGHT: options missing in the effective layout
+       FAILED platform_core/tests/test_phase11_fields.py::test_the_effective_layout_describes_its_fields
+       FAILED platform_core/tests/test_phase11_fields.py::test_the_preview_names_its_fields_like_the_effective_layout
+ 4. CAUGHT: a dynamic ENUM has no options
+       FAILED platform_core/tests/test_phase11_fields.py::test_the_effective_layout_describes_its_fields
+ 5. CAUGHT: one state of a serial missing
+       FAILED platform_core/tests/test_phase11_fields.py::test_the_options_of_a_module_field_are_those_the_module_stores
+ 6. CAUGHT: a style status has the list of a customer
+       FAILED platform_core/tests/test_phase11_fields.py::test_the_options_of_a_module_field_are_those_the_module_stores
+ 7. CAUGHT: a word of an order differs from the page
+       × a status has one Persian label in the pages and in the layouts 13ms
+       FAIL  src/formOptions.test.ts > a status has one Persian label in the pages and in the layouts
+ 8. CAUGHT: page takes the code instead of the label
+       × the preview draws a field from its own answer: label, type and the labels of a closed list 75ms
+       FAIL  src/phase11b.test.tsx > page 42: form layouts and fields > the preview draws a field from its own answer: label, type and the labels of a closed list
+ 9. CAUGHT: page ignores the label of the answer
+       × a condition that is met marks the field in the preview 1013ms
+       × the preview draws a field from its own answer: label, type and the labels of a closed list 1010ms
+       FAIL  src/phase11b.test.tsx > page 42: form layouts and fields > a condition that is met marks the field in the preview
+       FAIL  src/phase11b.test.tsx > page 42: form layouts and fields > the preview draws a field from its own answer: label, type and the labels of a closed list
+10. CAUGHT: ceiling shown without the right
+       FAILED platform_core/tests/test_phase11_my_limits.py::test_the_ceiling_only_with_the_right_and_never_an_amount_or_provider
+11. CAUGHT: ceiling never shown
+       FAILED platform_core/tests/test_phase11_my_limits.py::test_the_ceiling_only_with_the_right_and_never_an_amount_or_provider
+12. CAUGHT: provider in the answer
+       FAILED platform_core/tests/test_phase11_my_limits.py::test_off_is_said_and_every_value_is_the_one_of_the_program
+       FAILED platform_core/tests/test_phase11_my_limits.py::test_the_state_follows_the_switch_and_the_period_is_the_entered_one
+       FAILED platform_core/tests/test_phase11_my_limits.py::test_the_ceiling_only_with_the_right_and_never_an_amount_or_provider
+       FAILED platform_core/tests/test_phase11_my_limits.py::test_the_numbers_used_are_his_own_and_those_of_the_quota
+13. CAUGHT: questions of everybody counted
+       FAILED platform_core/tests/test_phase11_my_limits.py::test_the_numbers_used_are_his_own_and_those_of_the_quota
+14. CAUGHT: shown number of open questions differs from the enforced one
+       FAILED platform_core/tests/test_phase11_my_limits.py::test_off_is_said_and_every_value_is_the_one_of_the_program
+       FAILED platform_core/tests/test_phase11_my_limits.py::test_the_numbers_used_are_his_own_and_those_of_the_quota
+15. CAUGHT: the hour is a day
+       FAILED platform_core/tests/test_phase11_my_limits.py::test_the_numbers_used_are_his_own_and_those_of_the_quota
+16. CAUGHT: engine does not ask for the right
+       FAILED platform_core/tests/test_phase11_my_limits.py::test_only_for_users_of_the_assistant
+17. CAUGHT: view asks for no right
+       ERROR    aleekhan.api:problems.py:96 unhandled error
+       ERROR    django.request:log.py:293 Internal Server Error: /api/v1/ai/limits
+18. CAUGHT: fixed rate instead of the configured one
+       FAILED platform_core/tests/test_phase11_my_limits.py::test_the_rate_is_the_configured_one_and_reading_does_not_use_it
+19. CAUGHT: fixed 90 days
+       FAILED platform_core/tests/test_phase11_my_limits.py::test_the_state_follows_the_switch_and_the_period_is_the_entered_one
+20. CAUGHT: page does not say OFF
+       × the limits are those of the server, with what the person used; OFF is said, and cost is not shown to him 36ms
+       FAIL  src/phase11b.test.tsx > page 45: assistant > the limits are those of the server, with what the person used; OFF is said, and cost is not shown to him
+21. CAUGHT: page calls an unseen ceiling «not set»
+       × the limits are those of the server, with what the person used; OFF is said, and cost is not shown to him 42ms
+       FAIL  src/phase11b.test.tsx > page 45: assistant > the limits are those of the server, with what the person used; OFF is said, and cost is not shown to him
+22. CAUGHT: panel for a person without the right
+       × without a permission of the assistant the state is unknown to him, on or off: no claim and no request (REV-1183) 21ms
+       FAIL  src/phase11b.test.tsx > page 45: assistant > without a permission of the assistant the state is unknown to him, on or off: no claim and no request (REV-1183)
+22 of 22 caught
+# exit code: 0
+# finished (UTC): 2027-01-02T07:02:42Z

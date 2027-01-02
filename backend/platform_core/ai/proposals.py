@@ -28,6 +28,7 @@ from platform_core.rules.refusals import R11, refuse
 
 from . import pages, texts
 from .models import AiActionProposal, AiRequest, AiRequestState, ProposalStatus
+from .policy import LIMITS
 
 CREATE: Final = "ai.proposal.create"
 RESOURCE: Final = "platform.ai_action_proposal"
@@ -45,7 +46,7 @@ def create(
     authorize(caller, CREATE)
     gates.require_operation("createAiActionProposal")
     note = text.replace("\r\n", "\n").strip() if isinstance(text, str) else ""
-    clean(note.replace("\n", " ").replace("\t", " "), field="text", max_len=4000)
+    clean(note.replace("\n", " ").replace("\t", " "), field="text", max_len=LIMITS.max_note_chars)
     if target_page is not None and (type(target_page) is not int or not pages.may_open(caller, target_page)):
         refuse(R11.INVALID, field="target_page", detail="a page of the list that you may open")
     with unit_of_work(caller.context(request_id)) as uow:

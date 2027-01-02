@@ -4,7 +4,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
-import type { FieldChoice, LayoutField } from "./api/phase11";
+import type { FieldChoice, LayoutField, LayoutPreviewField } from "./api/phase11";
 import { added, inZone, moved, replaced, startingFields, without } from "./lib/layoutDraft";
 import { LATER, ME, NOW, ok, open, OTHER, page, prob, stub, threePages, type Route } from "./test/phase11Stub";
 
@@ -14,6 +14,8 @@ const TALK = "a1000000-0000-4000-8000-000000000001";
 const ASKED = "a2000000-0000-4000-8000-000000000001";
 const entry = (field_key: string, display_order: number, over: Partial<LayoutField> = {}): LayoutField => ({ field_key, zone_key: "order_spec", display_order, required: false, required_if: null, access: "EDITABLE", ...over });
 const choice = (field_key: string, label_fa: string, over: Partial<FieldChoice> = {}): FieldChoice => ({ field_key, source: "MODULE", label_fa, datatype: "STRING", allowed_values: null, reference_scope: null, editable: true, mandatory: false, ...over });
+/** As the preview of the server describes a field. */
+const drawn = (e: LayoutField, label_fa: string, over: Partial<LayoutPreviewField> = {}): LayoutPreviewField => ({ ...e, label_fa, datatype: "STRING", allowed_values: null, reference_scope: null, options: null, required_now: e.required, ...over });
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn(); // jsdom has no layout
@@ -55,7 +57,7 @@ function config(rev: Record<string, unknown>, more: Record<string, Route> = {}):
     [`GET ${base}/revisions`]: () => page([rev]),
     [`GET ${base}/fields`]: () => page([choice("syn_one", "فیلد ساختگی یک", { source: "DYNAMIC" }), choice("syn_two", "فیلد ساختگی دو")]),
     [`GET ${base}/revisions/${LREV}/diff`]: () => ok({ revision_id: LREV, base_revision_id: null, changes: [] }),
-    [`POST ${base}/revisions/${LREV}/preview`]: () => ok({ revision_id: LREV, fields: (rev.fields as LayoutField[]).map((f) => ({ ...f, required_now: f.required })), problems: [] }),
+    [`POST ${base}/revisions/${LREV}/preview`]: () => ok({ revision_id: LREV, fields: (rev.fields as LayoutField[]).map((f) => drawn(f, `برچسب ${f.field_key}`)), problems: [] }),
     ...more,
   };
 }
@@ -251,7 +253,7 @@ describe("page 42: form layouts and fields", () => {
 
   it("problems of the server are named; trial values go to the preview only when asked", async () => {
     const path = `/admin/form-layouts/${LAY}/revisions/${LREV}/preview`;
-    const calls = stub(CONFIG, config(layoutRev(), { [`POST ${path}`]: () => ok({ revision_id: LREV, fields: [{ ...entry("syn_one", 1), required_now: false }], problems: [{ field_key: "syn_two", code: "FIELD_NOT_EDITABLE" }] }) }));
+    const calls = stub(CONFIG, config(layoutRev(), { [`POST ${path}`]: () => ok({ revision_id: LREV, fields: [drawn(entry("syn_one", 1), "فیلد ساختگی یک")], problems: [{ field_key: "syn_two", code: "FIELD_NOT_EDITABLE" }] }) }));
     open("#/parameters");
     expect(await screen.findByTestId("layout-problems")).toHaveTextContent("فیلد ساختگی دو");
     await userEvent.type(screen.getByTestId("trial-syn_one"), "آزمایشی");
@@ -318,11 +320,34 @@ describe("page 42: form layouts and fields", () => {
 
   it("a condition that is met marks the field in the preview", async () => {
     stub(CONFIG, config(layoutRev(), {
-      [`POST /admin/form-layouts/${LAY}/revisions/${LREV}/preview`]: () => ok({ revision_id: LREV, fields: [{ ...entry("syn_one", 1), required_now: true }, { ...entry("syn_two", 2), required_now: false }], problems: [] }),
+      [`POST /admin/form-layouts/${LAY}/revisions/${LREV}/preview`]: () => ok({ revision_id: LREV, fields: [drawn(entry("syn_one", 1), "فیلد ساختگی یک", { required_now: true }), drawn(entry("syn_two", 2), "فیلد ساختگی دو")], problems: [] }),
     }));
     open("#/parameters");
     expect(await screen.findByLabelText("فیلد ساختگی یک *")).toBeInTheDocument();
     expect(screen.getByLabelText("فیلد ساختگی دو")).toBeInTheDocument();
+  });
+
+  it("the preview draws a field from its own answer: label, type and the labels of a closed list", async () => {
+    const status = [{ value: "DRAFT", label_fa: "پیش‌نویس" }, { value: "CONFIRMED", label_fa: "تأییدشده" }];
+    const path = `/admin/form-layouts/${LAY}/revisions/${LREV}/preview`;
+    const calls = stub(CONFIG, config(layoutRev(), {
+      [`GET /admin/form-layouts/${LAY}/fields`]: () => page([]), // the other list knows none of them
+      [`POST ${path}`]: () => ok({ revision_id: LREV, problems: [], fields: [
+        drawn(entry("status", 1), "وضعیت ساختگی", { options: status }),
+        drawn(entry("syn_ro", 2, { access: "READ_ONLY" }), "وضعیت بسته", { options: status }),
+        drawn(entry("syn_yes", 3), "بله یا خیر ساختگی", { datatype: "BOOLEAN" }),
+        drawn(entry("syn_text", 4), "متن ساختگی"),
+      ] }),
+    }));
+    open("#/parameters");
+    const box = await screen.findByLabelText("وضعیت ساختگی");
+    expect(within(box).getAllByRole("option").map((o) => o.textContent)).toEqual(["انتخاب کنید…", "پیش‌نویس", "تأییدشده"]);
+    expect(screen.getByLabelText("وضعیت بسته")).toBeDisabled();
+    expect(within(screen.getByLabelText("بله یا خیر ساختگی")).getAllByRole("option")).toHaveLength(3);
+    expect(screen.getByLabelText("متن ساختگی").tagName).toBe("INPUT");
+    await userEvent.selectOptions(box, "تأییدشده");
+    await userEvent.click(screen.getByTestId("preview-run"));
+    await waitFor(() => { expect(calls.filter((c) => c.path === path).at(-1)?.body).toEqual({ values: [{ field_key: "status", value: "CONFIRMED" }] }); });
   });
 
   it("without the layout permission: the reason, no request, and the parameter list still works", async () => {
@@ -338,11 +363,13 @@ describe("page 42: form layouts and fields", () => {
 const ASK = ["ai.assistant.use", "ai.proposal.create"];
 const ADMIN = ["ai.gateway.read", "ai.gateway.enable", "ai.gateway.disable", "ai.tool_policy.read", "ai.tool_policy.revoke", "ai.usage.read", "ai.budget.set"];
 const question = (over: Record<string, unknown> = {}) => ({ request_id: ASKED, conversation_id: TALK, question: "پرسش ساختگی", outbound_question: "پرسش ساختگی درباره CUSTOMER_1", references: [], flagged_items: [], state: "NEEDS_CONFIRMATION", answer_text: null, answer_withheld: false, sources: [], refusal_reason: null, created_at: NOW, finished_at: null, error_code: null, row_version: 4, ...over });
+const LIMITS = { questions_per_hour: { max: 31, used: 7 }, open_questions: { max: 4, used: 2 }, sends: { max: 11, per_seconds: 60 }, max_question_chars: 4001, max_answer_chars: 20001, max_note_chars: 4002, max_rows_per_read: 51, max_steps: 8, question_timeout_seconds: 181, queue_timeout_seconds: 960, text_retention_days: 45, budget_state: null };
 function assistant(state: string, rows: unknown[] = [], more: Record<string, Route> = {}): Record<string, Route> {
   const stopped_by = state === "SUSPENDED" ? "COST_REPORT" : null;
   const blockers = state === "OFF" ? ["DEC-140"] : [];
   return {
     "GET /ai/tools": () => ok({ state, stopped_by, blockers, items: [{ tool_key: "order_lookup", label_fa: "مشاهده سفارش", effect: "READ", available: true, unavailable_reason: null }] }),
+    "GET /ai/limits": () => ok({ ...LIMITS, state, stopped_by, blockers }),
     "GET /ai/conversations": () => page([{ conversation_id: TALK, title: "گفتگوی ساختگی", status: "ACTIVE", created_at: NOW, row_version: 1 }]),
     [`GET /ai/conversations/${TALK}/requests`]: () => page(rows),
     [`GET /ai/requests/${ASKED}/trace`]: () => ok({ request_id: ASKED, provider_key: "syn_provider", model_ref: "syn", policy_version: "syn-1", refusal_reason: null, tool_calls: [{ call_no: 1, tool_key: "order_lookup", outcome: "RETURNED", permission_checked: "commercial.order.read", record_count: 1, fields_sent: ["order_no"], pseudonym_count: 1, fields_withheld: 2, started_at: NOW, duration_ms: 5 }] }),
@@ -372,12 +399,37 @@ describe("page 45: assistant", () => {
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 
+  it("the limits are those of the server, with what the person used; OFF is said, and cost is not shown to him", async () => {
+    stub(ASK, assistant("OFF"));
+    open("#/assistant");
+    expect(await screen.findByTestId("limits-state")).toHaveTextContent("دستیار خاموش است و پرسشی نمی‌پذیرد");
+    const row = (k: string) => screen.getByTestId(`limit-${k}`);
+    for (const [k, max, more] of [["hour", "۳۱ پرسش", "۶۰ دقیقه گذشته: ۷"], ["open", "۴ پرسش", "شما: ۲"], ["sends", "۱۱ بار در ۱ دقیقه", ""], ["question", "۴۰۰۱", ""], ["answer", "۲۰۰۰۱", ""], ["note", "۴۰۰۲", ""], ["rows", "۵۱", ""], ["steps", "۸ گام", ""], ["run", "۱۸۱ ثانیه", ""], ["queue", "۱۶ دقیقه", ""], ["retention", "۴۵ روز", ""]] as const) {
+      expect(row(k)).toHaveTextContent(max);
+      if (more) expect(row(k)).toHaveTextContent(more);
+    }
+    expect(screen.getByTestId("limits-budget")).toHaveTextContent("وضعیت آن با مجوزهای شما نشان داده نمی‌شود");
+    expect(screen.getByTestId("limits-budget")).not.toHaveTextContent(/تعیین نشده|زیر سقف|پر شده/);
+  });
+
+  it("limits: ON and stopped are told apart, the ceiling only as the server gives it, no note limit without the right", async () => {
+    for (const [state, text] of [["ON", "اکنون اجرا می‌شود"], ["SUSPENDED", "متوقف شده است"]] as const) {
+      stub(["ai.assistant.use"], assistant(state, [], { "GET /ai/limits": () => ok({ ...LIMITS, state, stopped_by: null, blockers: [], budget_state: "REACHED" }) }));
+      const one = open("#/assistant");
+      expect(await screen.findByTestId("limits-state")).toHaveTextContent(text);
+      expect(screen.getByTestId("limits-budget")).toHaveTextContent("سقف پر شده");
+      expect(screen.queryByTestId("limit-note")).not.toBeInTheDocument();
+      one.unmount();
+    }
+  });
+
   it("without a permission of the assistant the state is unknown to him, on or off: no claim and no request (REV-1183)", async () => {
     for (const state of ["ON", "OFF"]) {
       const calls = stub([], assistant(state));
       const one = open("#/assistant");
       expect(await screen.findByTestId("assistant-state")).toHaveTextContent("وضعیت دستیار برای شما دیده نمی‌شود");
       expect(screen.getByTestId("kpi-gateway")).toHaveTextContent("مجوز دیدن ندارید");
+      expect(screen.queryByTestId("limits-panel")).not.toBeInTheDocument();
       expect(screen.getByTestId("page-assistant")).not.toHaveTextContent(/دستیار (هوشمند )?خاموش است|DEC-140/);
       expect(screen.getByTestId("ask-disabled")).toBeDisabled();
       expect(calls.some((c) => c.path.includes("/ai/"))).toBe(false);

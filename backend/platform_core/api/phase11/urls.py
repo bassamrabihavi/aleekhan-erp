@@ -84,6 +84,7 @@ urlpatterns: list[URLPattern] = [
     path(f"{ASK}/cancel", A.CancelQuestionView.as_view()),
     path(f"{ASK}/action-proposals", A.CreateNoteView.as_view()),
     path("ai/tools", A.MyToolsView.as_view()),
+    path("ai/limits", A.MyLimitsView.as_view()),
     path("ai/action-proposals", A.NotesView.as_view()),
     path(f"ai/action-proposals/{U('proposal_id')}/dismiss", A.DismissNoteView.as_view()),
     # page 45: administration

@@ -6,6 +6,11 @@ A layout can hide or narrow these fields, never open one (P11-INV-12), and it mu
 
 ``update`` = the permission of the module that changes the record. A serial has none (its data comes from the
 order and from tracking), so dynamic values of a serial wait for N11-1 (gate ``serial_values``).
+
+``options`` = the closed list of a status, as the module stores it, with the words of its pages
+(``frontend/src/lib/labels02.ts``; ``frontend/src/formOptions.test.ts`` compares them). What the module reads
+from a table of its own (customer, brand, class, order type) is no closed list: it stays with the module and
+its permission.
 """
 
 from __future__ import annotations
@@ -36,6 +41,7 @@ class Own:
     kind: str = VT.TEXT
     editable: bool = False
     mandatory: bool = False
+    options: Mapping[str, str] | None = None  # code -> label
 
 
 @dataclass(frozen=True)
@@ -58,8 +64,43 @@ class Form:
         return Decimal(raw) if isinstance(raw, int) else str(raw)
 
 
-def _edit(attr: str, label_fa: str, kind: str = VT.TEXT, *, must: bool = False) -> Own:
-    return Own(attr, label_fa, kind, editable=True, mandatory=must)
+def _edit(
+    attr: str,
+    label_fa: str,
+    kind: str = VT.TEXT,
+    *,
+    must: bool = False,
+    options: Mapping[str, str] | None = None,
+) -> Own:
+    return Own(attr, label_fa, kind, editable=True, mandatory=must, options=options)
+
+
+PARTY_STATUS: Final = MappingProxyType({"ACTIVE": "فعال", "INACTIVE": "غیرفعال"})
+MASTER_STATUS: Final = MappingProxyType({"DRAFT": "پیش‌نویس", "ACTIVE": "فعال", "RETIRED": "بازنشسته"})
+ORDER_STATUS: Final = MappingProxyType(
+    {
+        "DRAFT": "پیش‌نویس",
+        "VALIDATED": "بررسی‌شده (منتظر تأیید برنامه‌ریزی)",
+        "CONFIRMED": "تأییدشده (سریال تخصیص یافت)",
+        "RELEASED_TO_PLAN": "ارسال‌شده به برنامه‌ریزی",
+        "ON_HOLD": "متوقف",
+        "CANCELLED": "لغوشده",
+        "PARTIAL_FULFILLED": "تحویل بخشی",
+        "FULFILLED": "تحویل کامل",
+        "CLOSED": "بسته",
+    }
+)
+SERIAL_STATUS: Final = MappingProxyType(
+    {
+        "ALLOCATED": "تخصیص‌یافته",
+        "CANCELLED": "لغوشده (شماره دوباره استفاده نمی‌شود)",
+        # later phases write these; the pages have no word yet, so those of an order are used
+        "IN_PRODUCTION": "در حال تولید",
+        "PARTIALLY_DELIVERED": "تحویل بخشی",
+        "DELIVERED": "تحویل کامل",
+        "CLOSED": "بسته",
+    }
+)
 
 
 FORMS: Final[Mapping[str, Form]] = MappingProxyType(
@@ -73,7 +114,7 @@ FORMS: Final[Mapping[str, Form]] = MappingProxyType(
                 "customer_no": Own("customer_no", "شماره مشتری"),
                 "display_name_fa": _edit("display_name_fa", "نام نمایشی", must=True),
                 "legal_name_fa": _edit("legal_name_fa", "نام حقوقی"),
-                "status": _edit("status", "وضعیت"),
+                "status": _edit("status", "وضعیت", options=PARTY_STATUS),
                 "default_required_quality_ref": _edit("default_required_quality_ref", "گرید پیش‌فرض موردنیاز"),
             },
         ),
@@ -88,7 +129,7 @@ FORMS: Final[Mapping[str, Form]] = MappingProxyType(
                 "name_fa": _edit("name_fa", "نام محصول", must=True),
                 "buckle_type_code": _edit("buckle_type_code", "کد نوع سگک"),
                 "belt_width_code": _edit("belt_width_code", "عرض کمربند"),
-                "status": _edit("status", "وضعیت"),
+                "status": _edit("status", "وضعیت", options=MASTER_STATUS),
             },
         ),
         "style": Form(
@@ -101,7 +142,7 @@ FORMS: Final[Mapping[str, Form]] = MappingProxyType(
                 "product_id": Own("product_id", "محصول"),
                 "category_id": _edit("category_id", "دسته", must=True),
                 "name_fa": _edit("name_fa", "نام استایل", must=True),
-                "status": _edit("status", "وضعیت"),
+                "status": _edit("status", "وضعیت", options=MASTER_STATUS),
             },
         ),
         "order": Form(
@@ -111,7 +152,7 @@ FORMS: Final[Mapping[str, Form]] = MappingProxyType(
             "commercial.order.manage",
             {
                 "order_no": Own("order_no", "شماره سفارش"),
-                "status": Own("status", "وضعیت"),
+                "status": Own("status", "وضعیت", options=ORDER_STATUS),
                 "customer_id": _edit("customer_id", "مشتری", must=True),
                 "order_type": _edit("order_type_id", "نوع سفارش", must=True),
                 "order_date": _edit("order_date", "تاریخ سفارش", VT.DATE, must=True),
@@ -131,7 +172,7 @@ FORMS: Final[Mapping[str, Form]] = MappingProxyType(
             None,
             {
                 "serial_number": Own("serial_number", "شماره سریال"),
-                "status": Own("status", "وضعیت"),
+                "status": Own("status", "وضعیت", options=SERIAL_STATUS),
                 "customer_id": Own("customer_id", "مشتری"),
                 "style_id": Own("style_id", "استایل"),
                 "style_revision_id": Own("style_revision_id", "نسخه استایل"),

@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan PHASE_11 API (preparatory, not merged into the main contract)
-  version: 0.18.0-unmerged
+  version: 0.19.0-unmerged
   description: ENGINE BUILT, NOT MERGED. The operations of this file are implemented (11.4) and routed, but the
     file is not part of openapi-draft.yaml and of its CONTRACT_VERSION. PHASE_11 is not formally started (depends
     on PHASE_06, in progress, and PHASE_07, not started); no step status, PASS or Gate is claimed. Permissions marked
@@ -2439,8 +2439,8 @@ paths:
       x-aleekhan-permission: platform.config.layout.use
       description: 'Requires permission `platform.config.layout.use` (PROPOSED, DEC-134; not in the catalogue, nobody
         holds it: 403). Fields the user may not see are absent. revision_id null: no layout is in force and the
-        form of the module stays as it is. Each field also has label, type and options. Fields are sorted by zone_key,
-        then display_order.'
+        form of the module stays as it is. Each field also has label, type and the options of a closed
+        list. Fields are sorted by zone_key, then display_order.'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/EntityScopeQuery'
@@ -3039,6 +3039,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AiMyTools'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /ai/limits:
+    x-aleekhan-merged-into-main-contract: false
+    get:
+      tags:
+      - ai-assistant
+      operationId: getMyAiLimits
+      summary: Limits that apply to the current user
+      x-aleekhan-permission: ai.assistant.use
+      description: 'Requires permission `ai.assistant.use` (PROPOSED, DEC-134; not in the catalogue, nobody holds
+        it: 403).'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control-NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiMyLimits'
         '400':
           $ref: '#/components/responses/ValidationFailed'
         '401':
@@ -5450,6 +5482,21 @@ components:
           maxItems: 200
           items:
             $ref: '#/components/schemas/DynamicFieldValue'
+    LayoutFieldOption:
+      type: object
+      additionalProperties: false
+      required:
+      - value
+      - label_fa
+      properties:
+        value:
+          type: string
+          minLength: 1
+          maxLength: 100
+        label_fa:
+          type: string
+          minLength: 1
+          maxLength: 200
     LayoutPreviewField:
       type: object
       additionalProperties: false
@@ -5460,6 +5507,11 @@ components:
       - required
       - required_if
       - access
+      - label_fa
+      - datatype
+      - allowed_values
+      - reference_scope
+      - options
       - required_now
       properties:
         field_key:
@@ -5483,6 +5535,47 @@ components:
           - READ_ONLY
           - EDITABLE
           description: May only narrow what the owning module permission allows.
+        label_fa:
+          type: string
+          minLength: 1
+          maxLength: 200
+        datatype:
+          type: string
+          enum:
+          - STRING
+          - INTEGER
+          - DECIMAL
+          - BOOLEAN
+          - DATE
+          - ENUM
+          - REFERENCE
+          description: A choice or a reference of the module (a status, a customer) is STRING here; the form of the module
+            keeps its control.
+        allowed_values:
+          type:
+          - array
+          - 'null'
+          maxItems: 200
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+          description: The options of a dynamic ENUM field; otherwise null.
+        reference_scope:
+          oneOf:
+          - $ref: '#/components/schemas/EntityScope'
+          - type: 'null'
+          description: 'Dynamic REFERENCE field: the form whose records may be named; otherwise null.'
+        options:
+          type:
+          - array
+          - 'null'
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/LayoutFieldOption'
+          description: The closed list of the field, a status of the module or a dynamic ENUM, with the labels to show. Null
+            for a field without a closed list, and for a choice the module reads from its own records (customer, brand, class,
+            order type).
         required_now:
           type: boolean
           description: Demanded with the trial values.
@@ -5542,6 +5635,7 @@ components:
       - datatype
       - allowed_values
       - reference_scope
+      - options
       properties:
         field_key:
           $ref: '#/components/schemas/SystemKey'
@@ -5594,6 +5688,16 @@ components:
           - $ref: '#/components/schemas/EntityScope'
           - type: 'null'
           description: 'Dynamic REFERENCE field: the form whose records may be named; otherwise null.'
+        options:
+          type:
+          - array
+          - 'null'
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/LayoutFieldOption'
+          description: The closed list of the field, a status of the module or a dynamic ENUM, with the labels to show. Null
+            for a field without a closed list, and for a choice the module reads from its own records (customer, brand, class,
+            order type).
       description: A layout field with what a page needs to draw it.
     LayoutRollbackRequest:
       type: object
@@ -5949,6 +6053,119 @@ components:
           maxItems: 50
           items:
             $ref: '#/components/schemas/AiTool'
+    AiUsedLimit:
+      type: object
+      additionalProperties: false
+      required:
+      - max
+      - used
+      properties:
+        max:
+          type: integer
+          minimum: 1
+        used:
+          type: integer
+          minimum: 0
+          description: Of the caller alone.
+    AiMyLimits:
+      type: object
+      additionalProperties: false
+      description: The limits the program enforces for the caller. No provider, price, amount or other person.
+      required:
+      - state
+      - stopped_by
+      - blockers
+      - questions_per_hour
+      - open_questions
+      - sends
+      - max_question_chars
+      - max_answer_chars
+      - max_note_chars
+      - max_rows_per_read
+      - max_steps
+      - question_timeout_seconds
+      - queue_timeout_seconds
+      - text_retention_days
+      - budget_state
+      properties:
+        state:
+          type: string
+          enum:
+          - 'OFF'
+          - 'ON'
+          - SUSPENDED
+        stopped_by:
+          description: 'COST_REPORT: the program stopped the assistant by itself; null unless SUSPENDED.'
+          oneOf:
+          - type: string
+            enum:
+            - PERSON
+            - COST_REPORT
+          - type: 'null'
+        blockers:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            pattern: ^DEC-[0-9]{3}$
+          description: Open decisions the assistant waits for.
+        questions_per_hour:
+          $ref: '#/components/schemas/AiUsedLimit'
+          description: Questions of the last 60 minutes, refused ones included.
+        open_questions:
+          $ref: '#/components/schemas/AiUsedLimit'
+          description: Questions that wait or run now.
+        sends:
+          type: object
+          additionalProperties: false
+          required:
+          - max
+          - per_seconds
+          properties:
+            max:
+              type: integer
+              minimum: 1
+            per_seconds:
+              type: integer
+              minimum: 1
+          description: Creating a conversation, asking, confirming and keeping a note together, refused attempts included.
+        max_question_chars:
+          type: integer
+          minimum: 1
+        max_answer_chars:
+          type: integer
+          minimum: 1
+        max_note_chars:
+          type: integer
+          minimum: 1
+        max_rows_per_read:
+          type: integer
+          minimum: 1
+          description: Rows one reading tool gives at most.
+        max_steps:
+          type: integer
+          minimum: 1
+          description: Steps of one question at most.
+        question_timeout_seconds:
+          type: integer
+          minimum: 1
+        queue_timeout_seconds:
+          type: integer
+          minimum: 1
+          description: A confirmed question that waited longer is not sent.
+        text_retention_days:
+          type: integer
+          minimum: 1
+          description: Days until question and answer are erased.
+        budget_state:
+          oneOf:
+          - type: string
+            enum:
+            - NOT_SET
+            - WITHIN
+            - REACHED
+          - type: 'null'
+          description: Only for a holder of `ai.gateway.read`; null for everybody else.
     AiMyTools:
       type: object
       additionalProperties: false
