@@ -375,7 +375,7 @@ function LineDetails({ e }: { e: Estimate }) {
             {(e.lines ?? []).map((l, i) => (
               <tr key={`${l.component}-${l.source_id ?? ""}-${l.opc_operation_id ?? ""}-${String(i)}`}>
                 <td>{COMPONENT_FA[l.component].label}</td>
-                <td>{l.input_qty === null ? "نامعلوم" : faNumber(l.input_qty)} <bdi dir="ltr">{l.input_unit}</bdi> <TimeChip value={l.estimated_time} /></td>
+                <td>{l.input_qty === null ? "نامعلوم" : faNumber(l.input_qty)} <bdi dir="ltr">{l.input_unit}</bdi> {l.component === "MATERIAL" ? null : <TimeChip value={l.estimated_time} />}</td>
                 <td>{l.amount_rial === null ? <span className="p10missing">{problemName(l.problem, l.component)}</span> : <Money value={l.amount_rial} />}</td>
                 <td>{l.source_id ? <code dir="ltr" title={l.source_id}>{shortId(l.source_id)}</code> : "—"}{l.source_revision_no ? ` · نسخه ${toFaDigits(l.source_revision_no)}` : ""}</td>
               </tr>

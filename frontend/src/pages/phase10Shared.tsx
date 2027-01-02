@@ -176,25 +176,26 @@ export function FormButtons({ action, label, disabled = false, onClose, testId, 
 
 /** Approve / reject with a mandatory note (rates, material prices, skill levels, pay stages). The note stays with the
  * decision and is not copied into the audit (P10-C16). `noAmount`: it could give pay away. `blocked`: nothing to decide on. */
-/** `choices`: the two answers in other words than «تأیید» and «رد», where those could be read two ways. */
-export function DecisionDialog({ title, summary, choices = ["تأیید", "رد"], send, invalidate, onClose, onDone, onConflict, next, blocked = false, noAmount = false, testId = "decision-dialog" }: { title: string; summary?: ReactNode; choices?: readonly [string, string]; send: (body: { decision: "APPROVE" | "REJECT"; note: string }, key: string) => Promise<ApiResponse<unknown>>; invalidate: QueryKey[]; onClose: () => void; onDone?: () => void; onConflict?: () => void; next?: Readonly<Record<string, string>>; blocked?: boolean; noAmount?: boolean; testId?: string }) {
+/** `choices`: the two answers in other words than «تأیید» and «رد», where those could be read two ways. `unset`: nothing is chosen at
+ * the start and nothing can be sent until it is, where one answer cannot be undone (REV-1576). */
+export function DecisionDialog({ title, summary, choices = ["تأیید", "رد"], send, invalidate, onClose, onDone, onConflict, next, unset = false, blocked = false, noAmount = false, testId = "decision-dialog" }: { title: string; summary?: ReactNode; choices?: readonly [string, string]; send: (body: { decision: "APPROVE" | "REJECT"; note: string }, key: string) => Promise<ApiResponse<unknown>>; invalidate: QueryKey[]; onClose: () => void; onDone?: () => void; onConflict?: () => void; next?: Readonly<Record<string, string>>; unset?: boolean; blocked?: boolean; noAmount?: boolean; testId?: string }) {
   const action = useAction10();
   useOnConflict(action.error, onConflict);
-  const [decision, setDecision] = useState<"APPROVE" | "REJECT">("APPROVE");
+  const [decision, setDecision] = useState<"APPROVE" | "REJECT" | null>(unset ? null : "APPROVE");
   const [note, setNote] = useState("");
-  const body = { decision, note: note.trim() };
+  const text = note.trim();
   return (
     <Dialog title={title} onClose={onClose} testId={testId}>
-      <form className="form" onSubmit={(e) => { e.preventDefault(); void action.run((key) => send(body, key), invalidate, JSON.stringify(body)).then((r) => { if (r) { onDone?.(); onClose(); } }); }}>
+      <form className="form" onSubmit={(e) => { e.preventDefault(); if (decision === null) return; const body = { decision, note: text }; void action.run((key) => send(body, key), invalidate, JSON.stringify(body)).then((r) => { if (r) { onDone?.(); onClose(); } }); }}>
         {summary ? <div className="lead">{summary}</div> : null}
         <fieldset className="pickset pickset--inline">
-          <legend>تصمیم</legend>
+          <legend>{decision === null ? "تصمیم (یکی را انتخاب کنید)" : "تصمیم"}</legend>
           <label className="check"><input type="radio" name="decision" checked={decision === "APPROVE"} onChange={() => { setDecision("APPROVE"); }} data-testid="decision-approve" /> {choices[0]}</label>
           <label className="check"><input type="radio" name="decision" checked={decision === "REJECT"} onChange={() => { setDecision("REJECT"); }} data-testid="decision-reject" /> {choices[1]}</label>
         </fieldset>
         <Field label="یادداشت (در سابقه همین تصمیم می‌ماند)" {...(noAmount ? { hint: "در یادداشت مبلغ یا نام افراد ننویسید." } : {})}>{(id, h) => <textarea id={id} {...(noAmount ? { "aria-describedby": h } : {})} className="input" rows={3} maxLength={2000} value={note} onChange={(e) => { setNote(e.target.value); }} data-testid="decision-note" />}</Field>
         <ActionError10 error={action.error} {...(next ? { next } : {})} />
-        <FormButtons action={action} label="ثبت تصمیم" disabled={blocked || body.note.length < 3} onClose={onClose} testId="decision-submit" />
+        <FormButtons action={action} label="ثبت تصمیم" disabled={blocked || decision === null || text.length < 3} onClose={onClose} testId="decision-submit" />
       </form>
     </Dialog>
   );

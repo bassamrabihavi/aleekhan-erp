@@ -34,6 +34,9 @@
 .dialog .p10who {
   display: inline;
 }
+.p10phone {
+  display: none;
+}
 /* page 38 on a phone: the decision of a request is in reach without sideways scrolling (REV-1269) */
 @media (max-width: 640px) {
   .p10fit--p38 [data-fid="requests"] .cell-actions {
@@ -44,6 +47,17 @@
   .p10fit--p38 [data-fid="requests"] .p10who {
     min-width: 116px;
     max-width: 124px;
+  }
+  .p10fit--p38 [data-fid="requests"] .p10phone {
+    display: block;
+    max-width: 124px;
+    color: var(--color-muted);
+    font-size: 11px;
+    line-height: 1.5;
+    white-space: normal;
+  }
+  .p10fit--p38 [data-fid="requests"] .p10phone--stuck {
+    color: var(--color-danger);
   }
   .p10fit--p38 [data-fid="requests"] td:first-child bdi {
     display: inline-block;

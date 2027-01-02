@@ -1,0 +1,18 @@
+$ npx vitest run src/phase10.test.tsx src/phase01.test.tsx   (new tests, src/pages and src/lib of bbe9c00; only the failing lines)
+      Tests  8 failed | 189 passed (197)
+     × REV-1577: own stage and deputy of another: both are named; a reader of pay reads that he stands in too 14ms
+     × REV-1578: computer one day ahead: the last day is the server's 17ms
+     × REV-1578: computer one day behind: the last day is the server's 24ms
+     × REV-1578: the day of the server is not known: the button is offered, no days are counted, the list still comes 16ms
+     × REV-1579: an estimate of before has null everywhere: said at the labour, not at the material 30ms
+     × REV-1580: the mark under the name says what hangs, and is there only then 16ms
+     × each step sends the version of the moment; the decision says what happens to the change 45ms
+     × role 4: the reason before and after 108ms
+ FAIL  src/phase01.test.tsx > 10.5h an assignment that waits for a second person (P10-D17, REV-1479) > role 4: the reason before and after
+ FAIL  src/phase10.test.tsx > 10.5i deputies, cancellation of an approved change (P10-D18, P10-D11) > REV-1577: own stage and deputy of another: both are named; a reader of pay reads that he stands in too
+ FAIL  src/phase10.test.tsx > 10.5i deputies, cancellation of an approved change (P10-D18, P10-D11) > REV-1578: computer one day ahead: the last day is the server's
+ FAIL  src/phase10.test.tsx > 10.5i deputies, cancellation of an approved change (P10-D18, P10-D11) > REV-1578: computer one day behind: the last day is the server's
+ FAIL  src/phase10.test.tsx > 10.5i deputies, cancellation of an approved change (P10-D18, P10-D11) > REV-1578: the day of the server is not known: the button is offered, no days are counted, the list still comes
+ FAIL  src/phase10.test.tsx > 10.5i deputies, cancellation of an approved change (P10-D18, P10-D11) > REV-1580: the mark under the name says what hangs, and is there only then
+ FAIL  src/phase10.test.tsx > 10.5i deputies, cancellation of an approved change (P10-D18, P10-D11) > each step sends the version of the moment; the decision says what happens to the change
+ FAIL  src/phase10.test.tsx > 10.5i estimated time standards (DEC-011, item 7) > REV-1579: an estimate of before has null everywhere: said at the labour, not at the material

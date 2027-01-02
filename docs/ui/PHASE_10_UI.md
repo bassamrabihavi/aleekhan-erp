@@ -164,8 +164,12 @@ request, pay box, request view).
   `STAGE_HOLDER_MISSING`) is said in the colour of a problem, because the request then waits until somebody is named.
 - «تصمیم» is offered to the holder of the stage and, when the server says `DEPUTY`, to a deputy of that stage. The server decides again. A deputy has
   no other permission: page 38 shows him the requests about the person he stands in for, and nothing else (no skills, pay box, runs, names of others).
-- **Third deputy (P10-D20, HR stage).** The texts are built from the name of the stage's holder. The page needs one line: its permission in `DEPUTY_PERM`
-  (`lib/payDeputy.ts`) and in `PERM10`.
+- **Three deputies (P10-D18, P10-D20).** Production, HR and management stage, each with its own permission in `DEPUTY_PERM` (`lib/payDeputy.ts`) and `PERM10`.
+  The texts are built from the name of the stage's holder.
+- The line below the list says what it holds: the own stage, the requests as a deputy, or both for somebody who has both (REV-1577). A reader of pay
+  sees all requests; if he is a deputy as well, the line says so.
+- Page 46 says, when such a role is chosen, that the person should hold none of the three stages himself, and why (REV-1566). It is a text only: the page
+  does not look up the roles of the person and refuses nothing.
 - Names of the roles and their permissions come from the server (`name_fa`, `description_fa`); page 46 shows them as every other role.
 - Page 46 and page 39 (`lib/payDeputy.ts`): a role with one of these permissions is never approved by the owner alone, so «تأیید اولیه نخستین دارنده» is not
   offered and the text says that a second person approves it. The page asks for the assignment and the roles; if it may not read them, the
@@ -173,16 +177,21 @@ request, pay box, request view).
 
 ## Cancelling an approved change (10.5i; P10-D11, answered by the employer on 2026-12-30)
 - «درخواست لغو» for `hr.payroll_request.create`, when the change is APPROVED, starts after today in Tehran and has no open cancellation; a reason is needed.
+- **Today is the server's (REV-1578).** It comes from `last_seen_at` of `GET /auth/session`, read with each list (the source of REV-1551), so the date of this
+  computer changes nothing. If it cannot be read, the button is offered for every approved change without an open cancellation, no days are counted, and the server decides.
 - «تصمیم لغو» for the owner, or the deputy when `waiting_for` is `DEPUTY`; note and fresh MFA. The two answers are written out («تأیید لغو؛ تغییر حقوق اجرا
   نمی‌شود» / «رد لغو؛ تغییر حقوق تأییدشده می‌ماند»), because a bare «تأیید» could be read as approving the change.
+  Nothing is chosen at the start and nothing can be sent until one is, because «تأیید لغو» cannot be undone (REV-1576). The other decisions of phase 10 still start at «تأیید».
 - The row, the request and the decision say that asking stops nothing, and on which day the change starts. Waiting cancellations stand first in the list, with the days that are left (REV-1530);
   nobody is notified.
+- On a phone (up to 640 px) the columns with the state are out of sight, so a short mark stands under the name: that a cancellation waits and from when the change
+  starts, that no deputy is named, or that nobody can decide (REV-1580). Wider screens do not show it.
 - Reason and note are pay texts: only in the logged view, under the same rules as the amount. The dialogs of the decision point to the view.
 - Every step sends the version of the list row; after a step, a 412, a 404 or a `PAY_CANCEL_*` refusal the list is read again.
 
 ## Estimated times (10.5i; DEC-011, item 7)
 `estimated_time` true = «زمان تخمینی», null = «نوع زمان ثبت نشده», false = nothing. At the estimate and on an offer the badge opens its explanation (keyboard
-and touch); in the lines and the list it is a label: the estimate or offer that the row opens explains it, and so does the help of the page. It closes no button and changes no figure.
+and touch); in the lines and the list it is a label (never on a material line, which has no time, REV-1579): the estimate or offer that the row opens explains it, and so does the help of the page. It closes no button and changes no figure.
 
 ## Pay (`src/lib/payReveal.ts`)
 - A value exists only in the state of the mounted box. It is never a query or mutation cache entry, and it has no query

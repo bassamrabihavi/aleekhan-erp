@@ -1,7 +1,7 @@
 {
  "phase": "PHASE_10",
  "step": "10.5",
- "commit_sha": "2cac301",
+ "commit_sha": "743803c",
  "status": "COMPLETE",
  "scope": [
   "Step 10.5i (the schema pattern allows only 10.5): deputies, estimated_time, cancellation of an approved pay change; REV-1527, 1529, 1530, 1551, 1552, 1553"

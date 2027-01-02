@@ -15,7 +15,7 @@ import type { PickOption } from "../components/SearchPicker";
 import { StatusChip } from "../components/StatusChip";
 import { useAction10, useOnConflict } from "../lib/action10";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
-import { formatJalaliDate, todayTehranIso } from "../lib/jalali";
+import { formatJalaliDate } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
 import { shortId } from "../lib/labels06";
 import { CANCELLATION, CANCELLATION_EFFECT, offMark, PAY_MEANING, PAY_STAGE, RESTRICTED, STAGE_DECIDER, UUID, waitingText } from "../lib/labels10";
@@ -23,7 +23,7 @@ import { moneyInput, rial } from "../lib/money10";
 import { DEPUTY_PERM } from "../lib/payDeputy";
 import { liveRow } from "../lib/queries10";
 import { HR_MEMBERS, pickMember } from "../lib/pickers10";
-import type { PayRequestsState } from "../lib/payRequests";
+import { serverDay, type PayRequestsState } from "../lib/payRequests";
 import { PAY_VISIBLE_MS, usePayReveal, type PayReveal } from "../lib/payReveal";
 import { Section } from "./phase05Shared";
 import { ActionError10, DecisionDialog, FormButtons, RefField } from "./phase10Shared";
@@ -133,8 +133,9 @@ const PATH: readonly PayStage[] = ["PERFORMANCE_REVIEW", "HR_REVIEW", "MANAGEMEN
 const STAGE_PERM: Partial<Record<PayStage, string>> = { PERFORMANCE_REVIEW: PERM10.payPerformanceDecide, HR_REVIEW: PERM10.payHrDecide, MANAGEMENT_APPROVAL: PERM10.payManagementDecide };
 /** The stage whose people decide now; an open cancellation is the management's (P10-D11). */
 const decidingStage = (r: PayRequestItem): PayStage => (r.cancellation_open === true ? "MANAGEMENT_APPROVAL" : r.stage);
-/** An approved change can be cancelled until the day before it starts, in Tehran; the server decides again. */
-const cancellable = (r: PayRequestItem): boolean => r.stage === "APPROVED" && r.cancellation_open !== true && r.effective_from > todayTehranIso();
+/** An approved change can be cancelled until the day before it starts, in Tehran. `today` is the server's (REV-1578); when it is not
+ * known the button is offered and the server decides, as it does in every case. */
+const cancellable = (r: PayRequestItem, today: string | null): boolean => r.stage === "APPROVED" && r.cancellation_open !== true && (today === null || r.effective_from > today);
 
 function pathText(stage: PayStage): string {
   const at = PATH.indexOf(stage);
@@ -142,11 +143,27 @@ function pathText(stage: PayStage): string {
 }
 
 /** The decision is possible on all of these days; on the day of the start it is too late. */
-const daysLeft = (from: string): string => { const n = Math.round((Date.parse(from) - Date.parse(todayTehranIso())) / 86_400_000); return n <= 1 ? "امروز آخرین روز تصمیم است" : `${toFaDigits(n)} روز دیگر`; };
+const daysLeft = (from: string, today: string | null): string => { if (today === null) return ""; const n = Math.round((Date.parse(from) - Date.parse(today)) / 86_400_000); return n <= 1 ? " (امروز آخرین روز تصمیم است)" : ` (${toFaDigits(n)} روز دیگر)`; };
+
+/** On a phone the columns with the state are out of sight: what hangs stands under the name as well (REV-1580). */
+function PhoneMark({ row }: { row: PayRequestItem }) {
+  const stuck = row.waiting_for === "DEPUTY_MISSING" ? "جانشین تعیین نشده" : row.waiting_for === "STAGE_HOLDER_MISSING" ? "تصمیم‌گیرنده‌ای نیست" : null;
+  const open = row.cancellation_open === true ? `لغو منتظر تصمیم؛ اجرا از ${formatJalaliDate(row.effective_from)}` : null;
+  return stuck || open ? <small className={stuck ? "p10phone p10phone--stuck" : "p10phone"} data-testid="pay-phone-mark">{[open, stuck].filter(Boolean).join(" · ")}</small> : null;
+}
 
 /** Said wherever a cancellation waits: waiting stops nothing. */
 function StillStarts({ row, testId }: { row: PayRequestItem; testId: string }) {
   return <p className="ruleline ruleline--warning ruleline--tight" data-testid={testId}><strong>درخواست لغو، تغییر را متوقف نمی‌کند.</strong> اگر تا روز پیش از {formatJalaliDate(row.effective_from)} تأیید نشود، تغییر حقوق در {formatJalaliDate(row.effective_from)} اجرا می‌شود.</p>;
+}
+
+/** What the list holds for this person: as a reader of pay, at the own stage, as a deputy, or the last two together (REV-1577). */
+function whatIsListed(reader: boolean, own: readonly string[], stands: readonly string[]): string {
+  const about = stands.join(" یا ");
+  if (reader) return `ترتیب تأیید: مدیر تولید، مدیر منابع انسانی، مالک.${stands.length > 0 ? ` درباره درخواست‌های مربوط به خود ${about}، شما به‌عنوان جانشین تصمیم می‌گیرید.` : ""}`;
+  if (stands.length === 0) return "فقط درخواست‌های در مرحله شما دیده می‌شود.";
+  if (own.length === 0) return `به‌عنوان جانشین، فقط درخواست‌هایی را می‌بینید که درباره خود ${about} است و منتظر تصمیم جانشین.`;
+  return `دو دسته درخواست دیده می‌شود: آن‌هایی که در مرحله شما (${own.join("، ")}) منتظر است، و آن‌هایی که درباره خود ${about} است و منتظر تصمیم جانشین؛ جانشین شمایید.`;
 }
 
 type Dlg = { kind: "view" | "decide" | "submit" | "withdraw" | "cancel" | "decide-cancel"; row: PayRequestItem } | null;
@@ -170,6 +187,8 @@ export function PayRequests({ state, memberLabel, activity }: { state: PayReques
     const [p, d] = [STAGE_PERM[decidingStage(r)], DEPUTY_PERM[decidingStage(r)]];
     return can(PERM10.payRequestDecide) && ((!!p && can(p)) || (!!d && r.waiting_for === "DEPUTY" && can(d)));
   };
+  const today = serverDay(state.ahead);
+  const own = PATH.filter((s) => can(STAGE_PERM[s] ?? "")).map((s) => STAGE_DECIDER[s] ?? "");
   const stands = (Object.keys(DEPUTY_PERM) as PayStage[]).filter((s) => can(DEPUTY_PERM[s] ?? "") && !can(STAGE_PERM[s] ?? "")).map((s) => STAGE_DECIDER[s] ?? "");
   const close = () => {
     setDlg(null);
@@ -186,15 +205,15 @@ export function PayRequests({ state, memberLabel, activity }: { state: PayReques
             {rows.map((r) => (
               <tr key={r.id} data-testid="pay-request-row" data-stage={r.stage}>
                 <td><bdi dir="ltr">{r.request_no}</bdi></td>
-                <td><Person row={r} name={nameOf(r)} /></td>
+                <td><Person row={r} name={nameOf(r)} /><PhoneMark row={r} /></td>
                 <td>در نمایش ثبت‌شده</td>
-                <td><StatusChip {...toneLabel(PAY_STAGE, r.stage)} testId="pay-stage" />{r.cancellation_open === true ? <small className="p10wait" data-testid="pay-cancel-open">لغو در انتظار تصمیم؛ بدون تأیید، از {formatJalaliDate(r.effective_from)} اجرا می‌شود ({daysLeft(r.effective_from)})</small> : null}</td>
+                <td><StatusChip {...toneLabel(PAY_STAGE, r.stage)} testId="pay-stage" />{r.cancellation_open === true ? <small className="p10wait" data-testid="pay-cancel-open">لغو در انتظار تصمیم؛ بدون تأیید، از {formatJalaliDate(r.effective_from)} اجرا می‌شود{daysLeft(r.effective_from, today)}</small> : null}</td>
                 <td>{pathText(decidingStage(r))}<Waiting row={r} /></td>
                 <td>{formatJalaliDate(r.effective_from)}</td>
                 <td className="cell-actions">
                   <button type="button" className="btn btn--outline btn--small" onClick={() => { setDlg({ kind: "view", row: r }); }} data-testid="pay-request-view">نمایش</button>
                   {r.stage === "DRAFT" && create ? <><button type="button" className="btn btn--outline btn--small" onClick={() => { setDlg({ kind: "submit", row: r }); }} data-testid="pay-request-submit">ارسال</button><button type="button" className="btn btn--outline btn--small" onClick={() => { setDlg({ kind: "withdraw", row: r }); }} data-testid="pay-request-withdraw">پس‌گرفتن</button></> : null}
-                  {cancellable(r) && create ? <button type="button" className="btn btn--outline btn--small" onClick={() => { setDlg({ kind: "cancel", row: r }); }} data-testid="pay-request-cancel">درخواست لغو</button> : null}
+                  {cancellable(r, today) && create ? <button type="button" className="btn btn--outline btn--small" onClick={() => { setDlg({ kind: "cancel", row: r }); }} data-testid="pay-request-cancel">درخواست لغو</button> : null}
                   {mayDecide(r) ? r.cancellation_open === true ? <button type="button" className="btn btn--primary btn--small" onClick={() => { setDlg({ kind: "decide-cancel", row: r }); }} data-testid="pay-cancel-decide">تصمیم لغو</button> : <button type="button" className="btn btn--primary btn--small" onClick={() => { setDlg({ kind: "decide", row: r }); }} data-testid="pay-request-decide">تصمیم</button> : null}
                 </td>
               </tr>
@@ -203,7 +222,7 @@ export function PayRequests({ state, memberLabel, activity }: { state: PayReques
         </table>
       </TableWrap>
       {may ? <ActionError10 error={state.error} kind="logged-read" /> : null}
-      {may ? <p className="p10hint" data-testid="pay-approvers">{can(PERM10.payRead) ? "ترتیب تأیید: مدیر تولید، مدیر منابع انسانی، مالک." : stands.length > 0 ? `به‌عنوان جانشین، فقط درخواست‌هایی را می‌بینید که درباره خود ${stands.join(" یا ")} است و منتظر تصمیم جانشین.` : "فقط درخواست‌های در مرحله شما دیده می‌شود."}</p> : null}
+      {may ? <p className="p10hint" data-testid="pay-approvers">{whatIsListed(can(PERM10.payRead), own, stands)}</p> : null}
       {dlg?.kind === "view" ? <RequestView row={dlg.row} name={nameOf(dlg.row)} onClose={close} /> : null}
       {dlg?.kind === "submit" || dlg?.kind === "withdraw" ? <MoveDialog row={liveRow(state.rows, dlg.row)} name={nameOf(dlg.row)} inactive={activity(dlg.row.member_id) === false} move={dlg.kind} onClose={close} onDone={() => void state.load()} onConflict={() => void state.load()} /> : null}
       {dlg?.kind === "decide" ? <DecisionDialog title={`تصمیم درخواست ${dlg.row.request_no}`} noAmount blocked={nameOf(dlg.row) === null} summary={<>
@@ -214,7 +233,7 @@ export function PayRequests({ state, memberLabel, activity }: { state: PayReques
         <p>مرحله: {toneLabel(PAY_STAGE, dlg.row.stage).label}. {dlg.row.waiting_for === "DEPUTY" ? <span data-testid="decide-deputy">این درخواست درباره خود {STAGE_DECIDER[dlg.row.stage]} است؛ جانشین او یا {STAGE_DECIDER[dlg.row.stage]} دیگری تصمیم می‌گیرد.</span> : `تصمیم با ${STAGE_DECIDER[dlg.row.stage] ?? ""} است.`} مبلغ اینجا نشان داده نمی‌شود؛ برای دیدن آن، پیش از تصمیم «نمایش» را با هدف مشاهده بزنید.</p>
       </>} next={STAGE_NEXT} send={(body, key) => send10(`/hr/pay-change-requests/${dlg.row.id}/decide`, g10.paySummary, body, key, liveRow(state.rows, dlg.row).row_version)} invalidate={[]} onConflict={() => void state.load()} onClose={close} onDone={() => void state.load()} testId="pay-decision-dialog" /> : null}
       {dlg?.kind === "cancel" ? <CancelDialog row={liveRow(state.rows, dlg.row)} name={nameOf(dlg.row)} onClose={close} reload={() => void state.load()} /> : null}
-      {dlg?.kind === "decide-cancel" ? <DecisionDialog title={`تصمیم درباره لغو تغییر ${dlg.row.request_no}`} noAmount blocked={nameOf(dlg.row) === null} choices={["تأیید لغو؛ تغییر حقوق اجرا نمی‌شود", "رد لغو؛ تغییر حقوق تأییدشده می‌ماند"]} summary={<>
+      {dlg?.kind === "decide-cancel" ? <DecisionDialog title={`تصمیم درباره لغو تغییر ${dlg.row.request_no}`} noAmount unset blocked={nameOf(dlg.row) === null} choices={["تأیید لغو؛ تغییر حقوق اجرا نمی‌شود", "رد لغو؛ تغییر حقوق تأییدشده می‌ماند"]} summary={<>
         <p data-testid="decide-person">لغو تغییر حقوق تأییدشده برای: <Person row={dlg.row} name={nameOf(dlg.row)} /></p>
         {nameOf(dlg.row) === null ? <p className="notice notice--error" role="alert" data-testid="decide-no-name">{NO_NAME}</p> : null}
         <StillStarts row={dlg.row} testId="cancel-still-starts" />

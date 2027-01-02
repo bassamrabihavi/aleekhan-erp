@@ -1,0 +1,80 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.5",
+ "commit_sha": "bbe9c00",
+ "status": "COMPLETE",
+ "scope": [
+  "Step 10.5j (the schema pattern allows only 10.5): REV-1576 to REV-1582, text for REV-1566"
+ ],
+ "changes": [
+  "frontend/src: lib/{payRequests,payDeputy}.ts, api/phase10.ts, pages/{HrPay,PricingPage,SecurityPage,phase10Shared}.tsx, styles/phase10.css, phase01.test.tsx, phase10.test.tsx",
+  "frontend/e2e: phase01.spec.ts, phase10.spec.ts",
+  "docs/ui/PHASE_10_UI.md; commits in reports/phase-10/step-5i/REPORT.{md,json}"
+ ],
+ "migrations": [],
+ "test_evidence": [
+  {
+   "command": "npm run lint",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5j/logs/lint.log"
+  },
+  {
+   "command": "npm run typecheck",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5j/logs/typecheck.log"
+  },
+  {
+   "command": "npm test: 23 files, 421 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5j/logs/vitest.log"
+  },
+  {
+   "command": "npm run build",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5j/logs/build.log"
+  },
+  {
+   "command": "p10_fit_css.py --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5j/logs/fit_css_check.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase10.spec.ts), first run: ERR-01 failed, 20 passed, 3 not run",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-5j/logs/failed_e2e_phase10_first_run.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase01.spec.ts): 11 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5j/logs/e2e_phase01.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase10.spec.ts): 24 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5j/logs/e2e_phase10.log"
+  },
+  {
+   "command": "scripts/fidelity.sh, pages 34, 35, 37, 38: 30 rows x 4 widths >= 95, lowest 95.3",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5j/logs/fidelity.log"
+  }
+ ],
+ "security_evidence": [
+  "unit and e2e PAY-05: a cancellation is not decided without a chosen answer",
+  "e2e PAY-03, PAY-05: no pay value and no reason outside the logged view"
+ ],
+ "decisions": [
+  "No new rule; P10-D11, P10-D18, P10-D20 followed"
+ ],
+ "risks": [
+  "Measured on uncommitted files",
+  "Order of estimates within one day is random (no creation time in the API)"
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-5j/logs",
+  "reports/phase-10/step-5j/fidelity",
+  "reports/phase-10/step-5j/screenshots"
+ ],
+ "rollback": "Revert the commit of this step",
+ "review_request": "PASS"
+}

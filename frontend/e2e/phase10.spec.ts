@@ -954,11 +954,18 @@ async function readableRow(row: Locator): Promise<void> {
   expect(size.w).toBeGreaterThanOrEqual(100);
   expect(size.row).toBeLessThanOrEqual(130);
 }
+/** The frame of the page moves for a moment after a change of width (shell.css); measured is only what no longer does (REV-1581). */
+async function standsStill(row: Locator): Promise<void> {
+  const places = () => row.evaluate((e) => JSON.stringify([e, ...e.querySelectorAll("button, [data-testid=pay-person]")].map((x) => { const r = x.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })));
+  let [last, same] = ["", 0];
+  await expect.poll(async () => { const now = await places(); same = now === last ? same + 1 : 0; last = now; return same; }, { intervals: [100] }).toBeGreaterThanOrEqual(3);
+}
 /** REV-1269: on a phone one whole request and its buttons are in the panel without scrolling it sideways. */
 async function wholeRowAt390(page: Page, row: Locator): Promise<void> {
   const before = page.viewportSize();
   await page.setViewportSize({ width: 390, height: 844 });
   await row.evaluate((e) => { e.scrollIntoView({ block: "nearest", inline: "nearest" }); });
+  await standsStill(row);
   const seenPart = await row.evaluate((e) => {
     const wrap = e.closest(".p3tablewrap");
     if (!wrap) return null;
@@ -973,6 +980,20 @@ async function wholeRowAt390(page: Page, row: Locator): Promise<void> {
   expect(seenPart?.inside).toBe(true);
   expect(seenPart?.covered).toBeLessThanOrEqual(1);
   expect(seenPart?.row ?? 999).toBeLessThanOrEqual(seenPart?.room ?? 0);
+  if (before) await page.setViewportSize(before);
+}
+
+/** REV-1580: what hangs is said in the part of the row that a phone shows without scrolling sideways. */
+async function markInSightAt390(page: Page, row: Locator, text: RegExp): Promise<void> {
+  const before = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mark = row.getByTestId("pay-phone-mark");
+  await expect(mark).toHaveText(text);
+  await mark.scrollIntoViewIfNeeded();
+  await standsStill(row);
+  await expect(mark).toBeInViewport({ ratio: 1 });
+  const covered = await mark.evaluate((e) => (e.closest("tr")?.querySelector(".cell-actions")?.getBoundingClientRect().right ?? 9999) - e.getBoundingClientRect().left);
+  expect(covered).toBeLessThanOrEqual(1);
   if (before) await page.setViewportSize(before);
 }
 
@@ -1219,7 +1240,9 @@ test("PAY-05 (P10-D11): an approved change is cancelled with a reason and the ow
   await expect(payRow(hr, no).getByTestId("pay-waiting")).toHaveText("منتظر مالک");
   await expect(payRow(hr, no).getByTestId("pay-request-cancel")).toHaveCount(0);
   await expectNoAxeViolations(hr.page);
+  await expect(payRow(hr, no).getByTestId("pay-phone-mark")).toBeHidden(); // the columns say it at this width
   await wholeRowAt390(hr.page, payRow(hr, no));
+  await markInSightAt390(hr.page, payRow(hr, no), /لغو منتظر تصمیم؛ اجرا از/);
   await shots10(hr.page, "pay-cancel-open", () => readableRow(payRow(hr, no)));
 
   // the owner reads the reason in the logged view and refuses; it can be asked again
@@ -1257,6 +1280,8 @@ test("PAY-05 (P10-D11): an approved change is cancelled with a reason and the ow
 
   await payList("owner", browser);
   await payRow(owner, no).getByTestId("pay-cancel-decide").click();
+  for (const c of ["decision-approve", "decision-reject"]) await expect(owner.page.getByTestId(c)).not.toBeChecked(); // REV-1576
+  await expect(owner.page.getByTestId("decision-submit")).toBeDisabled();
   await expectNoAxeViolations(owner.page);
   await shots10(owner.page, "pay-cancel-decide", async () => { await expect(owner.page.getByTestId("cancel-still-starts")).toBeVisible(); });
   await owner.page.keyboard.press("Escape");
@@ -1416,7 +1441,8 @@ test("PERF-01 (page 37): the data comes with PHASE_07; no figure and no request 
 
 test("[simulated] ERR-01: 409 / 412 / 422 / 429 with a next step, the key kept over a retry, one request for a double click", async ({ browser }) => {
   const { page: p } = await who("cost", browser);
-  await go(p, "/pricing", "page-pricing");
+  // a named one: /pricing alone opens the first of the latest day, whose numbers are random, and that can be one without a basis of today
+  await go(p, `/pricing/estimates/${seed.w.estimated_time_id}`, "page-pricing");
   const keys: string[] = [];
   const answers: { status: number; code: string }[] = [
     { status: 429, code: "RATE_LIMITED" },

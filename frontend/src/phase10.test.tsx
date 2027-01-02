@@ -1650,7 +1650,7 @@ describe("10.5i deputies, cancellation of an approved change (P10-D18, P10-D11)"
   const row = (n: number, over: Record<string, unknown> = {}) => ({ id: id(n), row_version: 3, request_no: `PR-${String(n)}`, member_id: id(1), member_name: "فرد ساختگی یک", stage: "APPROVED", effective_from: "2099-01-01", waiting_for: null, cancellation_open: false, ...over });
   const open = async (perms: readonly string[], rows: unknown[] | (() => unknown[]), more: Parameters<typeof stubFetch>[0] = {}) => {
     const list = vi.fn(() => json({ items: typeof rows === "function" ? rows() : rows, page: { page_size: 100, next_cursor: null } }));
-    stubFetch({ [LIST]: list, ...more });
+    stubFetch({ [LIST]: list, "/api/v1/auth/session": () => json(session(Date.now())), ...more });
     render(<Shell perms={perms} qc={client()}><HrSkillsPage /></Shell>);
     fireEvent.click(screen.getByTestId("pay-list-load"));
     await screen.findAllByTestId("pay-request-row");
@@ -1718,6 +1718,12 @@ describe("10.5i deputies, cancellation of an approved change (P10-D18, P10-D11)"
     expect(dialog).toHaveTextContent("تأیید لغو؛ تغییر حقوق اجرا نمی‌شود");
     expect(dialog).not.toHaveTextContent("دلیل ساختگی"); // the reason is in the logged view only
     fireEvent.change(screen.getByTestId("decision-note"), { target: { value: "یادداشت" } });
+    // REV-1576: nothing is chosen; neither the button nor Enter sends anything
+    for (const c of ["decision-approve", "decision-reject"]) expect(screen.getByTestId(c)).not.toBeChecked();
+    expect(screen.getByTestId("decision-submit")).toBeDisabled();
+    fireEvent.submit(screen.getByTestId("decision-note"));
+    expect(headers("/cancellation/decide")).toHaveLength(0);
+    fireEvent.click(screen.getByTestId("decision-approve"));
     fireEvent.click(screen.getByTestId("decision-submit"));
     await waitFor(() => { expect(screen.getByTestId("pay-request-row")).toHaveAttribute("data-stage", "CANCELLED"); });
     expect(headers("/cancel").map((h) => h.get("If-Match"))).toEqual(['"3"']);
@@ -1732,6 +1738,32 @@ describe("10.5i deputies, cancellation of an approved change (P10-D18, P10-D11)"
     await screen.findByTestId("action-next");
     expect(screen.getByTestId("pay-cancel-dialog").textContent.replace(/\s+/g, " ")).toMatch(text);
     await waitFor(() => { expect(list).toHaveBeenCalledTimes(2); });
+  });
+  it("REV-1577: own stage and deputy of another: both are named; a reader of pay reads that he stands in too", async () => {
+    await open([PERM10.payRequestRead, PERM10.payRequestDecide, PERM10.payPerformanceDecide, PERM10.payManagementDeputise], [row(61, { stage: "PERFORMANCE_REVIEW", waiting_for: "STAGE_HOLDER" }), row(62, { stage: "MANAGEMENT_APPROVAL", waiting_for: "DEPUTY" })]);
+    expect(screen.getAllByTestId("pay-request-decide")).toHaveLength(2);
+    expect(screen.getByTestId("pay-approvers")).toHaveTextContent(/در مرحله شما \(مدیر تولید\).*درباره خود مالک/);
+    expect(screen.getByTestId("pay-approvers")).not.toHaveTextContent("فقط");
+    cleanup();
+    await open([PERM10.payRequestRead, PERM10.payRead, PERM10.payRequestDecide, PERM10.payHrDeputise], [row(61)]);
+    expect(screen.getByTestId("pay-approvers")).toHaveTextContent(/ترتیب تأیید.*خود مدیر منابع انسانی.*جانشین/);
+  });
+  it.each([["ahead", 1], ["behind", -1]] as const)("REV-1578: computer one day %s: the last day is the server's", async (_, off) => {
+    const day = (n: number) => new Date(Date.parse(todayTehranIso()) + n * 86_400_000).toISOString().slice(0, 10);
+    const server = { ...session(Date.now()), last_seen_at: new Date(Date.now() - off * 86_400_000).toISOString() };
+    // the days below are the server's: today is day(-off) of this computer
+    await open(HR, [row(63, { effective_from: day(1 - off) }), row(62, { effective_from: day(-off) }), row(61, { effective_from: day(1 - off), cancellation_open: true })], { "/api/v1/auth/session": () => json(server) });
+    expect(screen.getAllByTestId("pay-request-cancel").map((b) => b.closest("tr")?.textContent.slice(0, 5))).toEqual(["PR-63"]);
+    expect(screen.getByTestId("pay-cancel-open")).toHaveTextContent("امروز آخرین روز تصمیم است");
+  });
+  it("REV-1578: the day of the server is not known: the button is offered, no days are counted, the list still comes", async () => {
+    await open(HR, [row(62, { effective_from: todayTehranIso() }), row(61, { cancellation_open: true })], { "/api/v1/auth/session": () => problem({ code: "UNAVAILABLE", message_fa: "ن", request_id: id(9) }, 503) });
+    expect(screen.getAllByTestId("pay-request-cancel")).toHaveLength(1);
+    expect(screen.getByTestId("pay-cancel-open").textContent).toMatch(/اجرا می‌شود$/);
+  });
+  it("REV-1580: the mark under the name says what hangs, and is there only then", async () => {
+    await open(HR, [row(64, { cancellation_open: true, waiting_for: "DEPUTY_MISSING" }), row(63, { stage: "HR_REVIEW", waiting_for: "STAGE_HOLDER_MISSING" }), row(62, { stage: "HR_REVIEW", waiting_for: "STAGE_HOLDER" }), row(61)]);
+    expect(screen.getAllByTestId("pay-phone-mark").map((x) => x.textContent)).toEqual(["لغو منتظر تصمیم؛ اجرا از ۱۲ دی ۱۴۷۷ · جانشین تعیین نشده", "تصمیم‌گیرنده‌ای نیست"]);
   });
   it("REV-1529: a cancelled request, and a stage this page does not know, are drawn in list and view; neither is counted wrongly as open", async () => {
     const detail = (n: number, stage: string) => () => json({ ...row(n, { stage }), proposed_salary_value: "1", reason: "علت", requested_by: id(5), decisions: [{ stage, decision: "APPROVE", decided_by: id(6), decided_at: "2026-01-05T00:00:00Z", note: "ن" }], access_log_id: id(8), cancellations: [] });
@@ -1795,6 +1827,13 @@ describe("10.5i estimated time standards (DEC-011, item 7)", () => {
     await open(false);
     expect(screen.queryByTestId("estimated-time")).toBeNull();
     expect(screen.queryByTestId("time-chip")).toBeNull();
+  });
+  it("REV-1579: an estimate of before has null everywhere: said at the labour, not at the material", async () => {
+    const e = est(1, "10", { total_amount_rial: "10", unit_cost_rial: "1", estimated_time: null, lines: [{ ...line("MATERIAL", "4"), estimated_time: null }, { ...line("LABOUR", "6"), estimated_time: null }] });
+    stubFetch({ "/api/v1/costing/estimates": page([e]), [`/api/v1/costing/estimates/${e.id}`]: () => json(e, 200, { ETag: '"1"' }), "/api/v1/costing/quotes": page([]) });
+    render(<Shell perms={[PERM10.estimateRead, PERM10.breakdownRead]} qc={client()}><PricingPage estimateId={e.id} /></Shell>);
+    const rows = within(await screen.findByTestId("line-details")).getAllByRole("row").slice(1);
+    expect(rows.map((r) => within(r).queryAllByTestId("time-chip").length)).toEqual([0, 1]);
   });
   it("an offer says it too", async () => {
     const revision = { id: id(21), row_version: 1, quote_id: id(20), revision_no: 1, estimate_id: id(1), estimated_time: true, unit_price_rial: "100", valid_until: null, status: "DRAFT", created_by: id(5), issued_by: null, issued_at: null };

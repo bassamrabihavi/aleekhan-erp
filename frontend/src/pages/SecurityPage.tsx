@@ -41,7 +41,7 @@ import {
   useUnitOptions,
   useUserOptions,
 } from "../lib/queries";
-import { DEPUTY_GLOBAL, DEPUTY_SECOND, isPayDeputy } from "../lib/payDeputy";
+import { DEPUTY_GLOBAL, DEPUTY_NO_STAGE, DEPUTY_SECOND, isPayDeputy } from "../lib/payDeputy";
 import { useAction } from "../lib/useAction";
 
 const A = {
@@ -708,6 +708,7 @@ function GrantDialog({ onClose }: { onClose: () => void }) {
             {waits}: انتساب تا تأیید نفر دوم «در انتظار» می‌ماند (DEC-032).{isPayDeputy(role) ? ` ${DEPUTY_SECOND}` : ""}
           </p>
         ) : null}
+        {isPayDeputy(role) ? <p className="notice notice--warning" role="status" data-testid="grant-deputy-stage">{DEPUTY_NO_STAGE}</p> : null}
         <Field label="دامنه">
           {(id) => (
             <select id={id} className="input" value={scopeKind} onChange={(e) => { setScopeKind(e.target.value as Scope["kind"]); }} data-testid="grant-scope">

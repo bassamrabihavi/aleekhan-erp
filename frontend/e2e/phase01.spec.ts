@@ -290,6 +290,7 @@ test("pages 46 + 39: a deputy for pay is never approved by the owner alone, also
   await owner.getByTestId("grant-role").selectOption((await role.getAttribute("value")) ?? "");
   await owner.getByTestId("grant-user").selectOption({ label: `تأییدکننده ساختگی (${SYN_LABEL}) (${APPROVER})` });
   await expect(owner.getByTestId("grant-needs-second")).toContainText("همیشه نفر دوم تأیید می‌کند");
+  await expect(owner.getByTestId("grant-deputy-stage")).toContainText("هیچ‌یک از سه مرحله تأیید حقوق"); // REV-1566
   await owner.getByTestId("grant-scope").selectOption("ORG_UNIT");
   await expect(owner.getByTestId("grant-deputy-scope")).toBeVisible();
   await owner.getByTestId("grant-scope").selectOption("GLOBAL");

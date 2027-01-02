@@ -16,6 +16,8 @@ export const isPayDeputy = (role: Pick<Role, "permissions"> | undefined): boolea
 
 /** Said where such a role is given and where its approval waits. */
 export const DEPUTY_SECOND = "این نقش جانشین تأیید تغییر حقوق است؛ انتساب آن را، حتی برای نخستین دارنده، همیشه نفر دوم تأیید می‌کند و تأیید اولیه مالک (DEC-055) برای آن نیست.";
+/** REV-1566: one person decides one stage of a request, so a deputy who decides another stage leaves it without a decision. */
+export const DEPUTY_NO_STAGE = "کسی را برگزینید که خودش هیچ‌یک از سه مرحله تأیید حقوق (مدیر تولید، مدیر منابع انسانی، مالک) را بر عهده ندارد. هر نفر درباره یک درخواست فقط در یک مرحله تصمیم می‌گیرد؛ وگرنه آن درخواست بی‌تصمیم می‌ماند.";
 export const DEPUTY_GLOBAL = "این نقش فقط با دامنه سراسری اثر دارد.";
 
 /** Is this waiting assignment one of a deputy? null = not known yet. When it cannot be read, the answer is «no» and the server
