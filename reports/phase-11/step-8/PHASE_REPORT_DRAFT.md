@@ -14,7 +14,7 @@
 ```
 PROJECT: Aleekhan
 PHASE: PHASE_11 (دستیار AI، قوانین پویا و مانیتورینگ)
-COMMIT SHA: PENDING_COMMIT_SHA (last round, on top of edb2c36d, which has the PHASE_06 branch up to migration 0064)
+COMMIT SHA: 2b39a323 (last round, on top of edb2c36d, which has the PHASE_06 branch up to migration 0064)
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: PREPARATORY, not started. PARTIAL in the sense of the report schema
 TIME OF REPORT (UTC): 2027-01-02
@@ -63,11 +63,11 @@ Acceptance: AI-01, AI-02 and SEC-02 have tests and evidence (`TRACE_MAP.md` sect
 | Notes without the filter, REV-1285, REV-1286 | e58ba500 | the same |
 | REV-1287..1289 (a note has the key of its question) | 58e1044c | `step-8/REVIEW_R8.md` PASS with REV-1290 (P2) and 1291..1293 (P3) |
 | Labels and options in the preview; limits of a user (`OPEN_ITEMS.md` part f, 7 and 8) | 09bee24b | the same |
-| REV-1290..1293, the viewing managers on page 36, three repeats by the system | PENDING_COMMIT_SHA | **none** |
+| REV-1290..1293, the viewing managers on page 36, three repeats by the system | 2b39a323 | **none** |
 
 `step-5/REPORT.json` was written afterwards from its `REPORT.md`; it has no new claim.
 
-The last round (PENDING_COMMIT_SHA):
+The last round (2b39a323):
 
 - **REV-1290 (P2):** the age of a question is checked again when it starts, before anything is reserved. Before, a question that got too old while others of the same pass ran was still sent.
 - **REV-1291:** the limit of 50 rows is described as it works, per list. Lines of the plan and balances of a material are marked when they were cut, as orders and commitments were.
