@@ -1,5 +1,100 @@
 VERDICT: PASS
 
+PHASE/STEP: PHASE_07 / 07.2 part B, 07.3 and 07.4 part 12, with the merge of PHASE_06 up to ad6651a (step review, not a Gate), review round 7. COMMIT: 9ed4494d, judged as `git diff 7bfb88d9 9ed4494d -- backend docs ops control`.
+
+No P0 or P1. Five P2 and seven P3. **PASS means: this part is sound enough to go on with. It does not mean that 07.2, 07.3 or 07.4 may be recorded as complete:** see "What is still missing". REV-2141 to REV-2144 come first; REV-2145 before the system is used with real orders.
+
+Why no P1: the stock of the warehouse is never touched, Production can never use or ask back more than was counted, and the wrong figures found err to the low side. They refuse something true; they do not allow something false. REV-2143 is the one exception, and it gives no quantity.
+
+## CHECKS (round 7)
+
+**1. Merge of PHASE_06.** OK. `git diff ad6651a 9ed4494d` is empty for engineering, planning, warehouse, 0064 and the HTTP layer of PHASE_04 and 06. 0700 follows 0064; matrix 7.0 starts from 6.4 for the two managers, the two engineering roles stay on 6.4. Production reads no time standard, so the style groups change nothing in it. Tests of 0064, matrix and the way back rerun.
+
+**2. Stock.** OK. Production only reads `warehouse_stock_ledger`; its two links are foreign keys. One ISSUE entry gives one delivery (UNIQUE and trigger).
+
+**3. Balance.** Rerun of the random model of the implementer (6 seeds) passes, but that model deducts as the code does and so cannot see REV-2141. Own cases:
+- use, waste, mirror, request, cancelled request, return with and without a request, as a remnant, return reversed before and after its event: right.
+- short count that the warehouse then corrects; a delivery taken back before its count: **wrong, REV-2141**.
+
+**4. Two sessions.** OK. Every command takes the lock of the audit chain first, so they run one after another. Own pairs: return of the warehouse against use, both orders (first 8 then 7 of 12: the use is refused; the other order leaves −3, shown as `overdrawn_qty`, known as P07-C-11); count against the event of another delivery; retiring an item against its use. The 8 race tests of the material and the service races rerun.
+
+**5. Events.** OK with REV-2145 and REV-2148. RETURN before ISSUE, each again and again: one delivery, no second effect. Lost events block and hide nothing, as written.
+
+**6. Rights and line scope.** OK. Own probe with all 30 roles except the hall screen on the three reads: only line supervisor, production manager, warehouse officer and warehouse manager (all others 403). The supervisor of line 2 cannot count for a batch of line 1, use there or take its entries back; line 1 cannot use or return a delivery named for line 2 only. A request on a delivery named for both lines can be cancelled by either supervisor (by design). Who issued does not count, also by SQL.
+
+**7. Closing.** OK. An open request and an uncounted delivery stop it; the open request also in the database. After the closing: REV-2147.
+
+**8. Measured or calculated.** `getBatchMaterialUse` is right: `CALCULATED` with null for use and waste. The list of deliveries is not: REV-2146. No waste figure, percentage or reason is seeded or invented; the list of measured items is empty after the migration, and nobody can fill it.
+
+**9. Two operations beyond the contract.** Justified: without `getBatchMaterialUse` nobody finds an entry or sees the label of DEC-122, without `reverseMaterialConsumption` a wrong entry stays for good. Rights and window are those of every other correction. Both are in the contract.
+
+**10. Strict readings.** They can stop normal work: REV-2142, REV-2144, REV-2145.
+
+**11. Pause reasons.** OK. Exactly the five of the employer, ACTIVE, source DEC-119 with his time, `outside_operator_control` NULL, in no figure of a person; the way back is refused once one was changed (tests rerun).
+
+**12. Earlier issues.** REV-2101, REV-2102, REV-2105 closed (tests rerun, diff read). REV-2103 closed on the server; page 28 belongs to step 5. REV-2104: the old sections are right, the same fault is back: REV-2152.
+
+- R01 OK. R02 OK with REV-2144 (readings not in the register). R03 OK: back and forward rerun. R04 OK with REV-2141, REV-2143. R05 OK. R06 OK. R07 n/a here (step 5). R08 OK, doubles only, no personal data in the new events. R09 OK: only own tables are written; the task goes through the service of its owner. R10 n/a. R11: REV-2150, load not measured. R13: REV-2152. R14 left to the employer.
+- R12, run by me on a private copy, own databases `test_r7h_*` (dropped), all passed: material, its races and HTTP, reasons, late stops, matrix, schema 89; migrations of PHASE_07, style groups, engine, rules, start for, stand-in, orders, stops, planned contract 279; HTTP contract of PHASE_07, NUL, shifts over HTTP, service races 79; own probes 28 cases. ruff and format clean.
+- Only read in the logs (exit 0, `logs/part12`, `logs/merge0064`): round trip (49 023 lines, difference empty), roles of the database (375), mypy, makemigrations, secret scan, contracts and route parity (1301; 6960 and 1 failure, corrected and rerun), privacy (186; 357), database rules (62), PHASE_06 services (87), migrations of 03 to 06, the other service tests, frontend.
+
+## What is still missing before each step can be recorded as complete
+
+**07.2 Database**
+- REV-2141 in `phase07_material_left`.
+- Final numbers of the four migrations; they are still marked temporary and are edited in place.
+- The text of `PHASE_07_ERD.md` in `ERD.md`.
+- `step-2/REPORT.json` names no commit and describes part A; `step-2/REVIEW.md` judges part A only and has to point to this round for part B.
+
+**07.3 Domain engine**
+- REV-2142, REV-2143, REV-2144.
+- The employer's answers on the strict readings, and on who names the measured items. Until then no use and no waste can be recorded at all.
+- DEC-158 and DEC-159 are still PROVISIONAL.
+- Quality and finished goods have no real module behind their ports (PHASE_08, PHASE_09). If the step is recorded without them, this must be written as an accepted limit.
+- No golden test with figures of the factory. The phase file asks for an owner and a golden test for every rule: get the figures or write the exception down.
+- `step-3/REPORT.json` is PARTIAL and names e981e51.
+
+**07.4 Backend/API**
+- REV-2146 to REV-2150, or a written reason to leave each.
+- No operation fills the list of measured items (`name_measured_material` has no route). Needed as soon as the employer says who does it.
+- Labels, devices and offline conflicts wait for DEC-018, cancelling for DEC-123, earned minutes for the SWU number: list them as left out on purpose.
+- Merge of the planned contract into `openapi-draft.yaml`.
+- REV-2152.
+
+REV-2145 belongs to 07.6.
+
+## ISSUES (round 7)
+
+- REV-2141 [P2] `backend/platform_core/migrations/0701_phase07_db_guards.py:2850` (`phase07_material_left`, second balance) — what never arrived is deducted twice: once because the count was lower, and again when the warehouse corrects its book with a RETURN, which is its only correction of an ISSUE. — repro (done): (a) issued 12, counted 10, warehouse returns the missing 2: left is 8, although 10 lie on the floor; using 9 is refused. After 2 more were issued and counted, 12 are there and only 10 can be used. (b) 8 counted; a second delivery of 4 from the same lot goes back before its count; that delivery still has to be counted (`uncounted` stays true), and the truthful count 0 puts both rows at −4. It also blocks requests for a return, so it concerns every item, not only measured ones. — expected fix: returns reduce first the part of the lot that was issued but not counted as received; only the rest reduces what is usable. And a delivery that went back whole needs no count, also beside another delivery of its lot. Correct the test model too, so that it starts from what physically lies there. — regression test required.
+- REV-2142 [P2] `backend/platform_core/production/materials.py:513` (`accept_issued_material`, `ISSUE_ALREADY_ACCEPTED`) — a count typed wrongly stops the order for good. Nobody can correct it, not even the production manager; the only way out is to issue material that does not exist. — repro (done): 12 issued, 1.2 typed: `MATERIAL_NOT_ACCEPTED`; counting 12 is refused. Report 23.5 says that a count cannot be corrected, not what follows from it. — expected fix: one correction with a reason and another person or the production manager, first count kept, never below what was already used or asked back (as DEC-158 does between lines). Who may is a question to the employer. — regression test required.
+- REV-2143 [P2] `backend/platform_core/production/materials.py:227`, `:211` (`OwnMaterial.material_accepted`, `traced`) — material that went back whole before the work began still counts as accepted. — repro (done): both items counted in full, both returned in full, left 0 and 0: the start is allowed and the genealogy data say complete, with lots that were never used. — expected fix: until the first quantity was made, count what came in less what went back; lots that went back whole are not named as material of the batch, or are marked. Leftovers returned later must still not stop anything. — regression test required.
+- REV-2144 [P2] `backend/platform_core/production/materials.py:99` (`MaterialRules.uncounted_stops_start`), `production/floor.py:374` (`resume_activity`) — one later delivery, for example an extra metre, stops every new start of the whole order on all lines until it is counted, and nobody who is paused can resume, not even after a personal pause. Likewise cutting cannot begin while the last small item for packing is missing. These readings are ours, they are only in the discovery, not in the register with a number, and the employer was not asked. — repro (done): order counted in full and running, operator pauses for a personal reason, 1 more unit is issued: resume and another start give `MATERIAL_NOT_ACCEPTED`. — expected fix: work that already began is not stopped by a later delivery; put the four readings to the employer with a recommendation and register them (DEC-068). — regression test required.
+- REV-2145 [P2, before use with real orders; 07.6] `backend/platform_core/production/integration.py:10` — issues posted before the consumer existed never become a delivery: their events are acknowledged, and the replay command takes dead letters only. Every order with such an issue can neither start nor close. The report says so and moves it to 07.6; no tool exists. — repro (done): events set to ACKED, 0 deliveries, `uncounted` true, start refused. Calling the handler by hand makes them correctly. — expected fix: an audited command that runs `issued` for every ISSUE entry without a delivery, safe to repeat, and a figure of such entries in the health check. — regression test required.
+- REV-2146 [P3] `backend/platform_core/api/phase07/material_views.py:93` (`receipts`), `docs/api/planned/phase-07.yaml` (`ProductionMaterialReceipt`, `BatchMaterialItem`) — (a) for an item nobody measures the list of deliveries says `consumed_qty` "0", `waste_qty` "0" and everything available. Today that is every item, and "waste 0" looks measured; `getBatchMaterialUse` rightly says null. (b) `calculated_qty` contains the waste rate of the BOM (`separation_requirements`: net × (1 + waste)) and the contract does not say so; whoever compares it with the real use takes it for the net need. — repro: (a) done, (b) by reading. — expected fix: null for items that are not measured; name the waste rate in the contract. — regression test required.
+- REV-2147 [P3] `backend/platform_core/production/materials.py:358`, `:406` (`_still_open`, `issued`) — deliveries without an end: (a) the warehouse can issue to a serial whose order is CLOSED; the delivery can neither be counted nor asked back; (b) a delivery that went back whole stays PENDING in the list of what waits for a count. — repro (done). — expected fix: show both as "nothing to count", or give them a state; tell the warehouse that the order is closed. — regression test required.
+- REV-2148 [P3] `backend/platform_core/production/materials.py:431` (`returned`) — goods brought first and the request written afterwards, as happens on the floor: the request stays OPEN, holds the quantity a second time and stops the closing until it is cancelled. — repro (done): 12 counted, 3 returned, then 3 asked back: OPEN, left 6 instead of 9. — expected fix: at the request, point to a return of the same quantity that no request answers, and let him join it or go on. — regression test required.
+- REV-2149 [P3] `backend/platform_core/api/phase07/serializers.py:233` (`genealogy`) — `complete` is true although a batch of the order names no material. — repro (done): two batches, the delivery named for one: complete true, one of two batches in `materials`. — expected fix: every batch with quantity, or every live batch, has its lots named. — regression test required.
+- REV-2150 [P3] `backend/platform_core/production/preview.py:122` (`start_blockers`) — 12 queries for each batch in the lists of pages 21 and 22 and in the work of the operator. Response times were not measured again. — repro (done): counted for one batch. — expected fix: read the facts for a whole page at once and measure again. — a test with a fixed number of queries.
+- REV-2151 [P3] `backend/platform_core/api/phase07/material_views.py:96` (`available_qty`) — two deliveries of one lot each show the same shared rest. — repro (done): 6 and 6 counted, 4 returned without a request, 8 on the floor: both rows say 6. Use is limited correctly; whoever adds the rows gets 12. — expected fix: say so in the contract and never add them on the page, or give the figure of the lot apart. — no test, unless the figure changes.
+- REV-2152 [P3] `reports/phase-07/step-4/REPORT.json:4`, `REPORT.md` section 23 — `commit_sha` is 7bfb88d9 and part 12 is "not committed"; the code is 284707f2 and 9ed4494d. Third return of REV-1218. — expected fix: name them. — no test.
+
+NOT CHECKED: pages (step 5; another reviewer), full CI (DEC-083), load, response times, backup drill and rollback rehearsal with the new tables, conversion between units with real items, real modules of PHASE_08 and PHASE_09.
+
+## EMPLOYER ATTENTION (round 7)
+
+این‌ها پرسش است و یکی‌یکی باید پرسیده شود:
+۱. اگر سرپرست در شمارش مواد اشتباه تایپ کند، چه کسی اجازه اصلاح دارد؟ الان هیچ‌کس ندارد و آن سفارش شروع نمی‌شود.
+۲. آیا کار باید تا رسیدن و شمارش همه مواد کل سفارش صبر کند، یا با مواد همان مرحله شروع شود؟
+۳. چه کسی مشخص می‌کند کدام کالاها چرم، آستر یا پستایی است؟ تا آن وقت مصرف واقعی و ضایعات ثبت نمی‌شود.
+۴. دلیل‌های ضایعات مواد چیست؟
+۵. DEC-158 و DEC-159 هنوز موقت است.
+
+---
+
+# Round 6
+
+ROUND 6 VERDICT: PASS
+
 PHASE/STEP: PHASE_07 / 07.4 parts 10 and 11 (step review, not a Gate), review round 6. COMMIT: 7bfb88d9, judged as `git diff 4d3d5894 7bfb88d9 -- backend docs ops control`.
 
 No P0, P1 or P2. Five P3. REV-1941, REV-1942 and REV-1943 are closed; REV-1944 is closed for part 9 and back for part 11 (REV-2104). Probes and tests ran on a private copy with own databases (`test_r6f_*`, dropped); only this file was changed.

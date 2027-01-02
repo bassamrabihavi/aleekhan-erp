@@ -1,5 +1,87 @@
 VERDICT: REWORK
 
+PHASE/STEP: PHASE_07 / 07.5 pages (rework 6), step review, not a Gate, round 7. COMMIT: 9ed4494d (frontend compared with 7bfb88d9)
+
+One P1: a message of the page (saved, not saved, offline) pushes everything down, and pages 22, 23 and 28 fall to 84.0 to 93.0 %. With data alone the three pages now hold 95 % in everything I tried. Three P2 (loading failed, unknown is shown as "nothing", widths between the measured ones), five P3. Only this file was written here; probes ran in a private copy with own ports and databases, all dropped.
+
+## FIDELITY (own runs, 1440 / 1180 / 768 / 390, threshold 95.0)
+**The measuring was not loosened.** `config`, `score`, `measure`, `structure`, specs and the Playwright configuration are identical to 7bfb88d9 (`git diff --quiet`); `fidelity.spec.ts` only got data switches, off by default. My probe uses the same functions; its usual figures equal the implementer's to 0.01.
+
+| Data state | 22 | 23 | 28 |
+|---|---|---|---|
+| usual | 96.70 / 96.13 / 96.97 / 95.65 | 96.69 / 96.52 / 97.14 / 95.83 | 96.30 / 95.55 / 96.58 / 95.57 |
+| real data, all together: names of 200 characters, two works (one paused), 15 more people, 12 entries, 6 lines, 3 machines down, open stop, 5 days waiting | 96.29 / 95.93 / 96.47 / 95.67 | 96.03 / 96.02 / 96.38 / 95.42 | 96.02 / 95.55 / 96.32 / 95.49 |
+| the same, reader without rights to act | 96.63 / 96.46 / 96.89 / 95.94 | - | 96.15 / 95.51 / 96.44 / **95.39** (lowest of the data states) |
+| altered answers (22 states): no line, several warnings, numbers of 8 digits, 100 entries cut, long marks for namesakes, reasons of 480 characters, 30 and 90 more lines, 0 and 1 line, closed shift, no target, all paused, missing single reads, search without a hit, lists scrolled to the end | none below 95.48 | none below 95.57 | none below 95.39 |
+| server fails after loading (old data stay, "قدیمی") | 96.42 / 95.95 / 96.73 / 95.40 | 96.46 / 96.44 / 97.42 / 96.23 | 96.48 / 95.69 / 96.86 / 95.60 |
+
+| Message or failure | 22 | 23 | 28 |
+|---|---|---|---|
+| offline | **89.97 / 89.42 / 92.99 / 87.85** | **89.76 / 89.54 / 92.87 / 87.74** | **89.24 / 88.58 / 92.59 / 88.04** |
+| saved | no writes | **89.87 / 89.84 / 93.01 / 91.98** | **89.87 / 89.03 / 92.95 / 91.78** |
+| not saved, answer lost, dialog closed | no writes | **86.40 / 86.30 / 87.22 / 84.02** | **86.24 / 85.43 / 87.23 / 84.19** |
+| main read fails at the first load | **92.89 / 92.55 / 93.18 / 92.28** | **91.84 / 91.85 / 91.79 / 90.95** | **91.85 / 91.57 / 91.56 / 90.76** |
+| figures of people fail at the first load | - | - | **94.33 / 93.58 / 94.46 / 93.37** |
+| history of five events opened by the person | 96.70 / 96.12 / 96.97 / 95.57 | 96.69 / 96.51 / 97.13 / 95.83 | 96.24 / 95.46 / 96.64 / **93.63** |
+
+## THE PRICE OF THE FIXED HEIGHTS
+- **At the four measured widths it is acceptable.** The four large buttons and "پایان این کار" stay outside the scrolling part; the reason why a button is off is its first line, so it is in view at the start. The first alert is in view. At 1440 and 1180 the table shows one to three people at once; all others must be scrolled.
+- **Between these widths it is not:** REV-2164.
+- **The line under the lists** was true at the measured widths, in both directions and with "فوری". At 901 it lies behind the next panel (REV-2164).
+- **The opened history** makes its panel taller (28 at 390: 93.63). The person opens it himself and closes it with the same button; I do not count it as an issue, but the rule "without exception" would be met if it scrolled inside or opened as a dialog.
+- **Keyboard:** every control and list is reached with Tab, in a sensible order, with a visible focus. After a stop is ended by keyboard the focus is on the list of alerts (run).
+- **Touch:** the 44 px test passes on 22, 23 and 28 at the four widths, and no button lies under a neighbour at 1440, 1180, 768, 390 and 320 (own run). Exceptions at other widths: REV-2164.
+- **200 % zoom:** a 1440 window (720 px) works. A 1280 window (640 px) does not: REV-2164.
+- On the phone and tablet the alerts are still the last panel of the page. Known since round 5, no new issue.
+
+## EARLIER ISSUES
+| REV | State | Evidence |
+|---|---|---|
+| 2121 P1 | closed for data | tables above; the messages are REV-2161 |
+| 2122 P2 | closed | run: open stop first, then five waiting days; page 22 the same |
+| 2123 P3 | closed | run: list and dialog path, also their E2E test |
+| 2124 P3 | closed at the measured widths | own hit test; rest in REV-2164 |
+| 2125 P3 | partly | run: "علی رضایی CREW_A / CREW_B" are told apart; two without account and crew still look the same. REV-2168 |
+| 2126 P3 | closed | maint spec passed once here; ten runs taken from the log |
+| 2127 P3 | closed | run with cut lists, the note is in view |
+| 2103, page side | text correct | field and sentence match `counts_for_people` of the server, also for a voided stop; KPI see REV-2167 |
+
+## CHECKS
+- R01 OK. R02 OK: no new rule in the pages. R03, R05, R10 n/a for the pages. R04 OK: tables above.
+- R06, R08 OK: no permission changed. `tools/secret_scan.py`: 0 findings (tree only, own run).
+- R07 ✘ REV-2161 to REV-2164. R09 OK: existing reads, one optional field.
+- R11 OK: E2E specs include axe checks. R12 OK, own runs: `phase07-full` and `-maint` 23 passed; vitest of PHASE_07 141 passed, with the contract test that failed in the report; fit CSS check clean.
+- R13 OK: the report says itself that "saved" and "offline" push the page down and that 44 px is not met by the page chips. Section 58 still shows 1 failed unit test; 9ed4494d corrected it.
+- R14 left to the employer.
+
+ISSUES:
+- REV-2161 [P1] frontend/src/pages/phase07Shared.tsx:33 (`{notices}` in the flow of `T7Page`), SavedStrip, OfflineStrip, SaveState; styles/phase07.css:105 — a message moves all panels down (72 px on page 28 at 1180 for "saved"); pages 22, 23 and 28 fall to 84.0 to 93.0 %. "Saved" appears after every record and stays until it is closed, so this is the normal state of an operator. Offline comes twice: the band of the shell (components/AppShell.tsx:239) and the strip. On the phone the "saved" strip is also out of view: after "توقف" it stood 212 px above the screen. — Repro: score after `do-pause` and `step-go`; `context.setOffline(true)`; abort the POST, close the dialog. — Expected: at least 95 % with each message at the four widths, without a change of scoring, and the message in view where the person stands. For example a message fixed at the edge of the screen that covers no button and no alert, or a reserved place. "Not saved" keeps its two buttons and stays until it is settled. Offline is said once. — Test: switches `saved`, `offline`, `notsaved` in the harness, enforced; at 390 the message is in the viewport after a record.
+- REV-2162 [P2] components/States.tsx:43 inside the fixed panels, phase07Shared.tsx `Table7` — the first load fails: the error box is higher than its panel and stands 15 to 44 px outside it (pages 23 and 28 at 1440 and 1180, page 28 also at 390), with the button "تلاش مجدد" over the edge. The pages have 90.8 to 94.5 %, because the whole content is replaced. — Repro: 503 for `/production/terminal/my-work` or `/production/line-board`. — Expected: the box stays inside its panel (compact or scrolling). The frame stays: head of the table, bars, tiles and the buttons switched off, with the error in it; then 95 % is reachable too. — Test: the two reads fail, no child leaves its panel, score enforced.
+- REV-2163 [P2] OperatorTerminalPage.tsx:149, 158 and 168 (`loading={work.isPending}`, `current-strip`), ShiftSupervisorPage.tsx `AlertsPanel` and ProductionLinesPage.tsx:154 — what could not be read is shown as "nothing". Page 23 after a failed read: "هشداری نیست", "۰ مورد", "در این شیفت چیزی ثبت نکرده‌اید", "بدون کار باز". Page 28 with an open stop, when only `/production/downtimes` fails: the stop is missing in the alerts, the count says 1, and no error is on the page; the only sign is "—" in the KPI. Page 22 uses the same reads in the same way (read in the code). Not new in this rework. — Expected: a panel whose source failed says that it does not know, and the alerts say which part is missing ("توقف‌ها دریافت نشد"), as an urgent entry. — Test: each read of the alerts fails alone; "هشداری نیست" does not appear.
+- REV-2164 [P2] styles/phase07-fit.css (`height` in cqw), phase07.css (`.p7scroll` min-height 96 / 60 px) — the heights are right at four widths only; between them the panels are too low for their content. Own run: 1280x720, 1201, 1024x768, 901, 601 and 320: page 23 shows no whole row of the table. 1366x768, page 28: one of 15 people and one of six alerts. 1201 and 1101: no whole alert; the open stop is cut. 901: "پایان این کار" stands 13 px outside its panel, and the line under the table lies behind the next panel, so rows are hidden without a sign. Events cut at 1280, 1201, 1024, 901, 601, 320 (4 to 28 px). "اصلاح" and names cannot be hit over 44 px in such a low list. 640 (a 1280 window at 200 % zoom) and 601, page 28: names stand letter by letter, the serial is broken in two. — Expected: a smallest height for each panel that holds at least two whole rows, one whole alert and everything that does not scroll; below that the panel grows. The four measured widths do not change. Table columns get a smallest width and scroll sideways. — Test: widths 1366, 1280, 1024, 901, 640 and 320: nothing leaves its panel, at least one whole row, the 44 px test.
+- REV-2165 [P3] phase07.css `.p7tiles` (min-height 58 px) — with "داده قدیمی" in the panel (page 23 at 1180), or with a low panel (1024, 901), the figure stands over the upper edge of its tile. — Expected: smaller figure or a higher smallest tile. — Test: the tile check of `phase07-full` also in the stale state.
+- REV-2166 [P3] phase07Shared.tsx `SavedStrip` — after "بستن پیام" the focus is on the page body (run). — Expected: back to the last control, as after a dialog. — Test: `activeElement` after closing by keyboard.
+- REV-2167 [P3] ShiftSupervisorPage.tsx (`stopsWhere`, KPI "توقف خارج از کنترل") — a stop with `counts_for_people === false` still counts in the minutes of this card, while the dialog says that it gives no minutes to people. Read in the code. — Expected: leave it out, or say on the card that it is the time of the line. — Test: one such stop, the card and the sentence agree.
+- REV-2168 [P3] phase07Shared.tsx `Name`, labels07.ts `nameText` — the mark can now be a crew code and is shown bare ("علی رضایی CREW_A"); nobody says what it is. Two people without account and crew ("حسن کریمی" twice) have no mark and no hint. — Expected: "گروه CREW_A" for a crew (the server must say which kind it is), and for the others a hint that the system can not tell them apart and that a crew code can be added. — Test: the three cases in the presence and start dialogs.
+- REV-2169 [P3] phase07.css `.p7table td` (`overflow-wrap: anywhere`) — next to a long username the serial breaks: "۶۳۰۱ / ۲" on page 28 at 1180. It can be read wrongly. — Expected: the serial never breaks. — Test: height of the serial cell with a long mark is one line.
+
+## RUN HERE / TAKEN FROM LOGS
+- Run: about 45 states on the three pages with the scorer of the harness, one run with real data of all switches together; 20 window sizes from 320 to 2560; keyboard, focus, hit areas; `phase07-full`, `phase07-maint`; vitest of PHASE_07; fit CSS; secret scan.
+- From logs: the implementer's 15 enforced runs and 31 states, pages 48 and 51, the other PHASE_07 E2E specs (94 passed), ten runs of maint, lint, typecheck, build.
+- Not checked: the other 29 fidelity pages, backend suites, a real phone, a real screen reader. Zoom was tested as the matching window width.
+
+EMPLOYER ATTENTION:
+- با هر نوع داده‌ای که آزمایش شد، صفحه‌های ۲۲، ۲۳ و ۲۸ بالای ۹۵٪ ماندند.
+- ولی وقتی پیام «ثبت شد»، «ذخیره نشد» یا «ارتباط قطع است» می‌آید، صفحه پایین می‌رود و شباهت به ۸۴ تا ۹۳٪ می‌رسد؛ باید اصلاح شود.
+- اگر فهرست توقف‌ها از سرور نیاید، صفحه سرپرست توقف باز را نشان نمی‌دهد و چیزی هم نمی‌گوید؛ این هم باید اصلاح شود.
+- تصمیم تازه‌ای از شما لازم نیست. این بررسی جای پذیرش Gate را نمی‌گیرد.
+
+---
+
+# ROUND 6 (7bfb88d9), superseded
+
+Round 6 result: REWORK
+
 PHASE/STEP: PHASE_07 / 07.5 pages (rework 5 and part 11), step review, not a Gate, round 6. COMMIT: 7bfb88d9 (frontend compared with 4d3d5894)
 
 One P1: pages 22 and 23 still fall below 95 % with ordinary data (REV-2121). Page 28 holds. More people, rows and alerts no longer move any panel: that part of REV-1961 is solved. One P2 (order of alerts), five P3. Only this file was written here; probes ran in a private copy with own ports and databases, all dropped.
