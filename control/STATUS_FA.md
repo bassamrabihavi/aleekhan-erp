@@ -117,6 +117,8 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2027-01-02T13:54:16+00:00` decision id=DEC-189 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card asked 2027-01-02 10:44 UTC, unanswered: option (a) from 12:44 UTC; card open
+- `2027-01-02T13:54:16+00:00` decision_added id=DEC-189 status=OPEN
 - `2027-01-02T12:40:49+00:00` decision id=DEC-188 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card asked 2027-01-02 10:10 UTC, unanswered: option (a) from 12:10 UTC; card open; one setting reverses it
 - `2027-01-02T12:40:49+00:00` decision_added id=DEC-188 status=OPEN
 - `2027-01-02T12:16:24+00:00` decision id=DEC-134 status=OPEN by=DEC-068 default (partial) note=PROVISIONAL part: activation of an approved form layout by its approver or the owner, never an author; PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh4Zc916KXNqgA53MS4fJ5r9 asked 10:05 UTC, default 12:15 UTC
@@ -130,5 +132,3 @@ flowchart LR
 - `2027-01-02T11:13:28+00:00` decision_added id=DEC-185 status=OPEN
 - `2027-01-02T11:13:28+00:00` decision id=DEC-184 status=APPROVED by=Bassam (employer) note=P10-D18: employer 2026-12-30 13:41 UTC (b)
 - `2027-01-02T11:13:28+00:00` decision_added id=DEC-184 status=OPEN
-- `2027-01-02T11:13:28+00:00` decision id=DEC-183 status=PROVISIONAL by=DEC-068 default note=P10-D17: DEC-068 default applied 2026-12-28 15:05 UTC (card 2026-12-24 23:25 UTC unanswered)
-- `2027-01-02T11:13:28+00:00` decision_added id=DEC-183 status=OPEN

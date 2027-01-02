@@ -4192,6 +4192,20 @@
       "resolution": "PHASE_09 card asked 2027-01-02 10:10 UTC, unanswered: option (a) from 12:10 UTC; card open; one setting reverses it",
       "decided_by": "DEC-068 default",
       "decided_at": "2027-01-02T12:40:49+00:00"
+    },
+    {
+      "id": "DEC-189",
+      "priority": "P1",
+      "gate": "G08",
+      "domain": "security",
+      "issue": "Product inspector reads measuring instruments (matrix 8.2) and batch and serial numbers only as two fields of the QC hand-over read, read only",
+      "status": "PROVISIONAL",
+      "owner": "Employer",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread card 2027-01-02 10:44 UTC",
+      "resolution": "PHASE_08 card asked 2027-01-02 10:44 UTC, unanswered: option (a) from 12:44 UTC; card open",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2027-01-02T13:54:16+00:00"
     }
   ],
   "ready_for_test": [
@@ -9168,7 +9182,21 @@
       "status": "PROVISIONAL",
       "by": "DEC-068 default",
       "note": "PHASE_09 card asked 2027-01-02 10:10 UTC, unanswered: option (a) from 12:10 UTC; card open; one setting reverses it"
+    },
+    {
+      "at": "2027-01-02T13:54:16+00:00",
+      "kind": "decision_added",
+      "id": "DEC-189",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T13:54:16+00:00",
+      "kind": "decision",
+      "id": "DEC-189",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_08 card asked 2027-01-02 10:44 UTC, unanswered: option (a) from 12:44 UTC; card open"
     }
   ],
-  "updated_at": "2027-01-02T12:40:49+00:00"
+  "updated_at": "2027-01-02T13:54:16+00:00"
 }
