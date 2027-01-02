@@ -755,13 +755,13 @@
       "steps": {
         "07.1": {
           "name": "Discovery & Contract",
-          "state": "TODO",
-          "commit": null,
-          "report": null,
-          "review": null,
+          "state": "PASS",
+          "commit": "42cdc72",
+          "report": "reports/phase-07/step-1/REPORT.md",
+          "review": "reports/phase-07/step-1/REVIEW.md",
           "rework_cycles": 0,
-          "started_at": null,
-          "done_at": null
+          "started_at": "2027-01-02T06:45:10+00:00",
+          "done_at": "2027-01-02T06:45:10+00:00"
         },
         "07.2": {
           "name": "Database",
@@ -3898,6 +3898,20 @@
       "resolution": "card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhSmUZGvMKt9K19wa6iQx5mw 2027-01-02 04:32 UTC: «بله، همه تأیید», all 10 interpretations as recommended",
       "decided_by": "Bassam (employer)",
       "decided_at": "2027-01-02T04:32:45+00:00"
+    },
+    {
+      "id": "DEC-168",
+      "priority": "P1",
+      "gate": "G07",
+      "domain": "production",
+      "issue": "Goods received as good by the store that later become scrap there count as store scrap, not as a production-order shortage (current behaviour)",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread card 2027-01-02 04:32 UTC",
+      "resolution": "PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhVhnzibL13MSXCMec3cDfA5 2027-01-02 04:32:18 UTC: option (a), store scrap, order stays complete",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2027-01-02T06:45:21+00:00"
     }
   ],
   "ready_for_test": [
@@ -8513,7 +8527,48 @@
       "status": "APPROVED",
       "by": "Bassam (employer)",
       "note": "card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhSmUZGvMKt9K19wa6iQx5mw 2027-01-02 04:32 UTC: «بله، همه تأیید», all 10 interpretations as recommended"
+    },
+    {
+      "at": "2027-01-02T06:45:10+00:00",
+      "kind": "step",
+      "phase": "PHASE_07",
+      "step": "07.1",
+      "state": "IN_PROGRESS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2027-01-02T06:45:10+00:00",
+      "kind": "step",
+      "phase": "PHASE_07",
+      "step": "07.1",
+      "state": "IN_REVIEW",
+      "note": null,
+      "commit": "42cdc72"
+    },
+    {
+      "at": "2027-01-02T06:45:10+00:00",
+      "kind": "step",
+      "phase": "PHASE_07",
+      "step": "07.1",
+      "state": "PASS",
+      "note": null,
+      "commit": null
+    },
+    {
+      "at": "2027-01-02T06:45:21+00:00",
+      "kind": "decision_added",
+      "id": "DEC-168",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T06:45:21+00:00",
+      "kind": "decision",
+      "id": "DEC-168",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhVhnzibL13MSXCMec3cDfA5 2027-01-02 04:32:18 UTC: option (a), store scrap, order stays complete"
     }
   ],
-  "updated_at": "2027-01-02T04:32:45+00:00"
+  "updated_at": "2027-01-02T06:45:21+00:00"
 }

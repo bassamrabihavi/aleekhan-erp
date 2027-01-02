@@ -1,0 +1,3 @@
+$ openapi_spec_validator docs/api/planned/phase-07.yaml
+OpenAPI valid 3.1.0 0.0.0-planned-phase07 92 paths 101 operations 145 schemas
+exit=0
