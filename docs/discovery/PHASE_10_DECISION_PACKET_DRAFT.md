@@ -293,7 +293,7 @@ The system sends no message of any kind; a notification table was planned in PHA
 
 It would still be seen only by somebody who opens the page. A message outside the system (e-mail, SMS) is a decision of its own and is not proposed here.
 Until then the page of pay changes can help with what the list already gives (`effective_from`, `cancellation_open`, `waiting_for`): open cancellations first, with the days left.
-**Asked 2027-01-02 13:20 UTC:** is the line on the approvals page enough as a reminder? Options: yes (recommended), also SMS or e-mail, or no reminder.
+Asked 2027-01-02 13:17 UTC: is the line on the approvals page enough as a reminder? Options: yes, also SMS or e-mail, or no reminder. Not answered within two hours: **yes is PROVISIONAL (DEC-068 default), applied 2027-01-02 16:25 UTC; a later answer wins.** Kind, number and time only; built in 10.3t and 10.5l.
 
 ## P10-D12 = DEC-178 (P2) — pay change of an inactive person
 Asked 2026-12-28 15:03 UTC. **ANSWERED by the employer 2026-12-30 13:19 UTC: (b), refuse it.** State: built in 10.3k (server).
@@ -397,6 +397,12 @@ Asked 2027-01-02 07:22 UTC. **ANSWERED by the employer 2027-01-02 07:26 UTC: (a)
    a post for some weeks has to give up his task as deputy first.
 4. Cancelling a change of the HR manager is decided by the owner, as for everybody (P10-D11). The deputy of the HR manager has no part in it.
 **Still open:** the name.
+
+## P10-D21 (P1) — who reviews the pay access log
+Asked 2027-01-02 16:25 UTC. No answer yet; nothing is built. The log names who read whose pay, when and for what purpose, never an amount. Today no page shows it.
+- (a) The role security auditor, who reads no pay himself. **Recommended.** The owner names the person later.
+- (b) The owner. Nobody then reviews the owner's own reads.
+- (c) Nobody for now; reads are still logged.
 
 ## Owned elsewhere
 SWU scale and rework credit: DEC-012 follow-up, decided in PHASE_07. Time-study method sheet: DEC-011.
