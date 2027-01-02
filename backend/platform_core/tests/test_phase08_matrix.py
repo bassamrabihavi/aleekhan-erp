@@ -649,13 +649,15 @@ def test_v82_has_two_independent_blocks_and_its_reverse_restores_v81() -> None:
         assert role != QCI or not {a for a in held if a.startswith(("production.", "warehouse."))}
     schema, catalogue, before = _snapshot(), _catalogue(), _cells()
     try:
+        _migrate((names.APP, names.MATRIX_V82))  # first the phases on top (PHASE_09), which change the schema
+        below = _snapshot()
         _migrate((names.APP, names.REMNANTS))
         assert names.MATRIX_V82 not in _applied()
         assert _cells() == before - NAMES - TOOLS
         assert {c: v for c, v in _versions().items() if c in (QAI, QCI, QM)} == dict.fromkeys(
             (QAI, QCI, QM), "8.1"
         )
-        assert _snapshot() == schema
+        assert _snapshot() == below
     finally:
         _migrate(_leaf())
     assert (_snapshot(), _catalogue(), _cells()) == (schema, catalogue, before)

@@ -149,7 +149,8 @@ counts in it, in every answer, until the submit. Other option: (b) only the coun
 with `FG_COUNT_HIDES_STOCK = False`. The card stays open and a later answer wins. Logged as DEC-188 PROVISIONAL (PHASE_06 branch, 5fa42c9d).
 **Follow-up (cancel), card of 2027-01-02, 14:15 UTC, open:** (a) who started a count cancels it while it has no line, with a
 reason; recommended and built in 09.7d, reversible (migration 0911). (b) No cancel: enter a line, submit, and the manager
-rejects. Not in the decision log yet.
+rejects. No answer after two hours: (a) is PROVISIONAL (DEC-068 default) from 2027-01-02, 16:15 UTC, recorded 16:52 UTC. The
+card stays open and a later answer wins. Logged as DEC-190.
 
 ## N9-12 = DEC-127 (P1) — goods lost on the way
 **ANSWERED by the employer (card, 2026-12-22 20:01 UTC): option (a), still owed.** In the decision log; the contract gate is lifted. The rules already count it this way (`LineFlow.lost`).
