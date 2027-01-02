@@ -25,7 +25,7 @@ What each one opens:
 | DEC-142 | storing health samples; the live view works |
 
 **Answered since the last draft:** DEC-138 (a), 2026-12-30 16:14 UTC: a suggestion is a note with a link to a page; nothing executes it. Our reading: which pages are in the list,
-the link is optional, the person keeps the note himself, and a page closed to the reader shows its number without a link. It works only when DEC-134 and DEC-140 are answered.
+the link is optional, the person keeps the note himself, and a page closed to the reader shows its number without a link. Also our reading: the text of a note is kept unfiltered, because it is never sent, so it may hold a name or an amount the person typed. It works only when DEC-134 and DEC-140 are answered.
 DEC-024 (a), 2026-12-30 16:15 UTC: safe stop only, so `requestJobForceCancel` refuses for good. Not on his card: a job that never reaches a safe point is ended by IT on the server.
 DEC-139 (a), 2026-12-30 13:17 UTC: the owner and IT see page 36 and repeat, only the owner discards for good (a default since 2026-12-28).
 «Housekeeping jobs only» was not on his card and is our reading. DEC-144 (a), 2026-12-27 05:09 UTC: the more specific rule applies (a default since 2026-12-24 14:44 UTC). His card named style and factory; product, line

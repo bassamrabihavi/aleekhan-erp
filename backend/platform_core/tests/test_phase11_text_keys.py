@@ -285,7 +285,7 @@ def test_an_answer_of_the_next_month_stays_under_the_key_of_its_row(
         runner.run_question(r.pk)
         note = proposals.create(aw.seer.caller, r.pk, text="پیگیری")
     r.refresh_from_db()
-    assert (r.state, r.key_ref) == ("ANSWERED", ref) and note.key_ref > ref
+    assert (r.state, r.key_ref) == ("ANSWERED", ref) and note.key_ref == ref  # REV-1287
     assert conversations.request(aw.seer.caller, r.pk)["answer_text"] == "آماده [1]"
 
 

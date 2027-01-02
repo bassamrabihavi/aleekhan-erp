@@ -1,0 +1,10 @@
+REV-1287..1289, runs of the orchestrator 2027-01-02
+new test rev1287 fails with the old sealing (fault put in, then taken out)
+-- notes, stale texts, rules
+..........                                                               [100%]
+82 passed in 124.59s (0:02:04)
+-- assistant, keys, integration: 230 passed, 1 failed = test_an_answer_of_the_next_month_stays_under_the_key_of_its_row, which expected the old rule; corrected, then text_keys:
+........................................................................ [ 74%]
+.........................                                                [100%]
+97 passed in 108.84s (0:01:48)
+mypy clean (624 files), ruff clean

@@ -149,7 +149,7 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     # the person keeps the note himself are our reading. It turns nothing on: a note needs an answered
     # question, so DEC-140. Removing this line closes it.
     "DEC-138": "APPROVED option (a) a note with a link, nothing executes it (employer 2026-12-30 16:14 UTC); "
-    "11.8; reports/phase-11/step-8/REVIEW_R5.md",
+    "11.8; reports/phase-11/step-8/REVIEW_R7.md",
 }
 APPROVED_RULE_DECISIONS: Final[Mapping[str, str]] = MappingProxyType(_APPROVED_RULE_DECISIONS)
 

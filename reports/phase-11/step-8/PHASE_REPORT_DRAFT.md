@@ -59,8 +59,9 @@ Acceptance: AI-01, AI-02 and SEC-02 have tests and evidence (`TRACE_MAP.md` sect
 | Merge of the PHASE_06 branch with migration 0064 | 5eec71a2, 014bb14b | the same |
 | REV-1281..1284, decision log with DEC-139 approved | the commit after ef35f139 was merged, ce4c1180 | `step-8/REVIEW_R6.md` PASS with REV-1285 and 1286 (P3) |
 | Names of people, fewer statements (`OPEN_ITEMS.md` part f, 3 and 4) | c595281d | the same |
-| DEC-138 (a) and DEC-024 (a) | 7dd18a10 | **none yet** |
-| Notes without the filter, REV-1285, REV-1286 | e58ba500 | **none yet** |
+| DEC-138 (a) and DEC-024 (a) | 7dd18a10 | `step-8/REVIEW_R7.md` PASS with REV-1287..1289 (P3) |
+| Notes without the filter, REV-1285, REV-1286 | e58ba500 | the same |
+| REV-1287..1289 (a note has the key of its question) | PENDING_COMMIT_SHA | **none** (`logs/r12-orchestrator.txt`) |
 
 `step-5/REPORT.json` was written afterwards from its `REPORT.md`; it has no new claim.
 

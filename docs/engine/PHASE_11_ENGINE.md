@@ -459,7 +459,7 @@ Runs that were repeated and events that were sent again or discarded stay as the
 - A note is a text of a person about his own answered question, with the number of a page if he wants. It executes nothing, creates no task, fills in no form and holds no address (`ai/proposals.py`).
 - Pages come from the closed list `ai/pages.py`. Name and address are added at display, only for a page the reader may open then; otherwise he sees the number without a link. The web page follows
   only the address of its own menu. `frontend/src/notePages.test.ts` holds both lists equal.
-- The text has the rules of every text of the assistant: key of the month, deleted with its question after 90 days, read by its user only, at most 4000 characters, audit without the text.
+- The text has the rules of every text of the assistant: the key of its question (not of the month in which the note is written, REV-1287), deleted with its question after 90 days, read by its user only, at most 4000 characters, audit without the text.
 - **The filter of the questions does not touch a note** (since r11): a note never leaves the company, so it is kept as written. Proof: a message to the provider is made in one place,
   `ai/runner.py::_send`, from the instructions, the confirmed question, the offered tools and the results of this question's tools. No earlier question, title, answer or note is in it. Only `ai/proposals.py`
   opens notes, and only the three operations of the person call it. `test_phase11_notes.py` holds this (`test_only_the_notes_themselves_read_the_table_of_the_notes`, `test_a_note_is_in_nothing_that_is_sent`).
@@ -468,7 +468,7 @@ Runs that were repeated and events that were sent again or discarded stay as the
 - No migration: `target_page` was in the table already. The gateway stays OFF.
 
 **Our reading, not on the card:** which pages are in the list (every numbered page of the menu except page 45 itself and «ثبت سفارش جدید», which opens a form); the link is optional; the person keeps
-the note himself, the assistant writes none on its own; a page closed to the reader shows its number.
+the note himself, the assistant writes none on its own; a page closed to the reader shows its number; the text of a note is kept unfiltered, so it may hold a name or an amount that the person typed.
 
 **DEC-024 (a)**, 16:15 UTC: «نه، فقط توقف امن», card text «کار در نزدیک‌ترین نقطه امن می‌ایستد و داده نیمه‌کاره نمی‌ماند؛ شاید کمی طول بکشد.»
 

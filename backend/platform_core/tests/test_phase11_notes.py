@@ -19,7 +19,7 @@ import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
-from platform_core.ai import pages, policy, proposals, retention, texts, tools
+from platform_core.ai import pages, policy, proposals, retention, text_keys, texts, tools
 from platform_core.ai.models import AiActionProposal, AiRequest
 from platform_core.ai.outbound import MARKER
 from platform_core.ai.provider import OutboundMessage
@@ -250,6 +250,21 @@ def test_only_the_notes_themselves_read_the_table_of_the_notes() -> None:
     assert made and " ".join(made.group(1).split()) == (
         "INSTRUCTIONS, run.question, offers, tuple(run.exchanges), LIMITS.max_output_tokens"
     )
+
+
+def test_rev1287_a_note_written_months_later_has_the_key_of_its_question(
+    aw: AiWorld, asked: AiRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import timedelta
+
+    from platform_core.engine.context import db_now
+
+    later = db_now() + timedelta(days=70)
+    monkeypatch.setattr(text_keys, "db_now", lambda *a, **k: later)
+    assert text_keys.ref_of(later) != asked.key_ref
+    note = proposals.create(aw.seer.caller, asked.pk, text="پیگیری")
+    assert note.key_ref == asked.key_ref
+    assert proposals.view(aw.seer.caller, note)["text"] == "پیگیری"
 
 
 def test_the_text_goes_with_its_question(

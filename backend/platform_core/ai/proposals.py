@@ -6,8 +6,8 @@ no function that executes, approves or converts it. The link is made at display 
 may open.
 
 **A note never leaves the company**, so it is not screened: it is kept as the person wrote it (only blanks at
-both ends go), sealed with the key of the month like the other texts. The one way out is ``runner._send``. It
-sends the confirmed question and the results of this question's tools; nothing there reads this table, and
+both ends go), sealed with the key of its question and deleted with it. The one way out is
+``runner._send``. It sends the confirmed question and the results of this question's tools; nothing there reads this table, and
 ``test_phase11_notes.py`` holds that. If a note is ever to be sent, it must pass the filter first."""
 
 from __future__ import annotations
@@ -47,14 +47,16 @@ def create(
     clean(note.replace("\n", " ").replace("\t", " "), field="text", max_len=4000)
     if target_page is not None and (type(target_page) is not int or not pages.may_open(caller, target_page)):
         refuse(R11.INVALID, field="target_page", detail="a page of the list that you may open")
-    pk = uuid.uuid4()
-    key_ref, blob = texts.seal(note, pk, "text")
     with unit_of_work(caller.context(request_id)) as uow:
         r = AiRequest.objects.filter(pk=ai_request_id, conversation__owner_id=caller.user_id).first()
         if r is None:
             raise NotFound()
         if r.state != AiRequestState.ANSWERED or r.text_deleted_at is not None:
             refuse(R11.STATE_NOT_ALLOWED, field="state", detail="only for an answered question")
+        # REV-1287: the key of the question, since the note is deleted with it. With the key of this month a
+        # note written late could be opened in an old backup for months after its deletion.
+        pk = uuid.uuid4()
+        key_ref, blob = texts.seal(note, pk, "text", r.key_ref)
         texts.hold(key_ref)
         with db_guard():
             p = AiActionProposal.objects.create(
