@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_08 (NOT formally started)
 STEP: 08.5, third page
-COMMIT SHA: PENDING
+COMMIT SHA: 8d313a2d
 STATUS: page 50 complete on the real API, with the gaps of section 4
 LAST MIGRATION: unchanged, 0810. No backend change, no grant
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
