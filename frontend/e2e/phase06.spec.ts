@@ -321,7 +321,8 @@ test("QA-01 (page 24): hold applied by QA; the inspector neither releases nor re
   expect((await graded).status()).toBe(200);
   await expect(g.getByTestId("action-error")).toHaveCount(0, { timeout: 15_000 });
   await expect(g.getByTestId("rule-blocked")).toHaveCount(0);
-  await p.keyboard.press("Escape");
+  // another person set the grade: the open page of the inspector shows it after a reload, not by itself
+  await go(p, "/qa/materials", "qa-page");
   await expect(p.getByTestId("qa-row").filter({ hasText: seed.w6.quarantine_lot_no })).toContainText(`SYN-A-${RUN}`, { timeout: 15_000 });
   await expect(p.getByTestId("qa-alert")).toHaveCount(holdsBefore + 1, { timeout: 15_000 });
   await expectNoAxeViolations(p);

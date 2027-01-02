@@ -26,7 +26,7 @@ export interface Seed7 {
 const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../backend");
 
 /** Python: TOTP for everybody in `who`; defines `people`. */
-const ENROL = `people = {}
+export const ENROL = `people = {}
 for k, u in who.items():
     c = caller(u)
     b32 = parse_qs(urlparse(mfa.start_enrolment(c).provisioning_uri).query)["secret"][0]

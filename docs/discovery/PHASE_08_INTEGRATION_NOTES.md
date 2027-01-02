@@ -870,3 +870,21 @@ In the catalogue only the four permissions that DEC-143 settles carry `decision_
 - Decision register, DEC-162: add "a remnant of an inspected lot follows the same rule (REV-1380)".
 - `docs/ops/ROLLBACK.md`, row 0809: unchanged. To take back only the part of the remnants: let `phase08_lot_under_inspection` look at the lot itself and not at its parents.
 - `CHANGELOG.md`: "08.4e a remnant of an inspected lot is held and released like the lot itself (PROVISIONAL, DEC-162)."
+
+# PHASE_08 / 08.5a (page 24 on the real API) — integration notes
+
+## 55. Page 24, quality of materials and quarantine
+`frontend/src/pages/MaterialQaPage.tsx` is still the one page 24; the inspection itself is `pages/lotInspection.tsx`. Mockup: DEC-163, G-1.
+- **The end of a hold is a real call now** (`releaseMaterialHold`), withheld from roles without `qa.material_hold.release`, and waiting while an inspection is open: then the decision ends it.
+- **Gaps that the page says openly instead of showing a sample:**
+  - No receipt names a supplier (DEC-104): "not recorded".
+  - The list of material grades is open (DEC-019 Q2). The four cards of the mockup show A+ to C; here they show the lots per quality status. A material standard has no customer.
+  - The lot read has neither its last inspection nor the mark "without standard". The page joins all inspections itself (limit 5000, above it "—") and gives a remnant the mark of its parent only when the parent is on the same page of the table. Proposal: both as fields of the lot read.
+  - `qa_inspector` and `quality_manager` have no `material.master.read` and no `warehouse.snapshot.read`: they see a short material id instead of its name, and no freshness of the stock. Nothing was granted. Question for the employer.
+  - Files are registered by document control (notes §44); the page attaches and downloads them.
+  - Page 50 is not built. A small form on page 24 opens a case, because a critical defect needs one.
+- `e2e/phase06.spec.ts` QA-01 expected the open page of a second person to change without a reload. It failed on c077b910 too; it reloads now. The seven tests behind it run again.
+
+## 56. Texts
+- `CHANGELOG.md`: "08.5a page 24 records, submits and decides the inspection of a material lot."
+- `frontend/e2e/fidelity/README.md`: changed here (row of page 24).

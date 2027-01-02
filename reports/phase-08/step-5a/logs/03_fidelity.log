@@ -1,0 +1,33 @@
+$ FIDELITY_PAGES=24 FIDELITY_ENFORCE=1 npm run fidelity
+
+> aleekhan-frontend@0.0.0 fidelity
+> bash scripts/fidelity.sh
+
+== e2e environment
+PGHOST=/tmp PGPORT=55438 PGPASSWORD set: no (value never printed)
+PG_BIN set: yes | E2E_DB=test_imp_fid | E2E_PYTHON: python
+E2E_BROWSER_CHANNEL=(unset: bundled chromium)
+E2E_SCREENSHOT_DIR set: no | E2E_HTML_REPORT set: no | E2E_OUTPUT_DIR set: no
+playwright: 1.64.1
+node: v24.24.0 (linux/x64)
+browser channel: (bundled chromium)
+PLAYWRIGHT_BROWSERS_PATH set: yes
+browser version: 159.0.8154.112
+== server: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+== create throw-away database test_imp_fid
+NOTICE:  database "test_imp_fid" does not exist, skipping
+== migrate (ALEEKHAN_ENV=dev, db=test_imp_fid)
+Operations to perform:
+  Apply all migrations: platform_core
+Running migrations:
+== playwright: fidelity harness (build commit f03f7f93d562)
+
+Running 2 tests using 1 worker
+
+  ✓  1 [chromium] › e2e/fidelity/fidelity.spec.ts:586:1 › @fidelity mockup specs: extracted (FIDELITY_EXTRACT=1) or verified against the mockup sha256 (132ms)
+  ✓  2 [chromium] › e2e/fidelity/fidelity.spec.ts:603:1 › @fidelity built pages: score per page per width, baseline + side-by-side screenshots (36.6s)
+
+  2 passed (42.6s)
+== results: fidelity rc=0
+== drop throw-away database test_imp_fid
+EXIT 0

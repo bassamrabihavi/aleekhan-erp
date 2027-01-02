@@ -192,7 +192,8 @@ function MeasurementForm({ i, chars, fix, onDone }: { i: LotInspection; chars: C
           ...(fix ? { supersedes_measurement_id: fix.measurement_id } : {}),
         };
         void action.run((key) => send8(`/quality/inspections/${i.inspection_id}/measurements`, g8.measurement, body, key), [K8.inspections]).then((ok) => {
-          if (ok) { setValue(""); onDone(); }
+          // the answer comes after the list was read again: what was typed meanwhile stays
+          if (ok) { setValue((v) => (v === value ? "" : v)); onDone(); }
         });
       }}
     >
@@ -288,7 +289,8 @@ function DefectForm({ i, uom, codes, fix, onDone }: { i: LotInspection; uom: str
           ...(fix ? { supersedes_inspection_defect_id: fix.inspection_defect_id } : {}),
         };
         void action.run((key) => send8(`/quality/inspections/${i.inspection_id}/defects`, g8.defect, body, key), [K8.inspections]).then((ok) => {
-          if (ok) { setCode(""); setAmount(""); setNote(""); onDone(); }
+          // what was typed while the list was read again stays
+          if (ok) { setCode((v) => (v === code ? "" : v)); setAmount((v) => (v === amount ? "" : v)); setNote((v) => (v === note ? "" : v)); onDone(); }
         });
       }}
     >

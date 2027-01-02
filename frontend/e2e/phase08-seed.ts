@@ -3,6 +3,8 @@
 // defect codes, lots and quantities are invented, no criterion of the factory. Lots of the BOM material have an approved
 // standard; a second material has none (DEC-156). The rows are written by the builders of the 08.3 tests
 // (devtools/phase08_lot_factories.py) and judged by the triggers of 0807; the people of the page act through the UI.
+import { SYN_PW_P2, type Person } from "./phase02-helpers";
+import { ENROL, python7 } from "./phase07-helpers";
 
 export interface World8 {
   /** Lots with a standard: nobody inspected them yet. */
@@ -27,6 +29,36 @@ from platform_core.material.models import MaterialItem as _M8
 from platform_core.warehouse.models import WarehouseLocation as _L8
 mat6, bin6, who6 = _M8.objects.get(pk="${w6.material_id}"), _L8.objects.get(pk="${w6.bin_id}"), _h8("warehouse_officer")
 `;
+
+/** Python that makes the three itself: a page 24 that shares nothing with the world of PHASE_06. */
+const OWN = `
+from platform_core.devtools import phase06_factories as _f68
+from platform_core.devtools.phase02_engine import holder as _h8
+mat6, bin6, who6 = _f68.material()[0], _f68.bin_location(), _h8("warehouse_officer")
+`;
+
+export const ROLES8 = { qa: "qa_inspector", qm: "quality_manager", viewer: "management_viewer" } as const;
+export type Who8 = keyof typeof ROLES8;
+export interface Seed8 {
+  people: Record<Who8, Person>;
+  w8: World8;
+}
+/** People (TOTP enrolled) and lots of the page 24 tests, in any state of the database. */
+export function seedPhase08(run: string): Seed8 {
+  return JSON.parse(python7(`
+import base64, json, time
+from urllib.parse import parse_qs, urlparse
+from platform_core.devtools.engine_fixtures import caller, give_role, person
+from platform_core.identity import mfa, totp
+${OWN}
+${world8Py(run)}
+who = {k: person(username=f"syn.e2e8.{k}.${run}", display_name=f"{k} ساختگی {SYN8}", password="${SYN_PW_P2}") for k in ${JSON.stringify(Object.keys(ROLES8))}}
+for k, role in ${JSON.stringify(ROLES8)}.items():
+    give_role(who[k], role)
+${ENROL}
+print("P8SEED:" + json.dumps({"people": people, "w8": world8}))
+`, "P8SEED:")) as Seed8;
+}
 
 /** Python that defines `world8`. */
 export function world8Py(run: string): string {

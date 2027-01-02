@@ -231,7 +231,7 @@ unchanged (DEC-061).
 | 18 | `13_20_engineering_supply/previews/contact_release_warehouse_supply.jpg` (top-right render) | `/warehouse/separations/{separation_id}` | hand |
 | 19 | same sheet, bottom-left render | `/warehouse/gaps/{gap_case_id}` | hand |
 | 20 | same sheet, bottom-right render | `/supply/requirements` | hand |
-| 24 | `21_28_production_quality/previews/contact_21_24.jpg` (bottom-right render; PHASE_06 part: quarantine / hold / release / reject / lot grade) | `/qa/materials` | hand |
+| 24 | `21_28_production_quality/previews/contact_21_24.jpg` (bottom-right render; whole page since 08.5: seed `phase08-seed.ts`, the viewer is material inspector) | `/qa/materials` | hand |
 | 43 | `37_44_hr_workflow_docs_data/index.html?page=43` (`MOCKUPS_P06`) | `/integration/imports` | extracted |
 | 44 | `37_44_hr_workflow_docs_data/index.html?page=44` | `/integration/reconciliation` | extracted |
 | 49 | `45_52_ai_security_pilot/index.html?page=49` | `/warehouse/stock` | extracted |

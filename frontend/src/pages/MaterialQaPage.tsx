@@ -142,7 +142,7 @@ function QaView() {
       <ProductionChips active="24" />
       <Kpis label="خلاصه کیفیت مواد">
         <IconKpi icon="clock" label="کالا در انتظار بازرسی" value={statusCount("QUARANTINE")} note="لات در قرنطینه" tone="warn" testId="kpi-qa-waiting" />
-        <IconKpi icon="alert" label="کالا قرنطینه" value={holdFig(active.length)} note="Hold کیفی فعال" tone={active.length > 0 ? "critical" : undefined} testId="kpi-qa-holds" />
+        <IconKpi icon="alert" label="کالا قرنطینه" value={holdFig(active.length)} note="Hold فعال روی لات" tone={active.length > 0 ? "critical" : undefined} testId="kpi-qa-holds" />
         <IconKpi icon="check" label="قبول‌شده امروز" value={holdFig(releasedToday)} note="Hold آزادشده از ۰۰:۰۰ امروز (تهران)" tone="good" testId="kpi-qa-released" />
         <IconKpi icon="quality" label="استاندارد فعال" value={standards} note="ماده با استاندارد تأییدشده" testId="kpi-qa-standard" />
       </Kpis>

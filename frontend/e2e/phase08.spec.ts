@@ -11,33 +11,27 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { SCREENSHOT_DIR, VIEWPORTS } from "./env";
 import { answerStepUp, expectNoAxeViolations } from "./phase01-helpers";
 import { login, type Session } from "./phase02-helpers";
-import { seedPhase06, type Seed6, type Who6 } from "./phase06-helpers";
 import { python7 } from "./phase07-helpers";
-import { world6Again, world8Py, type World8 } from "./phase08-seed";
+import { seedPhase08, type Seed8, type Who8, type World8 } from "./phase08-seed";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(240_000);
 test.use({ actionTimeout: 15_000 });
 
 const RUN = Date.now().toString(36).slice(-5);
-let seed: Seed6;
+let seed: Seed8;
 let w8: World8;
-const s: Partial<Record<Who6, Session>> = {};
+const s: Partial<Record<Who8, Session>> = {};
 
 test.beforeAll(() => {
-  seed = seedPhase06(RUN);
-  w8 = JSON.parse(python7(`
-import json
-${world6Again(seed.w6)}
-${world8Py(RUN)}
-print("W8:" + json.dumps(world8))
-`, "W8:")) as World8;
+  seed = seedPhase08(RUN);
+  w8 = seed.w8;
 });
 test.afterAll(async () => {
   for (const x of Object.values(s)) await x.ctx.close();
 });
 
-async function qaPage(k: Who6, browser: Parameters<typeof login>[0]): Promise<Page> {
+async function qaPage(k: Who8, browser: Parameters<typeof login>[0]): Promise<Page> {
   s[k] ??= await login(browser, seed.people[k]);
   const p = s[k].page;
   await p.goto("/#/qa/materials");
@@ -155,7 +149,7 @@ test("QM-02: after a critical defect every decision needs a case (NCR)", async (
   const qa = await qaPage("qa", browser);
   const i = await inspection(qa, w8.reject_lot_no, true);
   await measure(i, "ضخامت ساختگی", "1.2");
-  await measure(i, "ظاهر ساختگی", "CONFORMING");
+  await measure(i, "ظاهر ساختگی", "NON_CONFORMING");
   await defect(i, w8.critical_defect_id);
   await submit(i);
   const qm = await qaPage("qm", browser);
@@ -178,11 +172,10 @@ test("QM-02: after a critical defect every decision needs a case (NCR)", async (
   const m = await qaPage("qm", browser);
   const e = await inspection(m, w8.reject_lot_no);
   await e.getByTestId("decision-case").selectOption({ index: 1 });
-  // a release is refused by the server: the visual result does not conform. The refusal is read in Persian
+  // a release is refused by the server: a critical defect never leaves as good. The refusal is read in Persian
   await decide(m, e, "RELEASE");
   const refused = e.getByTestId("action-error");
-  await expect(refused).toBeVisible();
-  expect(await refused.innerText()).not.toMatch(/[A-Z]{3,}_[A-Z]/);
+  await expect(refused.getByRole("listitem")).toHaveText("تصمیم: عیب بحرانی ثبت شده است؛ این مورد آزاد نمی‌شود.");
   await decide(m, e, "REJECT_LOT");
   await expect(e.getByTestId("inspection-decision")).toHaveText(/رد/);
   await m.keyboard.press("Escape");
@@ -234,7 +227,10 @@ test("QM-04: open inspections, the tools of the page, the keyboard and a role th
   const v = await qaPage("viewer", browser);
   await expect(v.getByTestId("qa-inspect-disabled")).toBeDisabled();
   await expect(v.getByTestId("qa-sample-disabled")).toBeDisabled();
-  await openLot(v, w8.waiting_lot_no);
-  await expect(v.getByTestId("inspection-start")).toHaveCount(0);
+  // he may not read inspections: the page shows no section and no count instead of a zero
+  await row(v, w8.waiting_lot_no).getByTestId("qa-open").click();
+  await expect(v.getByTestId("qa-lot-dialog")).toBeVisible();
+  await expect(v.getByTestId("qa-lot-inspections")).toHaveCount(0);
+  await expect(v.getByTestId("qa-flow")).toContainText("— بازرسی باز");
   await expect(v.getByTestId("case-new")).toHaveCount(0);
 });
