@@ -234,7 +234,7 @@ Issued offers never change. **Answered by employer card 2026-12-24 04:37 UTC: no
 7. Not checked: whether a price ends **during** the validity of the new offer. Issue looks at today only.
 
 ## P10-D10 (P1) — fresh prices after an offer has ended
-Not asked yet. **Our own choice until the employer answers: (a), built in 10.3.**
+Asked 2027-01-02, no answer yet. **Our own choice until the employer answers: (a), built in 10.3.**
 The question: after the last valid day of an offer, must a new offer to the same customer be based on fresh prices?
 - (a) Yes, for the same customer and the same style revision, whichever quote the new offer belongs to. The estimate must be
   dated and calculated after the last valid day. This also holds after an offer that was withdrawn, once its last valid
@@ -335,7 +335,7 @@ Nobody decides a request about himself.
 **Still open:** the two names. Limit: the owner can make a second account of his own the approver (P10-D19, way 2); this rule does not close that.
 
 ## P10-D19 (P1) — the owner alone can open everybody's pay (REV-1477)
-Not asked yet; due before anyone gets an HR role. DEC-055 lets the owner approve the FIRST holder of a role with a business approval
+Asked 2027-01-02 04:28 UTC. **ANSWERED by the employer 2027-01-02 04:32 UTC: (a), only for the first holder.** State: as built, no change. DEC-055 lets the owner approve the FIRST holder of a role with a business approval
 himself, once per role and audited. So he can (1) appoint the first `hr_manager` alone, and (2) make a second account the first
 `workflow_approver` and approve an `hr_officer` with it.
 - (a) Accept it: the owner may read all pay anyway (his own answer of 2026-12-22), and somebody has to be first.
