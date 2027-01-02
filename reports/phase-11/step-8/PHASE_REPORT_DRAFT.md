@@ -64,7 +64,7 @@ Acceptance: AI-01, AI-02 and SEC-02 have tests and evidence (`TRACE_MAP.md` sect
 | REV-1287..1289 (a note has the key of its question) | 58e1044c | `step-8/REVIEW_R8.md` PASS with REV-1290 (P2) and 1291..1293 (P3) |
 | Labels and options in the preview; limits of a user (`OPEN_ITEMS.md` part f, 7 and 8) | 09bee24b | the same |
 | REV-1290..1293, the viewing managers on page 36, three repeats by the system | 2b39a323 | `step-8/REVIEW_R9.md` PASS with REV-1294 (P2) and 1295, 1296 (P3) |
-| REV-1294..1296 | 909a3713 | **none** |
+| REV-1294..1296 | 909a3713 | `step-8/REVIEW_R10.md` PASS with REV-1297 (P3, on the integration list) |
 
 `step-5/REPORT.json` was written afterwards from its `REPORT.md`; it has no new claim.
 

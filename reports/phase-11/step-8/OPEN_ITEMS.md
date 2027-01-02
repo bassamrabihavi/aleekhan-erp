@@ -57,7 +57,7 @@ Smaller questions without a number, to be asked together with the decision named
 4. [ ] Permissions: a new version of the matrix by migration (30 keys, MFA flags, roles, grants as decided; the keys of page 36 without the flag «business approval», else IT can never use them), `docs/security/PERMISSION_MATRIX_DRAFT.md`.
        The test that nobody holds the permissions is then replaced by one for the decided table.
 5. [ ] API: merge `docs/api/planned/phase-11.yaml` into `openapi-draft.yaml`, raise `CONTRACT_VERSION`, remove the word PROPOSED, simplify the route parity test, build the client types.
-       Text only: `HealthDetail.jobs.housekeeping` in `openapi-draft.yaml` should say that the list is absent for a reader without `platform.ops.job.read` (REV-1294). It is optional there already, so the answer is valid as it is.
+       Text only: `HealthDetail.jobs.housekeeping` in `openapi-draft.yaml` should say that the list is absent for a reader without `platform.ops.job.read` (REV-1294). It is optional there already, so the answer is valid as it is. The same sentence belongs in `docs/api/API_RUNTIME.md` section 12 (REV-1297).
 6. [ ] Events: rows of PHASE_11 in `docs/integration/EVENT_CATALOGUE.md`; the golden event file with the new migration name.
 7. [ ] ERD: move `docs/db/PHASE_11_ERD.md` into `docs/db/ERD.md`.
 8. [ ] Registers: `CONFLICTS.md` (P11-C-01 to 17), `RISKS.md` (P11-R-01 to 23), `DECISION_LOG`, `docs/ui/MOCKUP_SIGNOFF.md` (pages 36, 42, 45, 47), `CHANGELOG.md`.
