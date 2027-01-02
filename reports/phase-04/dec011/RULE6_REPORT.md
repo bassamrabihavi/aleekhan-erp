@@ -2,7 +2,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_04 (follow-up after the PHASE_06 Gate packet: DEC-011 signed sheet item 6)
 STEP: DEC-011 rule 6 - style time groups (report field "step" = 04.8 in RULE6_REPORT.json, the last PHASE_04 step; there is no own step number)
-COMMIT SHA: 34fecedefed7fa85e9f349bf1a1a1abc2574fc6d (rule 6) + rework 1 (REV-1116..1119) NOT YET COMMITTED on top of ef35f13
+COMMIT SHA: 34fecedefed7fa85e9f349bf1a1a1abc2574fc6d (rule 6) + rework 1 30aae84 (REV-1116..1119) + CI fix f376c64 (phase03 matrix pins)
 BRANCH/PR: claude/project-thread-gezt1z
 STATUS: COMPLETE (pending review)
 TIME OF REPORT (UTC): 2026-12-30
@@ -29,7 +29,7 @@ Rule 6 (commit 34feced; unchanged by the rework):
 - Migration `0064_dec011_style_time_groups` (two tables, guards, matrix v6.4). Contract `0.23.0-draft`.
 - UI `frontend/src/pages/TimeStudyPage.tsx` panel «گروه‌های زمان مدل», `frontend/src/api/phase04.ts`, e2e spec.
 
-Rework 1 (uncommitted):
+Rework 1 (30aae84):
 - `backend/platform_core/tests/test_phase04_style_time_groups.py`: `_source(on=...)`, `_next_revision`, and
   `test_new_revision_of_the_same_style_reuses_its_earlier_time_when_only_material_differs` (REV-1117 a),
   `test_the_newest_qualifying_revision_of_a_source_style_wins` (REV-1117 b).
@@ -58,7 +58,7 @@ Rework 1 (uncommitted):
   checklist row "Style time groups". roles_check passed=302 failed=0.
 - No person data: payloads hold UUIDs, codes, counts; members show style number and name.
 
-## 5. TEST EVIDENCE (final tree = ef35f13 + uncommitted rework; machine: Linux container, PG 16 127.0.0.1:5432)
+## 5. TEST EVIDENCE (final tree = 30aae84; machine: Linux container, PG 16 127.0.0.1:5432)
 | Check | Result | Log |
 |---|---|---|
 | ruff check / ruff format --check | all passed / 520 files already formatted | logs/rule6rw1_ruff_check.log, logs/rule6rw1_ruff_format.log |

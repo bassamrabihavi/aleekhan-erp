@@ -101,7 +101,7 @@ DEC-134,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-1: نقش‌ها (�
 DEC-135,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-3b: یک یا دو نفر برای برگرداندن قانون (رزرو شماره),APPROVED,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
 DEC-136,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-4: فرم‌ها (رزرو شماره),APPROVED,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
 DEC-137,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-6: نگهداری متن دستیار (رزرو شماره),APPROVED,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
-DEC-138,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-7: پیشنهادهای دستیار (رزرو شماره),OPEN,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
+DEC-138,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-7: پیشنهادهای دستیار (رزرو شماره),APPROVED,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
 DEC-139,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-8: تلاش دوباره و رویدادهای ناموفق (رزرو شماره),APPROVED,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
 DEC-140,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-9: سرویس‌دهنده، حساب و سقف هزینه دستیار (رزرو شماره),OPEN,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
 DEC-141,P1,Phase-11,Admin,پیشنهاد فاز ۱۱ — N11-10: دسته‌های داده بیشتر (رزرو شماره),OPEN,PHASE_11 thread 2026-12-23,کارفرما,PHASE_11
@@ -120,7 +120,7 @@ DEC-153,P1,G08,quality,Critical defect makes an NCR compulsory; no decision on t
 DEC-154,P1,G07,production,Shift not handed over: after the day ends only the production manager corrects that day entries; late handover by the supervisor stays possible,APPROVED,PHASE_07 thread,Employer,PHASE_07
 DEC-155,P1,G09,dispatch,Wrongly recorded customer delivered quantity: who corrects it,APPROVED,PHASE_09 thread,Employer,PHASE_09
 DEC-156,P1,G08,quality,Material without an approved standard: may it be released,APPROVED,PHASE_08 thread,Employer,PHASE_08
-DEC-157,P1,G09,dispatch,"Departure recorded on a later day: entered with real time and a reason, recorder visible",PROVISIONAL,PHASE_09 thread N9-15,Employer,PHASE_09
+DEC-157,P1,G09,dispatch,"Departure recorded on a later day: entered with real time and a reason, recorder visible",APPROVED,PHASE_09 thread N9-15,Employer,PHASE_09
 DEC-158,P1,G07,production,Transfer confirmed by both lines with a wrong count: receiver sends it back with a reason; sender recounts and confirms again; only for units not yet used,PROVISIONAL,PHASE_07 thread card 2026-12-24 15:38 UTC,Employer,PHASE_07
 DEC-159,P1,G07,production,"Unrecorded line stop of an earlier day: recorded later by the production manager only, with a written reason, marked as recorded late",PROVISIONAL,PHASE_07 thread card 2026-12-24 19:04 UTC,Employer,PHASE_07
 DEC-160,P1,G07,production,Operator starts work only on their own line; help on another line is started by that line's supervisor,APPROVED,PHASE_07 thread card 2026-12-24 21:22 UTC,Employer,PHASE_07
@@ -129,3 +129,5 @@ DEC-162,P1,G08,quality,Count surplus on a released material lot: the whole lot i
 DEC-163,P1,G08,ui,"Mockups of pages 24, 25 and 50 approved as shown, with global rule G-1 (DEC-061)",APPROVED,PHASE_08 thread card 2026-12-25 02:57 UTC,Employer,PHASE_08
 DEC-164,P1,G07,production,"A finished late line stop entered wrongly can be voided only by the production manager with a written reason; it leaves the figures, the first entry and the reason stay visible",APPROVED,PHASE_07 thread card 2026-12-30 13:17:54 UTC,Employer,PHASE_07
 DEC-165,P1,G07,production,Line stop reasons outside the operator's control: all except quality problem; a quality stop counts in the operator's own figures,APPROVED,PHASE_07 thread card 2026-12-30 13:48:34 UTC,Employer,PHASE_07
+DEC-166,P1,G08,security,"Quality access rights, matrix 8.1, as listed (PHASE_08): inspectors, quality manager, owner read inspections; product inspector proposes grade; product inspector and quality manager apply product hold; owner, product inspector, quality manager, commercial manager see held products and release status; only quality manager lifts a hold and withdraws/corrects a release; warehouse officer, warehouse manager, quality manager hand over rejected goods",APPROVED,PHASE_08 thread card 2026-12-30 16:14 UTC,Employer,PHASE_08
+DEC-167,P1,G04,engineering,"DEC-011 interpretations (10 items, /mnt/project-files/phase-04/DEC011_INTERPRETATIONS_FA.md; reports/phase-04/dec011/RULE6_REPORT.md section 7): 3 operators = 3 distinct operator numbers in one study; allowance on person time only; owner may approve a standard (DEC-074), production manager approves the time method; style group >=2 styles; no reuse without part shape on record; ambiguous match = no reuse; estimate reusable but never FIRM; a style may be in several groups; no group retire, new revision instead; same machine = same resource class and quantity",APPROVED,PHASE_06 thread card 2027-01-02 04:32 UTC,Employer,PHASE_04

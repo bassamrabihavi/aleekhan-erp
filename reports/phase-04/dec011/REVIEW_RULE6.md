@@ -1,3 +1,61 @@
+VERDICT: PASS
+PHASE/STEP: PHASE_04 follow-up / DEC-011 signed sheet item 6 (style time groups), round 2 after rework 1   COMMIT: 30aae84 (rework) on 34feced; head f376c64 (adds CI fix in test_phase03_schema.py), branch claude/project-thread-gezt1z
+Reviewer: aleekhan-reviewer (independent, read-only on source). Advisory while DEC-036 is open.
+Scope of this round: re-run what the rework changed (REV-1116..1119) plus the CI fix f376c64. Round 1 is kept below as history.
+
+## Reviewer re-runs (this machine; PG 127.0.0.1:5432; repo .venv; logs outside the repo in /tmp/rev6b)
+- `git diff --stat 34feced 30aae84 -- backend frontend ops`: only 3 test files change (test_phase04_style_time_groups.py, test_schema.py, test_api_phase06_flows.py). No production code or frontend change, so the round-1 E2E/vitest/roles results still apply to the code.
+- `git diff 30aae84 f376c64 -- backend`: only test_phase03_schema.py. Other files in that range are control/ decision files and one log.
+- pytest --create-db test_phase04_style_time_groups + test_schema + test_api_phase06_flows -> 41 passed, exit 0.
+- pytest -rA -k "new_revision or newest_qualifying" -> both new REV-1117 tests PASSED (2 passed, 22 deselected).
+- pytest --create-db test_phase03_schema.py (on f376c64) -> 32 passed. This matches ci_fix_phase03_schema.log.
+- ruff check (4 changed test files): all passed. ruff format --check platform_core/tests: 153 files already formatted. mypy platform_core: no issues in 512 source files. This matches rule6rw1_mypy.log. Round 1 said 520; that count included the 8 extra paths in the ruff scope, and the difference is not a regression.
+- `grep -rln style_time_group docs/`: now 7 files, including PERMISSION_MATRIX_DRAFT.md section 17 (line 674), API_RUNTIME.md, ERD.md, PHASE_04_SECURITY_CHECKLIST.md and ERROR_CODES.md.
+- E2E log rule6rw1_e2e.log:91 says "build commit ef35f1399eb8" (14:24 UTC 2026-12-30). ef35f13 has the same frontend and production backend as 30aae84. The 8 `phase04-dec011-group-*` screenshots are present in screenshots_rule6/. I looked at group-approved-390: RTL, Persian labels, approved group panel with two member styles, a synthetic-data banner, and no horizontal overflow. The fixed header and bottom nav appear mid-page; this is a full-page capture artefact, as the report says.
+- Not re-run: E2E, vitest, drill, rollback rehearsal and roles_check. No code they exercise changed since my round-1 re-runs. I accepted the fresh rule6rw1_* logs (drill PASS; rehearsal failures 0; roles 302/0; vitest 249 passed; E2E 9 + 1 passed).
+- Privacy grep over rule6rw1_* logs and RULE6_REPORT.* for passwords, mail addresses and home paths: no hits.
+
+## Round-1 issues
+- REV-1116 CLOSED: RULE6_REPORT.md + RULE6_REPORT.json exist. Section 7 lists 11 reversible interpretations, including all the ones named in round 1, plus "same machine = full resource list", "no retire", "style in several groups" and "who reads".
+- REV-1117 CLOSED: test_new_revision_of_the_same_style_reuses_its_earlier_time_when_only_material_differs and test_the_newest_qualifying_revision_of_a_source_style_wins (test_phase04_style_time_groups.py:578-613) pass on my run. The first one also asserts restudy_differences == [] and shows there is no reuse before the group exists.
+- REV-1118 CLOSED: fresh rule6rw1_* logs (2026-12-30, build ef35f13) and 8 group screenshots at 1440/1180/768/390 are committed.
+- REV-1119 CLOSED: the docs are updated (see grep above).
+
+## CHECKS
+- R01 ✔ The rework changes only tests, docs and evidence, plus 2 test fixes the orchestrator asked for (test_schema 0064 tables; exact price assertion in the Rahkaran HTTP test) and the CI pin fix f376c64. None of them adds a feature.
+- R02 ✔ The rule source is DECISION_LOG.md:582. The interpretations are disclosed as reversible in RULE6_REPORT.md section 7 and listed below for the employer.
+- R03 ✔ Unchanged since round 1 (0064 guards). test_schema now includes the 0064 TABLES (test_schema.py:124-141) and passes.
+- R04 ✔ Unchanged since round 1 (unit_of_work, locks, If-Match, audit + outbox).
+- R05 ✔ The gap from round 1 is now covered: same-style revision reuse and newest-revision-wins are tested and pass.
+- R06 ✔ Unchanged since round 1. The f376c64 fix pins matrix v6.3/v6.4 to the migration constants (0062.ROLES, 0064.PREVIOUS_VERSIONS/GRANTS/NEW_PERMISSIONS) at test_phase03_schema.py:295-352. It does not loosen anything: engineering roles may hold only the 0040 + 0064 grants, and only the 0064 new permissions are excused from the "outside actions carry no MFA/BA/SoD flag" check. 32 passed.
+- R07 ✔ The 8 group screenshots are committed (screenshots_rule6/phase04-dec011-group-{dialog,approved}-*). E2E log: 9 + 1 passed, real backend.
+- R08 ✔ The Rahkaran test now checks exact leaf values and that the staged keys exclude IGNORED_SENSITIVE (test_api_phase06_flows.py:358-449), which is stronger than the old substring check. Privacy grep is clean.
+- R09 ✔ Unchanged (engineering owns its tables; planning reads only).
+- R10 n/a No import or integration code change. The Rahkaran change is in a test assertion only.
+- R11 ✔ rule6rw1_rollback_rehearsal.log (failures 0; 0064 reversed) and rule6rw1_drill.log PASS. There is no migration in the rework.
+- R12 ✔ Reproduced by me: 41 + 2 (targeted) + 32 backend tests; ruff, format and mypy clean.
+- R13 ✔ The docs are updated (REV-1119 closed).
+- R14 n/a Left to the employer at Gate time.
+
+## ISSUES
+- REV-1120 [P3] reports/phase-04/dec011/RULE6_REPORT.md:5,60 (and the "Rework 1 (uncommitted)" / "final tree = ef35f13 + uncommitted rework" wording). Problem: the report still says the rework is "NOT YET COMMITTED". It is now commit 30aae84 (and f376c64 adds the CI fix). Repro: `grep -n "NOT YET COMMITTED\|uncommitted" reports/phase-04/dec011/RULE6_REPORT.md`. Expected fix: orchestrator updates the COMMIT SHA line to 34feced + 30aae84 (+ f376c64 CI fix) and fixes the same field in RULE6_REPORT.json. Regression test: no. This does not block PASS.
+
+No P0/P1/P2 issue remains. PASS (advisory while DEC-036 is open).
+
+## EMPLOYER ATTENTION (فارسی)
+- بند ۶ (گروه‌های زمان مدل) از بازبینی دوم گذشت. حالا نسخه جدید یک مدل که فقط جنسش عوض شده، زمان نسخه قبلی را به‌کار می‌برد. شرطش این است که آن مدل در یک گروه تأییدشده باشد. آزمون این مورد نوشته شده و قبول شده است.
+- برداشت‌های زیر برگشت‌پذیرند و به تأیید شما نیاز دارند. پیشنهاد ما برای همه «تأیید» است:
+  - گروه دست‌کم دو مدل دارد.
+  - اگر شکل قطعه ثبت نشده باشد، زمان دوباره به‌کار نمی‌رود.
+  - اگر دو منبع زمان مناسب باشند، هیچ‌کدام به‌کار نمی‌رود (میانگین گرفته نمی‌شود).
+  - زمانِ «تخمین» به‌کار می‌رود، ولی تعهد قطعی نمی‌شود.
+  - یک مدل می‌تواند عضو چند گروه باشد.
+  - گروه بازنشسته نمی‌شود. برای بیرون آوردن یک مدل، نسخه تازه گروه تأیید می‌شود.
+- آزمون پذیرش (UAT) روی صفحه ۱۶ (زمان‌سنجی) با داده ساختگی انجام می‌شود.
+
+---
+# ROUND 1 (history)
+
 VERDICT: REWORK
 PHASE/STEP: PHASE_04 follow-up / DEC-011 signed sheet item 6 (style time groups; closes REV-1115)   COMMIT: 34feced (parent 152dd22, branch claude/project-thread-gezt1z)
 Reviewer: aleekhan-reviewer (independent, read-only on source). Advisory while DEC-036 is open.
