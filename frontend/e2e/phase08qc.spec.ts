@@ -278,10 +278,11 @@ test("QC-06: the tools of the page, the keyboard and a role without quality righ
   const ins = await qcPage("ins", browser);
   await ins.getByTestId("qc-sample").focus();
   await ins.keyboard.press("Enter");
-  await expect(ins.getByTestId("qc-pick-row")).toHaveCount(1);
+  await expect(ins.getByTestId("qc-pick-row").first()).toBeVisible();
+  const open = await ins.getByTestId("qc-pick-row").count(); // one of this file, one more when phase08ncr.spec.ts ran before it
   await ins.keyboard.press("Escape");
   await ins.getByTestId("qc-check").click();
-  await expect(ins.getByTestId("qc-check-drafts")).toHaveText("۱");
+  await expect(ins.getByTestId("qc-check-drafts")).toHaveText(open.toLocaleString("fa-IR"));
   await expectNoAxeViolations(ins);
   await ins.keyboard.press("Escape");
   await ins.getByTestId("qc-history").click();

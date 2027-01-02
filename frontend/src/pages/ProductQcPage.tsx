@@ -23,18 +23,19 @@ import { pieces } from "../lib/qcSplit";
 import { placeOf, type Place } from "../lib/qaLinks";
 import { useAllPages, usePaging } from "../lib/queries06";
 import { navigate } from "../lib/router";
-import { useGoodsNames, useGrades, useRequiredGrades, type Goods, type Names } from "../lib/queries08";
+import { useGoodsNames, useGrades, useRequiredGrades, useSerialInspections, type Goods, type Names } from "../lib/queries08";
 import { Events, type QaEvent } from "./QaEvents";
 import { Denied, InfoButtons, Kpis, SearchField } from "./engTemplate";
 import { P3Head } from "./phase03Shared";
 import { P6Pager, ProductionChips } from "./phase06Shared";
+import { NotRead } from "./notRead";
 import { ProductInspection, StartInspection } from "./qcInspection";
 import { ActualGrade, RequiredGradeText } from "./qcParts";
 import { ReleaseDialog } from "./qcRelease";
 import { GoodsCases } from "./qualityInspection";
 
 const RULES = "همه کالای تحویل‌شده بازرسی می‌شود. بازرس استاندارد همان مشتری را انتخاب می‌کند، نتیجه را ثبت می‌کند و گرید پیشنهاد می‌دهد. مدیر کیفیت که روی آن بازرسی کار نکرده، تعداد را به سالم، بازکاری، نگه‌داری و ضایعات تقسیم می‌کند. گرید برابر یا بالاتر از سفارش آزاد است؛ گرید پایین‌تر مجوز تأییدشده مدیر کیفیت و مدیر بازرگانی می‌خواهد. عیب بحرانی تا باز شدن پرونده عدم انطباق هیچ تصمیمی نمی‌پذیرد و کالایش ترخیص نمی‌شود. کالای بازکاری‌شده دوباره بازرسی می‌شود.";
-const NO_NAME = "شماره سریال برای نقش شما قابل مشاهده نیست؛ شناسه کوتاه نشان داده می‌شود.";
+const NO_NAME = "شماره سریال دریافت نشد یا برای نقش شما قابل مشاهده نیست؛ شناسه کوتاه نشان داده می‌شود.";
 
 /** `at`: a submission or returned goods that a case leads back to, with the inspection that waits. */
 export function ProductQcPage({ at = null }: { at?: Place | null }) {
@@ -46,8 +47,9 @@ export function ProductQcPage({ at = null }: { at?: Place | null }) {
 type Open = { sub: string } | { back: string } | { release: string };
 const left = (s: QcSubmission): number => s.undecided_quantity + s.held_quantity;
 
-/** Where a submission stands now. */
-function stateOf(s: QcSubmission, newest: Inspection | undefined): ToneLabel {
+/** Where a submission stands now; `read`: the inspections are known, otherwise nobody can say it (REV-1411). */
+function stateOf(s: QcSubmission, newest: Inspection | undefined, read: boolean): ToneLabel {
+  if (!read) return { tone: "neutral", label: "نامعلوم" };
   if (newest?.status === "SUBMITTED") return { tone: "warning", label: "در انتظار تصمیم" };
   if (newest?.status === "DRAFT") return { tone: "info", label: "در حال بازرسی" };
   if (s.undecided_quantity > 0) return { tone: "warning", label: "در انتظار بازرسی" };
@@ -101,6 +103,8 @@ function QcView({ at }: { at: Place | null }) {
   const best = grades.ranked[0];
 
   const fig = (q: { isPending: boolean; isSuccess: boolean }, n: number, on = true) => (!on ? "—" : q.isPending ? "…" : q.isSuccess ? toFaDigits(n) : "—");
+  // what waits for an inspection needs both lists
+  const both = { isPending: subs.isPending || inspections.isPending, isSuccess: subs.isSuccess && inspections.isSuccess };
   const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
   const waiting = live.filter((i) => i.status === "SUBMITTED");
   const drafts = live.filter((i) => i.status === "DRAFT");
@@ -119,7 +123,7 @@ function QcView({ at }: { at: Place | null }) {
   const shown = rows.filter((s) => !t || [names.serial(s.serial_id), names.batch(s.work_batch_id), s.serial_id].some((x) => x?.includes(t)));
 
   const flow: readonly (readonly [string, IconName, string])[] = [
-    ["دریافت بچ", "inbox", `${fig(subs, toInspect.length)} تحویل تازه`],
+    ["دریافت بچ", "inbox", `${fig(both, toInspect.length)} تحویل تازه`],
     ["بازرسی", "clipboard", `${fig(inspections, drafts.length)} در حال بازرسی`],
     ["طبقه‌بندی عیب", "alert", `${fig(subs, sum(all.map((s) => s.held_quantity)))} عدد نگه‌داشته`],
     ["تخصیص گرید", "layers", `${fig(inspections, waiting.length)} منتظر تصمیم`],
@@ -138,8 +142,12 @@ function QcView({ at }: { at: Place | null }) {
     bare: "این بازرسی بدون استاندارد مشتری شروع شده است. کالا فقط بازکاری، نگه‌داری یا ضایعات می‌شود؛ گرید نمی‌گیرد و ترخیص نمی‌شود.",
     subject: { subject_kind: "SERIAL", serial_id: serialId },
   });
-  const subOf = (i: Inspection) => all.find((s) => s.qc_submission_id === i.qc_submission_id);
   const events = recent(live, standing, grades.code, names);
+  const partial = inspections.isError || (seesReleases && releases.isError);
+  const nothing = inspections.isSuccess && (!seesReleases || releases.isSuccess) && events.length === 0;
+  // an address or an alert may name a record that did not come
+  const from = !open ? null : "sub" in open ? subs : "back" in open ? returns : releases;
+  const missing = !!from && !pick && !pickBack && !pickRelease && (from.isError || from.isSuccess);
 
   return (
     <div className="page p3page p3page--t p3page--p24 p3page--p25 p6qa" data-testid="qc-page">
@@ -151,9 +159,9 @@ function QcView({ at }: { at: Place | null }) {
           <>
             <InfoButtons owner="مالک: کنترل کیفیت. منبع: تحویل‌های تولید، بازرسی‌ها و تصمیم‌های ثبت‌شده، ترخیص‌ها و استاندارد تأییدشده هر مشتری." rules={RULES} />
             {can(PERM8.inspectionRecord) ? (
-              <button type="button" className="btn btn--primary" onClick={() => { setTool("start"); }} data-testid="qc-inspect">ثبت نتیجه QC</button>
+              <button type="button" className="btn btn--primary" onClick={() => { setTool("start"); }} data-testid="qc-inspect">ثبت نتیجه بازرسی</button>
             ) : (
-              <DisabledAction primary label="ثبت نتیجه QC" reason="ثبت بازرسی نقش بازرس کیفیت می‌خواهد." testId="qc-inspect-disabled" />
+              <DisabledAction primary label="ثبت نتیجه بازرسی" reason="ثبت بازرسی نقش بازرس کیفیت می‌خواهد." testId="qc-inspect-disabled" />
             )}
           </>
         }
@@ -228,7 +236,7 @@ function QcView({ at }: { at: Place | null }) {
                           <td>{gradedOf(s, (r) => r === 1)}</td>
                           <td>{gradedOf(s, (r) => r === 2)}</td>
                           <td>{gradedOf(s, (r) => r > 2)}</td>
-                          <td>{inspections.isPending ? "…" : <StatusChip {...stateOf(s, newest.get(s.qc_submission_id))} testId="qc-row-state" />}</td>
+                          <td>{inspections.isPending ? "…" : <StatusChip {...stateOf(s, newest.get(s.qc_submission_id), inspections.isSuccess)} testId="qc-row-state" />}</td>
                           <td><button type="button" className="btn btn--outline btn--small" onClick={() => { setOpen({ sub: s.qc_submission_id }); }} data-testid="qc-open">بررسی</button></td>
                         </tr>
                       ))}
@@ -249,6 +257,7 @@ function QcView({ at }: { at: Place | null }) {
                 <p className="p6sub">گریدهای مصوب، بالاترین اول</p>
               </div>
             </div>
+            {grades.failed ? <p className="notice notice--error" role="alert">گریدهای مصوب دریافت نشد.</p> : null}
             {grades.ready && grades.ranked.length === 0 ? <p className="state" role="status" data-testid="qc-grades-empty">گرید تأییدشده‌ای ثبت نشده است.</p> : null}
             <ul className="p6grades" aria-label="گریدهای محصول و تعداد ترخیص‌شده">
               {grades.ranked.map((g, n) => (
@@ -263,7 +272,7 @@ function QcView({ at }: { at: Place | null }) {
               <div><dt>گرید مورد نیاز</dt><dd>همان گرید سفارش</dd></div>
               <div><dt>استاندارد مشتری</dt><dd>نسخه تأییدشده هر مشتری</dd></div>
               <div><dt>عیب بحرانی</dt><dd>ترخیص نمی‌شود</dd></div>
-              <div><dt>بازکاری</dt><dd>بازگشت اجباری به QC</dd></div>
+              <div><dt>بازکاری</dt><dd>بازرسی دوباره اجباری</dd></div>
               <div><dt>گرید واقعی</dt><dd>بر اساس نتایج بازرسی</dd></div>
             </dl>
           </section>
@@ -287,7 +296,7 @@ function QcView({ at }: { at: Place | null }) {
                   <li key={i.inspection_id} className="p6alerts__item p6alerts__item--decision" data-testid="qc-alert-waiting">
                     <Icon name="clock" size={16} />
                     <span>بازرسی <bdi dir="ltr">{i.inspection_no}</bdi> منتظر تصمیم است.</span>
-                    <button type="button" className="btn btn--outline btn--small" onClick={() => { const s = subOf(i); if (s) setOpen({ sub: s.qc_submission_id }); }}>بچ</button>
+                    <button type="button" className="btn btn--outline btn--small" onClick={() => { const b = back.find((x) => x.inspection_id === i.inspection_id); if (i.qc_submission_id) setOpen({ sub: i.qc_submission_id }); else if (b) setOpen({ back: b.return_reinspection_id }); }}>{i.qc_submission_id ? "بچ" : "برگشتی"}</button>
                   </li>
                 ))}
                 {held.map((r) => (
@@ -310,7 +319,7 @@ function QcView({ at }: { at: Place | null }) {
                 </li>
                 <li className="p6alerts__item p6alerts__item--decision">
                   <Icon name="alert" size={16} />
-                  <span>نتیجه QC باید با تعداد دریافتی بخواند.</span>
+                  <span>نتیجه بازرسی باید با تعداد دریافتی بخواند.</span>
                 </li>
               </ul>
             </div>
@@ -323,7 +332,7 @@ function QcView({ at }: { at: Place | null }) {
             <h2 id="qc-tasks-title">تسک‌ها و رویدادهای اخیر</h2>
             <button type="button" className="btn btn--link btn--small" onClick={() => { setTool("history"); }} data-testid="qc-history">مشاهده تاریخچه</button>
           </div>
-          <Events items={events.slice(0, 3)} empty={inspections.isSuccess && events.length === 0} />
+          <Events items={events.slice(0, 3)} empty={nothing} partial={partial} />
         </section>
         <section className="panel p3panel" aria-labelledby="qc-rules-title" data-fid="rules" data-testid="qc-rules">
           <div className="p3panel__head">
@@ -331,7 +340,7 @@ function QcView({ at }: { at: Place | null }) {
             <span className="muted p8small">۳ قاعده</span>
           </div>
           <ul className="p3tasks">
-            {["گرید واقعی محصول جدا از گرید سفارش ذخیره می‌شود.", "عیب‌ها سه شدت دارند: بحرانی، عمده و جزئی.", "بچ بازکاری‌شده برای پذیرش دوباره به QC برمی‌گردد."].map((x) => (
+            {["گرید واقعی محصول جدا از گرید سفارش ذخیره می‌شود.", "عیب‌ها سه شدت دارند: بحرانی، عمده و جزئی.", "بچ بازکاری‌شده برای پذیرش دوباره به کنترل کیفیت برمی‌گردد."].map((x) => (
               <li key={x} className="p3tasks__item"><span className="p8check" aria-hidden="true"><Icon name="check" size={12} /></span>{x}</li>
             ))}
           </ul>
@@ -397,7 +406,7 @@ function QcView({ at }: { at: Place | null }) {
       {tool === "check" ? (
         <Dialog title="کنترل داده‌های کنترل کیفیت" onClose={() => { setTool(null); }} testId="qc-check-dialog">
           <dl className="p8facts">
-            <div><dt>تحویل بدون بازرسی</dt><dd>{fig(subs, toInspect.length)}</dd></div>
+            <div><dt>تحویل بدون بازرسی</dt><dd data-testid="qc-check-new">{fig(both, toInspect.length)}</dd></div>
             <div><dt>بازرسی شروع‌شده و ارسال‌نشده</dt><dd data-testid="qc-check-drafts">{fig(inspections, drafts.length)}</dd></div>
             <div><dt>بازرسی منتظر تصمیم</dt><dd>{fig(inspections, waiting.length)}</dd></div>
             <div><dt>عدد نگه‌داشته</dt><dd>{fig(subs, sum(all.map((s) => s.held_quantity)))}</dd></div>
@@ -409,11 +418,17 @@ function QcView({ at }: { at: Place | null }) {
       ) : null}
       {tool === "history" ? (
         <Dialog title="تاریخچه کنترل کیفیت" onClose={() => { setTool(null); }} testId="qc-history-dialog">
-          <Events items={events.slice(0, 50)} empty={events.length === 0} />
+          <Events items={events.slice(0, 50)} empty={nothing} partial={partial} />
           <div className="form__actions"><button type="button" className="btn btn--secondary" onClick={() => { setTool(null); }}>بستن</button></div>
         </Dialog>
       ) : null}
-      {pick ? <SubmissionDialog key={pick.qc_submission_id} sub={pick} goods={goodsOf(pick.serial_id, `مانده برای بازرسی: ${pieces(left(pick))}`, placeOf("products/sub", pick.qc_submission_id))} required={required.get(pick.serial_id) ?? null} inspections={live.filter((i) => i.qc_submission_id === pick.qc_submission_id)} records={records} onRelease={(id) => { setOpen({ release: id }); }} inspection={at?.id === pick.qc_submission_id ? at.inspection : null} onClose={close} /> : null}
+      {missing ? (
+        <Dialog title="کنترل کیفیت" onClose={close} testId="qc-missing-dialog">
+          {from.isError ? <NotRead of={[from]} what="این مورد" /> : <p className="notice notice--warning" role="status">این مورد پیدا نشد.</p>}
+          <div className="form__actions"><button type="button" className="btn btn--secondary" onClick={close}>بستن</button></div>
+        </Dialog>
+      ) : null}
+      {pick ? <SubmissionDialog key={pick.qc_submission_id} sub={pick} goods={goodsOf(pick.serial_id, `مانده برای بازرسی: ${pieces(left(pick))}`, placeOf("products/sub", pick.qc_submission_id))} required={required.get(pick.serial_id) ?? null} records={records} releases={seesReleases ? releases : null} onRelease={(id) => { setOpen({ release: id }); }} inspection={at?.id === pick.qc_submission_id ? at.inspection : null} onClose={close} /> : null}
       {pickBack ? <ReturnDialog key={pickBack.return_reinspection_id} back={pickBack} goods={goodsOf(pickBack.serial_id, `شمارش‌شده: ${pieces(pickBack.counted_quantity.quantity)}`, placeOf("products/return", pickBack.return_reinspection_id))} required={required.get(pickBack.serial_id) ?? null} inspection={at?.id === pickBack.return_reinspection_id ? at.inspection : null} onClose={close} /> : null}
       {pickRelease ? <ReleaseDialog key={pickRelease.release_record_id} record={pickRelease} goods={goodsOf(pickRelease.serial_id, "", placeOf("products/release", pickRelease.release_record_id))} required={atInspection(pickRelease)} onClose={close} /> : null}
     </div>
@@ -441,10 +456,13 @@ function PickSubmission({ mode, items, loaded, failed, name, onPick, onClose }: 
   );
 }
 
-function SubmissionDialog({ inspection, sub, goods, required, inspections, records, onRelease, onClose }: { inspection: string | null; sub: QcSubmission; goods: Goods; required: RequiredGrade | null; inspections: Inspection[]; records: ReleaseRecord[]; onRelease: (id: string) => void; onClose: () => void }) {
+/** It reads the inspections of its own serial: what is not known is said, and nothing is started on a list that did not come (REV-1411). */
+function SubmissionDialog({ inspection, sub, goods, required, records, releases, onRelease, onClose }: { inspection: string | null; sub: QcSubmission; goods: Goods; required: RequiredGrade | null; records: ReleaseRecord[]; releases: { isError: boolean; error: unknown } | null; onRelease: (id: string) => void; onClose: () => void }) {
   const { can } = useAuth();
   const grades = useGrades();
   const [inspectionId, setInspectionId] = useState<string | null>(inspection);
+  const read = useSerialInspections(sub.serial_id);
+  const inspections = (read.data?.items ?? []).filter((i) => i.qc_submission_id === sub.qc_submission_id && i.status !== "CANCELLED");
   const open = inspections.some((i) => i.status === "DRAFT" || i.status === "SUBMITTED");
   const mine = records.filter((r) => inspections.some((i) => i.inspection_id === r.inspection_id));
   const rows: [string, ReactNode][] = [
@@ -462,7 +480,9 @@ function SubmissionDialog({ inspection, sub, goods, required, inspections, recor
       {sub.is_final_gate ? null : <p className="field__hint">این تحویل از ایستگاه میانی است؛ گرید نمی‌گیرد.</p>}
       <section className="p8part" aria-label="بازرسی‌ها">
         <h3 className="dialog__sub">بازرسی‌ها</h3>
-        {inspections.length === 0 ? <p className="field__hint" data-testid="submission-no-inspection">این تحویل هنوز بازرسی نشده است.</p> : null}
+        {read.isPending ? <p className="state--loading" role="status">در حال دریافت بازرسی‌ها…</p> : null}
+        <NotRead of={[read]} what="بازرسی‌های این تحویل" then="معلوم نیست بازرسی شده است یا نه و بازرسی تازه شروع نمی‌شود" />
+        {read.isSuccess && inspections.length === 0 ? <p className="field__hint" data-testid="submission-no-inspection">این تحویل هنوز بازرسی نشده است.</p> : null}
         <ul className="plain-list">
           {[...inspections].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((i) => (
             <li key={i.inspection_id} data-testid="inspection-row">
@@ -471,8 +491,9 @@ function SubmissionDialog({ inspection, sub, goods, required, inspections, recor
             </li>
           ))}
         </ul>
-        {can(PERM8.inspectionRecord) && !open && left(sub) > 0 ? <StartInspection path="/quality/product-inspections" subject={{ qc_submission_id: sub.qc_submission_id }} onStarted={setInspectionId} /> : null}
+        {can(PERM8.inspectionRecord) && read.isSuccess && !open && left(sub) > 0 ? <StartInspection path="/quality/product-inspections" subject={{ qc_submission_id: sub.qc_submission_id }} onStarted={setInspectionId} /> : null}
       </section>
+      {releases ? <NotRead of={[releases]} what="ترخیص‌های این تحویل" /> : null}
       {mine.length > 0 ? (
         <section className="p8part" aria-label="ترخیص‌های این تحویل">
           <h3 className="dialog__sub">ترخیص‌ها</h3>

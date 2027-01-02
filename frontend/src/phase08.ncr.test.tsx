@@ -32,7 +32,7 @@ const broken = () => json({ type: "about:blank", title: "x", status: 500, code: 
 
 const ncr: Ncr = {
   ncr_id: NCR, ncr_no: "SYN-NCR-1", state: "OPEN", subject_kind: "SERIAL", material_lot_id: null, serial_id: SER, required_grade_text: "A+", severity: "CRITICAL", defect_ids: [DEF], title_fa: "عنوان ساختگی",
-  description_fa: "شرح ساختگی", affected_quantity_text: null, affected_uom: null, containment_note: null, root_cause_fa: null, action_plan_approved_by: null, action_plan_approved_at: null, verification: null, closure: null,
+  description_fa: "شرح ساختگی", affected_quantity_text: null, affected_uom: null, containment_note: null, contained_by: null, contained_at: null, root_cause_fa: null, investigated_by: null, investigated_at: null, action_plan_approved_by: null, action_plan_approved_at: null, verification: null, closure: null,
   created_by: OTHER, created_at: NOW, row_version: 4,
 };
 const act: CapaAction = {
@@ -133,6 +133,10 @@ describe("page 50: who does the next step", () => {
     expect(nextStep(running, [{ ...done, completed_by: ME }], ME, all).why).toContain("مدیر کیفیت دیگری");
     expect(nextStep({ ...ncr, state: "VERIFIED", created_by: ME }, [], ME, all).why).toContain("مدیر کیفیت دیگری");
     expect(nextStep({ ...ncr, state: "INVESTIGATED" }, [{ ...act, state: "PLANNED", created_by: ME }], ME, all).why).toContain("مدیر کیفیت دیگری");
+    expect(nextStep({ ...running, contained_by: ME }, [done], ME, all).why).toContain("مدیر کیفیت دیگری");
+    expect(nextStep({ ...ncr, state: "VERIFIED", investigated_by: ME }, [], ME, all).why).toContain("مدیر کیفیت دیگری");
+    // approving the plan asks for somebody else than the author only, as on the server
+    expect(nextStep({ ...ncr, state: "INVESTIGATED", contained_by: ME }, [{ ...act, state: "PLANNED" }], ME, all).why).toBeNull();
     expect(nextStep(running, [done], ME, all).why).toBeNull();
     expect(nextStep(ncr, [], ME, only(PERM8.ncrVerify)).why).toBe("این قدم با بازرس کیفیت است.");
     expect(nextStep(running, [act], ME, all).why).toBe("این قدم با مسئول همان اقدام است.");
@@ -306,6 +310,33 @@ describe("page 50: a case", () => {
     await user.click(within(d).getByTestId("step-submit"));
     await waitFor(() => { expect(writes(calls)[0]?.body).toEqual({ note: "تمام", evidence_document_revision_ids: [FILE], verification_acknowledged: true }); });
     expect(await within(d).findByTestId("action-error")).toHaveTextContent("توقف کیفی مربوط به این پرونده هنوز فعال است.");
+  });
+
+  it("says who contained and who analysed, and warns that person before his step comes", async () => {
+    start(MANAGER, oneCase({ state: "ACTION_APPROVED", containment_note: "جدا شد", contained_by: ME, contained_at: NOW, root_cause_fa: "علت ساختگی", investigated_by: OTHER, investigated_at: NOW }, [act]));
+    const d = await openCase(userEvent.setup());
+    expect(within(d).getByTestId("ncr-facts")).toHaveTextContent(/جدا شد · شما/);
+    expect(within(d).getByTestId("ncr-facts")).toHaveTextContent(/علت ساختگی · همکار دیگر/);
+    expect(within(d).getByTestId("case-own")).toHaveTextContent("مدیر کیفیت دیگری"); // the action still runs
+  });
+
+  it("says it once when the step has come", async () => {
+    start(MANAGER, oneCase({ state: "VERIFIED", contained_by: ME, contained_at: NOW, containment_note: "جدا شد" }, [{ ...act, state: "EFFECTIVE" }]));
+    const d = await openCase(userEvent.setup());
+    expect(within(d).getByTestId("case-why")).toHaveTextContent("مدیر کیفیت دیگری");
+    expect(within(d).queryByTestId("case-own")).toBeNull();
+  });
+
+  it("what was not read is said at every picker (REV-1411)", async () => {
+    start(INSPECTOR, { "GET /quality/qc-submissions": broken, "GET /quality/capa-actions": broken });
+    const user = userEvent.setup();
+    await waitFor(() => { expect(screen.getByTestId("case-flow")).toHaveTextContent("تعداد پرونده در هر مرحله دریافت نشد"); });
+    expect(screen.getByTestId("permit-panel")).toHaveTextContent("سریال‌های تحویل‌شده دریافت نشد");
+    expect(screen.getByTestId("request-serial")).toHaveTextContent("سریال‌ها دریافت نشد");
+    await user.click(screen.getByTestId("ncr-new"));
+    const d = await screen.findByTestId("case-dialog");
+    expect(within(d).getByTestId("not-read")).toHaveTextContent("سریال‌های تحویل‌شده دریافت نشد");
+    expect(d).not.toHaveTextContent("لات یا سریالی برای نقش شما دیده نمی‌شود");
   });
 
   it("actions that cannot be read: no next step is claimed", async () => {

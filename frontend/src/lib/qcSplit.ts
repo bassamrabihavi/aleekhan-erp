@@ -23,6 +23,8 @@ export interface SplitRules {
   isLower: (gradeId: string) => boolean;
   permits: readonly DeviationPermit[];
   defects: readonly DefectCode[];
+  /** Lists that did not come: then an empty one says so, not «there is none». */
+  unread?: { permits?: boolean; defects?: boolean };
 }
 
 /** The rows with a number, as lines of the request; null while one of them cannot be sent. */

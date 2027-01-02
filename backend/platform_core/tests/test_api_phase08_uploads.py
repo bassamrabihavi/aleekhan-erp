@@ -21,15 +21,21 @@ from platform_core.documents.models import Document, DocumentRevision, StoredObj
 from platform_core.models import AuditEvent, OutboxEvent
 from platform_core.quality import product_models as q
 from platform_core.quality.models import QualityCapaAction
+from platform_core.quality.services import inspections, lots
 
 from . import openapi_contract as oc
 from .phase01_api import body, code, get, idem, post, with_roles
-from .phase08_product_world import Plant
+from .phase08_product_world import Plant, receive, with_store
 from .phase08_world import NOTE
 from .test_api_phase01_flows import PDF
 from .test_api_phase08_contract import OPS
 from .test_api_phase08_flows import CONFLICT, MISSING, _written
 from .test_api_phase08_products import INS, QCI, Desk, note, reason
+from .test_phase08_lot_inspection import decide as lot_decide
+from .test_phase08_lot_inspection import inspect as lot_inspect
+from .test_phase08_lot_inspection import measure as lot_measure
+from .test_phase08_lot_inspection import start as lot_start
+from .test_phase08_lot_inspection import submit as lot_submit
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("api_db", "clear_cache")]
 NCR, PERMIT = "/quality/ncrs/{ncr_id}", "/quality/deviation-permits/{deviation_permit_id}"
@@ -226,6 +232,52 @@ def test_a_product_inspection_a_decision_a_release_and_a_hold(d: Desk) -> None:
     at = q.QualityProductHold.objects.get(pk=hold["product_hold_id"]).row_version
     d.qm.do(f"{HOLD}/release", {**note, field: [mine]}, hold["product_hold_id"], at)
     no(d.qm, HOLD, hold["product_hold_id"], (*CONFLICT, "RELEASE_NOT_ON_HOLD"))
+
+
+def test_rev1412_who_found_a_critical_defect_in_another_inspection_brings_no_file_either(d: Desk) -> None:
+    """The same question as the decision, for lots and for products; ``doubled`` has all three roles."""
+    w, critical = d.w, f8.defect(severity="CRITICAL")
+    lt, h = lf.quarantined()
+    lf.material_standard(lt.material)
+    first = lot_start(w, lt, d.both)
+    lot_measure(w, first, d.both)
+    w.call(lots.record_lot_defect, d.both, first, defect_id=critical.pk, quantity="1")
+    lot_submit(w, first, d.both)
+    lot_decide(w, first, h, "KEEP_ON_HOLD", by=d.manager, ncr_id=lf.case(lt).pk)
+    second = lot_inspect(w, lt, d.lots_by)
+    no(d.doubled, INS, second.pk, NOT_YOURS)
+    brought(d.qm, INS, second.pk)
+
+    plant = Plant(w)
+    sub = plant.g.submission(5)
+    found = plant.start(sub, d.both)
+    plant.answer(found, d.both)
+    w.call(
+        inspections.record_defect, d.both, found,
+        defect_id=f8.defect(severity="CRITICAL", applies_to="PRODUCT").pk, quantity=1,
+    )  # fmt: skip
+    found.refresh_from_db()
+    w.call(inspections.submit_inspection, d.both, found, inspected_quantity=5, note=NOTE)
+    found.refresh_from_db()
+    plant.open_case()
+    plant.decide(found, ("SCRAP", "UNDECIDED", 1, None), by=d.manager)
+    clean = plant.inspect(sub, by=d.products_by)
+    no(d.doubled, INS, clean.pk, NOT_YOURS)
+    brought(d.qm, INS, clean.pk)
+
+
+def test_rev1412_returned_goods_ask_for_who_released_them_first(d: Desk) -> None:
+    plant = Plant(d.w)
+    i = plant.inspect(plant.g.submission(3), by=d.both)
+    first = plant.decide(i, ("RELEASED", "UNDECIDED", 3, "A+"), by=d.manager)
+    record = q.QualityReleaseRecord.objects.get(disposition=first)
+    plant.g.tell(first)
+    with with_store() as store:
+        receive(record, 3)
+        back = plant.came_back([record], 3, port=store)
+    again = q.QualityInspection.objects.get(return_reinspection=back)
+    no(d.doubled, INS, again.pk, NOT_YOURS)  # he inspected these goods before they left
+    brought(d.qm, INS, again.pk)
 
 
 def test_a_case_and_a_permit(d: Desk) -> None:

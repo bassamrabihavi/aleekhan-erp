@@ -157,12 +157,16 @@ def _stop_remnants(uow: UnitOfWork, caller: Caller, lt: MaterialLot) -> None:
 def hold_raised_lots(uow: UnitOfWork, caller: Caller, cycle_count_id: uuid.UUID) -> None:
     """After the entries of an approved count, in its transaction: Quality names the released lots that
     it made larger, and each is put on hold (DEC-162, PROVISIONAL by DEC-068). It follows from the count, so
-    nobody is asked for the right to apply a hold; the approver of the count applied it and cannot lift it."""
+    nobody is asked for the right to apply a hold; the approver of the count applied it and cannot lift it.
+    The list is older than the holds: a remnant that stopped with its lot a moment ago has its one hold
+    already (REV-1410)."""
     port = ports.inspection()
     if port is None:
         refuse(R6.LOT_INSPECTION_REQUIRED, field="count", detail="Quality is not connected")
     for lot_id, why in sorted(port.raised_by_count(cycle_count_id).items()):
-        _apply(uow, caller, lock(MaterialLot, lot_id), QualityHoldKind.QUALITY_HOLD, why)
+        lt = lock(MaterialLot, lot_id)
+        if lt.quality_status == LotQualityStatus.RELEASED:
+            _apply(uow, caller, lt, QualityHoldKind.QUALITY_HOLD, why)
 
 
 def release_quality_hold(

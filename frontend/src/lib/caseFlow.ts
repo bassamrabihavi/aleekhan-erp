@@ -1,6 +1,6 @@
 // Page 50 (08.5d): where a case of nonconformity stands and who does what next. It repeats the rules of the server
-// (quality/services/{ncr,capa}.py, pure.py) only to explain them; the server decides each time. Who contained or analysed a case
-// is not in its read, so a refusal for that reason comes from the server alone.
+// (quality/services/{ncr,capa}.py, pure.py) only to explain them; the server decides each time. Who changed the words of an
+// open case is not in its read, so a refusal for that reason alone comes from the server.
 import { PERM8, type CapaAction, type Ncr } from "../api/phase08";
 
 /** The seven steps of the mockup; the six stored states are shown on them. */
@@ -19,15 +19,15 @@ export interface Next {
 
 const INSPECTOR = "بازرس کیفیت";
 const MANAGER = "مدیر کیفیت";
-const OWN_WORK = "شما روی این پرونده یا اقدام‌های آن کار کرده‌اید؛ مدیر کیفیت دیگری باید این قدم را انجام دهد.";
+export const OWN_WORK = "شما روی این پرونده یا اقدام‌های آن کار کرده‌اید؛ مدیر کیفیت دیگری باید این قدم را انجام دهد.";
 
 /** A NOT_EFFECTIVE action without a live answer. */
 export const unanswered = (actions: readonly CapaAction[]): CapaAction[] => actions.filter((a) => a.state === "NOT_EFFECTIVE" && !a.superseded_by_action_id);
 const canStillWork = (actions: readonly CapaAction[]): boolean => actions.some((a) => a.kind === "CORRECTIVE" && a.state !== "CANCELLED" && a.state !== "NOT_EFFECTIVE");
 
-/** Opened the case, or owns or did an action: he does not check, verify or close. */
+/** Opened, contained or analysed the case, or owns or did an action: he does not check, verify or close. */
 export function workedOn(n: Ncr, actions: readonly CapaAction[], me: string): boolean {
-  return n.created_by === me || actions.some((a) => a.owner_user_id === me || a.completed_by === me);
+  return [n.created_by, n.contained_by, n.investigated_by].includes(me) || actions.some((a) => a.owner_user_id === me || a.completed_by === me);
 }
 
 /** An action may be planned now. In an approved plan only where an action failed or was cancelled (the server looks again). */

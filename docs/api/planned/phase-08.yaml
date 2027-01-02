@@ -9496,7 +9496,11 @@ components:
       - affected_quantity_text
       - affected_uom
       - containment_note
+      - contained_by
+      - contained_at
       - root_cause_fa
+      - investigated_by
+      - investigated_at
       - action_plan_approved_by
       - action_plan_approved_at
       - verification
@@ -9582,12 +9586,32 @@ components:
           - 'null'
           minLength: 3
           maxLength: 1000
+        contained_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Who contained the case; he does not check, verify or close it (08.5e).
+        contained_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
         root_cause_fa:
           type:
           - string
           - 'null'
           minLength: 3
           maxLength: 2000
+        investigated_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Who analysed the case; he does not check, verify or close it (08.5e).
+        investigated_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
         action_plan_approved_by:
           type:
           - string

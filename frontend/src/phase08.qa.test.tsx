@@ -5,6 +5,8 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
+import { PERM4 } from "./api/phase04";
+import { PERM6 } from "./api/phase06";
 import { App } from "./App";
 import { createQueryClient } from "./queryClient";
 
@@ -154,7 +156,9 @@ describe("page 24: the lots and their inspections", () => {
       "GET /quality/specs": () => json({ type: "about:blank", title: "x", status: 500, code: "INTERNAL", message_fa: "خطا", request_id: RID }, 500),
     });
     expect(await screen.findByText("لاتی با این وضعیت ثبت نشده است.")).toBeInTheDocument();
-    expect(await screen.findByText("رویداد کیفی ثبت نشده است.")).toBeInTheDocument();
+    // the inspections were not read: nobody can say that nothing happened (REV-1411)
+    await waitFor(() => { expect(screen.getByTestId("events-partial")).toBeInTheDocument(); });
+    expect(screen.queryByText("رویداد کیفی ثبت نشده است.")).toBeNull();
     await waitFor(() => { expect(screen.getByTestId("kpi-qa-standard")).toHaveTextContent("—"); });
     expect(screen.getByTestId("qa-flow")).toHaveTextContent("— بازرسی باز");
   });
@@ -233,7 +237,11 @@ describe("page 24: the inspector", () => {
     const user = userEvent.setup();
     const d = await openInspection(user);
     expect(await within(d).findByTestId("evidence-upload-submit")).toBeDisabled();
+    // the words of the chooser are ours (REV-1415), and the input keeps its name for a screen reader
+    expect(within(d).getByTestId("evidence-upload-name")).toHaveTextContent("فایلی انتخاب نشده است");
+    expect(within(d).getByLabelText(/انتخاب فایل/)).toBe(within(d).getByTestId("evidence-upload-file"));
     await user.upload(within(d).getByTestId("evidence-upload-file"), new File(["SYN"], "syn.png", { type: "image/png" }));
+    expect(within(d).getByTestId("evidence-upload-name")).toHaveTextContent("syn.png");
     await user.click(within(d).getByTestId("evidence-upload-submit"));
     expect(await within(d).findByTestId("file-scan")).toHaveTextContent("قرنطینه");
     expect(within(d).getByTestId("scan-again")).toBeInTheDocument();
@@ -470,5 +478,67 @@ describe("page 24: no decision number, no permission name and no machine word fo
     clean();
     const open = within(d).queryByTestId("inspection-open");
     if (open) { await user.click(open); await within(await screen.findByTestId("inspection-dialog")).findByTestId("inspection-summary"); clean(); }
+  });
+});
+
+describe("page 24: what was not read never looks like «nothing there» (REV-1411)", () => {
+  const broken = () => json({ type: "about:blank", title: "x", status: 500, code: "INTERNAL", message_fa: "خطا", request_id: RID }, 500);
+
+  it("holds: no «none», no start and no decision on an unknown hold", async () => {
+    start([...INSPECTOR, ...MANAGER], { ...withInspection(submitted), "GET /qa/material-holds": broken });
+    const user = userEvent.setup();
+    const d = await openLot(user);
+    await waitFor(() => { expect(within(d).getByTestId("not-read")).toHaveTextContent("توقف‌های این لات دریافت نشد"); });
+    expect(within(d).queryByTestId("qa-lot-holds-empty")).toBeNull();
+    await user.click(await within(d).findByTestId("inspection-open"));
+    const i = await screen.findByTestId("inspection-dialog");
+    expect(await within(i).findByTestId("decision-form")).toHaveTextContent("توقف‌های این لات دریافت نشده است");
+    expect(within(i).getByTestId("decision-submit")).toBeDisabled();
+  });
+
+  it("holds: a lot that may be inspected says that they are unknown", async () => {
+    start(INSPECTOR, { "GET /qa/material-holds": broken });
+    expect(await within(await openLot(userEvent.setup())).findByTestId("inspection-start-unknown")).toBeDisabled();
+  });
+
+  it("inspections: the hold is not ended, and no draft is not «no open inspection»", async () => {
+    start([...INSPECTOR, ...MANAGER], { "GET /quality/inspections": broken });
+    const user = userEvent.setup();
+    const d = await openLot(user);
+    expect(await within(d).findByTestId("qa-release-unknown")).toBeDisabled();
+    expect(within(d).queryByTestId("qa-lot-inspections-empty")).toBeNull();
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByTestId("qa-sample"));
+    const pick = await screen.findByTestId("qa-pick-dialog");
+    expect(await within(pick).findByTestId("not-read")).toHaveTextContent("بازرسی‌های باز دریافت نشد");
+    expect(within(pick).queryByTestId("qa-pick-empty")).toBeNull();
+  });
+
+  it("a lot from an address that is not there says so", async () => {
+    start(READ, { [`GET /warehouse/lots/${id(99)}`]: () => json({ type: "about:blank", title: "x", status: 404, code: "NOT_FOUND", message_fa: "یافت نشد", request_id: RID }, 404) }, `#/qa/materials/lot/${id(99)}`);
+    expect(await screen.findByTestId("qa-lot-missing")).toBeInTheDocument();
+  });
+});
+
+describe("page 24: names and freshness for the quality roles", () => {
+  const banner = { snapshot_id: id(70), as_of: NOW, freshness: "FRESH", threshold_hours: "24", threshold_basis: "OWNER_APPROVED", threshold_configured: true, flags: [], blocked_by_decisions: [] };
+  const item = { material_id: MAT, code: "SYN-M-1", canonical_name_fa: "ماده ساختگی", base_uom: "SYN_FT2", status: "ACTIVE", row_version: 1 };
+
+  it("shows code and name of the material, and how old the official stock is, without the right on the stock files", async () => {
+    const calls = start([...READ, PERM4.materialRead], { "GET /materials/items": page([item]), "GET /warehouse/availability": () => json({ material_id: MAT, balances: [], snapshot: banner }) });
+    await waitFor(() => { expect(screen.getByTestId("qa-row")).toHaveTextContent("ماده ساختگی"); });
+    expect(screen.getByTestId("qa-row")).toHaveTextContent("SYN-M-1");
+    const note = await screen.findByTestId("snapshot-banner");
+    expect(note).toHaveAttribute("data-freshness", "FRESH");
+    expect(note).toHaveTextContent("آخرین موجودی دریافتی از راهکاران");
+    expect(calls.filter((c) => c.path === "/warehouse/source-snapshots")).toEqual([]);
+    expect(calls.find((c) => c.path === "/warehouse/availability")?.query).toContain(MAT);
+  });
+
+  it("speaks Persian: no «Hold», «Traceability», «Snapshot» or «Lot»", async () => {
+    start([...INSPECTOR, PERM6.snapshotRead], { "GET /warehouse/lots": page([{ ...lot, quality_status: "ON_HOLD" }]), "GET /warehouse/source-snapshots": () => json({ items: [], page: { page_size: 20, next_cursor: null }, banner }) });
+    await openLot(userEvent.setup());
+    await waitFor(() => { expect(screen.getByTestId("snapshot-banner")).toHaveAttribute("data-freshness", "FRESH"); });
+    expect(`${screen.getByTestId("qa-page").textContent} ${screen.getByTestId("qa-lot-dialog").textContent}`).not.toMatch(/Hold|Traceability|Snapshot|\bLot\b/);
   });
 });

@@ -17,9 +17,10 @@ import { toneLabel } from "../lib/labels";
 import { BLOCKED_STATE, FIELDS, PRODUCT_HOLD_STATE, QC_KIND, RELEASE_STATE, rowFields, whole } from "../lib/labels08qa";
 import { pieces, splitLines, splitSum, type Split, type SplitRules } from "../lib/qcSplit";
 import { useAllPages } from "../lib/queries06";
-import { useCases, useDefectNames, useGrades, usePermits, useRevision, type Goods } from "../lib/queries08";
+import { useCases, useDefectNames, useGrades, usePermits, useRequiredGradeNow, useRevision, type Goods } from "../lib/queries08";
 import { useAction, type Action } from "../lib/useAction";
 import { ActualGrade, EvidenceField, RequiredGradeText, SplitRows } from "./qcParts";
+import { NotRead } from "./notRead";
 import { CaseField } from "./qualityInspection";
 
 const AFTER = [K8.all];
@@ -130,7 +131,7 @@ function HoldDialog({ record, goods, onClose }: { record: ReleaseRecord; goods: 
   return (
     <ActionForm title="توقف ترخیص" testId="product-hold-dialog" lead="همه این ترخیص متوقف می‌شود: نه به انبار می‌رود و نه ارسال می‌شود." action={action} ready={why.trim().length >= 3} submit="ثبت توقف" danger onSubmit={() => action.run((key) => send8("/quality/product-holds", g8.productHold, body, key), AFTER)} onClose={onClose}>
       <WhyField value={why} onChange={setWhy} />
-      <CaseField goods={goods} cases={(cases.data?.items ?? []).filter((n) => n.state !== "CLOSED")} loaded={cases.isSuccess} required={false} value={caseId} onChange={setCaseId} />
+      <CaseField goods={goods} from={cases} required={false} value={caseId} onChange={setCaseId} />
     </ActionForm>
   );
 }
@@ -175,6 +176,7 @@ function CorrectDialog({ record, required, onClose }: { record: ReleaseRecord; r
     queryFn: async ({ signal }) => (await get8(`/quality/inspections/${record.inspection_id}`, g8.inspection, undefined, signal)).data,
   });
   const spec = useRevision(inspection.data?.spec_revision_id);
+  const now = useRequiredGradeNow(record.serial_id); // the server compares with the order of now
   const [split, setSplit] = useState<Split>({});
   const [why, setWhy] = useState("");
   const [files, setFiles] = useState<string[]>([]);
@@ -182,8 +184,9 @@ function CorrectDialog({ record, required, onClose }: { record: ReleaseRecord; r
   const rules: SplitRules = {
     grades: grades.ranked.filter((g) => (g.rank ?? 0) >= rank && spec.data?.grade_criteria.some((c) => c.grade_id === g.grade_id)),
     noGood: null, hold: false, defects: [],
-    isLower: (id) => grades.lower(id, required) === true,
+    isLower: (id) => grades.lower(id, now.data?.required_grade ?? required) === true,
     permits: (permits.data?.items ?? []).filter((p) => p.kind === "GRADE_DIFFERENCE"),
+    unread: { permits: permits.isError },
   };
   const lines = splitLines(split, rules);
   const sum = splitSum(split);
@@ -203,6 +206,7 @@ function CorrectDialog({ record, required, onClose }: { record: ReleaseRecord; r
       }, key, record.row_version), AFTER)}
       onClose={onClose}
     >
+      <NotRead of={[inspection, spec, ...(grades.failed ? [{ isError: true, error: null }] : [])]} what="گریدهای استاندارد این کالا" then="اصلاح ثبت نمی‌شود" />
       <SplitRows legend="گرید درست" split={split} onChange={setSplit} rules={rules} testId="correct" onlyGood />
       <p className={sum > record.quantity ? "notice notice--error" : "field__hint"} role="status">تعیین‌شده: {pieces(sum)} از {pieces(record.quantity)}</p>
       <WhyField value={why} onChange={setWhy} />
@@ -233,6 +237,7 @@ function BlockedDialog({ record, hold, goods, onClose }: { record: ReleaseRecord
         {(["REWORK", "SCRAP"] as const).map((k) => <label key={k}><input type="radio" name="blocked-kind" value={k} checked={kind === k} onChange={() => { setKind(k); }} data-testid={`blocked-${k}`} /> {QC_KIND[k]?.label}</label>)}
       </fieldset>
       <Field label="تعداد">{(id) => <input id={id} className="input" dir="ltr" inputMode="numeric" value={amount} onChange={(e) => { setAmount(e.target.value); }} data-testid="blocked-qty" />}</Field>
+      <NotRead of={[names]} what="نوع عیب‌ها" />
       <Field label="نوع عیب">
         {(id) => (
           <select id={id} className="input" value={defect} onChange={(e) => { setDefect(e.target.value); }}>
@@ -241,7 +246,7 @@ function BlockedDialog({ record, hold, goods, onClose }: { record: ReleaseRecord
           </select>
         )}
       </Field>
-      <CaseField goods={goods} cases={(cases.data?.items ?? []).filter((x) => x.state !== "CLOSED")} loaded={cases.isSuccess} required={needCase} value={caseId} onChange={setCaseId} />
+      <CaseField goods={goods} from={cases} required={needCase} value={caseId} onChange={setCaseId} />
       {kind === "SCRAP" ? <label className="p8confirm"><input type="checkbox" checked={scrap} onChange={(e) => { setScrap(e.target.checked); }} data-testid="blocked-confirm" /> ضایعات شدن این کالا را تأیید می‌کنم؛ برگشت ندارد.</label> : null}
       <WhyField value={why} onChange={setWhy} />
     </ActionForm>

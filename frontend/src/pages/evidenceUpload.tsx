@@ -24,7 +24,14 @@ export function EvidenceUpload({ path, after }: { path: string; after: (readonly
   return (
     <div className="p8upload" data-testid="evidence-upload">
       <Field label="فایل تازه" hint="عکس، PDF، DXF یا اکسل بدون ماکرو، تا ۲۵ مگابایت">
-        {(id, hintId) => <input key={round} id={id} aria-describedby={hintId} className="input" type="file" accept={ACCEPT} onChange={(e) => { setFile(e.target.files?.[0] ?? null); }} data-testid="evidence-upload-file" />}
+        {(id, hintId) => (
+          // the words of the file input of the browser are in its own language: the input stays, unseen, and its button is ours
+          <span className="p8file">
+            <input key={round} id={id} aria-describedby={hintId} className="sr-only" type="file" accept={ACCEPT} onChange={(e) => { setFile(e.target.files?.[0] ?? null); }} data-testid="evidence-upload-file" />
+            <label htmlFor={id} className="btn btn--outline" data-testid="evidence-upload-choose">انتخاب فایل</label>
+            <span data-testid="evidence-upload-name">{file ? <bdi dir="ltr">{file.name}</bdi> : <span className="muted">فایلی انتخاب نشده است</span>}</span>
+          </span>
+        )}
       </Field>
       <button
         type="button"

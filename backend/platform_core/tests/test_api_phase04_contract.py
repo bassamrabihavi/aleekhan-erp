@@ -38,6 +38,7 @@ from platform_core.engineering.phase04_refusals import REASON_CODE
 from platform_core.identity.models import Permission
 
 from . import openapi_contract as oc
+from . import phase08_names
 from .authz_urls import production_routes
 from .phase01_api import code, session_client, superuser, with_roles
 from .test_api_phase02_contract import _check_field
@@ -366,7 +367,8 @@ def test_seeded_phase04_permissions_equal_the_operations_and_mfa_flags() -> None
         "permission__action", "role__code"
     ):
         held.setdefault(action, set()).add(role)
-    assert held == GRANTS
+    # matrix 8.2 (0811): the quality roles read the names of materials
+    assert held == phase08_names.holders(GRANTS)
 
 
 class _UniqueKeyLoader(yaml.SafeLoader):

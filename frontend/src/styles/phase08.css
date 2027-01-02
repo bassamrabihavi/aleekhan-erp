@@ -114,25 +114,25 @@
 }
 /* the lot table uses the free height of its panel (more rows than the value of phase06-fit.css, same panel height) */
 .p6qa.p3page--p24 [data-fid="table"] .p3tablewrap {
-  max-height: max(160px, calc(27.3cqw - 142px));
+  max-height: max(160px, calc(27.3cqw - 151px));
 }
 @media (max-width: 1200px) {
   .p6qa.p3page--p24 [data-fid="table"] .p3tablewrap {
-    max-height: max(160px, calc(34cqw - 142px));
+    max-height: max(160px, calc(34cqw - 151px));
   }
 }
 @media (max-width: 900px) {
   .p6qa.p3page--p24 [data-fid="table"] .p3tablewrap {
-    max-height: max(160px, calc(58.2cqw - 142px));
+    max-height: max(160px, calc(58.2cqw - 151px));
   }
 }
 @media (max-width: 600px) {
   .p6qa.p3page--p24 [data-fid="table"] .p3tablewrap {
-    max-height: max(160px, calc(106.8cqw - 190px));
+    max-height: max(160px, calc(106.8cqw - 199px));
   }
 }
 /* as in the mockup: panel heads are ruled off, event rows are separated, the two visible alerts fill their panel */
-.p6qa.p3page--p24 :is([data-fid="flow"], [data-fid="alerts"], [data-fid="tasks"], [data-fid="rules"]) .p3panel__head {
+.p6qa.p3page--p24 :is([data-fid="flow"], [data-fid="table"], [data-fid="standard"], [data-fid="alerts"], [data-fid="tasks"], [data-fid="rules"]) .p3panel__head {
   padding-block-end: 8px;
   border-block-end: 1px solid var(--color-line);
 }
@@ -201,6 +201,82 @@
   .p6qa.p3page--p24 :is([data-fid="tasks"], [data-fid="rules"]) .p3panel__head {
     padding-block: 6px 12px;
   }
+}
+/* as in the mockup: the rules under the heads and the table run from edge to edge, the note is a plain
+ * framed box, each fact stands in the middle of its row, and the count of the alerts stays beside its heading */
+.p6qa.p3page--p24 {
+  --p8pad: 14px;
+}
+@media (max-width: 900px) {
+  .p6qa.p3page--p24 {
+    --p8pad: 10px;
+  }
+}
+.p6qa.p3page--p24 .p3panel__head {
+  margin-inline: calc(-1 * var(--p8pad));
+  padding-inline: var(--p8pad);
+}
+.p6qa.p3page--p24 [data-fid="table"] .p6qa__filters {
+  margin: -8px calc(-1 * var(--p8pad)) 0;
+  padding: 8px var(--p8pad);
+}
+.p6qa.p3page--p24 [data-fid="table"] .p3tablewrap {
+  width: auto;
+  max-width: none;
+  margin-inline: calc(-1 * var(--p8pad));
+}
+.p6qa.p3page--p24 [data-fid="table"] .p3table {
+  width: 100%;
+}
+.p6qa.p3page--p24 [data-fid="standard"] .p6warn {
+  border-inline-start: 1px solid var(--color-line);
+}
+.p6qa.p3page--p24 [data-fid="standard"] .p6facts > div {
+  flex: 1;
+  align-items: center;
+}
+.p6qa.p3page--p24 [data-fid="alerts"] .p3panel__head {
+  flex-wrap: nowrap;
+}
+.p6qa.p3page--p24 [data-fid="alerts"] .p3pill {
+  flex: none;
+  font-size: 11px;
+  white-space: nowrap;
+}
+/* the link of the tasks head makes its panel no taller than its neighbour, and the rows are ruled from edge to edge */
+@media (min-width: 901px) {
+  .p6qa.p3page--p24 [data-fid="tasks"] .p3panel__head .btn--link {
+    min-height: 0;
+    padding-block: 0;
+  }
+}
+.p6qa.p3page--p24 :is([data-fid="tasks"], [data-fid="rules"]) .p3tasks {
+  margin-inline: calc(-1 * var(--p8pad));
+}
+.p6qa.p3page--p24 :is([data-fid="tasks"], [data-fid="rules"]) .p3tasks__item {
+  padding-inline-start: var(--p8pad);
+}
+.p6qa.p3page--p24 [data-fid="tasks"] .p3tasks__item {
+  padding-inline-end: var(--p8pad);
+}
+.p6qa.p3page--p24 [data-fid="rules"] .p3tasks__item + .p3tasks__item {
+  border-block-start: 1px solid var(--color-line);
+}
+/* rows as tall as in the mockup */
+@media (min-width: 901px) {
+  .p6qa.p3page--p24 [data-fid="table"] .p3table td {
+    padding-block: 4px;
+    line-height: 1.4;
+  }
+}
+/* the second line of a row stays one line, so the table shows as many rows as the mockup; the whole name is its tooltip and
+ * stands in the window of the lot */
+.p6qa.p3page--p24 [data-fid="table"] td .cell-sub {
+  max-width: 170px;
+  margin-inline: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* ---------- page 25: split of a counted quantity, grades, files of a record ---------- */
 .p8split {
@@ -289,6 +365,19 @@
 }
 .p8upload .notice {
   flex: 1 1 100%;
+}
+
+/* the native file input is unseen but keeps the keyboard; its button and its text are ours and Persian */
+.p8file {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.p8file > input:focus-visible + .btn {
+  box-shadow: var(--focus-ring);
 }
 
 /* ---- page 50 (08.5d): 45_52 shell; heights of the mockup, a longer list scrolls inside its panel ---- */

@@ -16,8 +16,9 @@ import { formatJalaliDateTime } from "../lib/format";
 import { toneLabel } from "../lib/labels";
 import { QC_KIND, rowFields, whole } from "../lib/labels08qa";
 import { lineBody, pieces, splitLines, splitSum, type Split, type SplitLine, type SplitRules } from "../lib/qcSplit";
-import { useCases, useCriticalOfSubmission, useDefectNames, useFoundDefects, useGrades, usePermits, useRevision, type Goods, type Grades } from "../lib/queries08";
+import { useCases, useCriticalOfSubmission, useDefectNames, useFoundDefects, useGrades, usePermits, useRequiredGradeNow, useRevision, type Goods, type Grades } from "../lib/queries08";
 import { useAction } from "../lib/useAction";
+import { NotRead } from "./notRead";
 import { ActualGrade, EvidenceField, GradeCriteria, RequiredGradeText, SplitRows, StandardField } from "./qcParts";
 import { CaseField, InspectionView, ReplacedCritical } from "./qualityInspection";
 
@@ -130,35 +131,44 @@ function GradeProposal({ i, gives, grades }: { i: Inspection; gives: boolean; gr
 
 // ------------------------------------------------------------------------------------------- the decision
 /** What a split may hold on this inspection, and what stands against a release. */
-function useRules(i: Inspection, gives: boolean, hold: boolean, grades: Grades): { rules: SplitRules; critical: boolean; ready: boolean } {
+function useRules(i: Inspection, gives: boolean, hold: boolean, grades: Grades): { rules: SplitRules; critical: boolean; ready: boolean; said: ReactNode; again: () => void } {
   const found = useFoundDefects(i);
   const seen = useCriticalOfSubmission(i);
   const names = useDefectNames();
   const spec = useRevision(i.spec_revision_id);
   const permits = usePermits(i.serial_id ?? "");
+  // the order may have changed since the inspection began; the server compares with the grade of now (REV-1414)
+  const now = useRequiredGradeNow(gives ? i.serial_id : null);
+  const wanted = now.data?.required_grade ?? i.required_grade;
   const all = found.data?.items ?? [];
   const replaced = new Set(all.map((d) => d.supersedes_inspection_defect_id));
   const live = all.some((d) => d.severity === "CRITICAL" && !replaced.has(d.inspection_defect_id));
   const named = spec.data?.grade_criteria ?? [];
   const noGood = live ? "عیب بحرانی ثبت شده است؛ هیچ تعدادی از این بازرسی ترخیص نمی‌شود."
     : gives && !i.spec_revision_id ? "بازرسی بدون استاندارد مشتری انجام شده است؛ کالا گرید نمی‌گیرد و ترخیص نمی‌شود." : null;
+  const changed = !!now.data && !!i.required_grade && (now.data.required_grade.grade_id !== i.required_grade.grade_id || now.data.required_grade.required_grade_text !== i.required_grade.required_grade_text);
   return {
     critical: seen.critical,
+    again: () => { void now.refetch(); void permits.refetch(); },
+    said: (
+      <>
+        {found.isError || seen.failed ? <p className="notice notice--error p8form__wide" role="alert" data-testid="decision-unread">عیب‌های بازرسی‌های این کالا دریافت نشد؛ تصمیم ثبت نمی‌شود.</p> : null}
+        {gives && (spec.isError || grades.failed) ? <p className="notice notice--error p8form__wide" role="alert">گریدهای استاندارد این کالا دریافت نشد؛ تصمیم ثبت نمی‌شود.</p> : null}
+        {changed ? <p className="notice notice--warning p8form__wide" role="status" data-testid="decision-grade-changed">گرید سفارش بعد از شروع بازرسی تغییر کرده است. گرید فعلی: <RequiredGradeText r={wanted} />. مقایسه با گرید فعلی است.</p> : null}
+        {now.isError ? <div className="p8form__wide"><NotRead of={[now]} what="گرید فعلی سفارش" then="مقایسه با گرید زمان بازرسی است و سرور با گرید فعلی می‌سنجد" /></div> : null}
+      </>
+    ),
     ready: found.isSuccess && seen.ready && grades.ready && (!i.spec_revision_id || !gives || spec.isSuccess),
     rules: {
       grades: gives ? grades.ranked.filter((g) => named.some((c) => c.grade_id === g.grade_id)) : null,
       noGood,
       hold,
-      isLower: (id) => grades.lower(id, i.required_grade) === true,
+      isLower: (id) => grades.lower(id, wanted) === true,
       permits: (permits.data?.items ?? []).filter((p) => p.kind === "GRADE_DIFFERENCE"),
       defects: (names.data?.items ?? []).filter((d) => d.status === "APPROVED" && d.applies_to !== "MATERIAL"),
+      unread: { permits: permits.isError, defects: names.isError },
     },
   };
-}
-
-function useOpenCases(goods: Goods) {
-  const cases = useCases(goods);
-  return { open: (cases.data?.items ?? []).filter((n) => n.state !== "CLOSED"), loaded: cases.isSuccess };
 }
 
 /** The case is compulsory after a critical defect in any inspection of the submission and with a critical code on a row. */
@@ -167,8 +177,8 @@ const criticalRow = (lines: readonly SplitLine[] | null, rules: SplitRules): boo
 function QcDecision({ i, sub, goods, grades }: { i: Inspection; sub: QcSubmission; goods: Goods; grades: Grades }) {
   const action = useAction();
   const sheet = useSheet(i);
-  const { rules, critical, ready: read } = useRules(i, sub.is_final_gate, true, grades);
-  const { open, loaded } = useOpenCases(goods);
+  const { rules, critical, ready: read, said, again } = useRules(i, sub.is_final_gate, true, grades);
+  const cases = useCases(goods);
   const [fresh, setFresh] = useState<Split>({});
   const [held, setHeld] = useState<Split>({});
   const [caseId, setCaseId] = useState("");
@@ -192,9 +202,10 @@ function QcDecision({ i, sub, goods, grades }: { i: Inspection; sub: QcSubmissio
           e.preventDefault();
           if (!lines) return;
           const body = { lines: lines.map((l) => ({ ...lineBody(l), kind: l.kind, source: l.source, ...(caseId ? { ncr_id: caseId } : {}) })), note: note.trim() };
-          void action.run((key) => send8(`/quality/inspections/${i.inspection_id}/decide-disposition`, g8.disposition, body, key, i.row_version), AFTER);
+          void action.run((key) => send8(`/quality/inspections/${i.inspection_id}/decide-disposition`, g8.disposition, body, key, i.row_version), AFTER).then((ok) => { if (!ok) again(); });
         }}
       >
+        {said}
         <div className="p8form__wide">
           <SplitRows legend={`تعداد بی‌تکلیف: ${pieces(sub.undecided_quantity)}`} split={fresh} onChange={setFresh} rules={rules} />
           {proposed.length > 0 && rules.noGood === null ? (
@@ -205,7 +216,7 @@ function QcDecision({ i, sub, goods, grades }: { i: Inspection; sub: QcSubmissio
             {over ? "جمع از تعداد موجود بیشتر است." : `تعیین‌شده: ${pieces(splitSum(fresh) + splitSum(held))}. باقی‌مانده بدون تغییر می‌ماند: ${pieces(sub.undecided_quantity - splitSum(fresh))} بی‌تکلیف${sub.held_quantity > 0 ? ` و ${pieces(sub.held_quantity - splitSum(held))} نگه‌داشته` : ""}.`}
           </p>
         </div>
-        <CaseField goods={goods} inspectionId={i.inspection_id} cases={open} loaded={loaded} required={needCase} value={caseId} onChange={setCaseId} />
+        <CaseField goods={goods} inspectionId={i.inspection_id} from={cases} required={needCase} value={caseId} onChange={setCaseId} />
         <Field label="یادداشت تصمیم (لازم)">{(id) => <textarea id={id} className="input" rows={2} maxLength={500} value={note} onChange={(e) => { setNote(e.target.value); }} data-testid="decision-note" />}</Field>
         <div className="form__actions p8form__wide"><button type="submit" className="btn btn--primary" disabled={!ready || action.pending} data-testid="decision-submit">ثبت تصمیم</button></div>
         <div className="p8form__wide"><ActionError error={action.error} fields={rowFields("lines", (lines ?? []).map((l) => l.label))} plain /></div>
@@ -277,8 +288,8 @@ function ReverseDialog({ i, d, onClose }: { i: Inspection; d: QcDisposition; onC
 /** Every counted piece gets an answer; each part names the release it left with. */
 function ReturnDecision({ i, back, goods, grades }: { i: Inspection; back: ReturnReinspection; goods: Goods; grades: Grades }) {
   const action = useAction();
-  const { rules, critical, ready: read } = useRules(i, true, false, grades);
-  const { open, loaded } = useOpenCases(goods);
+  const { rules, critical, ready: read, said, again } = useRules(i, true, false, grades);
+  const cases = useCases(goods);
   const [splits, setSplits] = useState<Readonly<Record<string, Split>>>({});
   const [scrap, setScrap] = useState(false);
   const [caseId, setCaseId] = useState("");
@@ -307,15 +318,16 @@ function ReturnDecision({ i, back, goods, grades }: { i: Inspection; back: Retur
             note: note.trim(),
             ...(caseId ? { ncr_id: caseId } : {}),
           };
-          void action.run((key) => send8(`/quality/inspections/${i.inspection_id}/decide-return`, g8.returnDecision, body, key, back.row_version), AFTER);
+          void action.run((key) => send8(`/quality/inspections/${i.inspection_id}/decide-return`, g8.returnDecision, body, key, back.row_version), AFTER).then((ok) => { if (!ok) again(); });
         }}
       >
+        {said}
         <div className="p8form__wide">
           {from.map((id, n) => <SplitRows key={id} legend={from.length === 1 ? `شمارش‌شده: ${pieces(total)}` : `از ترخیص ${pieces(n + 1).replace(" عدد", "")}`} split={splits[id] ?? {}} onChange={(s) => { setSplits({ ...splits, [id]: s }); }} rules={rules} />)}
           <p className={sum > total ? "notice notice--error" : "field__hint"} role="status" data-testid="decision-sum">{sum === total ? "همه تعداد برگشتی تعیین شد." : `تعیین‌شده: ${pieces(sum)} از ${pieces(total)}. همه تعداد باید تعیین شود.`}</p>
         </div>
         {scrapped ? <label className="p8form__wide p8confirm"><input type="checkbox" checked={scrap} onChange={(e) => { setScrap(e.target.checked); }} data-testid="decision-scrap" /> ضایعات شدن این کالا را تأیید می‌کنم؛ برگشت ندارد.</label> : null}
-        <CaseField goods={goods} inspectionId={i.inspection_id} cases={open} loaded={loaded} required={needCase} value={caseId} onChange={setCaseId} />
+        <CaseField goods={goods} inspectionId={i.inspection_id} from={cases} required={needCase} value={caseId} onChange={setCaseId} />
         <Field label="یادداشت تصمیم (لازم)">{(id) => <textarea id={id} className="input" rows={2} maxLength={500} value={note} onChange={(e) => { setNote(e.target.value); }} data-testid="decision-note" />}</Field>
         <div className="form__actions p8form__wide"><button type="submit" className="btn btn--primary" disabled={!ready || action.pending} data-testid="decision-submit">ثبت تصمیم</button></div>
         <div className="p8form__wide"><ActionError error={action.error} fields={rowFields("parts", (parts ?? []).map((p) => p.l.label))} plain /></div>

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
+from functools import partial
 from typing import Any, Final
 
 from platform_core.authz.policy import Caller, can, require_permission
@@ -29,7 +30,8 @@ from platform_core.warehouse.reads import HOLD_READ
 
 from .. import inputs
 from ..commands import Command, Outcome, run
-from ..lot_models import QualityLotInspection
+from ..common import DefectSeverity
+from ..lot_models import QualityLotDefect, QualityLotInspection
 from ..models import DeviationState, NcrState, QualityDeviationPermit, QualityNcr
 from ..product_models import (
     InspectionStatus,
@@ -39,6 +41,7 @@ from ..product_models import (
     QualityInspection,
     QualityProductHold,
     QualityReleaseRecord,
+    QualityReturnNoticeRecord,
     ReleaseState,
 )
 from ..refusals import R8, refuse
@@ -87,6 +90,29 @@ def _store(
 
 def _worked(function: str, record_id: uuid.UUID, person: uuid.UUID) -> bool:
     return bool(goods.sql(f"SELECT public.{function}(%s, %s)", record_id, person)[0])
+
+
+def _may_decide(c: Command, i: Any) -> bool:
+    """Who decides on this inspection is an outsider to **all** work on these goods, as the decision asks:
+    also to another inspection of them that found a critical defect, and for returned goods to their first
+    release (REV-1412)."""
+    if isinstance(i, QualityLotInspection):
+        of_lot = QualityLotInspection.objects.filter(material_lot_id=i.material_lot_id).exclude(
+            status=InspectionStatus.CANCELLED
+        )
+        critical = QualityLotDefect.objects.filter(inspection__in=of_lot, severity=DefectSeverity.CRITICAL)
+        others = {i.pk, *critical.values_list("inspection_id", flat=True)}
+        return not any(_worked("phase08_worked_on_lot_inspection", pk, c.by) for pk in others)
+    if not _outside(lambda: goods.decided_by_another(c, i)):
+        return False
+    if i.return_reinspection_id is None:
+        return True
+    left_with = QualityReleaseRecord.objects.filter(
+        pk__in=QualityReturnNoticeRecord.objects.filter(notice=i.return_reinspection.notice_id).values(
+            "release_record_id"
+        )
+    )
+    return all(_outside(partial(goods.of_record, c, r)) for r in left_with)
 
 
 def _outside(check: Callable[[], None]) -> bool:
@@ -165,7 +191,9 @@ def upload_inspection_file(
             function = "phase08_worked_on_inspection"
         i: Any = c.lock(model, get_record(caller, kind, pk).pk)
         worked = _worked(function, i.pk, c.by)
-        decides = not worked and i.status != InspectionStatus.DRAFT and can(caller, decide)
+        decides = (
+            not worked and i.status != InspectionStatus.DRAFT and can(caller, decide) and _may_decide(c, i)
+        )
         is_open = i.status == (InspectionStatus.DRAFT if worked else InspectionStatus.SUBMITTED)
         closed = None if is_open else R8.INSPECTION_NOT_DRAFT
         return _store(c, kind, i, file, his=worked or decides, closed=closed)

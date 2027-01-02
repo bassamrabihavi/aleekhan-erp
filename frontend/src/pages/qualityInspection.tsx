@@ -7,7 +7,7 @@ import { useState, type ReactNode } from "react";
 
 import { K6 } from "../api/phase06";
 import { g7, get7, PERM7, type MeasuringInstrument } from "../api/phase07";
-import { g8, get8, K8, send8, PERM8, type Characteristic, type FoundDefect, type Inspection, type Measurement, type Ncr } from "../api/phase08";
+import { g8, get8, K8, send8, PERM8, type Characteristic, type FoundDefect, type Inspection, type Measurement } from "../api/phase08";
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
 import { DataView } from "../components/DataView";
@@ -22,11 +22,12 @@ import { CALIBRATION, decimal, FIELDS, INSPECTION_STATUS, JUDGEMENT, NCR_STATE, 
 import { toLatinDigits } from "../lib/jalali";
 import { fetchAllOptions } from "../lib/paging";
 import { useAllPages } from "../lib/queries06";
-import { useCases, useDefectNames, useFoundDefects, type Goods } from "../lib/queries08";
+import { openCases, useCases, useDefectNames, useFoundDefects, type Goods } from "../lib/queries08";
 import { caseHref } from "../lib/qaLinks";
 import { useAction } from "../lib/useAction";
 import { CaseDialog } from "./caseForm";
 import { EvidenceUpload, ScanNote, ScanState } from "./evidenceUpload";
+import { NotRead } from "./notRead";
 
 const AFTER = [K8.all, K6.qa, K6.stock];
 
@@ -207,6 +208,7 @@ function MeasurementForm({ i, chars, fix, onDone }: { i: Inspection; chars: Char
           )}
         </Field>
       )}
+      {visual ? null : <div className="p8form__wide"><NotRead of={[tools]} what="ابزارهای اندازه‌گیری" /></div>}
       <div className="form__actions p8form__wide">
         <button type="submit" className="btn btn--outline" disabled={!ready || action.pending} data-testid="measurement-submit">{fix ? "ثبت مقدار تازه" : "ثبت مقدار"}</button>
       </div>
@@ -241,6 +243,7 @@ function Defects({ i, goods, write }: { i: Inspection; goods: Goods; write: bool
           </ul>
         )}
       </DataView>
+      {write ? <NotRead of={[codes]} what="نوع عیب‌ها" then="ثبت عیب ممکن نیست" /> : null}
       {write && codes.isSuccess && usable.length === 0 ? <p className="field__hint" data-testid="defect-codes-empty">هنوز نوع عیب تأییدشده‌ای برای {goods.pieces ? "محصول" : "مواد"} تعریف نشده است؛ مدیر کیفیت آن را تأیید می‌کند.</p> : null}
       {write && usable.length > 0 ? <DefectForm key={fix?.inspection_defect_id ?? "new"} i={i} goods={goods} codes={usable} fix={fix} onDone={() => { setFix(null); }} /> : null}
     </section>
@@ -297,8 +300,9 @@ function CriticalCase({ i, goods }: { i: Inspection; goods: Goods }) {
   const cases = useCases(goods);
   const [open, setOpen] = useState(false);
   const critical = (found.data?.items ?? []).filter((d) => d.severity === "CRITICAL");
-  if (critical.length === 0 || !can(PERM8.ncrRead) || !cases.isSuccess) return null;
-  const live = cases.data.items.filter((n) => n.state !== "CLOSED");
+  if (critical.length === 0 || !can(PERM8.ncrRead)) return null;
+  if (!cases.isSuccess) return <NotRead of={[cases]} what="پرونده‌های عدم انطباق" then="عیب بحرانی ثبت شده است و معلوم نیست پرونده باز دارد" />;
+  const live = openCases(cases);
   return (
     <div className={live.length > 0 ? "notice notice--info" : "notice notice--warning"} role="status" data-testid="critical-case">
       {live.length > 0 ? (
@@ -410,16 +414,19 @@ export function ReplacedCritical({ i, goods }: { i: Inspection; goods: Goods }) 
   return (
     <div className="notice notice--warning" role="status" data-testid="replaced-critical">
       <p>بازرس {toFaDigits(i.replaced_critical_defect_ids.length)} ثبت بحرانی را با ثبت دیگری جایگزین کرده است. تصمیم شما این جایگزینی را هم تأیید می‌کند.</p>
+      <NotRead of={[found]} what="شرح این ثبت‌ها" />
       <ul className="notice__list">{replaced.map((d) => <li key={d.inspection_defect_id}>{names.data?.items.find((c) => c.defect_id === d.defect_id)?.name_fa ?? "عیب ثبت‌شده"} · {qty(goods.pieces ? String(d.quantity ?? "") : d.quantity_text, goods.unit)}{d.note ? ` · ${d.note}` : ""}</li>)}</ul>
     </div>
   );
 }
 
 /** The case that a decision names; compulsory after a critical defect (DEC-153). */
-export function CaseField({ goods, inspectionId, cases, loaded, required, value, onChange }: { goods: Goods; inspectionId?: string; cases: Ncr[]; loaded: boolean; required: boolean; value: string; onChange: (v: string) => void }) {
+export function CaseField({ goods, inspectionId, from, required, value, onChange }: { goods: Goods; inspectionId?: string; from: ReturnType<typeof useCases>; required: boolean; value: string; onChange: (v: string) => void }) {
+  const cases = openCases(from);
+  if (from.isError) return <NotRead of={[from]} what="پرونده‌های عدم انطباق" {...(required ? { then: "بدون انتخاب پرونده تصمیم ثبت نمی‌شود" } : {})} />;
   if (!required && cases.length === 0) return null;
   return (
-    <Field label={required ? "پرونده عدم انطباق (لازم)" : "پرونده عدم انطباق"} {...(required && loaded && cases.length === 0 ? { hint: `عیب بحرانی پرونده می‌خواهد و هنوز پرونده بازی برای این ${goods.pieces ? "کالا" : "لات"} نیست. بازرس آن را از پنجره همین ${goods.pieces ? "کالا" : "لات"} باز می‌کند.` } : {})}>
+    <Field label={required ? "پرونده عدم انطباق (لازم)" : "پرونده عدم انطباق"} {...(required && from.isSuccess && cases.length === 0 ? { hint: `عیب بحرانی پرونده می‌خواهد و هنوز پرونده بازی برای این ${goods.pieces ? "کالا" : "لات"} نیست. بازرس آن را از پنجره همین ${goods.pieces ? "کالا" : "لات"} باز می‌کند.` } : {})}>
       {(id) => (
         <>
         <select id={id} className="input" value={value} onChange={(e) => { onChange(e.target.value); }} data-testid="decision-case">

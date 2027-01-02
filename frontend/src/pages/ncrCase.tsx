@@ -13,7 +13,7 @@ import { Dialog } from "../components/Dialog";
 import { Field } from "../components/Form";
 import { JalaliDateField } from "../components/Phase02";
 import { StatusChip } from "../components/StatusChip";
-import { CASE_STEPS, mayPlan, nextStep, unanswered, workedOn } from "../lib/caseFlow";
+import { CASE_STEPS, mayPlan, nextStep, OWN_WORK, unanswered, workedOn } from "../lib/caseFlow";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { toneLabel } from "../lib/labels";
 import { HOLD_KIND, qty } from "../lib/labels06";
@@ -50,6 +50,7 @@ function CaseBody({ n, name }: { n: Ncr; name: ReactNode }) {
   const codes = useDefectNames();
   const [open, setOpen] = useState<Open | null>(null);
   const who = (pk: string | null): string => (pk === null ? "نامعلوم" : pk === self ? "شما" : "همکار دیگر");
+  const done = (text: string, by: string | null, at: string | null): string => `${text} · ${who(by)}${at ? ` · ${formatJalaliDateTime(at)}` : ""}`;
   const rows: [string, ReactNode][] = [
     ["وضعیت", <StatusChip key="s" {...toneLabel(NCR_STATE, n.state)} testId="ncr-state" />],
     ["شدت", <StatusChip key="v" {...toneLabel(SEVERITY, n.severity)} />],
@@ -61,12 +62,14 @@ function CaseBody({ n, name }: { n: Ncr; name: ReactNode }) {
     ["شرح", n.description_fa],
   ];
   if (n.affected_quantity_text) rows.push(["مقدار درگیر", qty(n.affected_quantity_text, n.affected_uom === "PIECE" ? "عدد" : n.affected_uom)]);
-  if (n.containment_note) rows.push(["مهار", n.containment_note]);
-  if (n.root_cause_fa) rows.push(["علت ریشه‌ای", n.root_cause_fa]);
+  if (n.containment_note) rows.push(["مهار", done(n.containment_note, n.contained_by, n.contained_at)]);
+  if (n.root_cause_fa) rows.push(["علت ریشه‌ای", done(n.root_cause_fa, n.investigated_by, n.investigated_at)]);
   if (n.verification) rows.push(["راستی‌آزمایی", `${n.verification.note} · ${who(n.verification.verified_by)} · ${formatJalaliDateTime(n.verification.verified_at)}`]);
   if (n.closure) rows.push(["بستن", `${n.closure.note} · ${who(n.closure.closed_by)} · ${formatJalaliDateTime(n.closure.closed_at)}`]);
   // without the whole list of actions nobody can say what comes next
   const next = actions.isSuccess ? nextStep(n, actions.items, self, can) : null;
+  // said before the step comes: who worked on the case never checks, verifies or closes it
+  const own = actions.isSuccess && n.state !== "CLOSED" && [PERM8.capaCheck, PERM8.ncrVerify, PERM8.ncrClose].some(can) && workedOn(n, actions.items, self);
   const caseWork = next?.work && next.work !== "complete" && next.work !== "check" ? next.work : null;
   return (
     <>
@@ -84,6 +87,7 @@ function CaseBody({ n, name }: { n: Ncr; name: ReactNode }) {
           {next.work && !caseWork && !next.why ? <p>از فهرست اقدام‌ها، همان اقدام را انتخاب کنید.</p> : null}
         </div>
       ) : null}
+      {own && next?.why !== OWN_WORK ? <p className="notice notice--info" role="status" data-testid="case-own">شما روی این پرونده یا اقدام‌های آن کار کرده‌اید؛ بررسی اثر، راستی‌آزمایی و بستن آن با مدیر کیفیت دیگری است.</p> : null}
       <dl className="p8facts" data-testid="ncr-facts">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {n.state === "OPEN" && can(PERM8.ncrManage) ? <div className="form__actions"><button type="button" className="btn btn--outline btn--small" onClick={() => { setOpen({ what: "edit" }); }} data-testid="case-edit">ویرایش پرونده</button></div> : null}
       <Actions n={n} q={actions} self={self} who={who} onOpen={setOpen} />

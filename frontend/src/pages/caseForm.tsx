@@ -1,6 +1,6 @@
 // The form of a case of nonconformity (08.5d), one for pages 24, 25 and 50: it opens a case for goods that are given or picked
 // here, or changes one that is still open. Only approved defect codes of the subject are offered; the server checks the rest.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { g8, K8, patch8, send8, type Ncr } from "../api/phase08";
 import { ActionError } from "../components/ActionError";
@@ -14,8 +14,8 @@ import { useAction } from "../lib/useAction";
 export interface CasePreset { severity?: string; defects?: string[] }
 type Picked = Pick<Goods, "pieces" | "title" | "unit" | "subject">;
 
-/** `goods`: what the case is about; with `choices` the person picks it here. `initial`: a case that is still open. */
-export function CaseDialog({ goods, choices, initial, preset, onClose, onDone }: { goods?: Picked; choices?: { key: string; label: string; goods: Picked }[]; initial?: Ncr; preset?: CasePreset; onClose: () => void; onDone?: (n: Ncr) => void }) {
+/** `goods`: what the case is about; with `choices` the person picks it here and `unread` says what is not in that list. `initial`: a case that is still open. */
+export function CaseDialog({ goods, choices, unread, initial, preset, onClose, onDone }: { goods?: Picked; unread?: ReactNode; choices?: { key: string; label: string; goods: Picked }[]; initial?: Ncr; preset?: CasePreset; onClose: () => void; onDone?: (n: Ncr) => void }) {
   const action = useAction();
   const codes = useDefectNames();
   const [picked, setPicked] = useState("");
@@ -44,8 +44,9 @@ export function CaseDialog({ goods, choices, initial, preset, onClose, onDone }:
             : send8("/quality/ncrs", g8.ncr, { ...of.subject, ...words, ...q, ...(named.length > 0 ? { defect_ids: named } : {}) }, key), [K8.ncrs]).then((r) => { if (r) { onClose(); onDone?.(r.data); } });
         }}
       >
+        {choices ? unread : null}
         {choices ? (
-          <Field label="لات یا سریال" {...(choices.length === 0 ? { hint: "لات یا سریالی برای نقش شما دیده نمی‌شود." } : {})}>
+          <Field label="لات یا سریال" {...(choices.length === 0 && !unread ? { hint: "لات یا سریالی برای نقش شما دیده نمی‌شود." } : {})}>
             {(id, hint) => (
               <select id={id} aria-describedby={hint} className="input" value={picked} onChange={(e) => { setPicked(e.target.value); }} data-testid="case-goods">
                 <option value="">انتخاب کنید</option>

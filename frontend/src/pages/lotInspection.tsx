@@ -50,7 +50,8 @@ export function StandardMark({ lot, testId }: { lot: MaterialLot; testId?: strin
   return lot.without_standard ? <> <WithoutStandard {...(testId ? { testId } : {})} /></> : null;
 }
 
-export function InspectionDialog({ lot, holds, inspectionId, onClose }: { lot: MaterialLot; holds: QualityHold[]; inspectionId: string; onClose: () => void }) {
+/** `holds`: null while the holds were not read. */
+export function InspectionDialog({ lot, holds, inspectionId, onClose }: { lot: MaterialLot; holds: QualityHold[] | null; inspectionId: string; onClose: () => void }) {
   const { can } = useAuth();
   const facts = (i: Inspection): [string, ReactNode][] => {
     const rows: [string, ReactNode][] = [];
@@ -70,9 +71,9 @@ export function LotCases({ lot }: { lot: MaterialLot }) {
 }
 
 // ------------------------------------------------------------------------------------------- decision
-function Decision({ i, lot, holds }: { i: Inspection; lot: MaterialLot; holds: QualityHold[] }) {
+function Decision({ i, lot, holds }: { i: Inspection; lot: MaterialLot; holds: QualityHold[] | null }) {
   const action = useAction();
-  const active = holds.filter((h) => h.status === "ACTIVE");
+  const active = (holds ?? []).filter((h) => h.status === "ACTIVE");
   const covered = active.filter((h) => i.covered_hold_ids?.includes(h.quality_hold_id) ?? true);
   const [what, setWhat] = useState<LotDisposition | "">("");
   const [holdId, setHoldId] = useState("");
@@ -82,7 +83,6 @@ function Decision({ i, lot, holds }: { i: Inspection; lot: MaterialLot; holds: Q
   // as the server: every inspection since the lot was last released counts, not only this one
   const seen = useCriticalSeen(lot.material_lot_id);
   const cases = useCases(lotGoods(lot));
-  const open = (cases.data?.items ?? []).filter((n) => n.state !== "CLOSED");
   const critical = seen.critical;
   const hold = active.find((h) => h.quality_hold_id === (holdId || covered[0]?.quality_hold_id));
   const bare = !i.spec_revision_id && what === "RELEASE";
@@ -112,7 +112,7 @@ function Decision({ i, lot, holds }: { i: Inspection; lot: MaterialLot; holds: Q
         </fieldset>
         {what === "REJECT_LOT" ? <p className="notice notice--warning p8form__wide">رد لات برگشت ندارد.</p> : null}
         {what === "KEEP_ON_HOLD" ? <p className="field__hint p8form__wide">لات متوقف می‌ماند و برای آزادسازی بازرسی تازه می‌خواهد.</p> : null}
-        <Field label="توقفی که تصمیم برای آن است" {...(active.length === 0 ? { hint: "توقف فعالی برای این لات نیست." } : {})}>
+        <Field label="توقفی که تصمیم برای آن است" {...(active.length === 0 ? { hint: holds === null ? "توقف‌های این لات دریافت نشده است؛ تصمیم ثبت نمی‌شود." : "توقف فعالی برای این لات نیست." } : {})}>
           {(id) => (
             <select id={id} className="input" value={hold?.quality_hold_id ?? ""} onChange={(e) => { setHoldId(e.target.value); }} data-testid="decision-hold">
               {active.map((h) => <option key={h.quality_hold_id} value={h.quality_hold_id}>{HOLD_KIND[h.kind] ?? h.kind} · {formatJalaliDateTime(h.applied_at)}</option>)}
@@ -120,7 +120,7 @@ function Decision({ i, lot, holds }: { i: Inspection; lot: MaterialLot; holds: Q
           )}
         </Field>
         {seen.failed ? <p className="notice notice--error p8form__wide" role="alert">عیب‌های بازرسی‌های قبلی این لات دریافت نشد؛ تصمیم ثبت نمی‌شود.</p> : null}
-        <CaseField goods={lotGoods(lot)} inspectionId={i.inspection_id} cases={open} loaded={cases.isSuccess} required={critical} value={caseId} onChange={setCaseId} />
+        <CaseField goods={lotGoods(lot)} inspectionId={i.inspection_id} from={cases} required={critical} value={caseId} onChange={setCaseId} />
         {bare ? <Field label="دلیل آزادسازی بدون استاندارد (لازم)">{(id) => <textarea id={id} className="input" rows={2} maxLength={500} value={without} onChange={(e) => { setWithout(e.target.value); }} data-testid="decision-without" />}</Field> : null}
         <Field label="یادداشت تصمیم (لازم)">{(id) => <textarea id={id} className="input" rows={2} maxLength={500} value={note} onChange={(e) => { setNote(e.target.value); }} data-testid="decision-note" />}</Field>
         <div className="form__actions p8form__wide">

@@ -1,6 +1,7 @@
 // Persian labels of pages 24, 25 and 50 (08.5): inspections, their decisions, releases, returned goods and the compulsory case.
 import { toLatinDigits } from "./jalali";
 import { toneLabel, type ToneLabel } from "./labels";
+import { LOT_KIND, LOT_STATUS } from "./labels06";
 
 export const INSPECTION_STATUS: Readonly<Record<string, ToneLabel>> = {
   DRAFT: { tone: "info", label: "در حال بازرسی" },
@@ -141,6 +142,9 @@ export const CAPA_STATE: Readonly<Record<string, ToneLabel>> = {
   NOT_EFFECTIVE: { tone: "danger", label: "بی‌اثر" },
   CANCELLED: { tone: "neutral", label: "لغو شد" },
 };
+/** The states of a lot as page 24 says them: no English word. */
+export const LOT_STATE: Record<string, ToneLabel> = { ...LOT_STATUS, ON_HOLD: { label: "توقف کیفی", tone: "warning" } };
+export const LOT_FORM: Readonly<Record<string, string>> = { ...LOT_KIND, LOT: "لات", ROLL: "رول", REMNANT: "باقی‌مانده" };
 export const CAPA_KIND: Readonly<Record<string, string>> = { CORRECTIVE: "اقدام اصلاحی", PREVENTIVE: "اقدام پیشگیرانه" };
 export const PERMIT_STATE: Readonly<Record<string, ToneLabel>> = {
   DRAFT: { tone: "neutral", label: "پیش‌نویس" },

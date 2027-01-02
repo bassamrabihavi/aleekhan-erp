@@ -39,7 +39,8 @@ async function qaPage(k: Who8, browser: Parameters<typeof login>[0]): Promise<Pa
   await expect(p.locator(".state--loading")).toHaveCount(0, { timeout: 30_000 });
   return p;
 }
-const row = (p: Page, lotNo: string): Locator => p.getByTestId("qa-row").filter({ hasText: lotNo });
+/** By the number in its first cell: a material may have the same code as a lot, and since 0811 both stand in the row. */
+const row = (p: Page, lotNo: string): Locator => p.getByTestId("qa-row").filter({ has: p.locator("td:first-child > bdi", { hasText: lotNo }) });
 async function openLot(p: Page, lotNo: string): Promise<Locator> {
   await row(p, lotNo).getByTestId("qa-open").click();
   const d = p.getByTestId("qa-lot-dialog");

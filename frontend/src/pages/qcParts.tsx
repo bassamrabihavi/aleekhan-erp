@@ -90,7 +90,7 @@ export function SplitRows({ legend, split, onChange, rules, testId = "split", on
               <label className="p8split__more">
                 <span>مجوز ارسال گرید پایین‌تر (لازم)</span>
                 <select className="input" value={split[g.grade_id]?.permit ?? ""} onChange={(e) => { set(g.grade_id, { permit: e.target.value }); }} data-testid={`${testId}-permit`}>
-                  <option value="">{rules.permits.some((p) => p.accepted_grade_id === g.grade_id) ? "انتخاب کنید" : "مجوز تأییدشده‌ای نیست"}</option>
+                  <option value="">{rules.permits.some((p) => p.accepted_grade_id === g.grade_id) ? "انتخاب کنید" : rules.unread?.permits ? "مجوزها دریافت نشد" : "مجوز تأییدشده‌ای نیست"}</option>
                   {rules.permits.filter((p) => p.accepted_grade_id === g.grade_id).map((p) => <option key={p.deviation_permit_id} value={p.deviation_permit_id}>{p.permit_no} · مانده {pieces(p.remaining_quantity)}</option>)}
                 </select>
               </label>
@@ -106,7 +106,7 @@ export function SplitRows({ legend, split, onChange, rules, testId = "split", on
             <label className="p8split__more">
               <span>نوع عیب</span>
               <select className="input" value={split[k]?.defect ?? ""} onChange={(e) => { set(k, { defect: e.target.value }); }} data-testid={`${testId}-defect`} data-part={k}>
-                <option value="">بدون نوع عیب</option>
+                <option value="">{rules.unread?.defects ? "نوع عیب‌ها دریافت نشد" : "بدون نوع عیب"}</option>
                 {rules.defects.map((d) => <option key={d.defect_id} value={d.defect_id}>{d.name_fa}</option>)}
               </select>
             </label>

@@ -734,7 +734,7 @@ Django renders the models again for every separate operation. 0807 had 60 operat
 # PHASE_08 / 08.4b (HTTP API of inspection, decision, release, holds, returns, blocked goods and lots) — integration notes
 
 ## 41. What exists
-**`0808_phase08_matrix_v81`** (rows only, no table). It was the last migration of PHASE_08 until 08.4c; **now it is `0810_phase08_remnants_stop_with_the_lot` (§62), and PHASE_09 depends on 0810**, otherwise the graph has two leaves.
+**`0808_phase08_matrix_v81`** (rows only, no table). It was the last migration of PHASE_08 until 08.4c; **now it is `0811_phase08_matrix_v82` (§68), and PHASE_09 depends on 0811**, otherwise the graph has two leaves.
 `SCHEMA_MIGRATION_HEAD`, the golden event catalogue, `phase08_names.py` and `ensure_phase08_catalogue` follow it.
 
 - 39 operations are new over HTTP: `api/phase08/inspection_views.py`, `release_views.py`, `product_serializers.py`. Together 101 operations on 82 paths; 104 operations on 85 paths were planned (since 08.4c: 107 and 110, §48).
@@ -881,7 +881,7 @@ In the catalogue only the four permissions that DEC-143 settles carry `decision_
   - No receipt names a supplier (DEC-104): "not recorded".
   - The list of material grades is open (DEC-019 Q2). The four cards of the mockup show A+ to C; here they show the lots per quality status. A material standard has no customer.
   - The lot read has the mark "without standard" since 08.5c (§63), for everybody who may read the lot. It does not have its last inspection: the page joins all inspections itself (limit 5000, above it "—").
-  - `qa_inspector` and `quality_manager` have no `material.master.read` and no `warehouse.snapshot.read`: they see a short material id instead of its name, and no freshness of the stock. Nothing was granted. Question for the employer.
+  - `qa_inspector` and `quality_manager` have no `material.master.read` and no `warehouse.snapshot.read`: they saw a short material id instead of its name, and no freshness of the stock. **Closed in 08.5e (§68).**
   - Files: the inspector and the quality manager upload them on the page (§61); before that only document control could.
   - A form on page 24 opens a case, because a critical defect needs one; the case itself is on page 50 (§65).
 - `e2e/phase06.spec.ts` QA-01 expected the open page of a second person to change without a reload. It failed on c077b910 too; it reloads now. The seven tests behind it run again.
@@ -929,8 +929,8 @@ Route `/qa/products`, `frontend/src/pages/ProductQcPage.tsx`; mockup: top-left r
 
 - **The page chooses no standard.** The inspector names it, because nothing decides which standard a running order uses. The list shows every approved product standard, not only those of the customer: the submission does not name its customer.
 - **Gaps in rights, nothing was granted:**
-  - `qc_inspector` has no `production.batch.read`. He sees a short id instead of the numbers of batch and serial.
-  - `qc_inspector` has no `maintenance.instrument.read`. **He cannot record a characteristic for which the standard requires an instrument, so he cannot submit such an inspection.** The form says so.
+  - `qc_inspector` has no `production.batch.read`. He sees a short id instead of the numbers of batch and serial. Still so; proposal in §68.
+  - `qc_inspector` has no `maintenance.instrument.read`. **He cannot record a characteristic for which the standard requires an instrument, so he cannot submit such an inspection.** Closed by 0811, block `instruments` (§68), if the employer confirms it; without it the form says so.
 - **Waits for PHASE_09:** rework and scrap of returned goods are refused (`INTERFACE_NOT_CONNECTED`); the end of a decision on blocked goods too (§57). The page shows the refusal in Persian.
 - Deviation permits are requested and approved on page 50, and cases are worked on there (§65). The decision here takes approved permits.
 - The page joins submissions, inspections and releases itself (limit 5000 each, above it "—") and reads the number of each serial and its required grade one by one. Proposal: serial number, batch number, customer and required grade as fields of the submission read.
@@ -974,7 +974,8 @@ Migration **0810** (three triggers, no row) and 0807 in place.
 | lots stopped before 0810 | nothing is done backwards |
 
 - **Another quality manager has to free them.** The person who stopped the lot counts as the one who applied the holds of its remnants, and DEC-143 lets nobody end his own hold.
-- Locks are taken in the order of the ids below the lot. A count that raises a lot and its remnant at the same moment as somebody holds the lot can be ended by PostgreSQL as a deadlock; then one of the two is repeated, nothing is half done.
+- **No deadlock between services** (corrected in 08.5e, REV-1413): every command takes the one lock of the audit chain first (`engine/uow.py`), so a count and a hold wait for each other. The real fault was REV-1410: one count that raised a lot and its remnant held the remnant twice and failed. Closed, §67.
+- A remnant cut from a remnant that is free only because it was empty at the stop starts in quarantine too (trigger `trg_warehouse_material_lot_p08_start`, 0810 in place). No service does this today.
 
 **Changes in files of PHASE_06 (to be taken over there):**
 - `warehouse/holds.py`: `_stop_remnants`, called after a hold is applied and after `REJECT_LOT`; `_cause`.
@@ -1019,12 +1020,54 @@ Route `/qa/nonconformity`, `frontend/src/pages/NonconformityPage.tsx`; mockup: `
 - **Gaps in rights, nothing was granted:**
   - Inspectors have no `platform.identity.user.read`: an action cannot be given to somebody else, its owner is always the person who plans it, and people are shown as "you" or "another colleague".
   - `commercial_manager` has no `quality.ncr.read` and no `quality.spec.read`: he sees no cases, and not which standard a permit names. He can open the consent and approve.
-  - `qc_inspector` has no `production.batch.read` and no `warehouse.stock.read`: short ids of serials, no lots. `qa_inspector` has no `quality.deviation.read`: no permits.
-- **Not in the read, so only the server can say it:** who contained and who analysed a case. The page cannot warn such a person before he sends.
-- The page reads whole lists (limit 5000, above it "—") and shows the newest 50. Serials to choose come from the submissions of Production, newest first, at most 200. The list of standards shows all customers, as on page 25.
+  - `qc_inspector` has no `production.batch.read` and no `warehouse.stock.read`: short ids of serials, no lots (§68). `qa_inspector` has no `quality.deviation.read`: no permits.
+- Who contained and who analysed a case is in the read since 08.5e (§67), and the page warns before sending. **Still only the server knows who edited a case.**
+- The page reads whole lists (limit 5000, above it "—") and shows the newest 50. Serials to choose come from the submissions of Production, newest first; all of them since 08.5e, the names of the newest 200. The list of standards shows all customers, as on page 25.
 - A permit shows pieces as dispatched only when PHASE_09 is connected.
 - The list of requests and permits is not in the mockup and stands below it.
 
 ## 66. Texts
 - `CHANGELOG.md`: "08.5d page 50 carries a nonconformity from containment to closing, and deviation permits from the request to the revoking; pages 24 and 25 lead to the case and back."
 - `frontend/e2e/fidelity/README.md`: changed here (title, row of page 50).
+
+# PHASE_08 / 08.5e (review points REV-1410 to 1415, names, who worked on a case) — integration notes
+
+## 67. What changed
+| Point | How |
+|---|---|
+| REV-1410 (P1) | `warehouse/holds.py` `hold_raised_lots`: after the lock, a lot that is no longer RELEASED is skipped. **File of PHASE_06**, to be taken over there |
+| REV-1411 | A list that cannot be read, or that passes the limit of 5000, says so (`pages/notRead.tsx`) and is never "nothing there": pages 24, 25, 50, their dialogs, the choices of instrument, code, case, lot and serial. Counts become "—", the state of a row "unknown", and no start is offered |
+| REV-1412 | `quality/services/uploads.py` `_may_decide`: the same question as the decision. **For lots slightly stricter:** who found a critical defect in another inspection of the lot may still reject or keep it, but brings no file for that |
+| REV-1413 | 0810 in place (§62), text of §62 corrected |
+| REV-1414 | Page 25 compares with the grade that the order asks for **now**, and says when it changed since the start. Unreadable earlier defects are named as the reason why no decision can be sent |
+| REV-1415 | Persian words, list below. The file chooser of pages 24, 25 and 50 is Persian |
+| who worked on a case | read `Ncr`: `contained_by`, `contained_at`, `investigated_by`, `investigated_at` (planned contract). Page 50 warns that person beforehand |
+
+**English words that stay, because the mockup carries them:**
+- (QA), (QC) and CAPA in names of pages and menu; "QC" in two labels of page 25; on page 50 "NCR", "(Containment)", "CAPA", "(Critical)", "(Major)", "(Minor)", "(Deviation)", "(Deviation Permit)". Page 50 stands at 95.3 % at 1180 and would fall below 95 %.
+- "Traceability" on page 25 only: without it the page measured 95.0 % at 1180, with it 95.2 %. Page 24 says «ردیابی».
+- "Hold کیفی" on the other pages of PHASE_06, and "Hold" on page 49 (mockup): not touched.
+
+## 68. Matrix 8.2 (0811): read rights for the quality pages
+Two blocks in `BLOCKS`; delete one line before the merge to remove a block. Pinned in `test_phase08_matrix.py` and `roles_check.sh`.
+
+| Block | Cells | State |
+|---|---|---|
+| `material_names` | `material.master.read` for QAI, QCI, QM | PROVISIONAL (DEC-068 default), DEC number follows. Code, name, units and other spellings; no stock, price, supplier or customer. It also shows the menu entry "materials and units" |
+| `instruments` | `maintenance.instrument.read` for QCI | **employer card open.** QAI has it since 0703 |
+
+**Asked for, not granted, because the existing right opens more:**
+
+| Wish | Existing right | What it would open | Proposal |
+|---|---|---|---|
+| freshness of stock | `warehouse.snapshot.read` | every movement of every item in Rahkaran | none needed: `GET /warehouse/availability` carries the freshness, and QAI and QM may read it already. QCI has no right on stock, and page 25 shows none |
+| numbers of batches | `production.batch.read` | boards, quantities and work orders of Production | field `batch_no` in the read of a submission, under `quality.inspection.read` |
+| numbers of serials | `identity.serial.read` | customer, order and ordered quantity | field `serial_number` in the same read |
+
+Until the two fields are approved, the product inspector sees short ids on pages 25 and 50.
+
+## 69. Texts
+- Decision register: one entry for `material_names` (PROVISIONAL), one for `instruments` when answered.
+- `docs/security/PERMISSION_MATRIX_DRAFT.md`: "Matrix 8.2 (0811): `material.master.read` for qa_inspector, qc_inspector, quality_manager; `maintenance.instrument.read` for qc_inspector."
+- `docs/ops/ROLLBACK.md`: "0811 is reversible at any time (four cells); the three roles go back to matrix 8.1."
+- `CHANGELOG.md`: "08.5e a count that raises a lot and its remnant can be approved again; the quality pages say when something could not be read; names of materials and instruments for the quality roles; who contained and analysed a case is visible."

@@ -17,10 +17,11 @@ import { todayTehranIso } from "../lib/jalali";
 import { CAPACITY, FIELDS50, permitState, PERMIT_KIND, whole } from "../lib/labels08qa";
 import { pieces } from "../lib/qcSplit";
 import { useAllPages } from "../lib/queries06";
-import { useGrades, useProductStandards, useRequiredGrades, useRevision } from "../lib/queries08";
+import { useGrades, useProductStandards, useRequiredGradeNow, useRevision } from "../lib/queries08";
 import { dayEnd, dayOf, dayStart } from "../lib/tehranDay";
 import { useAction } from "../lib/useAction";
 import { EvidenceUpload, ScanNote, ScanState } from "./evidenceUpload";
+import { NotRead } from "./notRead";
 import { RequiredGradeText } from "./qcParts";
 
 const AFTER = [K8.all];
@@ -31,7 +32,8 @@ const ROLE_OF: Readonly<Record<string, string>> = { QA: "quality_manager", COMME
 export function PermitForm({ serialId, serialName, quantity = "", initial, onClose, onDone }: { serialId: string; serialName: ReactNode; quantity?: string; initial?: DeviationPermit; onClose: () => void; onDone?: (p: DeviationPermit) => void }) {
   const action = useAction();
   const grades = useGrades();
-  const required = useRequiredGrades([serialId]).get(serialId);
+  const asked = useRequiredGradeNow(serialId);
+  const required = asked.data?.required_grade;
   const specs = useProductStandards();
   const [qty, setQty] = useState(initial ? String(initial.quantity) : quantity);
   const [grade, setGrade] = useState(initial?.accepted_grade_id ?? "");
@@ -63,6 +65,11 @@ export function PermitForm({ serialId, serialName, quantity = "", initial, onClo
           <div><dt>نوع</dt><dd>{PERMIT_KIND.GRADE_DIFFERENCE}</dd></div>
           <div><dt>گرید سفارش</dt><dd data-testid="permit-required">{initial ? <bdi dir="ltr">{grades.code(wanted)}</bdi> : <RequiredGradeText r={required} />}</dd></div>
         </dl>
+        <div className="p8form__wide">
+          {initial ? null : <NotRead of={[asked]} what="گرید سفارش" then="درخواست ثبت نمی‌شود" />}
+          {grades.failed ? <p className="notice notice--error" role="alert">فهرست گریدها دریافت نشد؛ درخواست ثبت نمی‌شود.</p> : null}
+          <NotRead of={[specs]} what="استانداردهای مشتری" then="درخواست ثبت نمی‌شود" />
+        </div>
         {!initial && required && !required.grade_id ? <p className="notice notice--warning p8form__wide" data-testid="permit-no-grade">گرید سفارش این سریال جزو گریدهای مصوب نیست؛ برای آن مجوز گرید پایین‌تر ثبت نمی‌شود.</p> : null}
         <Field label="گرید مجاز (پایین‌تر از سفارش)" {...(wanted && grades.ready && lower.length === 0 ? { hint: "گرید پایین‌تری وجود ندارد." } : {})}>
           {(id) => (

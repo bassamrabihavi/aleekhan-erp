@@ -20,18 +20,21 @@ import { shortId } from "../lib/labels06";
 import { NCR_STATE, PERMIT_KIND, permitState, SEVERITY, whole } from "../lib/labels08qa";
 import { pieces } from "../lib/qcSplit";
 import { CASES, type CaseRoute } from "../lib/qaLinks";
-import { useAllPages } from "../lib/queries06";
+import { materialOf, useAllPages, useMaterials } from "../lib/queries06";
 import { useDefectNames, useGrades, useLots, useProductStandards, useSerialNames } from "../lib/queries08";
 import { navigate } from "../lib/router";
 import { dayOf } from "../lib/tehranDay";
 import { CaseDialog } from "./caseForm";
 import { Denied } from "./engTemplate";
 import { CaseView } from "./ncrCase";
+import { NotRead } from "./notRead";
 import { PermitForm, PermitView } from "./permitParts";
 import { Section, ToggleBar } from "./phase05Shared";
 
 const SHOWN = 50;
-const HIDDEN_NAME = "شماره برای نقش شما قابل مشاهده نیست؛ شناسه کوتاه نشان داده می‌شود.";
+/** Each number of a serial is a read of its own; the older ones of a long list stay in it with their short id. */
+const NAMED = 200;
+const HIDDEN_NAME = "شماره دریافت نشد یا برای نقش شما قابل مشاهده نیست؛ شناسه کوتاه نشان داده می‌شود.";
 type Filter = "open" | "all";
 type Open = { ncr: string } | { permit: string } | "case" | "request";
 
@@ -75,8 +78,9 @@ function View({ at }: { at: CaseRoute }) {
   // goods that a case or a permit can name: what Production handed over, and the lots of the store
   const asks = can(PERM8.ncrCreate) || can(PERM8.deviationRequest);
   const subs = useAllPages([...K8.submissions, "all"], "/quality/qc-submissions", g8.submissionPage, {}, asks && can(PERM8.inspectionRead));
-  const serials = [...new Set([...(subs.data?.items ?? [])].sort((a, b) => b.submitted_at.localeCompare(a.submitted_at)).map((s) => s.serial_id))].slice(0, 200);
-  const serialNo = useSerialNames([...shown.flatMap((n) => (n.serial_id ? [n.serial_id] : [])), ...shownPermits.map((p) => p.serial_id), ...(open === "case" ? serials : [])]); // each number is a read of its own
+  const serials = [...new Set([...(subs.data?.items ?? [])].sort((a, b) => b.submitted_at.localeCompare(a.submitted_at)).map((s) => s.serial_id))];
+  const materials = useMaterials();
+  const serialNo = useSerialNames([...shown.flatMap((n) => (n.serial_id ? [n.serial_id] : [])), ...shownPermits.map((p) => p.serial_id), ...(open === "case" ? serials.slice(0, NAMED) : [])]);
   const lots = useLots(seesCases);
   const lotNo = (id: string): string | null => lots.data?.items.find((l) => l.material_lot_id === id)?.lot_no ?? null;
   const named = (what: string, id: string, no: string | null): ReactNode => <>{what} {no ? <bdi dir="ltr">{no}</bdi> : <bdi dir="ltr" className="muted" title={HIDDEN_NAME}>{shortId(id)}</bdi>}</>;
@@ -84,8 +88,10 @@ function View({ at }: { at: CaseRoute }) {
   const goodsOf = (n: Ncr): ReactNode => (n.serial_id ? serialName(n.serial_id) : n.material_lot_id ? named("لات", n.material_lot_id, lotNo(n.material_lot_id)) : "نامعلوم");
   const choices = [
     ...serials.map((id) => ({ key: id, label: `سریال ${serialNo(id) ?? shortId(id)}`, goods: { pieces: true, title: `سریال ${serialNo(id) ?? shortId(id)}`, unit: "عدد", subject: { subject_kind: "SERIAL" as const, serial_id: id } } })),
-    ...(can(PERM6.stockRead) ? (lots.data?.items ?? []) : []).map((l) => ({ key: l.material_lot_id, label: `لات ${l.lot_no}`, goods: { pieces: false, title: `لات ${l.lot_no}`, unit: l.uom, subject: { subject_kind: "MATERIAL_LOT" as const, material_lot_id: l.material_lot_id } } })),
+    ...(can(PERM6.stockRead) ? (lots.data?.items ?? []) : []).map((l) => ({ key: l.material_lot_id, label: [`لات ${l.lot_no}`, materialOf(materials.data?.items, l.material_id)?.canonical_name_fa].filter(Boolean).join(" · "), goods: { pieces: false, title: `لات ${l.lot_no}`, unit: l.uom, subject: { subject_kind: "MATERIAL_LOT" as const, material_lot_id: l.material_lot_id } } })),
   ];
+
+  const notInChoices = subs.isError || lots.isError ? <><NotRead of={[subs]} what="سریال‌های تحویل‌شده" /><NotRead of={[lots]} what="لات‌ها" /></> : undefined;
 
   const fig = (q: { isPending: boolean; isSuccess: boolean }, n: number, on: boolean) => (!on ? "—" : q.isPending ? "…" : q.isSuccess ? toFaDigits(n) : "—");
   const approved = (specs.data?.items ?? []).filter((s) => s.approved_revision_id).length;
@@ -109,9 +115,9 @@ function View({ at }: { at: CaseRoute }) {
               ]}
             />
             {can(PERM8.ncrCreate) ? (
-              <button type="button" className="btn btn--primary btn--compact" onClick={() => { setOpen("case"); }} data-testid="ncr-new">ایجاد پرونده NCR</button>
+              <button type="button" className="btn btn--primary btn--compact" onClick={() => { setOpen("case"); }} data-testid="ncr-new">ایجاد پرونده عدم انطباق</button>
             ) : (
-              <DisabledAction primary label="ایجاد پرونده NCR" reason="باز کردن پرونده با بازرس کیفیت است." testId="ncr-new-disabled" />
+              <DisabledAction primary label="ایجاد پرونده عدم انطباق" reason="باز کردن پرونده با بازرس کیفیت است." testId="ncr-new-disabled" />
             )}
           </>
         }
@@ -124,13 +130,13 @@ function View({ at }: { at: CaseRoute }) {
       <ul className="kpis" data-fid="kpis" aria-label="شاخص‌های عدم انطباق">
         <Kpi label="پرونده عدم انطباق باز" value={fig(cases, live.length, seesCases)} note="لات و سریال" testId="kpi-ncr-open" />
         <Kpi label="عیب بحرانی" value={fig(cases, critical, seesCases)} note="پرونده باز با شدت بحرانی" tone={critical > 0 ? "critical" : undefined} testId="kpi-ncr-critical" />
-        <Kpi label="CAPA منتظر اثربخشی" value={fig(actions, (actions.data?.items ?? []).filter((a) => a.state === "DONE").length, seesCases)} note="اقدام انجام‌شده و بررسی‌نشده" testId="kpi-capa-check" />
+        <Kpi label="اقدام منتظر اثربخشی" value={fig(actions, (actions.data?.items ?? []).filter((a) => a.state === "DONE").length, seesCases)} note="اقدام انجام‌شده و بررسی‌نشده" testId="kpi-capa-check" />
         <Kpi label="مجوز انحراف معتبر (Deviation)" value={fig(permits, allPermits.filter((p) => p.state === "APPROVED" && Date.parse(p.valid_from) <= now && Date.parse(p.valid_to) > now).length, seesPermits)} note="تأییدشده و داخل مدت" testId="kpi-permits" />
       </ul>
       <div className="grid-main">
         <Section
           fid="cases"
-          title="پرونده‌های عدم انطباق QA"
+          title="پرونده‌های عدم انطباق"
           titleId="p50-cases"
           testId="cases-panel"
           extra={seesCases ? <ToggleBar value={filter} options={[{ id: "open", label: "باز" }, { id: "all", label: "همه" }]} onChange={setFilter} label="پرونده‌های باز یا همه" testId="ncr-filter" /> : undefined}
@@ -175,6 +181,7 @@ function View({ at }: { at: CaseRoute }) {
               return <li key={s} className={n > 0 ? "step5 step5--on" : "step5"} data-fid-item data-testid="flow-step">{s}{n > 0 ? ` · ${toFaDigits(n)}` : ""}</li>;
             })}
           </ol>
+          {seesCases ? <NotRead of={[cases, actions]} what="تعداد پرونده در هر مرحله" /> : null}
           <div className="p50callout">
             <strong>استاندارد مشتری: {fig(specs, approved, can(PERM8.specRead))} استاندارد تأییدشده</strong>
             <p>بازرسی با استاندارد تأییدشده همان مشتری، فهرست عیب‌ها و حدهای مصوب انجام می‌شود.</p>
@@ -186,7 +193,7 @@ function View({ at }: { at: CaseRoute }) {
                 <tr><td>اندازه‌گیری</td><td>هدف، حد پایین، حد بالا، واحد</td></tr>
                 <tr><td>تجهیز اندازه‌گیری</td><td>وضعیت کالیبراسیون ثبت می‌شود</td></tr>
                 <tr><td>برگشت از بازکاری</td><td>بازرسی دوباره</td></tr>
-                <tr><td>بستن CAPA</td><td>اثربخشی تأیید شود</td></tr>
+                <tr><td>بستن اقدام اصلاحی</td><td>اثربخشی تأیید شود</td></tr>
               </tbody>
             </table>
           </TableWrap>
@@ -198,7 +205,7 @@ function View({ at }: { at: CaseRoute }) {
             <Field label="شناسه سریال">
               {(id) => (
                 <select id={id} className="input" value={serial} disabled={!requests} onChange={(e) => { setSerial(e.target.value); }} data-testid="request-serial">
-                  <option value="">{!requests ? "با بازرس محصول" : subs.isSuccess && serials.length === 0 ? "محصولی تحویل نشده است" : "انتخاب کنید"}</option>
+                  <option value="">{!requests ? "با بازرس محصول" : subs.isError ? "سریال‌ها دریافت نشد" : subs.isSuccess && serials.length === 0 ? "محصولی تحویل نشده است" : "انتخاب کنید"}</option>
                   {requests ? serials.map((s) => <option key={s} value={s}>{serialNo(s) ?? shortId(s)}</option>) : null}
                 </select>
               )}
@@ -213,6 +220,7 @@ function View({ at }: { at: CaseRoute }) {
             </Field>
           </div>
           <p className="ruleline ruleline--warning" data-testid="permit-rule">مجوز فقط برای همان سریال، تعداد، گرید و مدت است و رضایت کتبی مشتری و تأیید مدیر کیفیت و مدیر بازرگانی می‌خواهد. مجوز جایگزینی ماده، تغییر ظاهری و تغییر فرایند هنوز قاعده ندارد و ثبت نمی‌شود.</p>
+          {requests ? <NotRead of={[subs]} what="سریال‌های تحویل‌شده" /> : null}
           <div className="form__actions">
             {requests ? <button type="submit" className="btn btn--primary btn--compact" disabled={serial === "" || whole(amount) === null} data-testid="request-open">درخواست مجوز</button>
               : <DisabledAction primary label="درخواست مجوز" reason="درخواست مجوز با بازرس محصول است." testId="request-disabled" />}
@@ -249,7 +257,7 @@ function View({ at }: { at: CaseRoute }) {
         {allPermits.length > SHOWN ? <p className="field__hint">{toFaDigits(SHOWN)} مجوز آخر از {toFaDigits(allPermits.length)}.</p> : null}
       </Section>
 
-      {open === "case" ? <CaseDialog choices={choices} onClose={() => { setOpen(null); }} onDone={(n) => { setOpen({ ncr: n.ncr_id }); }} /> : null}
+      {open === "case" ? <CaseDialog choices={choices} unread={notInChoices} onClose={() => { setOpen(null); }} onDone={(n) => { setOpen({ ncr: n.ncr_id }); }} /> : null}
       {open === "request" ? <PermitForm serialId={serial} serialName={serialName(serial)} quantity={amount} onClose={() => { setOpen(null); }} onDone={(p) => { setSerial(""); setAmount(""); setOpen({ permit: p.deviation_permit_id }); }} /> : null}
       {open && typeof open === "object" && "ncr" in open ? <CaseView id={open.ncr} nameOf={goodsOf} back={open.ncr === at.ncr ? at.back : null} onClose={close} /> : null}
       {open && typeof open === "object" && "permit" in open ? <PermitView id={open.permit} nameOf={serialName} now={now} onClose={close} /> : null}

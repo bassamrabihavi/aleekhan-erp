@@ -29,6 +29,7 @@ from platform_core.warehouse.models import (
 from platform_core.warehouse.refusals import R6
 
 from . import phase06_world as w6
+from .phase01_api import body, if_match, post, session_client
 from .phase08_world import NOTE, World, refused, world
 from .test_phase08_count_raises_lot import approve, counted, holds
 from .test_phase08_lot_inspection import decide, inspect, refused6, release, status
@@ -238,6 +239,67 @@ def test_a_count_that_holds_the_lot_stops_its_remnants_too(w: World, p: w6.Peopl
     approve(p, counted(p, lt, {at: "12"}))
     assert (status(lt), status(piece)) == ("ON_HOLD", "ON_HOLD")
     assert holds(piece)[0].applied_by_id == p.whm.user.pk
+
+
+def pair(p: w6.People, w: World, *, lot_first: bool) -> tuple[Lot, Lot]:
+    """A released lot and its remnant, the one or the other with the lower id (the ids are random)."""
+    for _ in range(60):
+        lt, at = received(w)
+        piece, place = cut(lt)
+        if (lt.pk < piece.pk) is lot_first:
+            return (lt, at), (piece, place)
+    raise AssertionError("60 random pairs in the same order")
+
+
+@pytest.mark.parametrize("http", [False, True])
+@pytest.mark.parametrize("lot_first", [True, False])
+def test_rev1410_a_count_that_raises_a_lot_and_its_remnant_holds_each_once(
+    w: World, p: w6.People, lot_first: bool, http: bool
+) -> None:
+    (lt, at), (piece, place) = pair(p, w, lot_first=lot_first)
+    other, far = received(w)  # another line of the same count
+    c = postings.start_count(p.who.caller, kind="AD_HOC")
+    for x, where, found in ((lt, at, "12"), (piece, place, "5"), (other, far, "11")):
+        postings.record_count_line(
+            p.who2.caller, c.pk, material_id=x.material_id, location_id=where.pk, counted_qty=found,
+            uom=x.uom_id, lot_id=x.pk,
+        )  # fmt: skip
+    c.refresh_from_db()
+    c = postings.submit_count(p.who.caller, c.pk, expected_version=c.row_version)
+    if http:
+        r = post(
+            session_client(p.whm.user),
+            f"/warehouse/cycle-counts/{c.pk}/approve",
+            {},
+            **if_match(c.row_version),
+        )
+        assert (r.status_code, body(r)["status"]) == (200, "APPROVED"), r.content
+    else:
+        approve(p, c)
+    for x, qty in ((lt, 12), (piece, 5), (other, 11)):
+        assert (status(x), len(holds(x))) == ("ON_HOLD", 1)
+        assert sum(b.on_hand_qty for b in LotBalance.objects.filter(lot=x)) == qty
+
+
+def test_rev1413_a_piece_of_a_remnant_that_was_empty_at_the_stop_does_not_start_free(
+    w: World, p: w6.People
+) -> None:
+    """No service cuts a remnant from a remnant today; the rule holds for every writer, at any depth."""
+    lt, _at = received(w)
+    piece, place = cut(lt)
+    empty(p, piece, place)
+    stop(p, lt)
+    assert status(piece) == "RELEASED"
+    before = MaterialLot.objects.count()
+    with pytest.raises(IntegrityError, match="ck_warehouse_material_lot_remnant_of_released"):
+        cut(piece, "2")
+    assert MaterialLot.objects.count() == before
+    # inspected and released after the stop: what is cut from it now is free again
+    good, _g = cut(received(w)[0])
+    assert good.parent_lot_id is not None
+    stop(p, MaterialLot.objects.get(pk=good.parent_lot_id))
+    decide(w, inspect(w, good), holds(good)[0])
+    assert status(cut(good, "1")[0]) == "RELEASED"
 
 
 def test_a_lot_without_remnants_as_before(w: World, p: w6.People) -> None:

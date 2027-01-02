@@ -142,7 +142,11 @@ export interface Ncr {
   affected_quantity_text: string | null;
   affected_uom: string | null;
   containment_note: string | null;
+  contained_by: string | null;
+  contained_at: string | null;
   root_cause_fa: string | null;
+  investigated_by: string | null;
+  investigated_at: string | null;
   action_plan_approved_by: string | null;
   action_plan_approved_at: string | null;
   verification: { verified_by: string; verified_at: string; note: string } | null;

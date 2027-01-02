@@ -289,7 +289,11 @@ def ncrs(items: Sequence[QualityNcr]) -> list[Row]:
             "affected_quantity_text": text6(n.affected_quantity),
             "affected_uom": n.affected_uom,
             "containment_note": n.containment_note,
+            "contained_by": sid(n.contained_by_id),
+            "contained_at": utc(n.contained_at),
             "root_cause_fa": n.root_cause_fa,
+            "investigated_by": sid(n.investigated_by_id),
+            "investigated_at": utc(n.investigated_at),
             "action_plan_approved_by": sid(n.action_plan_approved_by_id),
             "action_plan_approved_at": utc(n.action_plan_approved_at),
             "verification": {

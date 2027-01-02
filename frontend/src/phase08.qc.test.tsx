@@ -7,6 +7,7 @@ import { vi } from "vitest";
 
 import { App } from "./App";
 import { splitLines, splitSum, type SplitRules } from "./lib/qcSplit";
+import { placeOf } from "./lib/qaLinks";
 import { createQueryClient } from "./queryClient";
 
 const RID = "11111111-2222-4333-8444-555555555555";
@@ -53,7 +54,7 @@ const READ = ["inspection.read", "spec.read", "defect.read", "ncr.read", "grade.
 const INSPECTOR = [...READ, "quality.inspection.record", "quality.actual_grade.propose", "quality.ncr.create", "quality.product_hold.apply"];
 const MANAGER = [...READ, ...["qc_disposition.decide", "qc_disposition.reverse", "product_hold.apply", "product_hold.release", "release_record.withdraw", "release_record.correct"].map((x) => `quality.${x}`), "production.batch.read"];
 
-function start(actions: string[], extra: Record<string, Handler> = {}): Call[] {
+function start(actions: string[], extra: Record<string, Handler> = {}, hash = "#/qa/products"): Call[] {
   const routes: Record<string, Handler> = {
     "GET /version": () => json({ api_version: "v1", contract_version: "0.22.0-draft", build_commit: "abcdef1234567", environment: "dev" }),
     "GET /auth/session": () => json({ session_handle: "s1", state: "ACTIVE", user_id: ME, created_at: NOW, last_seen_at: NOW, expires_at: NOW, mfa_verified_at: NOW, network_zone: "INTERNAL" }),
@@ -77,7 +78,7 @@ function start(actions: string[], extra: Record<string, Handler> = {}): Call[] {
     const r = routes[`${method} ${path}`]?.() ?? (method === "GET" ? page([])() : null);
     return r ? Promise.resolve(r) : Promise.reject(new TypeError(`unrouted ${method} ${path}`));
   }));
-  window.location.hash = "#/qa/products";
+  window.location.hash = hash;
   render(<QueryClientProvider client={createQueryClient()}><App /></QueryClientProvider>);
   return calls;
 }
@@ -346,5 +347,89 @@ describe("the split of a quantity", () => {
     expect(splitLines({ [GA1]: part("1") }, { ...rules, noGood: "SYN" })).toBeNull();
     expect(splitLines({ [GA]: part("1") }, rules)).toBeNull();
     expect(splitLines({ [GA]: part("1", { permit: PERMIT }) }, rules)).toHaveLength(1);
+  });
+});
+
+describe("page 25: what was not read never looks like «nothing there» (REV-1411)", () => {
+  it("row, cycle, data check and dialog say that the inspections are unknown, and no inspection is started", async () => {
+    start(INSPECTOR, { "GET /quality/inspections": broken });
+    const user = userEvent.setup();
+    const row = await screen.findByTestId("qc-row");
+    await waitFor(() => { expect(within(row).getByTestId("qc-row-state")).toHaveTextContent("نامعلوم"); });
+    expect(row).not.toHaveTextContent("در انتظار بازرسی");
+    expect(screen.getByTestId("qc-flow")).toHaveTextContent("— تحویل تازه");
+    expect(screen.getByTestId("events-partial")).toBeInTheDocument();
+    await user.click(screen.getByTestId("qc-check"));
+    expect(screen.getByTestId("qc-check-new")).toHaveTextContent("—");
+    await user.keyboard("{Escape}");
+    const d = await openGoods(user);
+    expect(await within(d).findByTestId("not-read")).toHaveTextContent("بازرسی‌های این تحویل دریافت نشد");
+    expect(within(d).queryByTestId("submission-no-inspection")).toBeNull();
+    expect(within(d).queryByTestId("start-form")).toBeNull();
+  });
+
+  it("a list past the cap of the page is refused and said, not cut", async () => {
+    let n = 0;
+    start(INSPECTOR, { "GET /quality/inspections": () => json({ items: [{ ...inspection, qc_submission_id: id(77), inspection_id: id(1000 + n) }], page: { page_size: 100, next_cursor: `c${String((n += 1))}` } }) });
+    const d = await openGoods(userEvent.setup());
+    await waitFor(() => { expect(within(d).getByTestId("not-read")).toHaveTextContent("از حد این صفحه بیشتر است"); }, { timeout: 4000 });
+    expect(within(d).queryByTestId("start-form")).toBeNull();
+    expect(screen.getByTestId("qc-row-state")).toHaveTextContent("نامعلوم");
+  });
+
+  it("read and empty is said as before, with the start form", async () => {
+    start(INSPECTOR);
+    const d = await openGoods(userEvent.setup());
+    expect(await within(d).findByTestId("submission-no-inspection")).toBeInTheDocument();
+    expect(within(d).getByTestId("start-form")).toBeInTheDocument();
+  });
+
+  it("an address whose record is not there opens a dialog that says so", async () => {
+    start(READ, {}, `#${placeOf("products/sub", id(99))}`);
+    expect(await screen.findByTestId("qc-missing-dialog")).toHaveTextContent("پیدا نشد");
+  });
+});
+
+describe("page 25: the decision compares with the order of now (REV-1414)", () => {
+  const ordered = (grade_id: string, text: string) => ({ "GET /quality/release-status": () => json({ serial_id: SER, required_grade: { required_grade_text: text, grade_id, mapping: "EXACT_CODE" } }) });
+
+  it("asks for the permit when the order was raised after the inspection began", async () => {
+    const wasLower = { ...inspection, required_grade: { required_grade_text: "A", grade_id: GA, mapping: "EXACT_CODE" } };
+    start(MANAGER, { ...ordered(GA1, "A+"), "GET /quality/inspections": page([wasLower]), [`GET /quality/inspections/${INS}`]: () => json(wasLower), "GET /quality/deviation-permits": page([permit]) });
+    const user = userEvent.setup();
+    const d = await openInspection(user);
+    await user.type(await qtyOf(d, "سالم، گرید A"), "2");
+    expect(await within(d).findByTestId("split-permit")).toBeInTheDocument();
+    expect(within(d).getByTestId("decision-grade-changed")).toHaveTextContent("A+");
+  });
+
+  it("asks for none when the order was lowered", async () => {
+    start(MANAGER, { ...ordered(GA, "A"), ...waitsForDecision });
+    const user = userEvent.setup();
+    const d = await openInspection(user);
+    await within(d).findByTestId("decision-grade-changed");
+    await user.type(await qtyOf(d, "سالم، گرید A"), "2");
+    expect(within(d).queryByTestId("split-permit")).toBeNull();
+  });
+
+  it("says that the defects of an earlier inspection were not read, and takes no decision", async () => {
+    const earlier = { ...inspection, inspection_id: id(90), status: "DECIDED", decided_at: NOW, created_at: "2026-01-01T00:00:00Z" };
+    start(MANAGER, { "GET /quality/inspections": page([inspection, earlier]), [`GET /quality/inspections/${id(90)}/defects`]: broken });
+    const user = userEvent.setup();
+    await user.click((await within(await openGoods(user)).findAllByTestId("inspection-open"))[0] as HTMLElement);
+    const d = await screen.findByTestId("inspection-dialog");
+    expect(await within(d).findByTestId("decision-unread")).toHaveTextContent("تصمیم ثبت نمی‌شود");
+    await user.type(await qtyOf(d, "سالم، گرید A+"), "3");
+    await user.type(within(d).getByTestId("decision-note"), "SYN");
+    expect(within(d).getByTestId("decision-submit")).toBeDisabled();
+  });
+
+  it("permits and cases that were not read are not «there is none»", async () => {
+    start(MANAGER, { ...waitsForDecision, "GET /quality/deviation-permits": broken, "GET /quality/ncrs": broken, [`GET /quality/inspections/${INS}/defects`]: page([]) });
+    const user = userEvent.setup();
+    const d = await openInspection(user);
+    await user.type(await qtyOf(d, "سالم، گرید A"), "2");
+    await waitFor(() => { expect(within(d).getByTestId("split-permit")).toHaveTextContent("مجوزها دریافت نشد"); });
+    expect(within(d).getAllByTestId("not-read").map((x) => x.textContent).join()).toContain("پرونده‌های عدم انطباق دریافت نشد");
   });
 });

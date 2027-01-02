@@ -32,14 +32,14 @@ export function FreshnessBanner({ banner, compact = false, plain = false }: { ba
   return (
     <div className={compact ? `${cls} snapbanner--compact` : cls} role="status" data-testid="snapshot-banner" data-freshness={banner.freshness} title={compact && !plain && banner.blocked_by_decisions.length > 0 ? bannerDecisions(banner.blocked_by_decisions) : undefined}>
       <span className="snapbanner__main">
-        آخرین Snapshot راهکاران: {banner.as_of ? <time dateTime={banner.as_of}>{formatJalaliDateTime(banner.as_of)}</time> : "ثبت‌شده‌ای نیست"}{" "}
+        {plain ? "آخرین موجودی دریافتی از راهکاران" : "آخرین Snapshot راهکاران"}: {banner.as_of ? <time dateTime={banner.as_of}>{formatJalaliDateTime(banner.as_of)}</time> : "ثبت‌شده‌ای نیست"}{" "}
         <StatusChip tone={f.tone} label={f.label} testId="snapshot-freshness" />
       </span>
       <span className="snapbanner__meta" data-testid="snapshot-basis" data-basis={banner.threshold_basis}>
         {compact ? null : <>آستانه تازگی: {banner.threshold_hours ? `${toFaDigits(banner.threshold_hours)} ساعت` : "نامعلوم"} · </>}{BASIS[banner.threshold_basis] ?? banner.threshold_basis}
       </span>
       {banner.flags.map((x) => (
-        <span key={x} className="chip chip--warning chip--inline" data-testid={`snapshot-flag-${x.toLowerCase()}`}>{SNAPSHOT_FLAG[x] ?? x}</span>
+        <span key={x} className="chip chip--warning chip--inline" data-testid={`snapshot-flag-${x.toLowerCase()}`}>{plain ? (x === "SAME_AS_OF" ? "هم‌تاریخ با دریافت دیگر" : "نیاز به بررسی") : SNAPSHOT_FLAG[x] ?? x}</span>
       ))}
       {banner.blocked_by_decisions.length > 0 && !compact ? (
         <span className="snapbanner__meta" data-testid="snapshot-decisions">{bannerDecisions(banner.blocked_by_decisions)}</span>
@@ -99,7 +99,7 @@ export function MaterialRef({ id, withName = false }: { id: string | null | unde
   return (
     <>
       <bdi dir="ltr">{it.code}</bdi>
-      {withName ? <small className="cell-sub">{it.canonical_name_fa}</small> : null}
+      {withName ? <small className="cell-sub" title={it.canonical_name_fa}>{it.canonical_name_fa}</small> : null}
     </>
   );
 }

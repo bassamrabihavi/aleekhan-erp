@@ -30,6 +30,8 @@ export function useCases(goods: Goods) {
   const s = goods.subject;
   return useAllPages(K8.ncrs, "/quality/ncrs", g8.ncrPage, s.subject_kind === "SERIAL" ? { serial_id: s.serial_id } : { material_lot_id: s.material_lot_id }, can(PERM8.ncrRead));
 }
+/** The cases of goods that a decision may name. */
+export const openCases = (q: ReturnType<typeof useCases>) => (q.data?.items ?? []).filter((n) => n.state !== "CLOSED");
 export function useDefectNames() {
   const { can } = useAuth();
   return useAllPages([...K8.ref, "defects"], "/quality/defects", g8.codePage, {}, can(PERM8.defectRead));
@@ -47,9 +49,13 @@ export function useCriticalSeen(lotId: string) {
 /** The same for counted pieces: every inspection of the same submission counts (server: phase08_critical_seen). Returned goods have
  * no submission, there it is this inspection. */
 export function useCriticalOfSubmission(i: Inspection) {
-  const of = useAllPages([...K8.inspections, "serial"], "/quality/inspections", g8.inspectionPage, { serial_id: i.serial_id ?? undefined }, !!i.qc_submission_id);
+  const of = useSerialInspections(i.serial_id ?? "", !!i.qc_submission_id);
   const same = (of.data?.items ?? []).filter((o) => o.qc_submission_id === i.qc_submission_id && o.inspection_id !== i.inspection_id);
   return useCriticalIn([i, ...same], i.qc_submission_id ? of : { isSuccess: true, isError: false });
+}
+/** The inspections of one serial (whole list): short, also where the list of the whole factory is too long to read. */
+export function useSerialInspections(serialId: string, enabled = true) {
+  return useAllPages([...K8.inspections, "serial"], "/quality/inspections", g8.inspectionPage, { serial_id: serialId || undefined }, enabled);
 }
 function useCriticalIn(inspections: readonly Inspection[], of: { isSuccess: boolean; isError: boolean }) {
   return useQueries({
@@ -91,6 +97,8 @@ export interface Grades {
   /** The approved product grades, the highest first. */
   ranked: Grade[];
   ready: boolean;
+  /** The list of grades was asked for and did not come. */
+  failed: boolean;
 }
 export function useGrades(): Grades {
   const { can } = useAuth();
@@ -106,6 +114,7 @@ export function useGrades(): Grades {
     },
     ranked: all.filter((x) => x.applies_to === "PRODUCT" && x.status === "APPROVED" && x.rank !== null).sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0)),
     ready: q.isSuccess,
+    failed: q.isError,
   };
 }
 
@@ -143,6 +152,17 @@ export function useRequiredGrades(serialIds: readonly string[]): ReadonlyMap<str
     })),
   });
   return new Map(found.flatMap((q) => (q.data ? [[q.data.serial_id, q.data.required_grade] as const] : [])));
+}
+
+/** The same for one serial, where a decision compares with it: the server takes the grade of now, not the one of the inspection
+ * (REV-1414). */
+export function useRequiredGradeNow(serialId: string | null | undefined) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K8.releases, "required", serialId],
+    enabled: !!serialId && can(PERM8.releaseRead),
+    queryFn: async ({ signal }) => (await get8("/quality/release-status", g8.releaseStatus, { serial_id: serialId ?? "" }, signal)).data,
+  });
 }
 
 /** The permits that allow a lower grade for this serial and are approved now. */

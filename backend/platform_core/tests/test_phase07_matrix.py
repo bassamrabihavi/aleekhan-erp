@@ -124,7 +124,10 @@ def test_the_database_has_these_rights_and_no_other() -> None:
             "permission_id", "role__code", "grant_mode", "max_sensitivity"
         )
     )
-    later = {("production.batch.read", "quality_manager", "SCOPE", "")}  # matrix 8.0: he decides on batches
+    later = {
+        ("production.batch.read", "quality_manager", "SCOPE", ""),  # matrix 8.0: he decides on batches
+        ("maintenance.instrument.read", "qc_inspector", "SCOPE", ""),  # matrix 8.2 (0811): he measures
+    }
     assert grants == later | {
         (a, r, V70.grant_mode(a, r), "") for a, codes in V70.GRANTS.items() for r in codes
     }
@@ -203,7 +206,7 @@ def test_reverse_puts_every_role_back() -> None:
         assert not Role.objects.filter(code="hall_display").exists()
         assert Permission.objects.get(action="warehouse.gap.cancel").matrix_version == "6.2"  # DEC-098 (a)
         # v7.0 only adds: v6.3 before it is v6.3 after it. The quality matrix above it is gone as well
-        given = {(role, action) for role, action in p08.V80.EXTRA_GRANTS}
+        given = {*p08.V80.EXTRA_GRANTS, *p08.V82.CELLS}
         kept = {g for g in others if g[1] not in p08.PERMISSIONS and g[:2] not in given}
         assert _grants() == kept | {(role, action, "SCOPE", "") for role, action in p08.V80.TAKEN}
         now = dict(Role.objects.values_list("code", "matrix_version"))

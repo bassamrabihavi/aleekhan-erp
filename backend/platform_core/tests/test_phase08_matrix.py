@@ -1,5 +1,6 @@
 """PHASE_08 (WORK-AHEAD): permission matrix of the routed quality operations (N8-1, employer card 2026-12-23
-06:06 UTC, DEC-143), versions 8.0 (0803) and 8.1 (0808) on top of the production matrix 7.0.
+06:06 UTC, DEC-143), versions 8.0 (0803), 8.1 (0808) and 8.2 (0811, only read
+rights) on top of the production matrix 7.0.
 
 * the 28 + 13 permissions are exactly those of the routed operations of
   ``docs/api/planned/phase-08.yaml``, with the same MFA flag; 8.1 adds
@@ -48,7 +49,7 @@ from .test_api_phase08_contract import OPS, _call
 from .test_phase04_migrations import _applied, _catalogue, _leaf, _migrate, _rows, _snapshot
 from .test_phase04_migrations import phase04_tx as phase04_tx  # pytest fixture
 
-M, M81 = names.V80, names.V81
+M, M81, M82 = names.V80, names.V81, names.V82
 DAY = timedelta(days=1)
 V60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
 V70 = import_module(f"platform_core.migrations.{names.BEFORE}")
@@ -122,6 +123,10 @@ GIVEN = {
         "production.batch.read",  # PHASE_07 refuses his disposition without it
     )
 }
+# matrix 8.2 (0811), two blocks; written out a second time as well
+NAMES = {(r, "material.master.read", "SCOPE", "") for r in (QAI, QCI, QM)}
+TOOLS = {(QCI, "maintenance.instrument.read", "SCOPE", "")}
+GIVEN |= NAMES | TOOLS
 TAKEN = {(QAI, "qa.material_grade.set", "SCOPE", "")}
 DECIDES = {a for a, v in names.PERMISSIONS.items() if v[2]} | {"quality.defect_report.triage"}
 PREPARES = {
@@ -196,7 +201,7 @@ def test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned() -> None:
     assert set(grants.values_list("max_sensitivity", flat=True)) == {""}
     new = Role.objects.filter(code__in=(QCI, QM))
     assert {(r.code, r.name_fa, r.kind, r.status, r.matrix_version, r.provenance) for r in new} == {
-        (c, n, "BUSINESS", "ACTIVE", "8.1", "MIGRATION_SEED") for c, n in M.ROLES.items()
+        (c, n, "BUSINESS", "ACTIVE", "8.2", "MIGRATION_SEED") for c, n in M.ROLES.items()
     }
     # outside quality exactly the given cells; no user holds the new roles (DEC-003)
     outside = RolePermission.objects.exclude(permission__action__startswith="quality.")
@@ -210,7 +215,7 @@ def test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned() -> None:
     assert not RoleAssignment.objects.filter(role__in=new).exists()
     assert dict(Role.objects.filter(code__in=M.PREVIOUS_VERSIONS).values_list("code", "matrix_version")) == {
         OWNER: "8.1",
-        QAI: "8.1",
+        QAI: "8.2",
         CM: "8.1",
         OPERATOR: "8.0",
     }
@@ -614,9 +619,42 @@ def test_the_reverse_of_v81_restores_v80_also_with_people_in_the_roles() -> None
         assert _versions() == {OWNER: "8.0", QAI: "8.0", CM: "8.0", QCI: "8.0", QM: "8.0"} | dict.fromkeys(
             STORE, "7.0"
         )
-        assert _cells() == {c for c in before if c[1] not in M81.PERMISSIONS}
+        assert _cells() == {c for c in before if c[1] not in M81.PERMISSIONS} - NAMES - TOOLS  # 0811 too
         assert _snapshot() == rows_only
         assert not _rows("SELECT tgname FROM pg_trigger WHERE tgname LIKE 'trg_role%%' AND tgenabled = 'D'")
+    finally:
+        _migrate(_leaf())
+    assert (_snapshot(), _catalogue(), _cells()) == (schema, catalogue, before)
+    assert not _rows("SELECT tgname FROM pg_trigger WHERE tgname LIKE 'trg_role%%' AND tgenabled = 'D'")
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("phase04_tx")
+def test_v82_has_two_independent_blocks_and_its_reverse_restores_v81() -> None:
+    assert set(M82.BLOCKS) == {"material_names", "instruments"}
+    assert {(*cell, "SCOPE", "") for cell in M82.MATERIAL_NAMES} == NAMES
+    assert {(*cell, "SCOPE", "") for cell in M82.INSTRUMENTS} == TOOLS
+    # only reading, only existing rights, and none of those that open more than was asked for
+    assert all(a.endswith(".read") for _r, a in M82.CELLS) and not hasattr(M82, "PERMISSIONS")
+    wide = {
+        "warehouse.snapshot.read",
+        "identity.serial.read",
+        "identity.customer.read",
+        "commercial.order.read",
+    }
+    for role in (QAI, QCI, QM):
+        held = set(RolePermission.objects.filter(role__code=role).values_list("permission_id", flat=True))
+        assert not held & wide, role
+        assert role != QCI or not {a for a in held if a.startswith(("production.", "warehouse."))}
+    schema, catalogue, before = _snapshot(), _catalogue(), _cells()
+    try:
+        _migrate((names.APP, names.REMNANTS))
+        assert names.MATRIX_V82 not in _applied()
+        assert _cells() == before - NAMES - TOOLS
+        assert {c: v for c, v in _versions().items() if c in (QAI, QCI, QM)} == dict.fromkeys(
+            (QAI, QCI, QM), "8.1"
+        )
+        assert _snapshot() == schema
     finally:
         _migrate(_leaf())
     assert (_snapshot(), _catalogue(), _cells()) == (schema, catalogue, before)
