@@ -3433,9 +3433,9 @@
       "owner": "کارفرما",
       "phase": "PHASE_11",
       "source": "PHASE_11 thread 2026-12-23",
-      "resolution": "PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhBFpQ7viMeXVBTw7h4vSuuG 2027-01-02 07:20 UTC: management_viewer sees only the summary at the top of page 36, no job list, no buttons; other rows open",
-      "decided_by": "Bassam (employer), partial",
-      "decided_at": "2027-01-02T07:23:49+00:00"
+      "resolution": "PROVISIONAL part: activation of an approved form layout by its approver or the owner, never an author; PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh4Zc916KXNqgA53MS4fJ5r9 asked 10:05 UTC, default 12:15 UTC",
+      "decided_by": "DEC-068 default (partial)",
+      "decided_at": "2027-01-02T12:16:24+00:00"
     },
     {
       "id": "DEC-135",
@@ -9132,7 +9132,15 @@
       "status": "PROVISIONAL",
       "by": "DEC-068 default",
       "note": "PHASE_08 card asked 2027-01-02 09:24 UTC, unanswered: option (a) read only from 11:24 UTC; card open"
+    },
+    {
+      "at": "2027-01-02T12:16:24+00:00",
+      "kind": "decision",
+      "id": "DEC-134",
+      "status": "OPEN",
+      "by": "DEC-068 default (partial)",
+      "note": "PROVISIONAL part: activation of an approved form layout by its approver or the owner, never an author; PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh4Zc916KXNqgA53MS4fJ5r9 asked 10:05 UTC, default 12:15 UTC"
     }
   ],
-  "updated_at": "2027-01-02T11:46:13+00:00"
+  "updated_at": "2027-01-02T12:16:24+00:00"
 }

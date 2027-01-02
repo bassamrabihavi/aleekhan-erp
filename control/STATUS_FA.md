@@ -117,6 +117,7 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2027-01-02T12:16:24+00:00` decision id=DEC-134 status=OPEN by=DEC-068 default (partial) note=PROVISIONAL part: activation of an approved form layout by its approver or the owner, never an author; PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh4Zc916KXNqgA53MS4fJ5r9 asked 10:05 UTC, default 12:15 UTC
 - `2027-01-02T11:46:13+00:00` decision id=DEC-187 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card asked 2027-01-02 09:24 UTC, unanswered: option (a) read only from 11:24 UTC; card open
 - `2027-01-02T11:46:13+00:00` decision_added id=DEC-187 status=OPEN
 - `2027-01-02T11:13:28+00:00` decision id=DEC-021 status=OPEN by=Bassam (employer), partial note=answered: overhead per labour minute (card 2026-12-23 07:37 UTC); set-up once per order and tooling/packaging/waiting/fixed order cost inside overhead (defaults approved 2026-12-24 08:23 UTC); remaining parts per PHASE_10 packet
@@ -131,4 +132,3 @@ flowchart LR
 - `2027-01-02T11:13:28+00:00` decision_added id=DEC-183 status=OPEN
 - `2027-01-02T11:13:28+00:00` decision id=DEC-182 status=PROVISIONAL by=DEC-068 default note=P10-D16: DEC-068 default applied 2026-12-24 23:25 UTC (card 21:24 UTC unanswered)
 - `2027-01-02T11:13:28+00:00` decision_added id=DEC-182 status=OPEN
-- `2027-01-02T11:13:28+00:00` decision id=DEC-181 status=PROVISIONAL by=DEC-068 default note=P10-D15: DEC-068 default applied 2026-12-24 17:12 UTC (card 15:05 UTC unanswered)
