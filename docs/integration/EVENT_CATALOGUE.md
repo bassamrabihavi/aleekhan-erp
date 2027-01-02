@@ -7,7 +7,7 @@ generated from the code and must be regenerated with it. Status: DRAFT (part of 
 Envelope (every event, `platform_outbox_event`): `event_id` (consumer dedupe key), `event_type`, `schema_version`,
 `aggregate_type`, `aggregate_id`, `aggregate_version`, `occurred_at` (UTC), `actor_type` / `actor_id`, `request_id`,
 `correlation_id`, `causation_id`, `payload`, and the provenance of the producing code (migration `0016`):
-`producer` (owning module), `build_commit` (`ALEEKHAN_BUILD_COMMIT`), `schema_migration` (`platform_core.0059_phase06_profile_revision_decision_guard`
+`producer` (owning module), `build_commit` (`ALEEKHAN_BUILD_COMMIT`), `schema_migration` (`platform_core.0064_dec011_style_time_groups`
 in this build). Source system: `aleekhan-erp`. Rows written before migration 0016 carry `''` (unknown).
 
 Rules: producers emit only catalogued types, the matching aggregate type and the **current** version, with an exact
@@ -139,6 +139,11 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `engineering.skiving_revision.rejected` | 1 | `platform_core.engineering` | `engineering.skiving_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | skiving revision rejected (ENG-03: an approved revision is never changed) |
 | `engineering.skiving_revision.submitted` | 1 | `platform_core.engineering` | `engineering.skiving_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | skiving revision submitted (ENG-03: an approved revision is never changed) |
 | `engineering.skiving_revision.superseded` | 1 | `platform_core.engineering` | `engineering.skiving_revision` | `id`:uuid, `tool_id`:uuid, `revision_no`:count, `status`:code | skiving revision superseded (ENG-03: an approved revision is never changed) |
+| `engineering.style_time_group.approved` | 1 | `platform_core.engineering` | `engineering.style_time_group` | `id`:uuid, `group_code`:ref, `revision_no`:count, `status`:code, `member_count`:count | style time group revision approved (DEC-011 item 6: time reuse inside an engineering-approved group; maker != approver) |
+| `engineering.style_time_group.created` | 1 | `platform_core.engineering` | `engineering.style_time_group` | `id`:uuid, `group_code`:ref, `revision_no`:count, `status`:code, `member_count`:count | style time group revision created (DEC-011 item 6: time reuse inside an engineering-approved group; maker != approver) |
+| `engineering.style_time_group.rejected` | 1 | `platform_core.engineering` | `engineering.style_time_group` | `id`:uuid, `group_code`:ref, `revision_no`:count, `status`:code, `member_count`:count | style time group revision rejected (DEC-011 item 6: time reuse inside an engineering-approved group; maker != approver) |
+| `engineering.style_time_group.submitted` | 1 | `platform_core.engineering` | `engineering.style_time_group` | `id`:uuid, `group_code`:ref, `revision_no`:count, `status`:code, `member_count`:count | style time group revision submitted (DEC-011 item 6: time reuse inside an engineering-approved group; maker != approver) |
+| `engineering.style_time_group.superseded` | 1 | `platform_core.engineering` | `engineering.style_time_group` | `id`:uuid, `group_code`:ref, `revision_no`:count, `status`:code, `member_count`:count | style time group revision superseded (DEC-011 item 6: time reuse inside an engineering-approved group; maker != approver) |
 | `engineering.time_observation.anomaly_flagged` | 1 | `platform_core.engineering` | `engineering.time_observation` | `id`:uuid, `time_study_id`:uuid, `kind`:code, `exclusion`:code | raw time observation anomaly flagged (append-only; INV-04-10) |
 | `engineering.time_observation.corrected` | 1 | `platform_core.engineering` | `engineering.time_observation` | `id`:uuid, `time_study_id`:uuid, `sequence_no`:count | correction appended to a raw observation (the original row is never changed; INV-04-11) |
 | `engineering.time_observation.exclusion_decided` | 1 | `platform_core.engineering` | `engineering.time_observation` | `id`:uuid, `time_study_id`:uuid, `kind`:code, `exclusion`:code | raw time observation exclusion decided (append-only; INV-04-10) |

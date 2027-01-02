@@ -1,0 +1,9 @@
+== ruff check
+All checks passed!
+== ruff format
+615 files already formatted
+== mypy
+Success: no issues found in 615 source files
+== makemigrations --check
+No changes detected
+== files of others equal to ca52d8e (no output = equal)

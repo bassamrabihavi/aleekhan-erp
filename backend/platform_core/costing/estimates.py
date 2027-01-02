@@ -140,6 +140,8 @@ def create_estimate(
                 amount_rial=ln.amount,
                 problem=ln.problem,
                 estimated_time=ln.estimated_time,
+                opc_operation_id=ln.operation_id,
+                style_time_group_id=ln.time_group,
                 created_by_id=caller.user_id,
             )
             for n, (ln, shown) in enumerate(zip(result.lines, stored, strict=True), 1)

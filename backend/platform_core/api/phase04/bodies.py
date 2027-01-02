@@ -278,6 +278,12 @@ PHASE04_BODIES: Final[dict[str, dict[str, F]]] = {
         "source_hash": F("str", nullable=True, pattern=r"^[0-9a-f]{64}$"),
         "operator_no": F("int", nullable=True, minimum=1, maximum=99),
     },
+    "StyleTimeGroupCreateRequest": {
+        "group_code": F("str", required=True, min_len=2, max_len=32, pattern=r"^[A-Z][A-Z0-9_-]{1,31}$"),
+        "name_fa": F("str", required=True, min_len=1, max_len=200),
+        "style_ids": F("strlist", required=True, min_items=2, max_items=200),
+        "change_reason": F("str", max_len=1000),
+    },
     "TimePolicyAllowanceRow": {
         "condition": F("str", required=True, min_len=1, max_len=200),
         "fraction": F("str", required=True, max_len=32, pattern=r"^-?[0-9]+(\.[0-9]+)?$"),

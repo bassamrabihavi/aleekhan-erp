@@ -697,6 +697,31 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   v6.3 (migration 0062) moves `engineering.time_standard.publish` to planning_manager; observations carry the
   study-local `operator_no`; a standard draft names `allowance_class` (and `basis` MEASURED / ESTIMATE «تخمین»); a
   re-study flag names its cause (MATERIAL refused). PHASE_05 never makes an ESTIMATE or a flagged standard FIRM.
+- PHASE_04 engine, DEC-011 signed method sheet item 6 (`CONTRACT_VERSION` = `0.23.0-draft`; migration
+  `0064_dec011_style_time_groups`, matrix v6.4): style time groups under `/api/v1/engineering/style-time-groups`.
+  `listStyleTimeGroups` (GET, optional `status` filter, paged, newest first), `getStyleTimeGroup` (GET `/{style_time_group_id}`,
+  member styles with style number and name only) and `listStyleTimeGroupStyleOptions` (GET
+  `/engineering/style-time-group-styles`, the styles a group may name) need `engineering.style_time_group.read`
+  (engineering_officer, engineering_approver, planning_manager, production_manager). `createStyleTimeGroup` (POST,
+  Idempotency-Key; `group_code` `^[A-Z][A-Z0-9_-]{1,31}$`, `name_fa`, 2..200 distinct `style_ids`, `change_reason`
+  required from revision 2) and `submitStyleTimeGroup` (POST `/{id}/submit`, If-Match + Idempotency-Key) need
+  `engineering.style_time_group.manage` (engineering_officer). `approveStyleTimeGroup` / `rejectStyleTimeGroup` (POST
+  `/{id}/approve` | `/{id}/reject`, If-Match + Idempotency-Key, reject needs a reason) need
+  `engineering.style_time_group.approve` (engineering_approver; fresh MFA step-up -> 401 `MFA_REQUIRED`; the maker or
+  the submitter -> 403 `SELF_APPROVAL_FORBIDDEN` `APPROVER_IS_MAKER`). One open (DRAFT / SUBMITTED) revision per code
+  (409 `OPEN_REVISION_EXISTS`); approving a new revision supersedes the APPROVED one of the same code in the same
+  transaction; there is no retire / delete operation. Approval is refused with 409 `RULE_NOT_APPROVED`
+  `TIME_METHOD_NOT_APPROVED` if DEC-011 is removed from the reviewed rule registry. owner_admin holds no
+  style-time-group permission (DEC-003).
+- `resolveTimeStandard`: the answer carries the required field `reuse` (`null` for the exact scope, else
+  `TimeStandardReuse`: `style_time_group_id`, `group_code`, `source_style_revision_id`, `source_opc_operation_id`; UI
+  label «زمان استاندارد گروه»). A reused value is returned only when the exact scope has no PUBLISHED standard at all,
+  the two styles share an APPROVED group, the operations carry the same template `operation_code`, no re-study cause
+  differs (resource requirements, operation kind, min / max persons, part shape = PART node pattern DXF SHA-256 + die
+  revision, both on record) and the output unit is the same; per source style the newest qualifying style revision
+  counts and exactly one source must remain - otherwise 409 `NO_APPROVED_STANDARD` (never an average). PHASE_05
+  snapshots carry `time_reuse` on such an operation; it is FIRM only when the source standard is MEASURED and not
+  flagged for re-study.
 - Rahkaran stays import only: `createImportBatch` reads a CLEAN xlsx document revision (sha256 must match) from the
   encrypted store; raw cells are an offset page (`offset` >= 0, 1 <= `limit` <= 100, `next_offset`); the snapshot
   list and the availability carry the stale banner (`as_of`, `freshness`, `threshold_hours`, `threshold_basis`
@@ -718,7 +743,7 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   (expiry ascending, lots without expiry last) — server-side, so the filter and the order hold across pages.
 - `CONTRACT_VERSION` = `0.18.0-draft`. Tests: `test_api_phase06_contract.py`, `test_phase06_integration.py`.
 
-## PHASE_10 / 10.4, 10.3b to 10.3n (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.14.0-draft)
+## PHASE_10 / 10.4, 10.3b to 10.3p (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.16.0-draft)
 
 Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 50 of 51 operations are routed;
 `GET /hr/performance-summary` waits for PHASE_07 and is not (404). The merge into `openapi-draft.yaml` is open.
@@ -743,7 +768,8 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 50 of 51 op
 - **`waiting_for`** (10.3l) in list and view of a pay request: `STAGE_HOLDER`, `DEPUTY`, `DEPUTY_MISSING`, `STAGE_HOLDER_MISSING`, or null when there is nothing to decide. It is worked out at each read
   from the roles of that moment; answers of writes do not have it.
 - **Deputies** (10.3l, 10.3n): roles `pay_deputy_production`, `pay_deputy_hr` and `pay_deputy_owner`, assigned with the role assignment of PHASE_01. It answers `PENDING_APPROVAL`;
-  `bootstrap-approve` is 403 `SELF_APPROVAL_FORBIDDEN` for them.
+  `bootstrap-approve` is 403 `SELF_APPROVAL_FORBIDDEN` for them. A deputy holds none of the three stages (10.3p, REV-1566): the second of two such assignments for the whole factory is 409
+  `STATE_TRANSITION_NOT_ALLOWED` with `PAY_DEPUTY_HOLDS_STAGE` (`errors[].field` = `role_code`), in both orders.
 - **Cancelling an approved change** (10.3m, P10-D11): `POST /hr/pay-change-requests/{id}/cancel` with `{reason}` (`hr.payroll_request.create`), then
   `.../cancellation/decide` with `{decision, note}` (`hr.payroll_request.decide` and the management stage or its deputy, fresh MFA). `If-Match` is the version of the
   pay change request; each of the two steps moves it. 409 `PAY_CANCEL_TOO_LATE` from the start date on (Tehran), `PAY_CANCEL_PENDING` while one waits,
@@ -788,6 +814,9 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 50 of 51 op
 - **May the caller review it** (10.3k): `may_review` next to `review_by` = the role fits, he did not make it, and it is CALCULATED, COMPLETE and not outdated (in the
   list: not `known_outdated`). A missing fresh MFA does not make it false. Both fields are absent without `costing.margin.read` (commercial officer).
   The owner reads estimates with their amounts (matrix v10.2); those with a hidden rate only with a fresh MFA, and each such read is logged.
+- **Time of a style group** (10.3o, DEC-011 item 6): when nothing is published for an operation, the estimate takes the one standard that `engineering/time_groups.py` lets stand in,
+  the same as planning. The line then has `style_time_group_id`, `source_id` is the standard of the other style, and `opc_operation_id` the operation of this estimate. `estimated_time` is
+  that of the source. If the group, the source or its flag for re-study changes so that another time or none results, the estimate is outdated (`TIME_STANDARD`).
 - **Estimated times** (10.3l, DEC-011 item 7): `estimated_time` on estimate, its lines, list items and offer revisions. true = a time standard with the basis ESTIMATE is behind it;
   false = not; null = calculated before 10.3l. It refuses nothing, and it is shown when the amounts are hidden (the lines are not).
 - **Basis of an estimate** (10.3f, P10-D15, PROVISIONAL): `GET /costing/estimate-bases` needs `costing.estimate.manage`. Names, numbers and ids of the active

@@ -1,0 +1,19 @@
+........................................................................ [ 35%]
+...........................FF........................................... [ 70%]
+............................................................             [100%]
+=================================== FAILURES ===================================
+_ test_the_line_names_the_standard_of_the_other_style_the_group_and_its_own_operation[MEASURED] _
+platform_core/tests/test_phase10_group_time.py:79: in test_the_line_names_the_standard_of_the_other_style_the_group_and_its_own_operation
+    (line,) = [ln for ln in before["lines"] if ln["component"] == "LABOUR"]
+                            ^^^^^^^^^^^^^^^
+E   KeyError: 'lines'
+_ test_the_line_names_the_standard_of_the_other_style_the_group_and_its_own_operation[ESTIMATE] _
+platform_core/tests/test_phase10_group_time.py:79: in test_the_line_names_the_standard_of_the_other_style_the_group_and_its_own_operation
+    (line,) = [ln for ln in before["lines"] if ln["component"] == "LABOUR"]
+                            ^^^^^^^^^^^^^^^
+E   KeyError: 'lines'
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase10_group_time.py::test_the_line_names_the_standard_of_the_other_style_the_group_and_its_own_operation[MEASURED]
+FAILED platform_core/tests/test_phase10_group_time.py::test_the_line_names_the_standard_of_the_other_style_the_group_and_its_own_operation[ESTIMATE]
+2 failed, 202 passed in 293.64s (0:04:53)
+exit 1

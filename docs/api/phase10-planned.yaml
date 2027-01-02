@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Aleekhan Factory Platform API - PHASE_10 operations
-  version: 10.14.0-draft
+  version: 10.16.0-draft
   description: |
     DRAFT of step 10.4, prepared ahead of the formal start of PHASE_10 and NOT approved. Routed, except getPerformanceSummary (x-aleekhan-status planned: it waits for PHASE_07). Roles and permissions are those of docs/security/PHASE_10_PERMISSION_MATRIX.md (P10-D1 (a), approved by the employer 2026-12-24 08:23 UTC). No person holds one of the new roles yet; without a role every operation answers 403. An assignment of a role that reads individual pay (hr.payroll.read; the HR officer too) answers PENDING_APPROVAL and gives no right until a second person has approved it (P10-D17, PROVISIONAL; the operation is createRoleAssignment of openapi-draft.yaml, whose text still names business approvals only).
     Kept apart from openapi-draft.yaml while several phases work in parallel; the merge is done with the PHASE_06 thread. No schema name collides with that file.
@@ -1913,6 +1913,7 @@ paths:
       description: Decides the current stage. Needs the permission of that stage as well (fresh MFA). The requester,
         the person concerned and whoever decided an earlier stage are refused. APPROVE is refused with 409
         PAY_MEMBER_INACTIVE while the person is inactive (P10-D12); REJECT stays possible. A change approved before takes effect.
+        A named deputy holds none of the three stages himself; such a second role is refused where it is assigned (PAY_DEPUTY_HOLDS_STAGE).
         A named deputy (x-aleekhan-deputy-permissions, P10-D18, P10-D20) decides like a holder of the stage, but only a request about somebody who holds
         that stage himself; every other request is unknown to him (404).
       x-aleekhan-rate-limit: pay_write
@@ -3073,8 +3074,10 @@ components:
         does not exist (TIME_STANDARD_MISSING, COMPONENT_POLICY_MISSING, BOM_INCOMPLETE, and RATE_MISSING of the overhead);
         an id is never invented. An overhead line is the overhead rate times the minutes of all LABOUR lines; its source
         is the rate card with the number of the rate revision.
-        opc_operation_id is the operation of the time standard the line names; it is null for every other line,
-        also for an operation WITHOUT a usable standard: which one it is, is not stored (gap, needs a column).
+        opc_operation_id is the operation of the estimate that a time line is for, also when it has no usable standard; it is null for
+        every other line, and for an operation without a usable standard in an estimate of before 10.3o.
+        When nothing is published for an operation, the published standard of another style stands in if an approved style time
+        group allows it (DEC-011, item 6; as in planning). source_id is then the standard of the other style, and style_time_group_id names the group.
         A published standard may be one that engineering labelled as an estimate (DEC-011, item 7). It is priced like a
         measured one, and estimated_time says so.'
       type: object
@@ -3092,7 +3095,14 @@ components:
       - amount_rial
       - problem
       - estimated_time
+      - style_time_group_id
       properties:
+        style_time_group_id:
+          description: null = the time is that of the style itself, or the line has no time.
+          type:
+          - string
+          - 'null'
+          format: uuid
         component:
           $ref: '#/components/schemas/CostComponent'
         source_kind:

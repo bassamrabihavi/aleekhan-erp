@@ -169,6 +169,9 @@ has a **named deputy**: a user with the role `pay_deputy_production`, `pay_deput
   named by the owner alone, P10-D19).
 - **He is never** the requester, the person concerned or an earlier decider (403 with the known reasons; 404 for a request about himself). His decisions carry
   `as_deputy` in the audit.
+- **A deputy holds none of the three stages** (REV-1566, 10.3p): who holds a stage cannot become a deputy of any stage, and a deputy cannot be given a stage; 409 with
+  `PAY_DEPUTY_HOLDS_STAGE`, in both orders, also while the first assignment still waits for approval. Otherwise he decides one stage and then blocks the other: the owner as deputy of the HR manager could
+  not give his own approval any more. It asks for the rights, not for names, so `owner_admin` counts. Only assignments for the whole factory count; a role for one unit gives no stage. One person may be deputy for several.
 - **`waiting_for`** in list and view says who can decide now: `STAGE_HOLDER`, `DEPUTY`, `DEPUTY_MISSING` (it is about the holder, and nobody is named who may decide), `STAGE_HOLDER_MISSING`.
 
 | Case | What happens |

@@ -112,6 +112,15 @@ urlpatterns: list[URLPattern] = [
         f"{ENG}/time-standards/{U('time_standard_id')}/revalidation", T.RevalidateTimeStandardView.as_view()
     ),
     path(f"{ENG}/time-standard-resolution", T.TimeStandardResolutionView.as_view()),
+    # DEC-011 item 6: style time groups (matrix v6.4, migration 0064)
+    path(f"{ENG}/style-time-groups", T.StyleTimeGroupsView.as_view()),
+    path(f"{ENG}/style-time-group-styles", T.StyleTimeGroupStyleOptionsView.as_view()),
+    path(f"{ENG}/style-time-groups/{U('style_time_group_id')}", T.StyleTimeGroupView.as_view()),
+    path(f"{ENG}/style-time-groups/{U('style_time_group_id')}/submit", T.SubmitStyleTimeGroupView.as_view()),
+    path(
+        f"{ENG}/style-time-groups/{U('style_time_group_id')}/approve", T.ApproveStyleTimeGroupView.as_view()
+    ),
+    path(f"{ENG}/style-time-groups/{U('style_time_group_id')}/reject", T.RejectStyleTimeGroupView.as_view()),
     path(f"{ENG}/time-policies", T.TimePoliciesView.as_view()),
     path(f"{ENG}/time-policies/{U('time_policy_id')}/submit", T.SubmitTimePolicyView.as_view()),
     path(f"{ENG}/time-policies/{U('time_policy_id')}/approve", T.ApproveTimePolicyView.as_view()),

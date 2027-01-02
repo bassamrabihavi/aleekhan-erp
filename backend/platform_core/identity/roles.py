@@ -120,6 +120,19 @@ def role_needs_second_approval(role_id: uuid.UUID) -> bool:
         return bool(cur.fetchone()[0])
 
 
+def _refuse_pay_deputy_with_stage(user_id: uuid.UUID, role_id: uuid.UUID) -> None:
+    """REV-1566: nobody decides two stages of one pay change, so a deputy for pay who also holds a stage could
+    block the request he was named for. The second of the two assignments is refused, whichever comes first.
+    The rule is the function of 1015, which the guard of the table asks too."""
+    with connection.cursor() as cur:
+        cur.execute("SELECT public.phase10_pay_deputy_clash(%s, %s, NULL)", [user_id, role_id])
+        if cur.fetchone()[0]:
+            raise StateTransitionNotAllowed(
+                "a deputy for pay holds none of the three approval stages",
+                errors=[FieldError("role_code", "PAY_DEPUTY_HOLDS_STAGE")],
+            )
+
+
 def _audit_role(
     uow: UnitOfWork, verb: str, role: Role, *, before: dict[str, object] | None, reason: str = ""
 ) -> None:
@@ -314,6 +327,8 @@ def grant_role(
             raise NotFound()
         if role.status != RoleStatus.ACTIVE:
             raise StateTransitionNotAllowed("the role is not ACTIVE")
+        if scope_kind == ScopeKind.GLOBAL:  # with another scope neither right has an effect
+            _refuse_pay_deputy_with_stage(user_id, role.pk)
         needs_second = role_needs_second_approval(role.pk)
         with db_rules():
             ra = RoleAssignment.objects.create(

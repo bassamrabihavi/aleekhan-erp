@@ -69,7 +69,7 @@ OWNER_GUARDS = {
 CANCEL = import_module("platform_core.migrations.1012_phase10_pay_cancellation")
 TABLES = [*GUARDS.PHASE10_TABLES, CANCEL.TABLE]
 APP = "platform_core"
-BEFORE = (APP, "0063_dec011_time_method")  # head before PHASE_10
+BEFORE = (APP, "0064_dec011_style_time_groups")  # head before PHASE_10
 D = Decimal
 D0 = f.D0
 DAY = timedelta(days=1)
@@ -1547,7 +1547,11 @@ def test_a_line_and_a_backdated_end_of_its_price_never_both_succeed() -> None:
 V103 = import_module("platform_core.migrations.1010_phase10_pay_deputies")
 V104 = import_module("platform_core.migrations.1013_phase10_hr_deputy")
 # on tables of PHASE_01: 1008 (P10-D17) and 1010 (P10-D18)
-LATER_TRIGGERS = {"trg_role_permission_pay_read", "trg_approval_request_pay_deputy"}
+LATER_TRIGGERS = {
+    "trg_role_permission_pay_read",
+    "trg_approval_request_pay_deputy",
+    "trg_role_assignment_pay_deputy",  # 1015 (REV-1566)
+}
 P10 = {"1001_phase10_schema", "1002_phase10_db_guards", "1003_phase10_rollback_guard"}
 
 
@@ -1578,7 +1582,7 @@ def test_migrate_down_and_up_restores_the_same_schema_and_touches_nothing_else()
         assert not {name for name in _applied() if name.startswith("1")}
         down = _snapshot()
         assert _catalogue() == without_v100(catalogue)
-        # the owner guards are the bodies of 0060 again, byte-identical (0061 to 0063 change no guard)
+        # the owner guards are the bodies of 0060 again, byte-identical (0061 to 0064 change no guard)
         for name in OWNER_GUARDS:
             ((src,),) = _rows("SELECT prosrc FROM pg_proc WHERE proname = %s", [name])
             assert "'warehouse.opening.post'" in src and "hr.payroll" not in src, name
@@ -1589,7 +1593,7 @@ def test_migrate_down_and_up_restores_the_same_schema_and_touches_nothing_else()
         _migrate(_leaf())
     assert _snapshot() == full  # empty schema diff
     assert _catalogue() == catalogue
-    # the only difference to 0063 is the PHASE_10 objects and the list of the owner's approvals in three
+    # the only difference to 0064 is the PHASE_10 objects and the list of the owner's approvals in three
     # functions (1005, DEC-022): no existing table, trigger or other function changed.
     # 1008 (P10-D17): the guard of role assignments; LATER_TRIGGERS
     own = {*TABLES, "hr_pay_record_period_v"}

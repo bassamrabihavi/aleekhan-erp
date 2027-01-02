@@ -833,3 +833,8 @@
   display: flex;
   margin-block: 4px;
 }
+/* DEC-011 item 6: a standard reused from another style of an approved group («زمان استاندارد گروه») */
+.p3tag--group {
+  background: var(--color-info-tint);
+  color: var(--color-info);
+}

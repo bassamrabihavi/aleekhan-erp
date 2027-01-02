@@ -1,0 +1,22 @@
+# command: npx vitest run
+# cwd: ~/aleekhan-erp/frontend
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-25T02:24:57Z
+# ---- output
+
+ RUN  v5.0.5 ~/aleekhan-erp/frontend
+
+Not implemented: navigation to another Document
+
+ Test Files  22 passed (22)
+      Tests  249 passed (249)
+   Start at  02:24:58
+   Duration  14.53s (tests 51%, environment 31%, import 10%, transform 4%, setup 4%, worker 1%)
+
+Environment  jsdom was created 22 times · 12.41s total, 31% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+# exit code: 0
+# finished (UTC): 2026-12-25T02:25:13Z

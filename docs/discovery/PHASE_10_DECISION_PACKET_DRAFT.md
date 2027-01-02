@@ -366,6 +366,11 @@ not measured, time. The price itself is not refused. State: built in 10.3l (serv
 Our own choices: the estimate, its lines, the list and each offer carry the label; everybody who may read the estimate or the offer sees it, also the commercial roles. It is stored
 with the estimate and does not change when the time is measured later (then the estimate is outdated anyway). Estimates of before say "not recorded".
 
+## DEC-011 item 6 — time of a style group in the cost (built in 10.3o)
+No question: the signed DEC-011 and the confirmed DEC-167 let a time stand in for other styles of an approved group, planning uses it, and our database had refused it only "until its rule exists".
+Our own choices: the cost takes exactly the time that planning takes. A price may rest on it like on an own time, with the label "estimated" when the source is an estimate. The line names the group. The
+day of the group's approval is not compared with the day of the estimate (as for BOM and OPC), the start day of the time is.
+
 ## P10-D20 (P1) — who decides the HR stage for a pay change about the HR manager himself
 Asked 2027-01-02 07:22 UTC. **ANSWERED by the employer 2027-01-02 07:26 UTC: (a), a named deputy.** State: built in 10.3n (server); nobody is named. **Before: (b).**
 - (a) A named deputy, as in P10-D18: he sees and decides only these requests. **Recommended.**
@@ -376,6 +381,9 @@ Asked 2027-01-02 07:22 UTC. **ANSWERED by the employer 2027-01-02 07:26 UTC: (a)
    holder of the HR stage, at that stage. The deputy reads no other pay.
 2. A second HR manager may still decide too. Whoever is first decides.
 3. One person may be deputy for several of the three, but decides only one stage of one request.
+   **A deputy holds none of the three stages himself** (10.3p, REV-1566): not the owner, the HR manager or the production manager, also not for another stage. He would decide one stage and then block the other. The system refuses the second
+   assignment in both orders. Stricter than needed in two cases, accepted: with two HR managers one of them could be the owner's deputy while the other decides the HR stage; and a deputy who takes over
+   a post for some weeks has to give up his task as deputy first.
 4. Cancelling a change of the HR manager is decided by the owner, as for everybody (P10-D11). The deputy of the HR manager has no part in it.
 **Still open:** the name.
 

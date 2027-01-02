@@ -43,7 +43,7 @@ from .errors import EngineContractError
 SOURCE_SYSTEM: Final = "aleekhan-erp"
 # Newest platform_core migration this code was written for (provenance of every outbox row). Pinned to the
 # leaf of the migration graph by test_integration_events.py::test_schema_migration_head_is_the_graph_leaf.
-SCHEMA_MIGRATION_HEAD: Final = "platform_core.1013_phase10_hr_deputy"
+SCHEMA_MIGRATION_HEAD: Final = "platform_core.1015_phase10_deputy_apart"
 SYNTHETIC_TEST_PREFIX: Final = "platform.synthetic."
 
 _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -992,6 +992,17 @@ _PHASE04: tuple[EventSpec, ...] = (
             "superseded",
             "revalidation_flagged",
         )
+    ),
+    *(
+        _spec(
+            f"engineering.style_time_group.{v}",
+            ENG,
+            "engineering.style_time_group",
+            f"style time group revision {v} (DEC-011 item 6: time reuse inside an engineering-approved "
+            "group; maker != approver)",
+            {"id": U, "group_code": REF, "revision_no": N, "status": CODE, "member_count": N},
+        )
+        for v in ("created", "submitted", "approved", "rejected", "superseded")
     ),
     _spec(
         "engineering.package.released",

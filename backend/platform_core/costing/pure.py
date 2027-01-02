@@ -49,7 +49,7 @@ import uuid
 from collections import Counter
 from collections.abc import Hashable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import (
     MAX_EMAX,
     MIN_EMIN,
@@ -188,7 +188,7 @@ class RateIn:
 
 @dataclass(frozen=True)
 class StandardIn:
-    """The PUBLISHED standard of the exact scope. ``None`` = not measured."""
+    """The PUBLISHED standard that counts for the operation (``estimate_inputs``). ``None`` = not measured."""
 
     id: uuid.UUID
     revision_no: int
@@ -200,6 +200,7 @@ class StandardIn:
     wait_min: Decimal | None
     revalidation: bool = False  # flagged by engineering: its minutes are not used until a new revision
     estimated: bool = False  # published with the basis ESTIMATE, not measured (DEC-011, item 7)
+    time_group: uuid.UUID | None = None  # of another style, which may stand in through this group (item 6)
 
 
 @dataclass(frozen=True)
@@ -250,6 +251,9 @@ class CostLine:
     price_id: uuid.UUID | None = None
     amount: Decimal | None = None  # rounded, as stored
     estimated_time: bool = False  # rests on an estimated time standard; a label, no part of the hash
+    # of a time line, no part of the hash: the operation, and the group when the time is of another style
+    operation_id: uuid.UUID | None = None
+    time_group: uuid.UUID | None = None
 
     @property
     def stored_qty(self) -> Decimal | None:
@@ -498,8 +502,13 @@ def _waiting(op: OperationIn) -> list[CostLine]:
     ]
 
 
+def _of(op: OperationIn, lines: Iterable[CostLine]) -> list[CostLine]:
+    group = op.standard.time_group if op.standard else None
+    return [replace(ln, operation_id=op.id, time_group=group) for ln in lines]
+
+
 def _operations(inp: CostInputs, policy: CostPolicy) -> list[CostLine]:
-    waiting = [ln for o in inp.operations if o.kind == "WAIT" for ln in _waiting(o)]
+    waiting = [ln for o in inp.operations if o.kind == "WAIT" for ln in _of(o, _waiting(o))]
     work = [o for o in inp.operations if o.kind != "WAIT"]
     if not work:
         return [_NO_STANDARD, *waiting]
@@ -507,7 +516,7 @@ def _operations(inp: CostInputs, policy: CostPolicy) -> list[CostLine]:
     return waiting + [
         ln
         for o in work
-        for ln in _operation(o, not o.optional and groups[o.alternative_group] < 2, inp, policy)
+        for ln in _of(o, _operation(o, not o.optional and groups[o.alternative_group] < 2, inp, policy))
     ]
 
 

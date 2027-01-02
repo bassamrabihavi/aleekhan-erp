@@ -49,7 +49,8 @@ def all_permissions_role() -> Role:
     r = Role.objects.create(
         code=code, name_fa="نقش ساختگی همه مجوزها (آزمایشی)", kind="BUSINESS", status="DRAFT"
     )
-    for p in Permission.objects.all():
+    # nobody is a deputy for pay and holds an approval stage for pay (1015, REV-1566)
+    for p in Permission.objects.exclude(action__endswith=".deputise"):
         RolePermission.objects.create(role=r, permission=p, grant_mode="SCOPE")
     Role.objects.filter(pk=r.pk).update(status="ACTIVE", matrix_version="1.0")
     r.refresh_from_db()

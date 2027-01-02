@@ -27,7 +27,7 @@ from django.db import migrations, models
 from django.db.models import Q
 
 MATRIX_VERSION = "10.1"
-PREVIOUS_VERSIONS = {"hr_officer": "10.0", "owner_admin": "10.0", "production_manager": "6.3"}
+PREVIOUS_VERSIONS = {"hr_officer": "10.0", "owner_admin": "10.0", "production_manager": "6.4"}
 GRANTS: dict[str, tuple[str, ...]] = {
     "hr.labour_rate.run": ("hr_officer",),
     "hr.payroll_request.read": ("production_manager", "owner_admin"),

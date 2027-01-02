@@ -628,3 +628,55 @@ class TimeStandard(ToolRevision):
             models.Index(fields=["published_by"], name="ix_etstd_published_by"),
             *revision_indexes("etstd"),
         ]
+
+
+# ========================================================================== style time group (DEC-011 item 6)
+STYLE_TIME_GROUP_CODE_PATTERN = r"^[A-Z][A-Z0-9_-]{1,31}$"
+
+
+class StyleTimeGroup(ToolRevision):
+    """DEC-011 signed sheet item 6 (migration 0064): "a time may be reused for other styles in groups
+    approved by engineering". A revision of one group (``group_code``): engineering drafts it with its
+    member styles, the head of engineering approves it (maker != approver, fresh MFA); a new revision
+    supersedes the approved one. Only an APPROVED group lets a published standard of one member style
+    stand for the same operation of another (``time_groups.find_reusable``)."""
+
+    group_code = models.CharField(max_length=32)
+    name_fa = models.CharField(max_length=200)
+
+    class Meta:
+        db_table = "engineering_style_time_group"
+        constraints = [
+            *revision_constraints("engineering_style_time_group", "group_code"),
+            CheckConstraint(
+                condition=Q(group_code__regex=STYLE_TIME_GROUP_CODE_PATTERN),
+                name="ck_engineering_style_time_group_code",
+            ),
+            CheckConstraint(
+                condition=trimmed_nonempty("name_fa"), name="ck_engineering_style_time_group_name"
+            ),
+        ]
+        indexes = revision_indexes("estg")
+
+
+class StyleTimeGroupMember(models.Model):
+    """One member style of a group revision; inserted only while the group is DRAFT, append-only (0064)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    group = _fk("platform_core.StyleTimeGroup")
+    style = _fk("platform_core.Style")
+    created_by = _user_fk(null=False)
+    created_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "engineering_style_time_group_member"
+        constraints = [
+            UniqueConstraint(fields=["group", "style"], name="uq_engineering_style_time_group_member"),
+        ]
+        indexes = [
+            models.Index(fields=["style"], name="ix_estgm_style"),
+            models.Index(fields=["created_by"], name="ix_estgm_created_by"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.group_id} / {self.style_id}"

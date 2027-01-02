@@ -59,9 +59,9 @@ def _n() -> str:
 
 def ensure_phase06_catalogue() -> None:
     """0053 seeds nothing; the PHASE_06 snapshot source is the 0006 ``rahkaran_excel`` row and the matrix
-    is v6.0 of 0054 + v6.1 of 0060 + v6.2 of 0061 + v6.3 of 0062 (frozen values). Call after
+    is v6.0 of 0054 + v6.1 of 0060 + v6.2 of 0061 + v6.3 of 0062 + v6.4 of 0064 (frozen values). Call after
     ``ensure_phase05_catalogue`` (re-used roles 5.0 -> 6.0 -> 6.1 -> 6.2; production / planning manager ->
-    6.3)."""
+    6.3 -> 6.4; engineering officer / approver -> 6.4)."""
     from .phase03_factories import _ensure_matrix_v30
 
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
@@ -70,6 +70,7 @@ def ensure_phase06_catalogue() -> None:
     _ensure_matrix_v61()
     _ensure_matrix_v62()
     _ensure_matrix_v63()
+    _ensure_matrix_v64()
     seed = import_module("platform_core.migrations.0006_seed_integration_sources")
     row = next(r for r in seed.SEEDED if r["code"] == "rahkaran_excel")
     IntegrationSource.objects.get_or_create(
@@ -160,6 +161,54 @@ def _ensure_matrix_v63() -> None:
         cur.execute("ALTER TABLE platform_role DISABLE TRIGGER trg_role_kind_guard")
         try:
             Role.objects.filter(code__in=stale).update(matrix_version=v63.MATRIX_VERSION)
+            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        finally:
+            cur.execute("ALTER TABLE platform_role ENABLE TRIGGER trg_role_kind_guard")
+            cur.execute("SET CONSTRAINTS ALL DEFERRED")
+
+
+def _ensure_matrix_v64() -> None:
+    """DEC-011 signed sheet item 6: matrix v6.4 of 0064 on top of v6.3 - the three style time group
+    permissions (read / manage / approve) and their grants, the four roles on 6.4. Same frozen values and
+    owner-only bypass as the migration (test DB owner). Read first: idempotent, nothing is written when the
+    catalogue is already v6.4 (the app role may not write the guarded tables, roles_check)."""
+    v64 = import_module("platform_core.migrations.0064_dec011_style_time_groups")
+    roles = {r.code: r for r in Role.objects.filter(code__in=list(v64.ROLES))}
+    if len(roles) != len(v64.ROLES):
+        return  # v4.0 / v5.0 not seeded (keeps the helper total, like _ensure_matrix_step)
+    for action, (desc, mfa, ba, sod) in v64.NEW_PERMISSIONS.items():
+        if not Permission.objects.filter(action=action).exists():
+            Permission.objects.create(
+                action=action,
+                module=action.split(".")[0],
+                description_fa=desc,
+                sensitivity="",
+                mfa_step_up=mfa,
+                business_approval=ba,
+                maker_checker=sod,
+                matrix_version=v64.MATRIX_VERSION,
+                decision_id=v64.DECISION,
+            )
+    todo = [
+        (roles[code], action)
+        for action, codes in v64.GRANTS.items()
+        for code in codes
+        if not RolePermission.objects.filter(role=roles[code], permission_id=action).exists()
+    ]
+    stale = [c for c, r in roles.items() if r.matrix_version == v64.PREVIOUS_VERSIONS[c]]
+    if not todo and not stale:
+        return
+    with connection.cursor() as cur:
+        cur.execute("ALTER TABLE platform_role_permission DISABLE TRIGGER trg_role_permission_guard")
+        try:
+            for role, action in todo:
+                RolePermission.objects.create(role=role, permission_id=action, grant_mode="SCOPE")
+            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        finally:
+            cur.execute("ALTER TABLE platform_role_permission ENABLE TRIGGER trg_role_permission_guard")
+        cur.execute("ALTER TABLE platform_role DISABLE TRIGGER trg_role_kind_guard")
+        try:
+            Role.objects.filter(code__in=stale).update(matrix_version=v64.MATRIX_VERSION)
             cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
         finally:
             cur.execute("ALTER TABLE platform_role ENABLE TRIGGER trg_role_kind_guard")

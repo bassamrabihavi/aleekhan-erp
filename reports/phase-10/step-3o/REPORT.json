@@ -1,0 +1,126 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.3",
+ "status": "COMPLETE",
+ "commit_sha": "index: bbe9c00 merged with ca52d8e",
+ "scope": [
+  "10.3o: merge of ca52d8e",
+  "time of a style group in the cost (DEC-011 item 6)"
+ ],
+ "changes": [
+  "MERGE ca52d8e",
+  "ADD migration 1014, tests/test_phase10_group_time.py",
+  "MOD costing/estimate_inputs, pure, models, estimates, outdated, read, views; 1001 (dependency), 1005 (previous version); contract 10.15.0-draft; documents; drill"
+ ],
+ "migrations": [
+  "1014_phase10_group_time (reversible while no line names a group)"
+ ],
+ "security_evidence": [
+  "the database refuses a time of another style without an approved group of both styles",
+  "lines stay hidden where amounts are hidden"
+ ],
+ "decisions": [
+  "DEC-011 item 6, DEC-167 (employer)"
+ ],
+ "risks": [
+  "two screens of PHASE_04 and PHASE_05 do not count a group time yet"
+ ],
+ "rollback": "migrate to 1013, revert; refused while an estimate uses the time of a group",
+ "test_evidence": [
+  {
+   "command": "ruff, ruff format, mypy (615 files), makemigrations --check, comparison with ca52d8e (clean, equal)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3o/logs/static.log"
+  },
+  {
+   "command": "pytest cost, first run (2 failed, 202 passed)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3o/logs/first_run_01_cost.log"
+  },
+  {
+   "command": "pytest matrix and deputies, first run (4 failed, 90 passed)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3o/logs/first_run_03_matrix_pay.log"
+  },
+  {
+   "command": "phase10 drill, first run (1 failed, 31 passed: the operation column goes with 1014)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3o/logs/first_run_phase10_drill.log"
+  },
+  {
+   "command": "pytest group time, labels, outdated, services, rules, races, bases, reviewer (204 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3o/logs/01_cost.log"
+  },
+  {
+   "command": "pytest contract, API, access, pay API, security (47 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3o/logs/02_api.log"
+  },
+  {
+   "command": "pytest matrix, pay roles, deputies, cancellation, inactive; 1004 to 1014 down and up (94 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3o/logs/03_matrix_pay.log"
+  },
+  {
+   "command": "pytest labour, disclosure, jobs, schema, metrics, HR (262 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3o/logs/04_labour_jobs_schema.log"
+  },
+  {
+   "command": "pytest migration round trips of phases 03 and 05 (10 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3o/logs/05_migr_03_05.log"
+  },
+  {
+   "command": "pytest pins, schema, privacy, events, matrix 06, DEC-011, DEC-055 (443 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3o/logs/06_pins.log"
+  },
+  {
+   "command": "pytest style time groups of PHASE_04 (0064 down and up), contracts of phases 03 to 06 (892 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3o/logs/07_phase04_groups.log"
+  },
+  {
+   "command": "pytest migration round trips of phases 04 and 06 (18 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3o/logs/08_migr_04_06.log"
+  },
+  {
+   "command": "frontend lint, typecheck, unit (only merged files changed) (418 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3o/logs/frontend.log"
+  },
+  {
+   "command": "ops/db/roles_check.sh, DATABASE_URL unset (412 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3o/logs/roles_check.log"
+  },
+  {
+   "command": "ops/backup/phase10_drill.sh, DATABASE_URL unset (32 passed, 0 failed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3o/logs/phase10_drill.log"
+  },
+  {
+   "command": "full suite",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "e2e",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "performance",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "general drill and rollback rehearsal",
+   "outcome": "SKIPPED"
+  }
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-3o/logs/"
+ ],
+ "review_request": "PASS"
+}

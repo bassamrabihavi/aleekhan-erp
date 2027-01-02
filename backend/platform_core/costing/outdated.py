@@ -10,7 +10,9 @@ hidden labour rate, is just ``RATE``.
 * ``STYLE_REVISION``: the revision, its style, product or product type is not ACTIVE, as for order lines
   (``commercial/orders``).
 * ``BOM``, ``OPC``: the revision is not the APPROVED one any more.
-* ``TIME_STANDARD``: other standards, or other minutes of them (also flagged for revalidation).
+* ``TIME_STANDARD``: other standards, or other minutes of them (also flagged for revalidation). Also when a
+  style time group gives another standard than before, or none; a new revision of the group that leaves the
+  same standard is no change.
 * ``RATE``, ``MATERIAL_PRICE``: another revision is in force, or none; a price also when its last valid day is
   over. The same revision on a later day is no change.
 * ``UNIT_CONVERSION``: the same price with another factor, or a factor that came or went. The lines keep 6
@@ -156,8 +158,8 @@ def outdated_kinds(estimate: Estimate, today: dt.date) -> list[str]:
 def known_outdated(estimates: Collection[Estimate], today: dt.date) -> set[uuid.UUID]:
     """Those of ``estimates`` that are outdated for certain, for a list: three queries for all of them and no
     calculation. Every one has a kind in :func:`outdated_kinds`. The others are NOT proven up to date: a new
-    standard, rate, price or unit conversion where another or none was used, and other changes of an
-    incomplete estimate, are found only there."""
+    standard, rate, price or unit conversion where another or none was used, a changed style time group, and
+    other changes of an incomplete estimate, are found only there."""
     ids = [e.pk for e in estimates]
     fresh = set(
         Estimate.objects.filter(

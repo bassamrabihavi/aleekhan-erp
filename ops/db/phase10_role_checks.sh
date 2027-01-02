@@ -107,6 +107,9 @@ expect_denied "app: replace the rule who holds a stage" "$APP" "CREATE OR REPLAC
 expect_denied "app: replace the rule which role is a deputy" "$APP" "CREATE OR REPLACE FUNCTION phase10_role_is_pay_deputy(p_role_id uuid) RETURNS boolean LANGUAGE sql AS 'SELECT false'"
 expect_denied "app: DISABLE the guard of deputies" "$APP" "ALTER TABLE hr_pay_change_decision DISABLE TRIGGER trg_hr_pay_change_decision_deputy"
 expect_denied "app: DISABLE the second approval of deputies" "$APP" "ALTER TABLE platform_approval_request DISABLE TRIGGER trg_approval_request_pay_deputy"
+expect_denied "app: DISABLE the guard that a deputy holds no stage" "$APP" "ALTER TABLE platform_role_assignment DISABLE TRIGGER trg_role_assignment_pay_deputy"
+expect_denied "app: replace the rule that a deputy holds no stage" "$APP" "CREATE OR REPLACE FUNCTION phase10_pay_deputy_clash(p_user_id uuid, p_role_id uuid, p_assignment_id uuid) RETURNS boolean LANGUAGE sql AS 'SELECT false'"
+expect_ok "app: ask whether somebody would be both" "$APP" "SELECT phase10_pay_deputy_clash(gen_random_uuid(), gen_random_uuid(), NULL)"
 expect_ok "app: ask who holds a stage" "$APP" "SELECT count(*) FROM phase10_holders_of('hr.payroll_performance.decide')"
 expect_denied "app: DISABLE the label of estimated times" "$APP" "ALTER TABLE costing_estimate DISABLE TRIGGER trg_costing_estimate_time"
 

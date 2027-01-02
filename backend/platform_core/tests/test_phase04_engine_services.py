@@ -121,7 +121,7 @@ def _fresh(model: Any, obj: Any) -> Any:
     return model.objects.get(pk=obj.pk)
 
 
-def _approved_bom(p: dict[str, Who], sr: Any, *, lines: int = 1) -> BomRevision:
+def _approved_bom(p: dict[str, Who], sr: Any, *, lines: int = 1, **part_fields: Any) -> BomRevision:
     area, _ = _units()
     m = f.material(area)
     r = bom.create_bom_revision(p["engo"].caller, style_revision_id=sr.pk)
@@ -137,6 +137,7 @@ def _approved_bom(p: dict[str, Who], sr: Any, *, lines: int = 1) -> BomRevision:
         qty_per_parent="2",
         qty_uom=area.code,
         cut_qty_per_unit=2,
+        **part_fields,  # DEC-011 item 6 tests: e.g. the pattern DXF (part shape)
     )
     for _ in range(lines):
         r = _fresh(BomRevision, r)

@@ -1,0 +1,56 @@
+...........F.......                                                      [100%]
+=================================== FAILURES ===================================
+__________ test_a_role_for_one_unit_gives_no_stage_and_does_not_count __________
+
+owner = <User: syn.user.5979a39e [ACTIVE]>
+
+    @db
+    def test_a_role_for_one_unit_gives_no_stage_and_does_not_count(owner: User) -> None:
+        unit = org_unit()
+        somebody = person()
+>       grant(owner, somebody, "production_manager", scope_kind="UNIT", scope_unit_id=unit.pk)
+
+platform_core/tests/test_phase10_deputy_apart.py:126: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+platform_core/tests/test_phase10_deputy_apart.py:49: in grant
+    return roles.grant_role(caller(by), user_id=to.pk, role_code=role, reason="synthetic", **more)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+caller = Caller(user_id=UUID('414cb0f1-403c-47c4-8a21-937ab61c8ba7'), session_id=None, network_zone='INTERNAL', mfa_verified_at=datetime.datetime(2027, 1, 2, 12, 22, 2, 658142, tzinfo=datetime.timezone.utc))
+user_id = UUID('8f46fc76-3201-424f-aaba-6dbc5c994665')
+role_code = 'production_manager', scope_kind = 'UNIT'
+scope_unit_id = UUID('89050d6a-df25-415e-9683-e561405b772b'), valid_to = None
+reason = 'synthetic', allow_self = False, request_id = None
+
+    def grant_role(
+        caller: Caller,
+        *,
+        user_id: uuid.UUID,
+        role_code: str,
+        scope_kind: str = ScopeKind.GLOBAL,
+        scope_unit_id: uuid.UUID | None = None,
+        valid_to: datetime | None = None,
+        reason: str,
+        allow_self: bool = False,
+        request_id: uuid.UUID | None = None,
+    ) -> RoleAssignment:
+        from platform_core.org.models import OrgUnit
+    
+        require_permission(caller, GRANT)
+        require_step_up(caller, GRANT)
+        text = _reason(reason)
+        if user_id == caller.user_id and not allow_self:
+            raise ValidationFailed(
+                "self-assignment must be explicit (DEC-003)",
+                errors=[FieldError("user_id", "SELF_ASSIGNMENT_NOT_CONFIRMED")],
+            )
+        if scope_kind not in ScopeKind.values or (scope_kind == ScopeKind.GLOBAL) != (scope_unit_id is None):
+>           raise ValidationFailed(errors=[FieldError("scope", "INVALID")])
+E           platform_core.engine.errors.ValidationFailed: Validation failed
+
+platform_core/identity/roles.py:321: ValidationFailed
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase10_deputy_apart.py::test_a_role_for_one_unit_gives_no_stage_and_does_not_count
+1 failed, 18 passed in 75.71s (0:01:15)
+exit 1

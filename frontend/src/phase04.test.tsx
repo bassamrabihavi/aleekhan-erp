@@ -6,7 +6,7 @@
 // the approved policy, planning publishes, re-study cause), the OPC cycle refusal shown in the dialog, Idempotency-Key +
 // If-Match on writes, the production-sheet preview refusal and «no PDF», the DEC-075 release of page 17.
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
@@ -94,6 +94,11 @@ function renderAt(hash: string) {
       <App />
     </QueryClientProvider>,
   );
+}
+
+function cleanupRender() {
+  cleanup();
+  vi.unstubAllGlobals();
 }
 
 beforeEach(() => {
@@ -449,6 +454,117 @@ describe("time study (sub-view of page 16)", () => {
       if (!c) throw new Error("no revalidation call");
       expect(c.body).toEqual({ cause: "METHOD", reason: "روش دوخت عوض شد" });
     });
+  });
+
+  // DEC-011 item 6 (matrix v6.4, contract 0.23.0-draft): style time groups and the reused «زمان استاندارد گروه».
+  const GRP = "e5000000-0000-4000-8000-000000000001";
+  const STYLE_A = "e6000000-0000-4000-8000-000000000001";
+  const STYLE_B = "e6000000-0000-4000-8000-000000000002";
+  const SRC_REV = "b1000000-0000-4000-8000-000000000009";
+  const members = [
+    { style_id: STYLE_A, style_no: "SYN-STY-01", name_fa: "مدل ساختگی الف" },
+    { style_id: STYLE_B, style_no: "SYN-STY-02", name_fa: "مدل ساختگی ب" },
+  ];
+  const group = (status: string, createdBy = OTHER, submittedBy: string | null = OTHER) => ({ ...rev, style_time_group_id: GRP, group_code: "GRP-SYN", name_fa: "گروه ساختگی", members, decision_reason: "", submitted_by: submittedBy, status, created_by: createdBy });
+  const GROUP_READ = ["engineering.time_study.read", "engineering.time_standard.read", "engineering.style_time_group.read"];
+
+  it("lists the groups with their member styles; without the group right the section is absent", async () => {
+    stub(signedIn(GROUP_READ, timeRoutes(standard, [policyRow], { "GET /engineering/style-time-groups": () => page([group("APPROVED")]) })));
+    renderAt("#/engineering/time-studies");
+    const row = await screen.findByTestId("ts-group-row");
+    expect(row).toHaveTextContent("GRP-SYN");
+    expect(within(row).getByTestId("ts-group-status")).toBeInTheDocument();
+    expect(within(row).getByTestId("ts-group-members")).toHaveTextContent("مدل ساختگی الف");
+    expect(within(row).getByTestId("ts-group-members")).toHaveTextContent("مدل ساختگی ب");
+    expect(screen.getByTestId("ts-groups-rule")).toHaveTextContent("زمان استاندارد گروه");
+    // a reader has no create / submit / approve
+    expect(screen.queryByTestId("ts-group-new")).not.toBeInTheDocument();
+    expect(within(row).queryByTestId("ts-group-approve")).not.toBeInTheDocument();
+    cleanupRender();
+    stub(signedIn(["engineering.time_study.read", "engineering.time_standard.read"], timeRoutes(standard, [policyRow])));
+    renderAt("#/engineering/time-studies");
+    await screen.findByTestId("ts-std-row");
+    expect(screen.queryByTestId("ts-groups")).not.toBeInTheDocument();
+  });
+
+  it("engineering creates a group of at least two styles with an Idempotency-Key, then submits it with If-Match", async () => {
+    const calls = stub(signedIn([...GROUP_READ, "engineering.style_time_group.manage"], timeRoutes(standard, [policyRow], {
+      "GET /engineering/style-time-groups": () => page([group("DRAFT", ME, null)]),
+      "GET /engineering/style-time-group-styles": () => page(members.map((m) => ({ ...m, product_name_fa: "کیف ساختگی" }))),
+      "POST /engineering/style-time-groups": () => json(group("DRAFT", ME, null), 201, 1),
+      [`POST /engineering/style-time-groups/${GRP}/submit`]: () => json(group("SUBMITTED", ME, ME), 200, 8),
+    })));
+    renderAt("#/engineering/time-studies");
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("ts-group-new"));
+    const dlg = await screen.findByTestId("ts-group-dialog");
+    await user.type(within(dlg).getByTestId("ts-group-code"), "grp-syn");
+    await user.type(within(dlg).getByTestId("ts-group-name"), "گروه ساختگی");
+    const boxes = await within(dlg).findAllByTestId("ts-group-style");
+    expect(boxes).toHaveLength(2);
+    await user.click(boxes[0] as HTMLElement);
+    // one style is not a group
+    expect(within(dlg).getByTestId("ts-group-create")).toBeDisabled();
+    await user.click(boxes[1] as HTMLElement);
+    await user.click(within(dlg).getByTestId("ts-group-create"));
+    const post = await vi.waitFor(() => {
+      const c = calls.find((x) => x.method === "POST" && x.path === "/engineering/style-time-groups");
+      if (!c) throw new Error("no create call");
+      return c;
+    });
+    expect(post.body).toEqual({ group_code: "GRP-SYN", name_fa: "گروه ساختگی", style_ids: [STYLE_A, STYLE_B] });
+    expect(post.headers["Idempotency-Key"]).toBeTruthy();
+    await user.click(await screen.findByTestId("ts-group-submit"));
+    const sub = await vi.waitFor(() => {
+      const c = calls.find((x) => x.method === "POST" && x.path.endsWith(`/style-time-groups/${GRP}/submit`));
+      if (!c) throw new Error("no submit call");
+      return c;
+    });
+    expect(sub.headers["If-Match"]).toBe('"7"');
+  });
+
+  it("SoD: the maker never sees approve on his own SUBMITTED group; another approver approves", async () => {
+    stub(signedIn([...GROUP_READ, "engineering.style_time_group.approve"], timeRoutes(standard, [policyRow], { "GET /engineering/style-time-groups": () => page([group("SUBMITTED", ME, ME)]) })));
+    renderAt("#/engineering/time-studies");
+    expect(await screen.findByTestId("ts-group-own")).toHaveTextContent("تفکیک وظایف");
+    expect(screen.queryByTestId("ts-group-approve")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("ts-group-reject")).not.toBeInTheDocument();
+    cleanupRender();
+    const calls = stub(signedIn([...GROUP_READ, "engineering.style_time_group.approve"], timeRoutes(standard, [policyRow], {
+      "GET /engineering/style-time-groups": () => page([group("SUBMITTED")]),
+      [`POST /engineering/style-time-groups/${GRP}/approve`]: () => json(group("APPROVED"), 200, 8),
+    })));
+    renderAt("#/engineering/time-studies");
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("ts-group-approve"));
+    const c = await vi.waitFor(() => {
+      const x = calls.find((y) => y.method === "POST" && y.path.endsWith(`/style-time-groups/${GRP}/approve`));
+      if (!x) throw new Error("no approve call");
+      return x;
+    });
+    expect(c.headers["If-Match"]).toBe('"7"');
+    expect(c.headers["Idempotency-Key"]).toBeTruthy();
+  });
+
+  it("a reused standard is labelled «زمان استاندارد گروه» with its group and source style revision; an exact one is not", async () => {
+    const resolved = (reuse: unknown) => () => json({ style_revision_id: STYLE_REV, opc_operation_id: OP(1), method_key: null, result: "MATCHED", time_standard_id: STD, durations: published, revalidation_required: false, basis: "MEASURED", reuse });
+    stub(signedIn(GROUP_READ, timeRoutes(standard, [policyRow], {
+      "GET /engineering/style-time-groups": () => page([group("APPROVED")]),
+      "GET /engineering/time-standard-resolution": resolved({ style_time_group_id: GRP, group_code: "GRP-SYN", source_style_revision_id: SRC_REV, source_opc_operation_id: OP(2) }),
+    })));
+    renderAt("#/engineering/time-studies");
+    expect(await screen.findByTestId("ts-resolution-group")).toHaveTextContent("زمان استاندارد گروه");
+    expect(screen.getByTestId("ts-resolution-group-source")).toHaveTextContent("GRP-SYN");
+    expect(screen.getByTestId("ts-resolution")).toHaveTextContent("منتشرشده");
+    cleanupRender();
+    stub(signedIn(GROUP_READ, timeRoutes(standard, [policyRow], {
+      "GET /engineering/style-time-groups": () => page([]),
+      "GET /engineering/time-standard-resolution": resolved(null),
+    })));
+    renderAt("#/engineering/time-studies");
+    await waitFor(() => { expect(screen.getByTestId("ts-resolution")).toHaveTextContent("منتشرشده"); });
+    expect(await screen.findByText("گروه زمان مدلی ثبت نشده است.")).toBeInTheDocument();
+    expect(screen.queryByTestId("ts-resolution-group")).not.toBeInTheDocument();
   });
 
   it("forbidden without engineering.time_study.read", async () => {

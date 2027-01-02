@@ -1,0 +1,24 @@
+
+> aleekhan-frontend@0.0.0 lint
+> eslint --max-warnings=0 .
+
+exit 0
+
+> aleekhan-frontend@0.0.0 typecheck
+> tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json
+
+exit 0
+
+ RUN  v5.0.5 /tmp/wt110/frontend
+
+Not implemented: navigation to another Document
+
+ Test Files  23 passed (23)
+      Tests  418 passed (418)
+   Start at  11:56:52
+   Duration  37.09s (tests 60%, environment 23%, import 8%, transform 6%, setup 3%)
+
+    Isolate  23 workers spawned · ~1.24s startup each (spawn + environment, per file)
+             at least ~8.25s faster with isolate: false — reuses workers across files instead of one per file
+
+exit 0

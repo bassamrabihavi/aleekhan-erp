@@ -2,8 +2,11 @@
 the rates and prices in force on one day, in the shape of ``pure.CostInputs``. Read by ``estimates`` (to
 calculate) and ``outdated`` (to compare with today).
 
-A published standard is found as in ``time_standards.find_published``: exactly one for the operation,
-otherwise none. One that starts after ``as_of`` (day in Tehran) does not count.
+A published standard is found as in ``time_standards.find_for_operation``, which planning uses too: exactly
+one for the operation, otherwise none; and when nothing at all is published for it, that of another style
+which may stand in through an approved style time group (signed DEC-011, item 6). One that starts after
+``as_of`` (day in Tehran) does not count. The day a group was approved is not compared with ``as_of``, like
+that of BOM and OPC.
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ from platform_core.engineering.opc_models import (
     OpcRevision,
     ResourceKind,
 )
+from platform_core.engineering.time_groups import find_reusable
 from platform_core.engineering.time_models import StandardBasis, StandardStatus, TimeStandard
 from platform_core.material.models import ConversionStatus, MaterialUom, MaterialUomConversion
 from platform_core.material.units import Factor
@@ -71,16 +75,24 @@ def _operations(opc: OpcRevision, as_of: dt.date) -> list[OperationIn]:
         opc_operation__opc_revision=opc,
         status=StandardStatus.PUBLISHED,
     ):
-        assert s.effective_from_utc is not None  # ck_engineering_time_standard_published_by_other
-        if s.effective_from_utc.astimezone(TEHRAN).date() <= as_of:
-            published[s.opc_operation_id].append(s)
+        published[s.opc_operation_id].append(s)
     classes: dict[tuple[uuid.UUID, str], list[uuid.UUID]] = defaultdict(list)
     for r in OpcResourceRequirement.objects.filter(opc_revision=opc).select_related("resource_class"):
         # the calculation only asks whether it is one or more: two stand for any larger number
         classes[r.operation_id, r.resource_class.kind].extend([r.resource_class_id] * min(r.quantity, 2))
 
+    def started(s: TimeStandard) -> bool:
+        assert s.effective_from_utc is not None  # ck_engineering_time_standard_published_by_other
+        return s.effective_from_utc.astimezone(TEHRAN).date() <= as_of
+
+    counting = {op_id: [s for s in found if started(s)] for op_id, found in published.items()}
+
     def standard(op_id: uuid.UUID) -> StandardIn | None:
-        found = published.get(op_id, [])
+        found, group = counting.get(op_id, []), None
+        if op_id not in published:  # an own one that starts later, or several, leave no room for a group
+            reused = find_reusable(style_revision_id=opc.style_revision_id, opc_operation_id=op_id)
+            if reused is not None and started(reused[0]):
+                found, group = [reused[0]], reused[1].style_time_group_id
         if len(found) != 1:  # none, or several methods and nothing says which one counts
             return None
         s = found[0]
@@ -95,6 +107,7 @@ def _operations(opc: OpcRevision, as_of: dt.date) -> list[OperationIn]:
             s.wait_calendar_min,
             s.revalidation_required,
             s.basis == StandardBasis.ESTIMATE,
+            group,
         )
 
     return [
@@ -107,7 +120,7 @@ def _operations(opc: OpcRevision, as_of: dt.date) -> list[OperationIn]:
             o.min_persons,
             o.optional,
             o.alternative_group,
-            len(published.get(o.pk, [])) > 1,
+            len(counting.get(o.pk, [])) > 1,
         )
         for o in OpcOperation.objects.filter(opc_revision=opc)
     ]
