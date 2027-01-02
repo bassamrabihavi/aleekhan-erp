@@ -135,14 +135,14 @@ const PROD_CHIPS: readonly (readonly [string, string, string | null, string])[] 
   ["22", "مدیریت اجرای خطوط تولید", "#/production/lines", ""],
   ["23", "ترمینال اپراتور — ثبت سریع عملیات", "#/production/terminal", ""],
   ["24", "تضمین کیفیت مواد و قرنطینه (QA)", "#/qa/materials", ""],
-  ["25", "کنترل کیفیت نهایی و درجه‌بندی (QC)", null, "فاز ۸"],
+  ["25", "کنترل کیفیت نهایی و درجه‌بندی (QC)", "#/qa/products", ""],
   ["26", "انبار محصول نهایی و تحویل از تولید", null, "فاز ۹"],
   ["27", "ارسال، حواله و تحویل مشتری", null, "فاز ۹"],
   ["28", "نمای سرپرست", "#/production/supervisor", ""],
 ];
 
 /** Page chips 21-28 (catalogue «pagechips» of 21_28): pages of later phases are visibly disabled with their phase. */
-export function ProductionChips({ active }: { active: "22" | "23" | "24" | "28" }) {
+export function ProductionChips({ active }: { active: "22" | "23" | "24" | "25" | "28" }) {
   return (
     <nav className="p3chips" aria-label="صفحات ۲۱ تا ۲۸" data-fid="page-chips">
       {PROD_CHIPS.map(([n, label, href, phase]) =>

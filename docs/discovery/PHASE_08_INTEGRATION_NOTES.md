@@ -915,6 +915,35 @@ In the catalogue only the four permissions that DEC-143 settles carry `decision_
 - `docs/engine/ERROR_CODES.md`: the two reasons above, `STATE_TRANSITION_NOT_ALLOWED`.
 - `CHANGELOG.md`: "08.4f Quality asks the store before it decides on blocked goods and before it ends such a decision; a hold stays until a wrong-grade return is decided; matrix 8.1 approved."
 
+# PHASE_08 / 08.5b (page 25 on the real API) — integration notes
+
+## 59. Page 25, final quality control and grading
+Route `/qa/products`, `frontend/src/pages/ProductQcPage.tsx`; mockup: top-left render of `contact_25_28.jpg`, G-1. No backend change.
+
+| File | What is in it |
+|---|---|
+| `pages/qualityInspection.tsx` | shared by pages 24 and 25: values, defects, files, submission, cases. `pages/lotInspection.tsx` keeps only what is about lots |
+| `pages/qcInspection.tsx`, `qcParts.tsx`, `lib/qcSplit.ts` | start with a standard, proposed grades, the split of a quantity, reversal, returned goods |
+| `pages/qcRelease.tsx` | holds, withdrawal, correction, blocked goods |
+| `pages/QaEvents.tsx` | the list of recent events of both pages |
+
+- **The page chooses no standard.** The inspector names it, because nothing decides which standard a running order uses. The list shows every approved product standard, not only those of the customer: the submission does not name its customer.
+- **Gaps in rights, nothing was granted:**
+  - `qc_inspector` has no `production.batch.read`. He sees a short id instead of the numbers of batch and serial.
+  - `qc_inspector` has no `maintenance.instrument.read`. **He cannot record a characteristic for which the standard requires an instrument, so he cannot submit such an inspection.** The form says so.
+- **Waits for PHASE_09:** rework and scrap of returned goods are refused (`INTERFACE_NOT_CONNECTED`); the end of a decision on blocked goods too (§57). The page shows the refusal in Persian.
+- **No page yet:** requesting and approving a deviation permit (the decision takes approved ones); page 50 (a small form opens a case, as on page 24).
+- The page joins submissions, inspections and releases itself (limit 5000 each, above it "—") and reads the number of each serial and its required grade one by one. Proposal: serial number, batch number, customer and required grade as fields of the submission read.
+- «مغایرت گرید» counts released pieces whose grade is lower than the order asked for when the goods were inspected.
+- The person brings the file for a reversal, a correction or the end of a hold in the same dialog (§61).
+- The case is asked for after a critical defect in any inspection of the same submission, as the server does (`phase08_critical_seen`).
+- `e2e/phase07_server.py`: its double had replaced the whole Quality port since Quality is connected (08.3), and every decision on that server answered 500. It now answers only the question before a start; all else goes to the real port. The application was never affected.
+- `e2e/phase08qc-seed.ts` releases package, order and batch through their real services. The builder of the backend tests skips guards and rightly refuses outside a test database.
+
+## 60. Texts
+- `CHANGELOG.md`: "08.5b page 25 inspects, grades and decides finished products, holds and withdraws releases, and decides returned goods."
+- `frontend/e2e/fidelity/README.md`: changed here (section PHASE_08).
+
 # PHASE_08 / 08.5c (own files, remnants, review points of page 24) — integration notes
 
 ## 61. Quality people upload their own files (DEC-169, APPROVED (a), employer card 2027-01-02 07:19 UTC)

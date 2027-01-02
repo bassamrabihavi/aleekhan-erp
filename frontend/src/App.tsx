@@ -32,6 +32,7 @@ import { GapPage } from "./pages/GapPage";
 import { HallBoardPage } from "./pages/HallBoardPage";
 import { ImportsPage } from "./pages/ImportsPage";
 import { MaterialQaPage } from "./pages/MaterialQaPage";
+import { ProductQcPage } from "./pages/ProductQcPage";
 import { OperatorTerminalPage } from "./pages/OperatorTerminalPage";
 import { ProductionLinesPage } from "./pages/ProductionLinesPage";
 import { ReconciliationPage } from "./pages/ReconciliationPage";
@@ -84,6 +85,7 @@ const TITLES: Record<string, string> = {
   "/supply/requirements": "نیازسنجی و تأمین تجمیعی",
   "/qa": "کیفیت مواد",
   "/qa/materials": "تضمین کیفیت مواد و قرنطینه",
+  "/qa/products": "کنترل کیفیت نهایی و درجه‌بندی",
   "/integration": "یکپارچگی داده راهکاران",
   "/integration/imports": "ورود اطلاعات راهکاران",
   "/integration/reconciliation": "مغایرت و تطبیق",
@@ -124,6 +126,7 @@ function Phase06Route({ route }: { route: string }) {
   if (route.startsWith("/warehouse/separations")) return <SeparationPage separationId={idAfter(route, "/warehouse/separations")} />;
   if (route.startsWith("/warehouse/gaps")) return <GapPage gapId={idAfter(route, "/warehouse/gaps")} />;
   if (route.startsWith("/supply/requirements")) return <RequirementsPage runId={idAfter(route, "/supply/requirements")} />;
+  if (route.startsWith("/qa/products")) return <ProductQcPage />;
   if (route === "/qa" || route.startsWith("/qa/materials")) return <MaterialQaPage />;
   if (route === "/integration" || route.startsWith("/integration/imports")) return <ImportsPage batchId={idAfter(route, "/integration/imports")} />;
   if (route.startsWith("/integration/reconciliation")) return <ReconciliationPage reconId={idAfter(route, "/integration/reconciliation")} />;

@@ -8,6 +8,7 @@ import { PERM4 } from "../api/phase04";
 import { PERM5 } from "../api/phase05";
 import { PERM6 } from "../api/phase06";
 import { PERM7 } from "../api/phase07";
+import { PERM8 } from "../api/phase08";
 import type { IconName } from "../components/Icon";
 import { fetchVersion } from "../api/platform";
 
@@ -69,6 +70,8 @@ export const NAV: readonly NavItem[] = [
   { path: "/warehouse/gaps", label: "کسری‌ها و پرونده GAP", icon: "alert", page: 19, anyOf: [PERM6.gapRead] },
   { path: "/supply/requirements", label: "نیازسنجی تجمیعی", icon: "truck", page: 20, anyOf: [PERM6.requirementRead] },
   { path: "/qa/materials", label: "QA مواد و قرنطینه", icon: "quality", page: 24, anyOf: [PERM6.holdRead] },
+  // PHASE_08 (08.5)
+  { path: "/qa/products", label: "کنترل کیفیت محصول (QC)", icon: "quality", page: 25, anyOf: [PERM8.inspectionRead] },
   { path: "/integration/imports", label: "ورود اطلاعات راهکاران", icon: "source", page: 43, anyOf: [PERM6.importRead] },
   { path: "/integration/reconciliation", label: "مغایرت و تطبیق", icon: "check", page: 44, anyOf: [PERM6.reconRead] },
   // PHASE_07 (07.5)

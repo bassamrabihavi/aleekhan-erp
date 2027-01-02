@@ -1,0 +1,54 @@
+{
+ "phase": "PHASE_08",
+ "step": "08.5",
+ "commit_sha": "PENDING",
+ "status": "PARTIAL",
+ "scope": [
+  "WORK-AHEAD: PHASE_08 not formally started",
+  "08.5b: page 25 on the real API, uncommitted",
+  "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+ ],
+ "changes": [
+  "frontend/src: pages/ProductQcPage.tsx, qcInspection.tsx, qcParts.tsx, qcRelease.tsx, lib/qcSplit.ts, lib/queries08.ts, App.tsx, lib/nav.ts, phase06Shared.tsx",
+  "frontend/e2e: phase08qc.spec.ts, phase08qc-seed.ts, fidelity (page-25.json, config, hand spec)",
+  "docs/discovery/PHASE_08_INTEGRATION_NOTES.md sections 59 and 60"
+ ],
+ "migrations": [
+  "None"
+ ],
+ "test_evidence": [
+  {
+   "command": "tsc, eslint, build, unit tests: 417 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5b/logs/01_frontend.log"
+  },
+  {
+   "command": "Playwright pages 24 and 25: 10 passed, backend-down 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5b/logs/02_playwright.log"
+  },
+  {
+   "command": "fidelity pages 24, 25, 49, enforced: page 25 95.6%, 95.1%, 96.4%, 95.5%",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5b/logs/03_fidelity.log"
+  }
+ ],
+ "security_evidence": [
+  "No grant changed; the server checks every call",
+  "Synthetic data only; logs redacted"
+ ],
+ "decisions": [
+  "DEC-169 APPROVED (a): own files used on this page"
+ ],
+ "risks": [
+  "Small fidelity margin at 1180",
+  "The inspector of products cannot send an inspection whose standard requires an instrument"
+ ],
+ "evidence_paths": [
+  "reports/phase-08/step-5b/logs/",
+  "reports/phase-08/step-5b/screenshots/",
+  "reports/phase-08/step-5b/fidelity/"
+ ],
+ "rollback": "remove the page files and the route",
+ "review_request": "PASS"
+}

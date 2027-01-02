@@ -1,0 +1,4 @@
+$ pytest platform_core/tests/test_api_phase08_uploads.py platform_core/tests/test_phase08_lot_inspection.py platform_core/tests/test_phase08_count_raises_lot.py platform_core/tests/test_phase08_remnants_stop.py
+........................................................................ [ 83%]
+..............                                                           [100%]
+86 passed in 227.42s (0:03:47)

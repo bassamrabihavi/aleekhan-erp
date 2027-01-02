@@ -1,0 +1,7 @@
+$ tsc -b --noEmit; eslint src e2e; vitest run (cache cleared)
+tsc, eslint: clean
+ Test Files  31 passed (31)
+      Tests  417 passed (417)
+$ vite build
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 913ms

@@ -1,0 +1,4 @@
+$ pytest platform_core/tests/test_phase08_lot_inspection_races.py platform_core/tests/test_phase06_engine_services.py platform_core/tests/test_phase08_schema.py
+........................................................................ [ 71%]
+.............................                                            [100%]
+101 passed in 132.98s (0:02:12)

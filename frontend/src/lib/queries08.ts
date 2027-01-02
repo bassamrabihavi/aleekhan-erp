@@ -39,9 +39,18 @@ export function useFoundDefects(i: Inspection) {
 export function useCriticalSeen(lotId: string) {
   const of = useLotInspections(lotId);
   const last = of.items.findIndex((i) => i.incoming_disposition === "RELEASE");
-  const since = (last < 0 ? of.items : of.items.slice(0, last)).filter((i) => i.status !== "CANCELLED");
+  return useCriticalIn(last < 0 ? of.items : of.items.slice(0, last), of);
+}
+/** The same for counted pieces: every inspection of the same submission counts (server: phase08_critical_seen). Returned goods have
+ * no submission, there it is this inspection. */
+export function useCriticalOfSubmission(i: Inspection) {
+  const of = useAllPages([...K8.inspections, "serial"], "/quality/inspections", g8.inspectionPage, { serial_id: i.serial_id ?? undefined }, !!i.qc_submission_id);
+  const same = (of.data?.items ?? []).filter((o) => o.qc_submission_id === i.qc_submission_id && o.inspection_id !== i.inspection_id);
+  return useCriticalIn([i, ...same], i.qc_submission_id ? of : { isSuccess: true, isError: false });
+}
+function useCriticalIn(inspections: readonly Inspection[], of: { isSuccess: boolean; isError: boolean }) {
   return useQueries({
-    queries: since.map((i) => ({
+    queries: inspections.filter((i) => i.status !== "CANCELLED").map((i) => ({
       queryKey: [...K8.inspections, "critical", i.inspection_id],
       queryFn: ({ signal }: { signal: AbortSignal }) => fetchAllOptions(async (p) => (await get8(`/quality/inspections/${i.inspection_id}/defects`, g8.defectPage, p, signal)).data, 20),
     })),

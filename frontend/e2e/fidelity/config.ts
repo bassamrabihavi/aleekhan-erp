@@ -751,6 +751,8 @@ export const HAND_PAGES = [
   { page: "19", title_fa: "کسری‌ها و پرونده GAP", route: "/warehouse/gaps/{gap_case_id}", ready_testid: "gap-page" },
   { page: "20", title_fa: "نیازسنجی و تأمین تجمیعی", route: "/supply/requirements", ready_testid: "requirements-page" },
   { page: "24", title_fa: "تضمین کیفیت مواد و قرنطینه (QA)", route: "/qa/materials", ready_testid: "qa-page" },
+  // PHASE_08 (08.5): 25, the top-left render of 21_28's contact_25_28.jpg (tools/p08_hand_specs.py)
+  { page: "25", title_fa: "کنترل کیفیت نهایی و درجه‌بندی (QC)", route: "/qa/products", ready_testid: "qc-page" },
   // PHASE_07 (07.5): 22 / 23 / 28 of the same 21_28 contact sheets (tools/p07_hand_specs.py)
   { page: "22", title_fa: "مدیریت اجرای خطوط تولید", route: "/production/lines", ready_testid: "lines-table" },
   { page: "23", title_fa: "ترمینال اپراتور — ثبت سریع عملیات", route: "/production/terminal", ready_testid: "recent-table" },
@@ -784,6 +786,8 @@ export const SHEET_FRAMES: Record<string, SheetFrame> = {
   "19": { file: `${SHEETS}/contact_release_warehouse_supply.jpg`, content: { x: 53, y: 1250, w: 984 }, origin: { x: 53, y: 1193 }, page_w: 1032 },
   "20": { file: `${SHEETS}/contact_release_warehouse_supply.jpg`, content: { x: 1293, y: 1248, w: 984 }, origin: { x: 1293, y: 1193 }, page_w: 1032 },
   "24": { file: `${CATALOG}/21_28_production_quality/previews/contact_21_24.jpg`, content: { x: 866, y: 621, w: 557.5 }, origin: { x: 866, y: 601 }, page_w: 578 },
+  // PHASE_08 (08.5): 25 the top-left render of contact_25_28.jpg (tools/p08_hand_specs.py)
+  "25": { file: `${CATALOG}/21_28_production_quality/previews/contact_25_28.jpg`, content: { x: 16, y: 43, w: 560 }, origin: { x: 16, y: 20 }, page_w: 582 },
   // PHASE_07 (07.5): 22 the top-right, 23 the bottom-left render of contact_21_24.jpg, 28 the bottom-right of contact_25_28.jpg (tools/p07_hand_specs.py)
   "22": { file: `${CATALOG}/21_28_production_quality/previews/contact_21_24.jpg`, content: { x: 866, y: 42, w: 557 }, origin: { x: 866, y: 20 }, page_w: 579 },
   "23": { file: `${CATALOG}/21_28_production_quality/previews/contact_21_24.jpg`, content: { x: 16, y: 620.5, w: 513.7 }, origin: { x: 16, y: 600 }, page_w: 534 },

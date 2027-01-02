@@ -1,4 +1,4 @@
-# DEC-061 UI fidelity harness (PHASE_02 pages 1, 2, 4, 29, 33; PHASE_03 pages 7–14, 17; PHASE_04 pages 5, 6, 15, 16; PHASE_05 pages 3, 30, 31, 32, 51; PHASE_06 pages 18, 19, 20, 24, 43, 44, 49; PHASE_07 pages 22, 23, 28, 48)
+# DEC-061 UI fidelity harness (PHASE_02 pages 1, 2, 4, 29, 33; PHASE_03 pages 7–14, 17; PHASE_04 pages 5, 6, 15, 16; PHASE_05 pages 3, 30, 31, 32, 51; PHASE_06 pages 18, 19, 20, 24, 43, 44, 49; PHASE_07 pages 22, 23, 28, 48; PHASE_08 page 25)
 
 DEC-061 is the employer's rule of 2026-11-17. A page is accepted only when this test shows **at least 95 %**
 match with its design-catalogue mockup at **every** width: 1440, 1180, 768 and 390. The threshold is
@@ -474,3 +474,13 @@ region that has no marker is reported as MISSING. That missing region is on the 
   screenshots.
 - `extract.config.ts`: the mockup-only Playwright config.
 - `specs/page-XX.json`: the targets.
+
+## PHASE_08 page (08.5)
+
+| Page | Target | Route | Spec |
+|---|---|---|---|
+| 25 | `21_28_production_quality/previews/contact_25_28.jpg` (top-left render) | `/qa/products` | hand |
+
+Hand spec: `tools/p08_hand_specs.py`. Template, forms and stack are those of page 24; boxes and labels are its own. Seed:
+`phase08qc-seed.ts`; the viewer is product inspector. Known loss: at 1440 and 1180 the four grade cards do not count as
+cards, because a card counts from 80 px and those of the mockup are about 74 px wide. The spec still asks for them.
