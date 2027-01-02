@@ -1851,9 +1851,9 @@
       "owner": "مالی + تولید",
       "phase": "PHASE_10",
       "source": "business no verified rates",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "answered: overhead per labour minute (card 2026-12-23 07:37 UTC); set-up once per order and tooling/packaging/waiting/fixed order cost inside overhead (defaults approved 2026-12-24 08:23 UTC); remaining parts per PHASE_10 packet",
+      "decided_by": "Bassam (employer), partial",
+      "decided_at": "2027-01-02T11:13:28+00:00"
     },
     {
       "id": "DEC-022",
@@ -1861,13 +1861,13 @@
       "gate": "Phase-10",
       "domain": "HR",
       "issue": "مشمولان دسترسی به داده حقوق و تصویب تغییرات",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "منابع انسانی + کارفرما",
       "phase": "PHASE_10",
       "source": "privacy requirement",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "visibility: 2026-12-22 16:47 UTC «مالک بغیر از مالی هم بتواند ببیند» (Finance sees no individual pay); approvers: card 2026-12-23 10:32 UTC production manager, then the owner; deputies P10-D18/D20",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2027-01-02T11:13:28+00:00"
     },
     {
       "id": "DEC-023",
@@ -3940,6 +3940,230 @@
       "resolution": "PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh3bqfR1pq9Gtq7TF8ntcneF 2027-01-02 07:26 UTC: option (a), remnants stopped with the lot",
       "decided_by": "Bassam (employer)",
       "decided_at": "2027-01-02T09:24:20+00:00"
+    },
+    {
+      "id": "DEC-171",
+      "priority": "P0",
+      "gate": "G10",
+      "domain": "cost_hr_bi",
+      "issue": "P10-D1: Roles for cost/HR/BI: option (a), roles only",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_10",
+      "source": "PHASE_10 thread packet (PROVISIONAL default 2026-12-23 02:35 UTC; APPROVED by employer 2026-12-24 08:23 UTC (general approval))",
+      "resolution": "P10-D1: PROVISIONAL default 2026-12-23 02:35 UTC; APPROVED by employer 2026-12-24 08:23 UTC (general approval)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2027-01-02T11:13:27+00:00"
+    },
+    {
+      "id": "DEC-172",
+      "priority": "P1",
+      "gate": "G10",
+      "domain": "cost_hr_bi",
+      "issue": "P10-D2: Currency: stored in rial, screen may show toman, always labelled",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_10",
+      "source": "PHASE_10 thread packet (employer card 2026-12-24 11:33 UTC (a))",
+      "resolution": "P10-D2: employer card 2026-12-24 11:33 UTC (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2027-01-02T11:13:27+00:00"
+    },
+    {
+      "id": "DEC-173",
+      "priority": "P1",
+      "gate": "G10",
+      "domain": "cost_hr_bi",
+      "issue": "P10-D3: Which material price counts: option (a)",
+      "status": "PROVISIONAL",
+      "owner": "Employer",
+      "phase": "PHASE_10",
+      "source": "PHASE_10 thread packet (DEC-068 default applied 2026-12-24 15:05 UTC (card 12:38 UTC unanswered))",
+      "resolution": "P10-D3: DEC-068 default applied 2026-12-24 15:05 UTC (card 12:38 UTC unanswered)",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2027-01-02T11:13:27+00:00"
+    },
+    {
+      "id": "DEC-174",
+      "priority": "P1",
+      "gate": "G10",
+      "domain": "cost_hr_bi",
+      "issue": "P10-D4: Quotes and margin: option (a)",
+      "status": "PROVISIONAL",
+      "owner": "Employer",
+      "phase": "PHASE_10",
+      "source": "PHASE_10 thread packet (DEC-068 default applied 2026-12-24 21:06 UTC (card 17:12 UTC unanswered))",
+      "resolution": "P10-D4: DEC-068 default applied 2026-12-24 21:06 UTC (card 17:12 UTC unanswered)",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2027-01-02T11:13:27+00:00"
+    },
+    {
+      "id": "DEC-175",
+      "priority": "P0",
+      "gate": "G10",
+      "domain": "cost_hr_bi",
+      "issue": "P10-D8: Hide the labour rate of a skill group with fewer than 3 people; successive/overlapping runs way (i)",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_10",
+      "source": "PHASE_10 thread packet (APPROVED by employer 2026-12-24 08:23 UTC (general approval); REV-1081 answered by card 2026-12-23 06:07 UTC)",
+      "resolution": "P10-D8: APPROVED by employer 2026-12-24 08:23 UTC (general approval); REV-1081 answered by card 2026-12-23 06:07 UTC",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2027-01-02T11:13:27+00:00"
+    },
+    {
+      "id": "DEC-176",
+      "priority": "P1",
+      "gate": "G10",
+      "domain": "cost_hr_bi",
+      "issue": "P10-D10: Fresh prices after an offer has ended: option (a), for the same customer and style",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_10",
+      "source": "PHASE_10 thread packet (employer 2027-01-02 07:20 UTC)",
+      "resolution": "P10-D10: employer 2027-01-02 07:20 UTC",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2027-01-02T11:13:27+00:00"
+    },
+    {
+      "id": "DEC-177",
+      "priority": "P1",
+      "gate": "G10",
+      "domain": "cost_hr_bi",
+      "issue": "P10-D11: Cancel an approved pay change before it starts: until the start date, with a reason and the owner's approval",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_10",
+      "source": "PHASE_10 thread packet (employer 2026-12-30 16:14 UTC (a))",
+      "resolution": "P10-D11: employer 2026-12-30 16:14 UTC (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2027-01-02T11:13:27+00:00"
+    },
+    {
+      "id": "DEC-178",
+      "priority": "P2",
+      "gate": "G10",
+      "domain": "cost_hr_bi",
+      "issue": "P10-D12: Pay change of an inactive person: refused",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_10",
+      "source": "PHASE_10 thread packet (employer 2026-12-30 13:19 UTC (b))",
+      "resolution": "P10-D12: employer 2026-12-30 13:19 UTC (b)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2027-01-02T11:13:27+00:00"
+    },
+    {
+      "id": "DEC-179",
+      "priority": "P1",
+      "gate": "G10",
+      "domain": "cost_hr_bi",
+      "issue": "P10-D13: Offers on an outdated estimate: no, a fresh estimate is needed",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_10",
+      "source": "PHASE_10 thread packet (employer card 2026-12-24 04:37 UTC)",
+      "resolution": "P10-D13: employer card 2026-12-24 04:37 UTC",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2027-01-02T11:13:28+00:00"
+    },
+    {
+      "id": "DEC-180",
+      "priority": "P0",
+      "gate": "G10",
+      "domain": "cost_hr_bi",
+      "issue": "P10-D14: HR reads employee names and skill groups, cost officer reads skill groups only, read only",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_10",
+      "source": "PHASE_10 thread packet (employer card 2026-12-24 07:21 UTC)",
+      "resolution": "P10-D14: employer card 2026-12-24 07:21 UTC",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2027-01-02T11:13:28+00:00"
+    },
+    {
+      "id": "DEC-181",
+      "priority": "P1",
+      "gate": "G10",
+      "domain": "cost_hr_bi",
+      "issue": "P10-D15: Current BOM and OPC revisions readable by the cost officer: option (a)",
+      "status": "PROVISIONAL",
+      "owner": "Employer",
+      "phase": "PHASE_10",
+      "source": "PHASE_10 thread packet (DEC-068 default applied 2026-12-24 17:12 UTC (card 15:05 UTC unanswered))",
+      "resolution": "P10-D15: DEC-068 default applied 2026-12-24 17:12 UTC (card 15:05 UTC unanswered)",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2027-01-02T11:13:28+00:00"
+    },
+    {
+      "id": "DEC-182",
+      "priority": "P1",
+      "gate": "G10",
+      "domain": "cost_hr_bi",
+      "issue": "P10-D16: Estimate with amounts hidden from Finance is reviewed by the owner: option (a)",
+      "status": "PROVISIONAL",
+      "owner": "Employer",
+      "phase": "PHASE_10",
+      "source": "PHASE_10 thread packet (DEC-068 default applied 2026-12-24 23:25 UTC (card 21:24 UTC unanswered))",
+      "resolution": "P10-D16: DEC-068 default applied 2026-12-24 23:25 UTC (card 21:24 UTC unanswered)",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2027-01-02T11:13:28+00:00"
+    },
+    {
+      "id": "DEC-183",
+      "priority": "P1",
+      "gate": "G10",
+      "domain": "cost_hr_bi",
+      "issue": "P10-D17: HR officer role assignment active only after a second person approves (REV-1204): option (a)",
+      "status": "PROVISIONAL",
+      "owner": "Employer",
+      "phase": "PHASE_10",
+      "source": "PHASE_10 thread packet (DEC-068 default applied 2026-12-28 15:05 UTC (card 2026-12-24 23:25 UTC unanswered))",
+      "resolution": "P10-D17: DEC-068 default applied 2026-12-28 15:05 UTC (card 2026-12-24 23:25 UTC unanswered)",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2027-01-02T11:13:28+00:00"
+    },
+    {
+      "id": "DEC-184",
+      "priority": "P1",
+      "gate": "G10",
+      "domain": "cost_hr_bi",
+      "issue": "P10-D18: Pay change about the production manager or the owner: decided by a named deputy",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_10",
+      "source": "PHASE_10 thread packet (employer 2026-12-30 13:41 UTC (b))",
+      "resolution": "P10-D18: employer 2026-12-30 13:41 UTC (b)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2027-01-02T11:13:28+00:00"
+    },
+    {
+      "id": "DEC-185",
+      "priority": "P1",
+      "gate": "G10",
+      "domain": "cost_hr_bi",
+      "issue": "P10-D19: Owner alone opens everybody's pay only for the first holder of a role (REV-1477)",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_10",
+      "source": "PHASE_10 thread packet (employer 2027-01-02 04:32 UTC (a))",
+      "resolution": "P10-D19: employer 2027-01-02 04:32 UTC (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2027-01-02T11:13:28+00:00"
+    },
+    {
+      "id": "DEC-186",
+      "priority": "P1",
+      "gate": "G10",
+      "domain": "cost_hr_bi",
+      "issue": "P10-D20: HR stage of a pay change about the HR manager: a named deputy",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_10",
+      "source": "PHASE_10 thread packet (employer 2027-01-02 07:26 UTC (a))",
+      "resolution": "P10-D20: employer 2027-01-02 07:26 UTC (a)",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2027-01-02T11:13:28+00:00"
     }
   ],
   "ready_for_test": [
@@ -8640,7 +8864,247 @@
       "status": "APPROVED",
       "by": "Bassam (employer)",
       "note": "PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh3bqfR1pq9Gtq7TF8ntcneF 2027-01-02 07:26 UTC: option (a), remnants stopped with the lot"
+    },
+    {
+      "at": "2027-01-02T11:13:27+00:00",
+      "kind": "decision_added",
+      "id": "DEC-171",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T11:13:27+00:00",
+      "kind": "decision",
+      "id": "DEC-171",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "P10-D1: PROVISIONAL default 2026-12-23 02:35 UTC; APPROVED by employer 2026-12-24 08:23 UTC (general approval)"
+    },
+    {
+      "at": "2027-01-02T11:13:27+00:00",
+      "kind": "decision_added",
+      "id": "DEC-172",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T11:13:27+00:00",
+      "kind": "decision",
+      "id": "DEC-172",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "P10-D2: employer card 2026-12-24 11:33 UTC (a)"
+    },
+    {
+      "at": "2027-01-02T11:13:27+00:00",
+      "kind": "decision_added",
+      "id": "DEC-173",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T11:13:27+00:00",
+      "kind": "decision",
+      "id": "DEC-173",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "P10-D3: DEC-068 default applied 2026-12-24 15:05 UTC (card 12:38 UTC unanswered)"
+    },
+    {
+      "at": "2027-01-02T11:13:27+00:00",
+      "kind": "decision_added",
+      "id": "DEC-174",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T11:13:27+00:00",
+      "kind": "decision",
+      "id": "DEC-174",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "P10-D4: DEC-068 default applied 2026-12-24 21:06 UTC (card 17:12 UTC unanswered)"
+    },
+    {
+      "at": "2027-01-02T11:13:27+00:00",
+      "kind": "decision_added",
+      "id": "DEC-175",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T11:13:27+00:00",
+      "kind": "decision",
+      "id": "DEC-175",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "P10-D8: APPROVED by employer 2026-12-24 08:23 UTC (general approval); REV-1081 answered by card 2026-12-23 06:07 UTC"
+    },
+    {
+      "at": "2027-01-02T11:13:27+00:00",
+      "kind": "decision_added",
+      "id": "DEC-176",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T11:13:27+00:00",
+      "kind": "decision",
+      "id": "DEC-176",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "P10-D10: employer 2027-01-02 07:20 UTC"
+    },
+    {
+      "at": "2027-01-02T11:13:27+00:00",
+      "kind": "decision_added",
+      "id": "DEC-177",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T11:13:27+00:00",
+      "kind": "decision",
+      "id": "DEC-177",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "P10-D11: employer 2026-12-30 16:14 UTC (a)"
+    },
+    {
+      "at": "2027-01-02T11:13:27+00:00",
+      "kind": "decision_added",
+      "id": "DEC-178",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T11:13:27+00:00",
+      "kind": "decision",
+      "id": "DEC-178",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "P10-D12: employer 2026-12-30 13:19 UTC (b)"
+    },
+    {
+      "at": "2027-01-02T11:13:27+00:00",
+      "kind": "decision_added",
+      "id": "DEC-179",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T11:13:28+00:00",
+      "kind": "decision",
+      "id": "DEC-179",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "P10-D13: employer card 2026-12-24 04:37 UTC"
+    },
+    {
+      "at": "2027-01-02T11:13:28+00:00",
+      "kind": "decision_added",
+      "id": "DEC-180",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T11:13:28+00:00",
+      "kind": "decision",
+      "id": "DEC-180",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "P10-D14: employer card 2026-12-24 07:21 UTC"
+    },
+    {
+      "at": "2027-01-02T11:13:28+00:00",
+      "kind": "decision_added",
+      "id": "DEC-181",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T11:13:28+00:00",
+      "kind": "decision",
+      "id": "DEC-181",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "P10-D15: DEC-068 default applied 2026-12-24 17:12 UTC (card 15:05 UTC unanswered)"
+    },
+    {
+      "at": "2027-01-02T11:13:28+00:00",
+      "kind": "decision_added",
+      "id": "DEC-182",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T11:13:28+00:00",
+      "kind": "decision",
+      "id": "DEC-182",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "P10-D16: DEC-068 default applied 2026-12-24 23:25 UTC (card 21:24 UTC unanswered)"
+    },
+    {
+      "at": "2027-01-02T11:13:28+00:00",
+      "kind": "decision_added",
+      "id": "DEC-183",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T11:13:28+00:00",
+      "kind": "decision",
+      "id": "DEC-183",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "P10-D17: DEC-068 default applied 2026-12-28 15:05 UTC (card 2026-12-24 23:25 UTC unanswered)"
+    },
+    {
+      "at": "2027-01-02T11:13:28+00:00",
+      "kind": "decision_added",
+      "id": "DEC-184",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T11:13:28+00:00",
+      "kind": "decision",
+      "id": "DEC-184",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "P10-D18: employer 2026-12-30 13:41 UTC (b)"
+    },
+    {
+      "at": "2027-01-02T11:13:28+00:00",
+      "kind": "decision_added",
+      "id": "DEC-185",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T11:13:28+00:00",
+      "kind": "decision",
+      "id": "DEC-185",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "P10-D19: employer 2027-01-02 04:32 UTC (a)"
+    },
+    {
+      "at": "2027-01-02T11:13:28+00:00",
+      "kind": "decision_added",
+      "id": "DEC-186",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T11:13:28+00:00",
+      "kind": "decision",
+      "id": "DEC-186",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "P10-D20: employer 2027-01-02 07:26 UTC (a)"
+    },
+    {
+      "at": "2027-01-02T11:13:28+00:00",
+      "kind": "decision",
+      "id": "DEC-022",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "visibility: 2026-12-22 16:47 UTC «مالک بغیر از مالی هم بتواند ببیند» (Finance sees no individual pay); approvers: card 2026-12-23 10:32 UTC production manager, then the owner; deputies P10-D18/D20"
+    },
+    {
+      "at": "2027-01-02T11:13:28+00:00",
+      "kind": "decision",
+      "id": "DEC-021",
+      "status": "OPEN",
+      "by": "Bassam (employer), partial",
+      "note": "answered: overhead per labour minute (card 2026-12-23 07:37 UTC); set-up once per order and tooling/packaging/waiting/fixed order cost inside overhead (defaults approved 2026-12-24 08:23 UTC); remaining parts per PHASE_10 packet"
     }
   ],
-  "updated_at": "2027-01-02T09:24:20+00:00"
+  "updated_at": "2027-01-02T11:13:28+00:00"
 }

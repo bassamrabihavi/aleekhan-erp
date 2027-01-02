@@ -336,3 +336,21 @@ DEC-134,OPEN,"Bassam (employer), partial",2027-01-02,"PHASE_11 card cmsg_01BqA9v
 DEC-169,APPROVED,Bassam (employer),2027-01-02,"PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhVXLJDnAqKThC7VqaKQnFyN 2027-01-02 07:19:51 UTC: option (a), own quality records only"
 DEC-139,APPROVED,Bassam (employer),2027-01-02,"extension, PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhM4XFYT48NzPH6rrh2yvRdf 2027-01-02 07:25 UTC: an interrupted housekeeping run is repeated by the system at most 3 times, then shown as failed on page 36"
 DEC-170,APPROVED,Bassam (employer),2027-01-02,"PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh3bqfR1pq9Gtq7TF8ntcneF 2027-01-02 07:26 UTC: option (a), remnants stopped with the lot"
+DEC-171,APPROVED,Bassam (employer),2027-01-02,P10-D1: PROVISIONAL default 2026-12-23 02:35 UTC; APPROVED by employer 2026-12-24 08:23 UTC (general approval)
+DEC-172,APPROVED,Bassam (employer),2027-01-02,P10-D2: employer card 2026-12-24 11:33 UTC (a)
+DEC-173,PROVISIONAL,DEC-068 default,2027-01-02,P10-D3: DEC-068 default applied 2026-12-24 15:05 UTC (card 12:38 UTC unanswered)
+DEC-174,PROVISIONAL,DEC-068 default,2027-01-02,P10-D4: DEC-068 default applied 2026-12-24 21:06 UTC (card 17:12 UTC unanswered)
+DEC-175,APPROVED,Bassam (employer),2027-01-02,P10-D8: APPROVED by employer 2026-12-24 08:23 UTC (general approval); REV-1081 answered by card 2026-12-23 06:07 UTC
+DEC-176,APPROVED,Bassam (employer),2027-01-02,P10-D10: employer 2027-01-02 07:20 UTC
+DEC-177,APPROVED,Bassam (employer),2027-01-02,P10-D11: employer 2026-12-30 16:14 UTC (a)
+DEC-178,APPROVED,Bassam (employer),2027-01-02,P10-D12: employer 2026-12-30 13:19 UTC (b)
+DEC-179,APPROVED,Bassam (employer),2027-01-02,P10-D13: employer card 2026-12-24 04:37 UTC
+DEC-180,APPROVED,Bassam (employer),2027-01-02,P10-D14: employer card 2026-12-24 07:21 UTC
+DEC-181,PROVISIONAL,DEC-068 default,2027-01-02,P10-D15: DEC-068 default applied 2026-12-24 17:12 UTC (card 15:05 UTC unanswered)
+DEC-182,PROVISIONAL,DEC-068 default,2027-01-02,P10-D16: DEC-068 default applied 2026-12-24 23:25 UTC (card 21:24 UTC unanswered)
+DEC-183,PROVISIONAL,DEC-068 default,2027-01-02,P10-D17: DEC-068 default applied 2026-12-28 15:05 UTC (card 2026-12-24 23:25 UTC unanswered)
+DEC-184,APPROVED,Bassam (employer),2027-01-02,P10-D18: employer 2026-12-30 13:41 UTC (b)
+DEC-185,APPROVED,Bassam (employer),2027-01-02,P10-D19: employer 2027-01-02 04:32 UTC (a)
+DEC-186,APPROVED,Bassam (employer),2027-01-02,P10-D20: employer 2027-01-02 07:26 UTC (a)
+DEC-022,APPROVED,Bassam (employer),2027-01-02,"visibility: 2026-12-22 16:47 UTC «مالک بغیر از مالی هم بتواند ببیند» (Finance sees no individual pay); approvers: card 2026-12-23 10:32 UTC production manager, then the owner; deputies P10-D18/D20"
+DEC-021,OPEN,"Bassam (employer), partial",2027-01-02,answered: overhead per labour minute (card 2026-12-23 07:37 UTC); set-up once per order and tooling/packaging/waiting/fixed order cost inside overhead (defaults approved 2026-12-24 08:23 UTC); remaining parts per PHASE_10 packet
