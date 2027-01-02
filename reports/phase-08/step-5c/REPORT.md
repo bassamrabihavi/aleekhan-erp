@@ -4,7 +4,7 @@
 PROJECT: Aleekhan
 PHASE: PHASE_08 (NOT formally started)
 STEP: 08.5 (review points of 08.5a and 08.4f, DEC-169, DEC-170)
-COMMIT SHA: PENDING
+COMMIT SHA: 8abfa958
 BRANCH/PR: claude/project-thread-30sdj2, on 003fc4c9; local, not pushed
 STATUS: complete
 LAST MIGRATION: 0810_phase08_remnants_stop_with_the_lot (new); 0807 and 0808 changed in place: create every database anew
