@@ -4,10 +4,12 @@ real departure, a new run and its apply (REV-1942). SYNTHETIC values only («م�
 from __future__ import annotations
 
 import datetime as dt
+import itertools
 import uuid
 from typing import Any, cast
 
 import pytest
+from django.db import connection
 
 from platform_core.commercial.models import CustomerOrder, CustomerOrderLine
 from platform_core.devtools import phase02_engine as e
@@ -19,9 +21,11 @@ from platform_core.devtools.engine_fixtures import ensure_migration_seeds
 from platform_core.devtools.phase01_factories import user
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import AleekhanError
+from platform_core.engineering.models import TechnicalPackage
 from platform_core.engineering.opc_models import OpcOperation, OpcRevision
+from platform_core.engineering.time_models import TimeStandard
 from platform_core.planning import apply as apply_mod
-from platform_core.planning import runs, scenarios, snapshot
+from platform_core.planning import read_models, runs, scenarios, snapshot
 from platform_core.planning.models import Commitment, CommittedAllocation, OperationInstance, ScheduleVersion
 from platform_core.product_identity.models import Serial
 from platform_core.resources.models import LineProductType
@@ -81,11 +85,11 @@ class Mill:
         minutes = int((max(starts[CUT]) - db_now()).total_seconds() // 60) + 5
         monkeypatch.setitem(snapshot.TECHNICAL_DEFAULT_RULE_SET, "freeze_minutes", minutes)
 
-    def run(self, *scope: CustomerOrderLine) -> Any:
-        who = self.p["plm"].caller
+    def run(self, *scope: CustomerOrderLine, days_later: int = 0) -> Any:
+        who, h0 = self.p["plm"].caller, w5.H0 + dt.timedelta(days=days_later)
         sc = scenarios.create_scenario(
             who, code=f"SYN-SC-{uuid.uuid4().hex[:8].upper()}", title_fa="سناریوی ساختگی",
-            kind="COMMIT_CANDIDATE", horizon_from=w5.H0, horizon_to=w5.H0 + dt.timedelta(days=3),
+            kind="COMMIT_CANDIDATE", horizon_from=h0, horizon_to=h0 + dt.timedelta(days=3),
         )  # fmt: skip
         if scope:
             ids = [ln.pk for ln in scope]
@@ -108,6 +112,84 @@ class Mill:
         if ln.pk == self.second.pk:
             goods = (self.rec2, self.loc2)
         w.depart(w.pick(w.plan(qty, self.docs[ln.pk], ln), (*goods, qty)))
+
+    # --- what Engineering changes after the plan
+    @staticmethod
+    def withdraw_standard(ln: CustomerOrderLine, op: str) -> None:
+        assert ln.serial is not None
+        rows = TimeStandard.objects.filter(
+            style_revision=ln.serial.style_revision_id, opc_operation__seq_label=op, status="PUBLISHED"
+        )
+        assert rows.update(status="SUPERSEDED") == 1
+
+    @staticmethod
+    def _past_the_package_guard(pkg: TechnicalPackage, **values: Any) -> None:
+        """TEST-ONLY, like ``phase06_factories.released_package``: no release exists yet (DEC-063)."""
+        with connection.cursor() as cur:
+            cur.execute("SET session_replication_role = replica")
+            try:
+                TechnicalPackage.objects.filter(pk=pkg.pk).update(**values)
+            finally:
+                cur.execute("SET session_replication_role = DEFAULT")
+
+    def withdraw_package(self, ln: CustomerOrderLine) -> TechnicalPackage:
+        assert ln.serial is not None
+        pkg = TechnicalPackage.objects.get(style_revision=ln.serial.style_revision_id, status="RELEASED")
+        self._past_the_package_guard(pkg, status="SUPERSEDED")
+        return pkg
+
+    def new_route(self, ln: CustomerOrderLine, *names: str, persons: int = 1) -> None:
+        """A newer package with a route of these operations only, each timed by a standard."""
+        old, maker, policy = self.withdraw_package(ln), user(), w5.approved_policy(user(), user())
+        before = old.released_opc_revision
+        assert before is not None and ln.serial is not None
+        sr = ln.serial.style_revision
+        OpcRevision.objects.filter(pk=before.pk).update(status="SUPERSEDED")
+        rev = f4.opc_revision(sr, maker, revision_no=2, parent_revision=before, change_reason="synthetic")
+        ops = [f4.operation(rev, n, min_persons=persons, max_persons=persons) for n in names]
+        for a, b in itertools.pairwise(ops):
+            f4.edge(a, b)
+        f4.decide(OpcRevision, rev, maker, user())
+        for op in ops:
+            w5._published(op, sr, w5.OpSpec(op.seq_label), (user(), user(), user()), policy)
+        new = TechnicalPackage.objects.create(
+            package_no=f"SYN-PK-{uuid.uuid4().hex[:8]}", style_revision=sr, revision_no=2, created_by=maker
+        )
+        self._past_the_package_guard(
+            new, status="RELEASED", submitted_at=old.submitted_at, decided_by=old.decided_by,
+            decided_at=old.decided_at, released_by=old.released_by, released_at=old.released_at,
+            released_bom_revision=old.released_bom_revision, released_opc_revision=rev,
+        )  # fmt: skip
+
+    def carried(self, v: ScheduleVersion, *lines: CustomerOrderLine) -> list[tuple[Any, ...]]:
+        """Everything a version says about the cutting that was frozen in the first one."""
+        ops = [
+            i.opc_operation_id
+            for ln in lines
+            for i in self.instances(self.v1, ln).filter(opc_operation__seq_label=CUT)
+        ]
+        rows = CommittedAllocation.objects.filter(
+            operation_instance__schedule_version=v, operation_instance__opc_operation__in=ops
+        ).values_list(
+            "operation_instance__serial", "operation_instance__opc_operation", "operation_instance__quantity",
+            "operation_instance__time_standard", "operation_instance__line", "operation_instance__start_at",
+            "operation_instance__end_at", "resource_kind", "resource_id", "slot_no", "person_min",
+            "machine_min",
+        )  # fmt: skip
+        found = sorted(rows, key=str)
+        assert len(found) == len(lines)
+        return found
+
+    @staticmethod
+    def nobody_is_at_two_places(v: ScheduleVersion) -> None:
+        rows = CommittedAllocation.objects.filter(schedule_version=v).order_by("resource_id", "start_at")
+        for a, b in itertools.pairwise(rows):
+            assert a.resource_id != b.resource_id or a.end_at <= b.start_at
+
+    @staticmethod
+    def problems(r: Any, *refs: Any) -> set[str]:
+        ids = {str(x) for x in refs}
+        return {v["code"] for v in r.input_snapshot["violations"] if v["ref_id"] in ids}
 
     # --- what a run and a version say about one serial
     @staticmethod
@@ -233,3 +315,96 @@ def test_a_held_order_owes_its_rest_too(mill: Mill) -> None:
     e.applied(e.people(), CustomerOrder.objects.get(pk=m.first.order_id), "HOLD")
     r = m.run()
     assert m.input_of(r, m.first)[0] == "7" and m.input_of(r, m.second)[0] == "10"
+
+
+# ============================================================ frozen work that could not be planned again
+def _open_operations(m: Mill, v: ScheduleVersion, ln: CustomerOrderLine) -> list[OperationInstance]:
+    done = {row[1] for row in m.carried(v, ln)}
+    return [i for i in m.instances(v, ln).order_by("start_at") if i.opc_operation_id not in done]
+
+
+@pytest.mark.parametrize("cause", ["standard", "route"])
+def test_frozen_work_is_carried_over_as_it_was_committed(mill: Mill, cause: str) -> None:
+    """REV-1948. One serial is delivered, the other one is still in work; then the standard of the cutting is
+    withdrawn, or a newer route without that cutting is released. Before: the cutting was not in the run any
+    more and the whole plan was refused (FROZEN_OPERATION_MOVED)."""
+    m = mill
+    m.leave(m.first, 10)
+    m.leave(m.second, 3)
+    for ln in (m.first, m.second):
+        if cause == "standard":
+            m.withdraw_standard(ln, CUT)
+        else:
+            m.new_route(ln, "N1", "N2")
+    r = m.run()
+    assert not m.problems(r, m.first.serial_id, m.second.serial_id)
+    assert "NO_APPROVED_STANDARD" not in {v["code"] for v in r.input_snapshot["violations"]}
+    firm = {s["serial_id"]: s["firm_ok"] for s in r.input_snapshot["serials"]}
+    assert set(firm.values()) == {cause == "route"}  # DEC-085 (a): never FIRM on a withdrawn standard
+    v2 = m.applied(r)
+    assert m.carried(v2, m.first, m.second) == m.carried(m.v1, m.first, m.second)
+    m.nobody_is_at_two_places(v2)
+    assert m.planned(v2, m.first) == {CUT: (10, 60)} and m.committed(m.first) == []
+    rest = _open_operations(m, v2, m.second)
+    assert [(i.opc_operation.seq_label, int(i.quantity)) for i in rest] == [
+        (n, 7) for n in ((GATE, PACK) if cause == "standard" else ("N1", "N2"))
+    ]
+    assert m.carried(v2, m.second)[0][6] <= rest[0].start_at and rest[0].end_at <= rest[1].start_at
+    assert m.committed(m.second) == [v2.version_no]
+    # and it goes on like this in the version after it
+    v3 = m.applied(m.run())
+    assert m.carried(v3, m.first, m.second) == m.carried(m.v1, m.first, m.second)
+
+
+@pytest.mark.parametrize("cause", ["standard", "package", "people"])
+def test_open_work_that_cannot_be_planned_keeps_its_refusal(mill: Mill, cause: str) -> None:
+    """The serial in work says why its rest is not planned and gets no commitment; its frozen cutting stays,
+    and everybody else is planned."""
+    m = mill
+    if cause == "standard":
+        m.withdraw_standard(m.second, GATE)
+        code = "NO_APPROVED_STANDARD"
+    elif cause == "package":
+        m.withdraw_package(m.second)
+        code = "OPC_NOT_RELEASED"
+    else:
+        m.new_route(m.second, "N1", persons=3)  # two people work on the line
+        code = "SKILL_NOT_AVAILABLE"
+    assert m.second.serial is not None
+    ops = OpcOperation.objects.filter(opc_revision__style_revision=m.second.serial.style_revision_id)
+    r = m.run()
+    assert code in m.problems(r, m.second.serial_id, *ops.values_list("pk", flat=True))
+    assert m.input_of(r, m.second) == ("10", {CUT: FROZEN})
+    (row,) = [x for x in apply_mod.run_commitment_impact(r) if x["serial_id"] == str(m.second.serial_id)]
+    assert row["unscheduled"] is True  # the end of the cutting is no date for the goods
+    (row,) = [
+        x for x in read_models.run_impact(r)["commitments"] if x["serial_id"] == str(m.second.serial_id)
+    ]
+    assert row["scenario_date"] is None
+    v2 = m.applied(r)
+    assert m.carried(v2, m.first, m.second) == m.carried(m.v1, m.first, m.second)
+    m.nobody_is_at_two_places(v2)
+    assert m.planned(v2, m.second) == {CUT: (10, 60)} and m.planned(v2, m.first) == WHOLE
+    assert m.committed(m.second) == [] and m.committed(m.first) == [v2.version_no]
+
+
+def test_a_scenario_does_not_drop_the_commitment_of_a_serial_outside_it_in_silence(mill: Mill) -> None:
+    """REV-0532 holds for a serial that is there only with its frozen work; in the scenario it may go."""
+    m = mill
+    m.withdraw_standard(m.second, GATE)
+    with pytest.raises(AleekhanError) as exc:
+        m.applied(m.run(m.first))
+    assert [x.code for x in exc.value.errors] == ["APPLY_SCOPE_INCOMPLETE"]
+    assert m.committed(m.second) == [m.v1.version_no]
+    v2 = m.applied(m.run(m.first, m.second))
+    assert m.committed(m.second) == [] and m.committed(m.first) == [v2.version_no]
+
+
+def test_frozen_work_stays_in_the_plan_when_it_is_long_past(mill: Mill) -> None:
+    """REV-1949: nothing takes it out. A horizon a month later is planned all the same."""
+    m = mill
+    m.leave(m.first, 10)
+    v2 = m.applied(m.run(days_later=30))
+    assert m.carried(v2, m.first, m.second) == m.carried(m.v1, m.first, m.second)
+    rest = _open_operations(m, v2, m.second)
+    assert len(rest) == 2 and rest[0].start_at >= w5.H0 + dt.timedelta(days=30)

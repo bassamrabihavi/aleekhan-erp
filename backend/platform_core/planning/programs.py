@@ -35,6 +35,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 import uuid
+from collections.abc import Iterable
 from decimal import Decimal
 from typing import Any, Final
 
@@ -688,6 +689,13 @@ def bucket_total(forecast: Decimal, consumed: Decimal, firm: Decimal) -> Decimal
     return firm + max(Decimal(0), forecast - consumed)
 
 
+def valid_consumption(forecast: Decimal, ordered: Iterable[Decimal]) -> Decimal:
+    """Pure (REV-1947): how much of a forecast line its consumption really covers now. ``ordered`` = the
+    present ordered quantities of the matching order lines that have a ledger row. Together they cover what
+    they order, at most the whole forecast - whichever of them took it first."""
+    return min(forecast, sum(ordered, Decimal(0)))
+
+
 def demand_buckets(caller: Caller, version_id: uuid.UUID) -> list[dict[str, Any]]:
     """INV-05-01 per forecast line: total = firm + max(0, forecast - consumed) (quantities as text, one unit).
 
@@ -707,9 +715,11 @@ def demand_buckets(caller: Caller, version_id: uuid.UUID) -> list[dict[str, Any]
     flags the bucket).
 
     09.6: ``firm`` is what is still owed. Pieces that have left keep their part of the forecast consumed, so a
-    delivery lowers the total and never gives the forecast back. A **lowered quantity** does (REV-1941): a
-    ledger row is valid up to the present ordered quantity of its line and the rest is stale, because the
-    customer no longer wants these pieces and the forecast expects them again."""
+    delivery lowers the total and never gives the forecast back. A **lowered quantity** does (REV-1941): the
+    customer no longer wants these pieces and the forecast expects them again. What the ledger holds is
+    weighed per forecast line, not row by row (REV-1947, :func:`valid_consumption`): what one order gives back
+    is first taken by the other orders of the line that found too little of it left. ``consumed_stale`` is
+    what the ledger holds beyond that."""
     authorize(caller, READ)
     v = ProgramVersion.objects.filter(pk=version_id).first()
     if v is None:
@@ -724,11 +734,8 @@ def demand_buckets(caller: Caller, version_id: uuid.UUID) -> list[dict[str, Any]
         matching = [o for o in orders if line_matches(f, o)]
         ordered = {str(o["order_line_id"]): Decimal(o["ordered_quantity"]) for o in matching}
         firm = sum((Decimal(o["quantity"]) for o in matching), Decimal(0))
-        # one ledger row per order line and version (``done`` in match_consumption)
-        valid = sum(
-            (min(c.consumed_qty, ordered.get(str(c.order_line_id), Decimal(0))) for c in ledger), Decimal(0)
-        )
-        stale = consumed - valid
+        valid = valid_consumption(ln.quantity, (q for k, q in ordered.items() if k in in_ledger))
+        stale = max(Decimal(0), consumed - valid)
         remaining = max(Decimal(0), ln.quantity - valid)
         total = bucket_total(ln.quantity, valid, firm)
         pending = remaining > 0 and any(str(o["order_line_id"]) not in in_ledger for o in matching)

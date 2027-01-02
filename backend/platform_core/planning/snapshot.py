@@ -11,6 +11,9 @@ and refuses when the hash differs (``INPUT_SNAPSHOT_STALE``). Nothing is invente
   limited to the scenario's scope rows when it has any; serials with frozen operations of the COMMITTED
   version are always in, with the quantity still owed. One that owes nothing any more (delivered, 09.6)
   keeps its frozen operations and gets no other one, no due date and no new commitment (REV-1942).
+  A serial that still owes pieces but whose open work cannot be planned (no released route, no standard, no
+  line, nobody for it) names the reason as before and stays in with its frozen operations only, without a
+  commitment (``carried_only``, REV-1948); without a frozen operation it is not in the run at all.
 * **operations** (INV-05-18): only from the OPC revision pinned by the serial's RELEASED technical package
   (else ``OPC_NOT_RELEASED``, the serial is not scheduled); optional operations are not scheduled;
   FINISH_START
@@ -35,8 +38,11 @@ and refuses when the hash differs (``INPUT_SNAPSHOT_STALE``). Nothing is invente
   machines from the donor line to the receiver line inside the transfer period.
 * **frozen operations** (INV-05-04 / -17): instances of the COMMITTED version marked ``frozen`` or starting
   before ``as_of`` + the freeze horizon (TECHNICAL DEFAULT 0 minutes until DEC-088 values exist) are fixed
-  with their resources, quantity and minutes; ``applyScenarioRun`` refuses a run that moved one
-  (``FROZEN_OPERATION_MOVED``).
+  exactly as they are in that version: times, resources, quantity, minutes and standard. Whether the
+  standard is still published and the route still has the operation is not asked (REV-1948); one that the
+  released route does not have comes before the first open operations of the serial. A frozen operation
+  stays in every later version, also when it is long past. ``applyScenarioRun`` refuses a run that moved
+  one (``FROZEN_OPERATION_MOVED``).
 * **FastTrack** (DEC-014 (a)): REQUESTED / APPROVED requests prioritise their serial **only in WHAT_IF runs**;
   in committable runs they are ignored with ``FASTTRACK_RULE_NOT_APPROVED`` (no approved cap / freeze values).
 * **rule set** (DEC-088 (a)): :func:`current_rule_set` - TECHNICAL_DEFAULT until the employer's values are
@@ -65,6 +71,7 @@ from platform_core.engineering.opc_models import (
     OperationKind,
     ResourceClass,
 )
+from platform_core.engineering.time_models import StandardStatus, TimeStandard
 from platform_core.engineering.time_standards import find_published
 from platform_core.maintenance.models import Machine, MachineStatus
 from platform_core.product_identity.models import Product, Style
@@ -104,7 +111,9 @@ from .models import (
 from .p5common import canonical_json, dec_text, sha256_of
 from .refusals import Violation
 
-SNAPSHOT_VERSION: Final = 2  # 2: the quantity of every operation, frozen ones keep theirs (REV-1942)
+# 2: the quantity of every operation, frozen ones keep theirs (REV-1942); 3: frozen operations as committed,
+# ``carried_only`` (REV-1948)
+SNAPSHOT_VERSION: Final = 3
 MAX_HORIZON_DAYS: Final = 92  # TECHNICAL DEFAULT (model size), not a business number
 TECHNICAL_DEFAULT_RULE_SET: Final[dict[str, Any]] = {
     # DEC-088 (a): lexicographic order of the objective; the values (time limit, freeze horizon, FastTrack
@@ -359,12 +368,19 @@ class _Builder:
                     "start": to_min(i.start_at, self.h0),
                     "end": to_min(i.end_at, self.h0),
                     "time_standard_id": str(i.time_standard_id) if i.time_standard_id else None,
+                    "person_minutes": self._planned_minutes(a.person_min for a in allocs.get(i.pk, [])),
+                    "machine_minutes": self._planned_minutes(a.machine_min for a in allocs.get(i.pk, [])),
                     "resources": [
                         [a.resource_kind, str(a.resource_id), a.slot_no] for a in allocs.get(i.pk, [])
                     ],
                 }
             )
         return frozen, base
+
+    @staticmethod
+    def _planned_minutes(values: Iterable[Decimal | None]) -> str | None:
+        """Every allocation of an operation holds the minutes of the whole operation."""
+        return dec_text(next((v for v in values if v is not None), None))
 
     def _transfers(self) -> list[dict[str, Any]]:
         out = []
@@ -418,7 +434,119 @@ class _Builder:
         open_ft: set[str],
     ) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
         sid = str(row["serial_id"])
-        sr_id = row["style_revision_id"]
+        owed = Decimal(row["quantity"])
+        mine = [f for f in frozen if f["serial_id"] == sid]
+        unverified = list(ALWAYS_UNVERIFIED_IN_PHASE05)
+        fixed = self._fixed_ops(sid, mine, base, unverified)
+        lines = sorted({f["line_id"] for f in mine if f["line_id"]})
+        pkg_id, open_ops, firm_ok = None, None, True
+        if owed > 0:
+            pkg_id, lines, open_ops, firm_ok = self._open_work(row, mine, base, lines, unverified)
+        if open_ops is None and not fixed:
+            return None, []
+        carried_only = open_ops is None  # nothing but what is fixed already
+        ft = sid in open_ft and not carried_only
+        if ft and not self.what_if:
+            self.violate(Violation.FASTTRACK_RULE_NOT_APPROVED, Severity.WARNING, "serial", sid)
+        elif ft:
+            self.violate(Violation.FASTTRACK_SIMULATED, Severity.WARNING, "serial", sid)
+        due = None if carried_only else row["requested_due_date"]  # a delivered serial is not late
+        due_min = None
+        if due is not None:
+            end_of_day = dt.datetime.combine(due + dt.timedelta(days=1), dt.time(0), tzinfo=cw.TEHRAN)
+            due_min = to_min(end_of_day.astimezone(dt.UTC), self.h0)
+        return (
+            {
+                "serial_id": sid,
+                "order_line_id": str(row["order_line_id"]),
+                "style_revision_id": str(row["style_revision_id"]),
+                "package_id": pkg_id,
+                "quantity": str(row["quantity"]),
+                "uom": row["uom_code"],
+                "due": due_min,
+                "lines": lines,
+                "fast_track": ft and self.what_if,
+                "unverified": unverified,
+                "firm_ok": firm_ok and self._standards_published(mine),
+                "pinned_line": bool(mine),
+                "carried_only": carried_only,
+            },
+            [*fixed, *(open_ops or [])],
+        )
+
+    @staticmethod
+    def _standards_published(mine: list[dict[str, Any]]) -> bool:
+        """DEC-085 (a): FIRM needs a PUBLISHED standard for every operation, the frozen ones too."""
+        used = {f["time_standard_id"] for f in mine}
+        found = TimeStandard.objects.filter(pk__in=used - {None}, status=StandardStatus.PUBLISHED).count()
+        return None not in used and found == len(used)
+
+    def _requirements(
+        self, op_ids: Iterable[Any], unverified: list[str]
+    ) -> dict[uuid.UUID, list[tuple[str, str, int]]]:
+        """Skills and machine classes per operation; a tool / rack makes the serial's plan unverified."""
+        reqs: dict[uuid.UUID, list[tuple[str, str, int]]] = defaultdict(list)
+        for r in OpcResourceRequirement.objects.filter(operation_id__in=list(op_ids)).order_by("id"):
+            kind = ResourceClass.objects.filter(pk=r.resource_class_id).values_list("kind", flat=True).first()
+            if kind in ("SKILL", "MACHINE_CLASS"):
+                reqs[r.operation_id].append((str(kind), str(r.resource_class_id), max(1, int(r.quantity))))
+                continue
+            if "TOOL_PROMISE" not in unverified:  # TOOL_KIND / RACK: not modelled in PHASE_05 (INV-05-19)
+                unverified.append("TOOL_PROMISE")
+            self.violate(
+                Violation.TOOL_CAPACITY_NOT_MODELLED, Severity.WARNING, "opc_operation", str(r.operation_id)
+            )
+        return reqs
+
+    def _fixed_ops(
+        self,
+        sid: str,
+        mine: list[dict[str, Any]],
+        base: dict[tuple[str, str], int],
+        unverified: list[str],
+    ) -> list[dict[str, Any]]:
+        """The frozen operations of a serial as the committed version has them (REV-1948): nothing of them is
+        looked up again, neither in the released route nor among the published standards."""
+        ids = [f["opc_operation_id"] for f in mine]
+        kinds = {str(k): v for k, v in OpcOperation.objects.filter(pk__in=ids).values_list("pk", "op_kind")}
+        self._requirements(ids, unverified)
+        return [
+            {
+                "key": f"{sid}:{f['opc_operation_id']}",
+                "serial_id": sid,
+                "opc_operation_id": f["opc_operation_id"],
+                "op_kind": kinds[f["opc_operation_id"]],
+                "quantity": dec_text(Decimal(f["quantity"])),
+                "duration": f["end"] - f["start"],
+                "person_minutes": f["person_minutes"],
+                "machine_minutes": f["machine_minutes"],
+                "skills": [],
+                "free_persons": 0,
+                "machine_classes": [],
+                "preds": [],
+                "time_source": TimeSource.PUBLISHED_STANDARD,  # a committed version has no estimate
+                "time_standard_id": f["time_standard_id"],
+                "estimate_id": None,
+                "frozen": f["instance_id"],
+                "fixed": [f["start"], f["end"]],
+                "fixed_resources": f["resources"],
+                "base_start": base.get((sid, f["opc_operation_id"])),
+            }
+            for f in sorted(mine, key=lambda f: (f["start"], f["opc_operation_id"]))
+        ]
+
+    def _open_work(
+        self,
+        row: dict[str, Any],
+        mine: list[dict[str, Any]],
+        base: dict[tuple[str, str], int],
+        pinned: list[str],
+        unverified: list[str],
+    ) -> tuple[str | None, list[str], list[dict[str, Any]] | None, bool]:
+        """What is still to be planned of a serial that owes pieces: package, lines, operations of the
+        released route that are not frozen, and whether all are timed by a standard. Operations ``None`` = it
+        cannot be planned; the violation says why."""
+        sid, sr_id, owed = str(row["serial_id"]), row["style_revision_id"], Decimal(row["quantity"])
         pkg = (
             TechnicalPackage.objects.filter(style_revision_id=sr_id, status=PackageStatus.RELEASED)
             .order_by("-revision_no")
@@ -426,53 +554,43 @@ class _Builder:
         )
         if pkg is None or pkg.released_opc_revision_id is None:
             self.violate(Violation.OPC_NOT_RELEASED, Severity.HARD, "serial", sid)
-            return None, []
-        owed = Decimal(row["quantity"])
-        my_frozen = {f["opc_operation_id"]: f for f in frozen if f["serial_id"] == sid}
-        lines = sorted({f["line_id"] for f in my_frozen.values() if f["line_id"]}) or self._eligible_lines(
-            row["product_id"], row["style_id"]
-        )
+            return None, pinned, None, True
+        lines = pinned or self._eligible_lines(row["product_id"], row["style_id"])
         if not lines:
             self.violate(Violation.NO_ELIGIBLE_LINE, Severity.HARD, "serial", sid)
-            return None, []
-        unverified = list(ALWAYS_UNVERIFIED_IN_PHASE05)
+            return str(pkg.pk), [], None, True
+        frozen_ids = {f["opc_operation_id"] for f in mine}
         ops_rows = list(
             OpcOperation.objects.filter(
                 opc_revision_id=pkg.released_opc_revision_id, optional=False
             ).order_by("seq_label", "id")
         )
-        if owed <= 0:  # nothing more to make: only what is fixed already
-            ops_rows = [o for o in ops_rows if str(o.pk) in my_frozen]
+        if not ops_rows:
+            self.violate(Violation.OPC_NOT_RELEASED, Severity.HARD, "serial", sid)
+            return str(pkg.pk), lines, None, True
         op_ids = {o.pk for o in ops_rows}
+        off_route = sorted(f"{sid}:{x}" for x in frozen_ids - {str(x) for x in op_ids})
+        fixed_keys = {f"{sid}:{x}" for x in frozen_ids}
+        ops_rows = [o for o in ops_rows if str(o.pk) not in frozen_ids]
         preds: dict[str, list[str]] = defaultdict(list)
         for d in OpcDependency.objects.filter(opc_revision_id=pkg.released_opc_revision_id):
             if d.predecessor_id in op_ids and d.successor_id in op_ids:
                 preds[str(d.successor_id)].append(f"{sid}:{d.predecessor_id}")
-        reqs: dict[uuid.UUID, list[tuple[str, str, int]]] = defaultdict(list)
-        for r in OpcResourceRequirement.objects.filter(operation_id__in=op_ids).order_by("id"):
-            kind = ResourceClass.objects.filter(pk=r.resource_class_id).values_list("kind", flat=True).first()
-            reqs[r.operation_id].append((str(kind), str(r.resource_class_id), max(1, int(r.quantity))))
+        reqs = self._requirements([o.pk for o in ops_rows], unverified)
         out_ops: list[dict[str, Any]] = []
         blocked = False
         firm_ok = True
-        ft = sid in open_ft
         for o in ops_rows:
-            key = f"{sid}:{o.pk}"
-            fz = my_frozen.get(str(o.pk))
-            qty = Decimal(fz["quantity"]) if fz else owed  # a frozen operation stays as it was planned
+            before = preds.get(str(o.pk), [])
+            if fixed_keys.issuperset(before):  # a first open operation: nothing fixed comes after it
+                before = [*before, *off_route]
             skills: list[str | None] = []
             mclasses: list[str] = []
             for kind, cls, q in reqs.get(o.pk, []):
                 if kind == "SKILL":
                     skills.extend([cls] * q)
-                elif kind == "MACHINE_CLASS":
+                else:
                     mclasses.extend([cls] * q)
-                else:  # TOOL_KIND / RACK: not modelled in PHASE_05 (INV-05-19)
-                    if "TOOL_PROMISE" not in unverified:
-                        unverified.append("TOOL_PROMISE")
-                    self.violate(
-                        Violation.TOOL_CAPACITY_NOT_MODELLED, Severity.WARNING, "opc_operation", str(o.pk)
-                    )
             free = max(0, int(o.min_persons) - len(skills))
             persons: list[str | None] = [*skills, *([None] * free)]
             if o.op_kind == OperationKind.WAIT:
@@ -524,8 +642,8 @@ class _Builder:
                     est.wait_calendar_min,
                 )
             p_min, m_min, sp, sm, wait = values
-            person_minutes = _minutes_needed(p_min, sp, qty) if persons else None
-            machine_minutes = _minutes_needed(m_min, sm, qty) if mclasses else None
+            person_minutes = _minutes_needed(p_min, sp, owed) if persons else None
+            machine_minutes = _minutes_needed(m_min, sm, owed) if mclasses else None
             if o.op_kind == OperationKind.WAIT:
                 needed = wait
             elif mclasses and machine_minutes is not None:
@@ -545,57 +663,28 @@ class _Builder:
                 continue
             out_ops.append(
                 {
-                    "key": key,
+                    "key": f"{sid}:{o.pk}",
                     "serial_id": sid,
                     "opc_operation_id": str(o.pk),
                     "op_kind": o.op_kind,
-                    "quantity": dec_text(qty),
-                    "duration": (fz["end"] - fz["start"]) if fz else _elapsed(needed),
+                    "quantity": dec_text(owed),
+                    "duration": _elapsed(needed),
                     "person_minutes": dec_text(person_minutes),
                     "machine_minutes": dec_text(machine_minutes),
                     "skills": sorted(s for s in persons if s is not None),
                     "free_persons": sum(1 for s in persons if s is None),
                     "machine_classes": sorted(mclasses),
-                    "preds": sorted(preds.get(str(o.pk), [])),
+                    "preds": sorted(before),
                     "time_source": source,
                     "time_standard_id": std_id,
                     "estimate_id": est_id,
-                    "frozen": fz["instance_id"] if fz else None,
-                    "fixed": [fz["start"], fz["end"]] if fz else None,
-                    "fixed_resources": fz["resources"] if fz else [],
+                    "frozen": None,
+                    "fixed": None,
+                    "fixed_resources": [],
                     "base_start": base.get((sid, str(o.pk))),
                 }
             )
-        if blocked or not out_ops:
-            if not blocked:
-                self.violate(Violation.OPC_NOT_RELEASED, Severity.HARD, "serial", sid)
-            return None, []
-        if ft and not self.what_if:
-            self.violate(Violation.FASTTRACK_RULE_NOT_APPROVED, Severity.WARNING, "serial", sid)
-        elif ft:
-            self.violate(Violation.FASTTRACK_SIMULATED, Severity.WARNING, "serial", sid)
-        due = row["requested_due_date"] if owed > 0 else None  # a delivered serial is not late
-        due_min = None
-        if due is not None:
-            end_of_day = dt.datetime.combine(due + dt.timedelta(days=1), dt.time(0), tzinfo=cw.TEHRAN)
-            due_min = to_min(end_of_day.astimezone(dt.UTC), self.h0)
-        return (
-            {
-                "serial_id": sid,
-                "order_line_id": str(row["order_line_id"]),
-                "style_revision_id": str(sr_id),
-                "package_id": str(pkg.pk),
-                "quantity": str(row["quantity"]),
-                "uom": row["uom_code"],
-                "due": due_min,
-                "lines": lines,
-                "fast_track": ft and self.what_if,
-                "unverified": unverified,
-                "firm_ok": firm_ok,
-                "pinned_line": bool(my_frozen),
-            },
-            out_ops,
-        )
+        return str(pkg.pk), lines, None if blocked else out_ops, firm_ok
 
     def _lines(self, line_ids: set[str]) -> list[dict[str, Any]]:
         out = []
@@ -742,7 +831,8 @@ class _Builder:
         persons: list[dict[str, Any]],
         machines: list[dict[str, Any]],
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        """A serial whose operation has no candidate at all is not scheduled (HARD, named owner)."""
+        """A serial whose operation has no candidate at all is not scheduled (HARD, named owner); what is
+        frozen of it stays (REV-1948)."""
         dropped: set[str] = set()
         by_serial = {s["serial_id"]: s for s in serials}
         for o in ops:
@@ -768,10 +858,15 @@ class _Builder:
                     dropped.add(o["serial_id"])
         for sid in sorted(dropped):
             self.violate(Violation.CAPACITY_INSUFFICIENT, Severity.HARD, "serial", sid)
-        return (
-            [s for s in serials if s["serial_id"] not in dropped],
-            [o for o in ops if o["serial_id"] not in dropped],
-        )
+        ops = [o for o in ops if o["serial_id"] not in dropped or o["fixed"] is not None]
+        kept = {o["serial_id"] for o in ops}
+        out = []
+        for s in serials:
+            if s["serial_id"] in dropped:
+                s = {**s, "due": None, "fast_track": False, "carried_only": True}
+            if s["serial_id"] in kept:
+                out.append(s)
+        return out, ops
 
 
 def build_snapshot(scenario: CapacityScenario, *, as_of: dt.datetime) -> dict[str, Any]:

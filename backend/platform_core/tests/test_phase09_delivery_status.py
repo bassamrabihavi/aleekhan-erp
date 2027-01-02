@@ -504,8 +504,8 @@ def test_material_is_separated_for_what_is_still_owed(w: Depot) -> None:
     assert SeparationLine.objects.get(separation=sep).required_qty == Decimal(9)  # 6 owed, 1.5 each
 
 
-def forecast_of_25(w: Depot) -> tuple[Any, ProgramVersion]:
-    """An approved program that expects 25 pieces of the product in the month of the order."""
+def forecast_of(w: Depot, pieces: int = 25) -> tuple[Any, ProgramVersion]:
+    """An approved program that expects so many pieces of the product in the month of the order."""
     po, head = e.holder("planning_officer"), e.holder("planning_manager")
     prog = programs.create_program(
         po.caller, kind="SEASON", code="PG-1409-1", title_fa="برنامه ساختگی",
@@ -513,7 +513,8 @@ def forecast_of_25(w: Depot) -> tuple[Any, ProgramVersion]:
     )  # fmt: skip
     v = programs.create_program_version(po.caller, prog.pk)
     programs.add_forecast_line(
-        po.caller, v.pk, expected_version=v.row_version, product_id=w.ln.style.product_id, quantity="25",
+        po.caller, v.pk, expected_version=v.row_version,
+        product_id=w.ln.style.product_id, quantity=str(pieces),
         period_start=dt.date(2030, 3, 1), period_end=dt.date(2030, 3, 31),
     )  # fmt: skip
     v.refresh_from_db()
@@ -524,7 +525,7 @@ def forecast_of_25(w: Depot) -> tuple[Any, ProgramVersion]:
 
 def test_delivered_pieces_do_not_give_their_forecast_back(w: Depot) -> None:
     """DEC-089 (a): firm = what is owed; the forecast stays consumed by the whole order line."""
-    po, v = forecast_of_25(w)
+    po, v = forecast_of(w)
 
     def bucket() -> tuple[Any, ...]:
         (b,) = programs.demand_buckets(po.caller, v.pk)
@@ -544,7 +545,7 @@ def test_delivered_pieces_do_not_give_their_forecast_back(w: Depot) -> None:
 def test_a_lowered_quantity_gives_its_forecast_back(w: Depot, p: e.People) -> None:
     """REV-1941: the customer no longer wants these pieces, so the forecast expects them again. The ledger row
     stays as it was; what it holds too much is stale and said."""
-    po, v = forecast_of_25(w)
+    po, v = forecast_of(w)
     dl = w.document(w.ln, 10)
     w.gone(3, dl)
     preview = programs.preview_consumption(po.caller, v.pk)
@@ -564,6 +565,31 @@ def test_a_lowered_quantity_gives_its_forecast_back(w: Depot, p: e.People) -> No
     assert bucket() == ("5", "1", "20", "21")  # a delivery alone gives nothing back
     qty(p, w.ln, 4)
     assert bucket() == ("6", "0", "21", "21") and states(w) == (S.CLOSED, ORD.FULFILLED)
+
+
+def test_two_orders_of_one_forecast_line_cover_it_together() -> None:
+    """REV-1947: 15 expected, two orders of 10; the first one took 10 of it, the second one the 5 that were
+    left. When the first one is lowered, the second one covers what it gives back. Before: 17."""
+    first, _ = ordered(2, one_product=True)
+    w, p = depot(ordered=with_package(first)), e.people()
+    po, v = forecast_of(w, 15)
+    preview = programs.preview_consumption(po.caller, v.pk)
+    assert [r["consumed_qty"] for r in preview["rows"]] == ["10", "5"]
+    programs.apply_consumption(po.caller, v.pk, preview_hash=preview["preview_hash"])
+
+    def bucket() -> tuple[Any, ...]:
+        (b,) = programs.demand_buckets(po.caller, v.pk)
+        assert b["consumed"] == "15" and b["consumption_stale"] is (b["consumed_stale"] != "0")
+        assert b["consumption_pending"] is False
+        return b["consumed_stale"], b["firm"], b["remaining_forecast"], b["total_demand"]
+
+    assert bucket() == ("0", "20", "0", "20")
+    w.gone(3, w.document(first, 10))
+    assert bucket() == ("0", "17", "0", "17")
+    qty(p, first, 5)
+    assert bucket() == ("0", "12", "0", "12")  # 5 + 10 ordered of 15 expected, 3 have left
+    qty(p, first, 3)
+    assert bucket() == ("2", "10", "2", "12")  # 13 ordered: the forecast expects 2 more
 
 
 # ====================================================================== a request open at the last departure

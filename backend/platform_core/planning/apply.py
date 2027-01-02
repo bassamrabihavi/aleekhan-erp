@@ -14,7 +14,8 @@ One transaction (``planning.schedule.apply``, fresh MFA):
 3b. a scenario with a demand scope (``ScenarioOrderLine`` rows) covers every order line that holds a current
    commitment and is still released demand - otherwise the apply would silently supersede the commitments of
    the order lines outside the scope (``APPLY_SCOPE_INCOMPLETE``, REV-0532; frozen order lines carried by the
-   snapshot count as covered). An unscoped scenario plans all released demand and is unaffected;
+   snapshot count as covered when their open work is planned too, REV-1948). An unscoped scenario plans all
+   released demand and is unaffected;
 4. every frozen operation of the COMMITTED version is in the run unchanged (start, end, line, resources) -
    ``FROZEN_OPERATION_MOVED`` (INV-05-04 / -17; the 05.2 DB cannot check this);
 5. the previous COMMITTED version -> SUPERSEDED, the new version (copy of the run's status, gap, hash and
@@ -27,8 +28,9 @@ RELEASED by construction, INV-05-18); otherwise TENTATIVE (shown, never as firm)
 constraints PHASE_05 cannot verify (MATERIAL, QUALITY_HOLD, WIP_PROGRESS + TOOL_PROMISE when a tool / rack is
 needed; INV-05-20). Status: LATE when the committed date is after the requested due date, else ON_TRACK
 (AT_RISK needs a threshold that is not decided - STATE_TRANSITIONS 8.9). A serial of the previous version that
-is not in the new plan keeps no current commitment (its old one is SUPERSEDED); neither does one that owes
-nothing any more and is there only with its frozen operations (REV-1942).
+is not in the new plan keeps no current commitment (its old one is SUPERSEDED); neither does one that is there
+only with its frozen operations (``carried_only``), because it owes nothing any more (REV-1942) or because its
+open work cannot be planned (REV-1948, the run names the reason).
 """
 
 from __future__ import annotations
@@ -36,7 +38,6 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 from collections import defaultdict
-from decimal import Decimal
 from typing import Any, Final
 
 from django.db.models import Max
@@ -106,7 +107,7 @@ def _plan_from_run(r: ScenarioRun, snap: dict[str, Any]) -> dict[str, dict[str, 
             )
             scheduled.add(o["serial_id"])
     changed = True
-    while changed:  # WAIT operations: start = end of the last predecessor (the solver's rule), else release
+    while changed:  # WAIT operations: end of the last predecessor, not before the release (solver)
         changed = False
         for o in ops:
             if o["key"] in plan or o["op_kind"] != "WAIT" or o["serial_id"] not in scheduled:
@@ -114,7 +115,7 @@ def _plan_from_run(r: ScenarioRun, snap: dict[str, Any]) -> dict[str, dict[str, 
             preds = [plan.get(pk) for pk in o["preds"]]
             if any(p is None for p in preds):
                 continue
-            start = max([int(p["end"]) for p in preds if p is not None] or [int(snap["release_minute"])])
+            start = max([int(snap["release_minute"]), *(int(p["end"]) for p in preds if p is not None)])
             line = next(
                 (p["line"] for k, p in plan.items() if k.startswith(o["serial_id"] + ":") and p["line"]), None
             )
@@ -145,8 +146,8 @@ def uncovered_commitments(
 ) -> list[str]:
     """Pure (REV-0532): order lines with a current commitment that a scoped apply would drop. ``scope`` = the
     scenario's order lines (empty = unscoped: all released demand is planned, nothing is dropped by scope);
-    ``covered`` = order lines of the run's snapshot (incl. frozen ones); ``held`` = order lines of current
-    commitments; ``in_demand`` = order lines still released demand."""
+    ``covered`` = order lines that the run plans (incl. frozen ones whose open work it plans);
+    ``held`` = order lines of current commitments; ``in_demand`` = order lines still released demand."""
     if not scope:
         return []
     return sorted((held & in_demand) - scope - covered)
@@ -164,7 +165,7 @@ def _refuse_incomplete_scope(sc: CapacityScenario, snap: dict[str, Any]) -> None
             "order_line_id", flat=True
         )
     }
-    covered = {str(s["order_line_id"]) for s in snap["serials"]}
+    covered = {str(s["order_line_id"]) for s in snap["serials"] if not s["carried_only"]}
     in_demand = {str(row["order_line_id"]) for row in demand_rows()}
     if uncovered_commitments(scope, covered, held, in_demand):
         refuse(
@@ -305,7 +306,7 @@ def apply_scenario_run(
         n_cm = 0
         for sid in sorted(by_serial):
             s = serials[sid]
-            if Decimal(s["quantity"]) <= 0:
+            if s["carried_only"]:
                 continue
             end = max(h0 + dt.timedelta(minutes=int(plan[k]["end"])) for k in by_serial[sid])
             committed_date = cw.local_day(end - dt.timedelta(microseconds=1))
@@ -389,13 +390,21 @@ def _commitment_event(uow: Any, c: Commitment) -> None:
     )
 
 
+def carried_only(snap: dict[str, Any]) -> set[str]:
+    """Serials that are in a run only with frozen operations: no date and no commitment follows from it."""
+    return {s["serial_id"] for s in snap.get("serials", []) if s.get("carried_only")}
+
+
 def run_commitment_impact(r: ScenarioRun) -> list[dict[str, Any]]:
     """Which current commitments a run would move, by how many days (FastTrack donor impact, page 3 card)."""
     snap: dict[str, Any] = r.input_snapshot
     h0 = dt.datetime.fromisoformat(snap["horizon_from"])
+    carried = carried_only(snap)
     ends: dict[str, dt.datetime] = {}
     for a in ResourceAllocation.objects.filter(run=r):
         sid = str(a.serial_id)
+        if sid in carried:
+            continue
         ends[sid] = max(ends.get(sid, h0), a.end_at)
     out = []
     for c in Commitment.objects.exclude(status=CommitmentStatus.SUPERSEDED).order_by("serial_id"):

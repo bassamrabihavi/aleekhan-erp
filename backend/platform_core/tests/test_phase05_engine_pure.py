@@ -23,7 +23,13 @@ from hypothesis import strategies as st
 from platform_core.engine.errors import AleekhanError, RuleNotApproved
 from platform_core.planning import calendar_windows as cw
 from platform_core.planning import machines, refusals, solver
-from platform_core.planning.programs import bucket_total, first_overlap, lines_overlap, match_consumption
+from platform_core.planning.programs import (
+    bucket_total,
+    first_overlap,
+    lines_overlap,
+    match_consumption,
+    valid_consumption,
+)
 from platform_core.planning.refusals import R5, REASON_CODE, Violation
 from platform_core.planning.runs import firm_blockers
 from platform_core.planning.snapshot import TECHNICAL_DEFAULT_RULE_SET, snapshot_hash
@@ -297,6 +303,48 @@ def test_property_consumption_never_exceeds_forecast_or_order(
         assert bucket + (wanted - ledger_firm) == max(fc["quantity"], wanted)  # never a double count
 
 
+@pytest.mark.parametrize(
+    ("forecast", "ordered", "gone", "total"),
+    [
+        (25, [10, 10], 0, 25),  # 20 and 10 took 20 and 5; the first one is lowered to 10
+        (25, [5], 3, 22),  # REV-1941: 10 took 10, 3 have left, lowered to 5
+        (25, [10], 3, 22),  # a delivery alone gives nothing back
+        (25, [10], 0, 25),  # 20 and 10 took 20 and 5; the first one is cancelled
+        (25, [20, 10], 0, 30),  # more ordered than expected
+        (25, [], 0, 25),
+    ],
+)
+def test_rev1947_orders_of_one_forecast_line_cover_it_together(
+    forecast: int, ordered: list[int], gone: int, total: int
+) -> None:
+    valid = valid_consumption(D(forecast), [D(x) for x in ordered])
+    assert bucket_total(D(forecast), valid, D(sum(ordered) - gone)) == D(total)
+
+
+@settings(max_examples=200, deadline=None)
+@given(
+    st.integers(1, 40),
+    st.lists(st.tuples(st.integers(1, 20), st.integers(0, 20), st.integers(0, 20)), min_size=1, max_size=5),
+)
+def test_property_rev1947_demand_is_what_is_expected_or_ordered(
+    fq: int, oq: list[tuple[int, int, int]]
+) -> None:
+    """Orders consume one line; then each is lowered (``to``; 0 = cancelled) and some of it leaves. What is
+    still to be made plus what has left = the larger one of forecast and present orders. An order that came
+    when the line was used up has no ledger row: then the total is never too low (``consumption_pending``)."""
+    f = [_fc("F", str(fq), dt.date(2030, 3, 1), dt.date(2030, 3, 31))]
+    orders = [_order(f"O{i}", str(q), dt.date(2030, 3, 10)) for i, (q, _to, _out) in enumerate(oq)]
+    rows = {r["order_line_id"] for r in match_consumption(f, {}, orders, set())}
+    now = {f"O{i}": min(q, to) for i, (q, to, _out) in enumerate(oq)}
+    left = {f"O{i}": min(now[f"O{i}"], out) for i, (_q, _to, out) in enumerate(oq)}
+    valid = valid_consumption(D(fq), [D(now[k]) for k in rows])
+    total = bucket_total(D(fq), valid, D(sum(now.values()) - sum(left.values())))
+    want = max(fq, sum(now.values())) - sum(left.values())
+    assert total >= want
+    if rows == set(now):
+        assert total == want
+
+
 def test_rev0531_overlapping_forecast_lines_are_detected_and_never_matched() -> None:
     """Reviewer repro: A (P, any style, March, 100, older) + B (P, style S, March, 1000); order style S 500.
     Before the fix A consumed 100, B kept 1000 -> total 1500 (400 counted twice). Overlapping lines are now
@@ -465,6 +513,43 @@ def test_frozen_operations_keep_their_resources_busy() -> None:
     res = solver.solve(snap, solver.SolveParams(time_limit_s=10))
     assert solver.check_plan(snap, res) == []
     assert res.ops["S1:a"].start >= 200  # P1 is the only skilled person and is frozen until 200
+
+
+def _fixed(snap: dict[str, Any], sid: str, start: int, end: int, lines: list[str]) -> None:
+    """A serial that is there only with one frozen operation of P1."""
+    f = {"instance_id": f"I-{sid}", "serial_id": sid, "opc_operation_id": "x", "line_id": "L1",
+         "start": start, "end": end, "resources": [["PERSON", "P1", 1]]}  # fmt: skip
+    snap["frozen"].append(f)
+    snap["serials"].append({"serial_id": sid, "lines": lines, "due": None, "fast_track": False})
+    snap["operations"].append(
+        {**snap["operations"][0], "key": f"{sid}:x", "serial_id": sid, "duration": end - start, "skills": [],
+         "fixed": [start, end], "frozen": f["instance_id"], "fixed_resources": f["resources"]}
+    )  # fmt: skip
+
+
+def test_rev1948_frozen_work_outside_the_horizon_does_not_stop_the_plan() -> None:
+    """Long past, far ahead, or without a line of its own: it stays as it is and the others are planned."""
+    plain = solver.solve(_syn_snapshot(), solver.SolveParams(time_limit_s=10))
+    snap = _syn_snapshot()
+    _fixed(snap, "OLD", -50000, -49940, ["L1"])
+    _fixed(snap, "FAR", 50000, 50060, [])
+    res = solver.solve(snap, solver.SolveParams(time_limit_s=10))
+    assert res.cp_status == "OPTIMAL" and solver.check_plan(snap, res) == []
+    assert (res.ops["OLD:x"].start, res.ops["FAR:x"].end) == (-50000, 50060)
+    assert res.serial_end == {**plain.serial_end, "OLD": -49940, "FAR": 50060}
+
+
+def test_rev1948_a_wait_after_long_past_work_starts_at_the_release() -> None:
+    snap = _syn_snapshot()
+    snap["release_minute"] = 60
+    snap["operations"] = [o for o in snap["operations"] if o["key"] != "S1:a"]
+    _fixed(snap, "S1", -500, -400, ["L1"])
+    snap["serials"].pop()  # S1 is there already
+    (wait,) = [o for o in snap["operations"] if o["key"] == "S1:w"]
+    wait["preds"] = ["S1:x"]
+    res = solver.solve(snap, solver.SolveParams(time_limit_s=10))
+    assert res.cp_status == "OPTIMAL" and solver.check_plan(snap, res) == []
+    assert (res.ops["S1:w"].start, res.ops["S1:c"].start) == (60, 90)
 
 
 def test_no_candidate_means_unscheduled_never_an_invented_resource() -> None:

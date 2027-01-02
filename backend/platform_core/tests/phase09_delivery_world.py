@@ -236,12 +236,17 @@ def depot(**kw: Any) -> Depot:
     return Depot(**kw)
 
 
-def ordered(n: int, *, customer: Any = None) -> list[CustomerOrderLine]:
-    """``n`` confirmed lines of 10 of one order, each with a style (and so a package) of its own."""
+def ordered(n: int, *, customer: Any = None, one_product: bool = False) -> list[CustomerOrderLine]:
+    """``n`` confirmed lines of 10 of one order, each with a style (and so a package) of its own; of one
+    product each, or all of the same one."""
     maker = user()
     o = f2.order(customer or f2.customer(), maker, required_quality_requirement="A+")
+    first = f2.styled() if one_product else None
     for no in range(1, n + 1):
-        *_chain, style, revision = f2.styled()
+        *_chain, style, revision = f2.styled() if first is None else first
+        if first is not None and no > 1:
+            style = f2.style(first[2], first[1], style_no=f"{no:04d}")
+            revision = f2.style_revision(style)
         f2.line(o, style, revision, line_no=no, requested_due_date=DUE)
     CustomerOrder.objects.filter(pk=o.pk).update(status="VALIDATED")
     f2.confirm_order(o.pk, user())

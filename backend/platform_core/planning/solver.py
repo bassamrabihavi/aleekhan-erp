@@ -196,8 +196,10 @@ class _Model:
                 v = m.new_bool_var(f"on_{sid}_{ln}")
                 self.on[(sid, ln)] = v
                 ons.append(v)
-            m.add(sum(ons) == p)
-            if any(o["fixed"] for o in self.ops_by_serial[sid]):
+            fixed = any(o["fixed"] for o in self.ops_by_serial[sid])
+            if ons or not fixed:  # fixed work without any line (a WAIT) is there all the same
+                m.add(sum(ons) == p)
+            if fixed:
                 m.add(p == 1)
         for key, o in self.ops.items():  # pass 1: every operation's start / end (predecessors may come later)
             self._vars(key, o)
@@ -246,9 +248,9 @@ class _Model:
             self.moves.append(mv)
         if o["op_kind"] == "WAIT":
             pred_ends = [self.end[pk] for pk in o["preds"] if pk in self.ops]
-            if pred_ends:
-                mx = m.new_int_var(-self.top, self.top, f"wmax_{key}")
-                m.add_max_equality(mx, pred_ends)
+            if pred_ends:  # not before the release: the work before it may be long past (REV-1948)
+                mx = m.new_int_var(self.rel, self.top, f"wmax_{key}")
+                m.add_max_equality(mx, [*pred_ends, self.rel])
                 m.add(st == mx).only_enforce_if(present)
             else:
                 m.add(st == self.rel).only_enforce_if(present)
@@ -325,7 +327,13 @@ class _Model:
         unscheduled, ft_late, late_terms, tard_terms, ends = [], [], [], [], []
         for sid, s in self.serials.items():
             present = self.present[sid]
-            ends_s = [self.end[o["key"]] for o in self.ops_by_serial[sid]]
+            ends_s = [
+                # fixed work may lie days before or after this horizon: the model only needs the order
+                self.end[o["key"]]
+                if o["fixed"] is None
+                else max(-self.top, min(self.top, int(o["fixed"][1])))
+                for o in self.ops_by_serial[sid]
+            ]
             e = m.new_int_var(-self.top, self.top, f"se_{sid}")
             m.add_max_equality(e, ends_s)
             self.serial_end[sid] = e

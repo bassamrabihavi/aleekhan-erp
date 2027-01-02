@@ -254,7 +254,8 @@ def test_program_versions_forecast_consumption_and_aggregate_demand(
     )
     assert row["consumption_pending"] is False
     assert {str(o.pk) for o in order_lines} == {x["order_line_id"] for x in led}
-    # REV-0539: a consumed order that leaves the firm demand -> CONSUMPTION_STALE, its 10 is not subtracted
+    # REV-0539: a consumed order that leaves the firm demand -> CONSUMPTION_STALE. REV-1947: the two
+    # orders of 10 that stay cover 20 of the 25, also the 5 the third one had not found: total 25, not 30
     gone = next(x["order_line_id"] for x in led if x["consumed_qty"] == "10")
     real = prg._demand
     monkeypatch.setattr(prg, "_demand", lambda: [o for o in real() if str(o["order_line_id"]) != gone])
@@ -263,11 +264,11 @@ def test_program_versions_forecast_consumption_and_aggregate_demand(
     assert (row["firm_qty"], row["forecast_consumed_qty"], row["forecast_consumed_stale_qty"]) == (
         "20",
         "25",
-        "10",
+        "5",
     )
     assert (row["forecast_remaining_qty"], row["total_demand_qty"], row["consumption_stale"]) == (
-        "10",
-        "30",
+        "5",
+        "25",
         True,
     )
     assert [x["code"] for x in agg["problems"]] == ["CONSUMPTION_STALE"]
