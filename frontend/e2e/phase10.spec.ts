@@ -60,12 +60,12 @@ async function who(k: Who10, browser: Parameters<typeof login>[0]): Promise<Sess
   return x;
 }
 
+let loads = 0;
 async function go(page: Page, hash: string, testId: string): Promise<void> {
   // One full load, and only after the answers so far are read: a reload in the middle of an answer leaves it unread, and
   // PAY-03 wants to have seen every one.
   await Promise.race([Promise.all(reading), new Promise((ok) => setTimeout(ok, 3000))]);
-  await page.goto("about:blank");
-  await page.goto(`/#${hash}`);
+  await page.goto(`/?load=${String(++loads)}#${hash}`); // another query is a full load; another hash alone is not
   await expect(page.getByTestId(testId).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".state--loading")).toHaveCount(0, { timeout: 30_000 });
 }
@@ -283,6 +283,9 @@ test("PRICE-03 (REV-1371): a basis picked by name; its BOM is replaced; calculat
   await expect(p.getByTestId("estimate-row").filter({ hasText: oldNo }).getByTestId("estimate-old")).toBeVisible();
   const com = (await who("com", browser)).page;
   await go(com, freshAt, "page-pricing");
+  // without costing.margin.read nobody is told who reviews: neither line nor button, and no wrong advice (REV-1512)
+  await expect(com.getByTestId("estimate-status")).toContainText("محاسبه‌شده");
+  for (const absent of ["review-by", "estimate-review", "estimate-review-disabled", "amounts-show"]) await expect(com.getByTestId(absent), absent).toHaveCount(0);
   await com.getByTestId("quote-new").click();
   const option = (id: string) => com.getByTestId("offer-estimate").locator(`option[value="${id}"]`);
   await expect(option(oldId)).toContainText("(قدیمی)");

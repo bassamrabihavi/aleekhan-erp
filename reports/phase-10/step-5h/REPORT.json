@@ -1,0 +1,92 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.5",
+ "commit_sha": "440d804",
+ "status": "COMPLETE",
+ "scope": [
+  "Step 10.5h (the schema pattern allows only 10.5): REV-1496 to REV-1500, REV-1512, REV-1479, may_review and the fresh MFA of 10.3k, P10-D12 on page 38"
+ ],
+ "changes": [
+  "frontend/src: lib/{amounts10 (new),review10,queries10,payReveal,labels10}.ts, api/phase10.ts, pages/{PricingPage,PricingQuotes,phase10Shared,HrPay,SecurityPage}.tsx, phase01.test.tsx, phase10.test.tsx",
+  "frontend/e2e: phase01.spec.ts, phase10.spec.ts, phase10-helpers.ts",
+  "docs/ui/PHASE_10_UI.md; commit in reports/phase-10/step-5g/REPORT.{md,json}"
+ ],
+ "migrations": [],
+ "test_evidence": [
+  {
+   "command": "npm run lint",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5h/logs/lint.log"
+  },
+  {
+   "command": "npm run typecheck",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5h/logs/typecheck.log"
+  },
+  {
+   "command": "npm test: 23 files, 393 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5h/logs/vitest.log"
+  },
+  {
+   "command": "npm run build",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5h/logs/build.log"
+  },
+  {
+   "command": "p10_fit_css.py --check",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5h/logs/fit_css_check.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase10.spec.ts), earlier run: an answer cut off by the test helper",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-5h/logs/failed_unread_answer.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase10.spec.ts), earlier run: first repair of the helper",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-5h/logs/failed_helper_about_blank.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase01.spec.ts): 10 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5h/logs/e2e_phase01.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase10.spec.ts), backend 21436ed: 21 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5h/logs/e2e_phase10.log"
+  },
+  {
+   "command": "scripts/e2e.sh (phase10.spec.ts), backend 440d804: 21 + 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5h/logs/e2e_phase10_head_backend.log"
+  },
+  {
+   "command": "scripts/fidelity.sh, pages 34, 35, 37, 38: 28 rows x 4 widths >= 95, lowest 95.2",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-5h/logs/fidelity.log"
+  }
+ ],
+ "security_evidence": [
+  "Unit: an MFA 14 minutes old ends the amounts after one minute; a late answer does not bring them back; hidden tab, print and end of session drop them; cache empty after leaving",
+  "Unit: finance manager with HR manager, and owner with a commercial role (margin of an offer)",
+  "e2e REVIEW-01: hidden tab drops the amounts; 401 on the review, step-up, same key"
+ ],
+ "decisions": [
+  "P10-D12 (employer) followed; P10-D16 and P10-D17 followed as PROVISIONAL; no new rule"
+ ],
+ "risks": [
+  "Measured on uncommitted files with the backend of 21436ed; phase10 suite also on 440d804",
+  "The 15-minute window is a constant in the page",
+  "Opening page 34 writes log rows without a click (REV-1498, needs the server)"
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-5h/logs",
+  "reports/phase-10/step-5h/fidelity",
+  "reports/phase-10/step-5h/screenshots"
+ ],
+ "rollback": "Revert the commits of this step (ba65088 and the following one)",
+ "review_request": "PASS"
+}
