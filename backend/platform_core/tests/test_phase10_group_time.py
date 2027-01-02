@@ -272,6 +272,10 @@ def test_1014_goes_down_and_up_and_not_while_a_line_names_a_group() -> None:
     assert str(op(source).pk) in {ln["opc_operation_id"] for ln in shown["lines"]}
     w.time_group(source, target)
     made(target)
-    with pytest.raises(RuntimeError, match="PHASE10_GROUP_TIME_ROLLBACK_REFUSED"):
-        _migrate(before)
-    assert name in _applied() and _snapshot() == schema
+    try:
+        with pytest.raises(RuntimeError, match="PHASE10_GROUP_TIME_ROLLBACK_REFUSED"):
+            _migrate(before)
+        assert name in _applied()
+    finally:
+        _migrate(_leaf())
+    assert _snapshot() == schema

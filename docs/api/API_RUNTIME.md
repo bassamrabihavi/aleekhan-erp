@@ -743,7 +743,7 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   (expiry ascending, lots without expiry last) — server-side, so the filter and the order hold across pages.
 - `CONTRACT_VERSION` = `0.18.0-draft`. Tests: `test_api_phase06_contract.py`, `test_phase06_integration.py`.
 
-## PHASE_10 / 10.4, 10.3b to 10.3o (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.15.0-draft)
+## PHASE_10 / 10.4, 10.3b to 10.3p (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.16.0-draft)
 
 Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 50 of 51 operations are routed;
 `GET /hr/performance-summary` waits for PHASE_07 and is not (404). The merge into `openapi-draft.yaml` is open.
@@ -768,7 +768,8 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 50 of 51 op
 - **`waiting_for`** (10.3l) in list and view of a pay request: `STAGE_HOLDER`, `DEPUTY`, `DEPUTY_MISSING`, `STAGE_HOLDER_MISSING`, or null when there is nothing to decide. It is worked out at each read
   from the roles of that moment; answers of writes do not have it.
 - **Deputies** (10.3l, 10.3n): roles `pay_deputy_production`, `pay_deputy_hr` and `pay_deputy_owner`, assigned with the role assignment of PHASE_01. It answers `PENDING_APPROVAL`;
-  `bootstrap-approve` is 403 `SELF_APPROVAL_FORBIDDEN` for them.
+  `bootstrap-approve` is 403 `SELF_APPROVAL_FORBIDDEN` for them. A deputy holds none of the three stages (10.3p, REV-1566): the second of two such assignments for the whole factory is 409
+  `STATE_TRANSITION_NOT_ALLOWED` with `PAY_DEPUTY_HOLDS_STAGE` (`errors[].field` = `role_code`), in both orders.
 - **Cancelling an approved change** (10.3m, P10-D11): `POST /hr/pay-change-requests/{id}/cancel` with `{reason}` (`hr.payroll_request.create`), then
   `.../cancellation/decide` with `{decision, note}` (`hr.payroll_request.decide` and the management stage or its deputy, fresh MFA). `If-Match` is the version of the
   pay change request; each of the two steps moves it. 409 `PAY_CANCEL_TOO_LATE` from the start date on (Tehran), `PAY_CANCEL_PENDING` while one waits,

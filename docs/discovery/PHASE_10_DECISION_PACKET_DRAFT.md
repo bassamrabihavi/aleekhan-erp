@@ -381,6 +381,9 @@ Asked 2027-01-02 07:22 UTC. **ANSWERED by the employer 2027-01-02 07:26 UTC: (a)
    holder of the HR stage, at that stage. The deputy reads no other pay.
 2. A second HR manager may still decide too. Whoever is first decides.
 3. One person may be deputy for several of the three, but decides only one stage of one request.
+   **A deputy holds none of the three stages himself** (10.3p, REV-1566): not the owner, the HR manager or the production manager, also not for another stage. He would decide one stage and then block the other. The system refuses the second
+   assignment in both orders. Stricter than needed in two cases, accepted: with two HR managers one of them could be the owner's deputy while the other decides the HR stage; and a deputy who takes over
+   a post for some weeks has to give up his task as deputy first.
 4. Cancelling a change of the HR manager is decided by the owner, as for everybody (P10-D11). The deputy of the HR manager has no part in it.
 **Still open:** the name.
 

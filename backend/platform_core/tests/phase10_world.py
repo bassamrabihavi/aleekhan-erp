@@ -46,6 +46,7 @@ from platform_core.engineering import time_groups
 from platform_core.engineering.bom_models import BomLine, BomRevision
 from platform_core.engineering.opc_models import OpcResourceRequirement, OpcRevision, OperationTemplate
 from platform_core.engineering.time_models import StyleTimeGroup, TimePolicy, TimeStandard, TimeStudy
+from platform_core.hr import pay
 from platform_core.identity.models import Permission, Role, RoleAssignment, RolePermission
 from platform_core.material.models import MaterialUom
 from platform_core.tests.conftest import assert_throwaway_test_db
@@ -103,6 +104,8 @@ def holder(*permissions: str, mfa: bool = True) -> Who:
         ensure_catalogue()
     code = f"syn_p10_{secrets.token_hex(4)}"
     role = Role.objects.create(code=code, name_fa=SYN, kind="BUSINESS", status="DRAFT")
+    if any(a.startswith("hr.payroll_") and a.endswith(".decide") for a in permissions if a != pay.DECIDE):
+        permissions = tuple(a for a in permissions if not a.endswith(".deputise"))  # nobody is both (1015)
     for action in permissions:
         RolePermission.objects.create(role=role, permission_id=action, grant_mode="SCOPE")
     Role.objects.filter(pk=role.pk).update(status="ACTIVE", matrix_version="99.0")

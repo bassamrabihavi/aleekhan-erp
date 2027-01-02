@@ -60,7 +60,7 @@ from platform_core.tests.test_phase04_migrations import phase04_tx as phase04_tx
 pytestmark = pytest.mark.django_db
 APP = "platform_core"
 V64 = import_module("platform_core.migrations.0064_dec011_style_time_groups")
-HEAD = (APP, "1014_phase10_group_time")  # PHASE_10 (temporary numbers) on top of 0064
+HEAD = (APP, "1015_phase10_deputy_apart")  # PHASE_10 (temporary numbers) on top of 0064
 BEFORE = (APP, "0063_dec011_time_method")
 _N = itertools.count(100)
 LABEL = "زمان استاندارد گروه"

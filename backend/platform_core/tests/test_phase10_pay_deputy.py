@@ -217,14 +217,6 @@ def test_one_person_decides_one_stage_and_never_his_own(http: None) -> None:
     assert state(maker, req) == "DEPUTY_MISSING"
     maker.fail("decidePayChangeRequest", YES, status=403, reason="APPROVER_IS_MAKER", target=req["id"],
                version=req["row_version"])  # fmt: skip
-    # the person himself, who is his own deputy by mistake
-    end_roles(himself)
-    end_roles(maker)
-    odd = of("production_manager", OF["production_manager"])
-    req = sent(officer, entry(odd))
-    assert state(officer, req) == "DEPUTY_MISSING"
-    assert req["id"] not in str(odd.ask("listPayChangeRequests"))
-    odd.fail("decidePayChangeRequest", YES, status=404, target=req["id"], version=req["row_version"])
 
 
 @tx
@@ -517,7 +509,7 @@ def test_1013_goes_down_and_up_and_not_while_somebody_was_named() -> None:
 @tx
 @pytest.mark.usefixtures("phase04_tx")
 @pytest.mark.parametrize("action", sorted(pay.DEPUTY_PERMISSION.values()))
-def test_going_back_names_another_role_with_the_right_of_a_deputy_before_a_deputy_right_is_undone(
+def test_going_back_names_another_role_with_the_right_of_a_deputy_before_anything_is_undone(
     action: str,
 ) -> None:
     """REV-1526: a draft of the role page. 1010 would stop with a bare foreign key error, too late."""
@@ -525,15 +517,9 @@ def test_going_back_names_another_role_with_the_right_of_a_deputy_before_a_deput
     draft = Role.objects.create(code="synthetic_draft", name_fa="synthetic", kind="BUSINESS", status="DRAFT")
     RolePermission.objects.create(role=draft, permission_id=action, grant_mode="SCOPE", max_sensitivity="")
     applied, schema, catalogue = _applied(), _snapshot(), _catalogue()
-    try:
-        with pytest.raises(
-            RuntimeError, match=r"PHASE10_DEPUTY_ROLLBACK_REFUSED: the right .*synthetic_draft$"
-        ):
-            _migrate(("platform_core", "1009_phase10_inactive_member_pay"))
-        assert applied - _applied() == {"1014_phase10_group_time"} and _catalogue() == catalogue
-    finally:
-        _migrate(_leaf())
-    assert _snapshot() == schema
+    with pytest.raises(RuntimeError, match=r"PHASE10_DEPUTY_ROLLBACK_REFUSED: the right .*synthetic_draft$"):
+        _migrate(("platform_core", "1009_phase10_inactive_member_pay"))
+    assert (_applied(), _snapshot(), _catalogue()) == (applied, schema, catalogue)
     RolePermission.objects.filter(role=draft).delete()
     try:
         _migrate(("platform_core", "1009_phase10_inactive_member_pay"))

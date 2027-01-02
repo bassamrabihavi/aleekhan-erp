@@ -60,7 +60,7 @@ D = Decimal
 APP = "platform_core"
 V63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")
 M63 = import_module("platform_core.migrations.0063_dec011_time_method")
-HEAD = (APP, "1014_phase10_group_time")  # PHASE_10 (temporary numbers) on top of 0064 (item 6)
+HEAD = (APP, "1015_phase10_deputy_apart")  # PHASE_10 (temporary numbers) on top of 0064 (item 6)
 BEFORE = (APP, "0061_dec017_matrix_v62")
 
 

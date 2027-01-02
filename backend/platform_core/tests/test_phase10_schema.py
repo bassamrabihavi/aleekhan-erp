@@ -1547,7 +1547,11 @@ def test_a_line_and_a_backdated_end_of_its_price_never_both_succeed() -> None:
 V103 = import_module("platform_core.migrations.1010_phase10_pay_deputies")
 V104 = import_module("platform_core.migrations.1013_phase10_hr_deputy")
 # on tables of PHASE_01: 1008 (P10-D17) and 1010 (P10-D18)
-LATER_TRIGGERS = {"trg_role_permission_pay_read", "trg_approval_request_pay_deputy"}
+LATER_TRIGGERS = {
+    "trg_role_permission_pay_read",
+    "trg_approval_request_pay_deputy",
+    "trg_role_assignment_pay_deputy",  # 1015 (REV-1566)
+}
 P10 = {"1001_phase10_schema", "1002_phase10_db_guards", "1003_phase10_rollback_guard"}
 
 

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Aleekhan Factory Platform API - PHASE_10 operations
-  version: 10.15.0-draft
+  version: 10.16.0-draft
   description: |
     DRAFT of step 10.4, prepared ahead of the formal start of PHASE_10 and NOT approved. Routed, except getPerformanceSummary (x-aleekhan-status planned: it waits for PHASE_07). Roles and permissions are those of docs/security/PHASE_10_PERMISSION_MATRIX.md (P10-D1 (a), approved by the employer 2026-12-24 08:23 UTC). No person holds one of the new roles yet; without a role every operation answers 403. An assignment of a role that reads individual pay (hr.payroll.read; the HR officer too) answers PENDING_APPROVAL and gives no right until a second person has approved it (P10-D17, PROVISIONAL; the operation is createRoleAssignment of openapi-draft.yaml, whose text still names business approvals only).
     Kept apart from openapi-draft.yaml while several phases work in parallel; the merge is done with the PHASE_06 thread. No schema name collides with that file.
@@ -1913,6 +1913,7 @@ paths:
       description: Decides the current stage. Needs the permission of that stage as well (fresh MFA). The requester,
         the person concerned and whoever decided an earlier stage are refused. APPROVE is refused with 409
         PAY_MEMBER_INACTIVE while the person is inactive (P10-D12); REJECT stays possible. A change approved before takes effect.
+        A named deputy holds none of the three stages himself; such a second role is refused where it is assigned (PAY_DEPUTY_HOLDS_STAGE).
         A named deputy (x-aleekhan-deputy-permissions, P10-D18, P10-D20) decides like a holder of the stage, but only a request about somebody who holds
         that stage himself; every other request is unknown to him (404).
       x-aleekhan-rate-limit: pay_write
