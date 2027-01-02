@@ -117,6 +117,8 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2027-01-02T11:46:13+00:00` decision id=DEC-187 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card asked 2027-01-02 09:24 UTC, unanswered: option (a) read only from 11:24 UTC; card open
+- `2027-01-02T11:46:13+00:00` decision_added id=DEC-187 status=OPEN
 - `2027-01-02T11:13:28+00:00` decision id=DEC-021 status=OPEN by=Bassam (employer), partial note=answered: overhead per labour minute (card 2026-12-23 07:37 UTC); set-up once per order and tooling/packaging/waiting/fixed order cost inside overhead (defaults approved 2026-12-24 08:23 UTC); remaining parts per PHASE_10 packet
 - `2027-01-02T11:13:28+00:00` decision id=DEC-022 status=APPROVED by=Bassam (employer) note=visibility: 2026-12-22 16:47 UTC «مالک بغیر از مالی هم بتواند ببیند» (Finance sees no individual pay); approvers: card 2026-12-23 10:32 UTC production manager, then the owner; deputies P10-D18/D20
 - `2027-01-02T11:13:28+00:00` decision id=DEC-186 status=APPROVED by=Bassam (employer) note=P10-D20: employer 2027-01-02 07:26 UTC (a)
@@ -130,5 +132,3 @@ flowchart LR
 - `2027-01-02T11:13:28+00:00` decision id=DEC-182 status=PROVISIONAL by=DEC-068 default note=P10-D16: DEC-068 default applied 2026-12-24 23:25 UTC (card 21:24 UTC unanswered)
 - `2027-01-02T11:13:28+00:00` decision_added id=DEC-182 status=OPEN
 - `2027-01-02T11:13:28+00:00` decision id=DEC-181 status=PROVISIONAL by=DEC-068 default note=P10-D15: DEC-068 default applied 2026-12-24 17:12 UTC (card 15:05 UTC unanswered)
-- `2027-01-02T11:13:28+00:00` decision_added id=DEC-181 status=OPEN
-- `2027-01-02T11:13:28+00:00` decision id=DEC-180 status=APPROVED by=Bassam (employer) note=P10-D14: employer card 2026-12-24 07:21 UTC

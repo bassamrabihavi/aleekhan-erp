@@ -150,3 +150,4 @@ DEC-183,P1,G10,cost_hr_bi,P10-D17: HR officer role assignment active only after 
 DEC-184,P1,G10,cost_hr_bi,P10-D18: Pay change about the production manager or the owner: decided by a named deputy,APPROVED,PHASE_10 thread packet (employer 2026-12-30 13:41 UTC (b)),Employer,PHASE_10
 DEC-185,P1,G10,cost_hr_bi,P10-D19: Owner alone opens everybody's pay only for the first holder of a role (REV-1477),APPROVED,PHASE_10 thread packet (employer 2027-01-02 04:32 UTC (a)),Employer,PHASE_10
 DEC-186,P1,G10,cost_hr_bi,P10-D20: HR stage of a pay change about the HR manager: a named deputy,APPROVED,PHASE_10 thread packet (employer 2027-01-02 07:26 UTC (a)),Employer,PHASE_10
+DEC-187,P1,G08,security,"Material inspector, product inspector and quality manager read material names and warehouse stock freshness, read only",PROVISIONAL,PHASE_08 thread card 2027-01-02 09:24 UTC,Employer,PHASE_08

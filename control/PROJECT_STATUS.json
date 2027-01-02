@@ -4164,6 +4164,20 @@
       "resolution": "P10-D20: employer 2027-01-02 07:26 UTC (a)",
       "decided_by": "Bassam (employer)",
       "decided_at": "2027-01-02T11:13:28+00:00"
+    },
+    {
+      "id": "DEC-187",
+      "priority": "P1",
+      "gate": "G08",
+      "domain": "security",
+      "issue": "Material inspector, product inspector and quality manager read material names and warehouse stock freshness, read only",
+      "status": "PROVISIONAL",
+      "owner": "Employer",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread card 2027-01-02 09:24 UTC",
+      "resolution": "PHASE_08 card asked 2027-01-02 09:24 UTC, unanswered: option (a) read only from 11:24 UTC; card open",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2027-01-02T11:46:13+00:00"
     }
   ],
   "ready_for_test": [
@@ -9104,7 +9118,21 @@
       "status": "OPEN",
       "by": "Bassam (employer), partial",
       "note": "answered: overhead per labour minute (card 2026-12-23 07:37 UTC); set-up once per order and tooling/packaging/waiting/fixed order cost inside overhead (defaults approved 2026-12-24 08:23 UTC); remaining parts per PHASE_10 packet"
+    },
+    {
+      "at": "2027-01-02T11:46:13+00:00",
+      "kind": "decision_added",
+      "id": "DEC-187",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T11:46:13+00:00",
+      "kind": "decision",
+      "id": "DEC-187",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_08 card asked 2027-01-02 09:24 UTC, unanswered: option (a) read only from 11:24 UTC; card open"
     }
   ],
-  "updated_at": "2027-01-02T11:13:28+00:00"
+  "updated_at": "2027-01-02T11:46:13+00:00"
 }
