@@ -2,7 +2,9 @@
 writer of ``p06_fit_css.py`` (page 24, the same 21_28 template). Heading, page chips and KPI cards take the distances and
 the heights of their spec boxes; every body region gets spec height x page / content ratio, in cqw of the
 page container: as height where its content depends on the data (KEEPS: it scrolls inside, phase07.css .p7scroll, REV-1961,
-REV-2121), as min-height where the page alone decides what stands there (cycle and rules).
+REV-2121), as min-height where the page alone decides what stands there (cycle and rules). Each of these heights has a floor: the
+pixels it has at the measured width of its band. So a window between two measured widths, or a zoomed one, never gets a
+lower panel than the measured one, and the measured widths themselves are unchanged (REV-2164).
 
 Run from frontend/: ``python3 e2e/fidelity/tools/p07_fit_css.py > src/styles/phase07-fit.css`` (``--check`` compares).
 """
@@ -60,11 +62,17 @@ def heading(page: str) -> list[tuple[str | None, str, list[str]]]:
     return out
 
 
+def tall(v: float, inner: float) -> str:
+    """``v`` cqw, but not less than it is at the measured width (``inner``: the page without its padding, there)."""
+    return f"max({v}cqw, {int(v * inner / 100)}px)"
+
+
 def rules(page: str) -> list[tuple[str | None, str, list[str]]]:
     out: list[tuple[str | None, str, list[str]]] = []
     for w, media in P24_MEDIA.items():
         cw = CONTENT[w]
-        f = cw / (cw - 2 * spec(page)["widths"][w]["content_pad_px"])
+        inner = cw - 2 * spec(page)["widths"][w]["content_pad_px"]
+        f = cw / inner
         for rid in PAGES[page]:
             b = box(page, rid, w)
             if not b:
@@ -78,8 +86,8 @@ def rules(page: str) -> list[tuple[str | None, str, list[str]]]:
                 assert a
                 column = "side" if rid == "alerts" else "main"
                 total = round((a["h"] + b["h"]) * f * 100, 1)
-                out.append((media, f".p7t--p{page} .p7t__{column}", [f"height: calc({total}cqw + 12px);"]))
-            out.append((media, f'.p7t--p{page} [data-fid="{rid}"]', [f"{'height' if rid in KEEPS else 'min-height'}: {v}cqw;"]))
+                out.append((media, f".p7t--p{page} .p7t__{column}", [f"height: calc({tall(total, inner)} + 12px);"]))
+            out.append((media, f'.p7t--p{page} [data-fid="{rid}"]', [f"{'height' if rid in KEEPS else 'min-height'}: {tall(v, inner)};"]))
     return out
 
 
@@ -95,7 +103,7 @@ def hall() -> list[str]:
             b = box("48", rid, str(w))
             assert b
             v = round(b["h"] * MAINW[w] / (MAINW[w] - 2 * PAD[w]) * 100, 1)
-            out += [f'  .p7hall:not(.p7hall--full) [data-fid="{rid}"] {{', f"    min-height: {v}cqw;", "  }"]
+            out += [f'  .p7hall:not(.p7hall--full) [data-fid="{rid}"] {{', f"    min-height: {tall(v, MAINW[w] - 2 * PAD[w])};", "  }"]
         out.append("}")
     return out
 

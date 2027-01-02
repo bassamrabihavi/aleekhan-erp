@@ -58,13 +58,13 @@ const list = () => screen.getByRole("region", { name: "فهرست هشدارها
 
 describe("alerts by urgency (REV-2122)", () => {
   it("red first, then decisions, then information; within one kind the order stays", () => {
-    render(<AlertsPanel items={[alert("الف", "decision"), alert("ب", "info"), alert("پ", "danger"), alert("ت", "decision"), alert("ث", "danger")]} />);
+    render(<AlertsPanel sources={[]} items={[alert("الف", "decision"), alert("ب", "info"), alert("پ", "danger"), alert("ت", "decision"), alert("ث", "danger")]} />);
     expect(screen.getAllByTestId("alert").map((x) => x.textContent)).toEqual(["پ", "ث", "الف", "ت", "ب"]);
   });
 
   it("the line names the urgent ones that are out of view, below and above, and only those", () => {
     alertSize(60);
-    render(<AlertsPanel items={[alert("الف", "decision"), alert("پ", "danger"), alert("ت", "danger"), alert("ث", "danger")]} />);
+    render(<AlertsPanel sources={[]} items={[alert("الف", "decision"), alert("پ", "danger"), alert("ت", "danger"), alert("ث", "danger")]} />);
     report();
     expect(screen.getByTestId("scroll-more")).toHaveTextContent("۳ هشدار پایین‌تر، ۲ فوری");
     list().scrollTop = 100; // the last one is in view
@@ -75,7 +75,7 @@ describe("alerts by urgency (REV-2122)", () => {
 
   it("without an urgent one out of view the word does not appear", () => {
     alertSize(60);
-    render(<AlertsPanel items={[alert("الف", "danger"), alert("ب", "decision"), alert("پ", "info")]} />);
+    render(<AlertsPanel sources={[]} items={[alert("الف", "danger"), alert("ب", "decision"), alert("پ", "info")]} />);
     report();
     expect(screen.getByTestId("scroll-more")).toHaveTextContent("۲ هشدار پایین‌تر");
     expect(screen.getByTestId("scroll-more")).not.toHaveTextContent("فوری");
@@ -86,10 +86,10 @@ describe("the focus while the list shrinks (REV-2123)", () => {
   const many = [1, 2, 3, 4].map((n) => alert(`هشدار ${String(n)}`, "danger", true));
   it("stays on the list when everything fits again, and the list leaves the order of Tab only afterwards", () => {
     alertSize(60);
-    const { rerender } = render(<AlertsPanel items={many} />);
+    const { rerender } = render(<AlertsPanel sources={[]} items={many} />);
     report();
     act(() => { list().focus(); });
-    rerender(<AlertsPanel items={many.slice(0, 1)} />);
+    rerender(<AlertsPanel sources={[]} items={many.slice(0, 1)} />);
     report();
     expect(screen.queryByTestId("scroll-more")).toBeNull();
     expect(list()).toHaveFocus();
@@ -100,32 +100,32 @@ describe("the focus while the list shrinks (REV-2123)", () => {
 
   it("goes to the list when the entry with the focus is gone", () => {
     alertSize(600);
-    const { rerender } = render(<AlertsPanel items={many} />);
+    const { rerender } = render(<AlertsPanel sources={[]} items={many} />);
     act(() => { screen.getByRole("button", { name: "کار هشدار 2" }).focus(); });
-    rerender(<AlertsPanel items={many.filter((x) => x.key !== "هشدار 2")} />);
+    rerender(<AlertsPanel sources={[]} items={many.filter((x) => x.key !== "هشدار 2")} />);
     expect(list()).toHaveFocus();
   });
 
   it("also when that entry was settled in the dialog its own button had opened", () => {
     alertSize(600);
     const dialog = <div role="dialog"><button type="button">پایان</button></div>;
-    const { rerender } = render(<><AlertsPanel items={many} />{dialog}</>);
+    const { rerender } = render(<><AlertsPanel sources={[]} items={many} />{dialog}</>);
     act(() => { screen.getByRole("button", { name: "کار هشدار 2" }).focus(); });
     act(() => { screen.getByRole("button", { name: "پایان" }).focus(); });
     const rest = many.filter((x) => x.key !== "هشدار 2");
-    rerender(<><AlertsPanel items={rest} />{dialog}</>);
+    rerender(<><AlertsPanel sources={[]} items={rest} />{dialog}</>);
     expect(screen.getByRole("button", { name: "پایان" })).toHaveFocus(); // the dialog keeps it as long as it is open
-    rerender(<AlertsPanel items={rest} />);
-    rerender(<AlertsPanel items={[...rest]} />);
+    rerender(<AlertsPanel sources={[]} items={rest} />);
+    rerender(<AlertsPanel sources={[]} items={[...rest]} />);
     expect(list()).toHaveFocus();
   });
 
   it("does not take the focus from somewhere else", () => {
     alertSize(600);
-    const { rerender } = render(<><AlertsPanel items={many} /><input aria-label="جستجو" /></>);
+    const { rerender } = render(<><AlertsPanel sources={[]} items={many} /><input aria-label="جستجو" /></>);
     act(() => { screen.getByRole("button", { name: "کار هشدار 2" }).focus(); });
     act(() => { screen.getByLabelText("جستجو").focus(); });
-    rerender(<><AlertsPanel items={many.slice(0, 1)} /><input aria-label="جستجو" /></>);
+    rerender(<><AlertsPanel sources={[]} items={many.slice(0, 1)} /><input aria-label="جستجو" /></>);
     expect(screen.getByLabelText("جستجو")).toHaveFocus();
   });
 });

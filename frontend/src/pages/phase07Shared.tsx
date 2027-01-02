@@ -10,11 +10,12 @@ import { ActionError } from "../components/ActionError";
 import { Field } from "../components/Form";
 import { Icon, type IconName } from "../components/Icon";
 import { DataView, STALE_AFTER_MS } from "../components/DataView";
+import { LoadingState, StaleBadge } from "../components/States";
 import { Dialog } from "../components/Dialog";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { useNow, useOnline } from "../lib/hooks";
-import { clockFa, NO_SWU, NO_SWU_WHY, pieces } from "../lib/labels07";
-import { useReasons } from "../lib/queries07";
+import { clockFa, MARK_FA, NO_SWU, NO_SWU_WHY, NO_TWIN_MARK, pieces, TWIN_SHORT, type MarkKind } from "../lib/labels07";
+import { notAllowed, readingNow, unread, useReasons, type Source } from "../lib/queries07";
 import type { Intent } from "../lib/useIntent";
 import type { Notice } from "../lib/useSaver";
 import { others, type Changed } from "../lib/useSeen";
@@ -25,12 +26,11 @@ import { ProductionChips } from "./phase06Shared";
 /** Refresh of a page that people watch while they work. */
 export const LIVE_MS = 30_000;
 
-export function T7Page({ page, testId, eyebrow, title, lead, actions, notices, kpis, kpiLabel, side, main, bottom, children }: { page: "22" | "23" | "28"; testId: string; eyebrow: string; title: string; lead: string; actions: ReactNode; notices?: ReactNode; kpis: ReactNode; kpiLabel: string; side: ReactNode; main: ReactNode; bottom: ReactNode; children?: ReactNode }) {
+export function T7Page({ page, testId, eyebrow, title, lead, actions, bar, kpis, kpiLabel, side, main, bottom, children }: { page: "22" | "23" | "28"; testId: string; eyebrow: string; title: string; lead: string; actions: ReactNode; bar: ReactNode; kpis: ReactNode; kpiLabel: string; side: ReactNode; main: ReactNode; bottom: ReactNode; children?: ReactNode }) {
   return (
     <div className={`page p3page p3page--t p3page--p${page} p7t p7t--p${page}`} data-testid={testId}>
       <P3Head page={eyebrow} title={title} lead={lead} actions={actions} />
       <ProductionChips active={page} />
-      {notices}
       <Kpis label={kpiLabel}>{kpis}</Kpis>
       {/* the side column comes first in the document: on a phone the work of the person stands before the cycle */}
       <div className="p7t__grid">
@@ -38,6 +38,7 @@ export function T7Page({ page, testId, eyebrow, title, lead, actions, notices, k
         <div className="p7t__main">{main}</div>
         <div className="p7t__bottom">{bottom}</div>
       </div>
+      {bar}
       {children}
     </div>
   );
@@ -76,18 +77,6 @@ export function RefreshButton({ query }: { query: UseQueryResult }) {
   );
 }
 
-/** The connection is gone: said plainly, before anybody types a number. */
-export function OfflineStrip() {
-  const online = useOnline();
-  if (online) return null;
-  return (
-    <p className="p7lost" role="alert" data-testid="offline-strip">
-      <Icon name="alert" size={22} />
-      <strong>ارتباط قطع است.</strong> تا وصل شدن شبکه هیچ کاری ثبت و هیچ چیزی روی این دستگاه نگه داشته نمی‌شود.
-    </p>
-  );
-}
-
 /** Persian names of the fields and sentences for the refusals of one action (components/ActionError). */
 export interface Words {
   fields?: Readonly<Record<string, string>> | undefined;
@@ -101,33 +90,91 @@ export function SaveState({ intent, fields, says }: { intent: Intent } & Words) 
   const busy = intent.pending || intent.checking;
   const status = intent.error instanceof ApiError ? intent.error.status : null;
   return (
-    <div className="p7lost p7lost--action" role="alert" data-testid="not-saved">
+    <div className="p7msg p7msg--bad p7msg--ask" data-testid="not-saved">
       <Icon name="alert" size={22} />
-      <div>
-        <strong>{intent.unknown ? "ذخیره نشد؛ نتیجه معلوم نیست." : "ذخیره نشد."}</strong> {intent.what}{intent.at ? ` (ساعت ${clockFa(new Date(intent.at).toISOString())})` : ""}:{" "}
+      <div className="p7msg__text">
+        <strong>{intent.unknown ? "ذخیره نشد؛ نتیجه معلوم نیست." : "ذخیره نشد."}</strong>{" "}
+        {intent.stuck ? <span data-testid="stuck">{intent.stuck} </span> : null}
+        {intent.what}{intent.at ? ` (ساعت ${clockFa(new Date(intent.at).toISOString())})` : ""}:{" "}
         {intent.unknown ? "جواب سرور نرسید." : status === 429 ? "سرور شلوغ بود." : "جلسه شما تمام شده بود."} همین ثبت را دوباره بفرستید؛ دو بار حساب نمی‌شود.
-        {intent.stuck ? <p data-testid="stuck">{intent.stuck}</p> : null}
-        <div className="actions">
-          <button type="button" className="btn btn--primary" onClick={() => void intent.retry()} disabled={busy} data-testid="retry-same">
-            ارسال دوباره همین ثبت
-          </button>
-          <button type="button" className="btn btn--outline" onClick={() => void intent.abandon()} disabled={busy} data-testid="abandon">
-            {intent.checking ? "در حال پرسیدن از سرور…" : "رها کردن و دیدن آنچه ثبت شده"}
-          </button>
-        </div>
+      </div>
+      <div className="p7msg__do">
+        <button type="button" className="btn btn--primary" onClick={() => void intent.retry()} disabled={busy} title="ارسال دوباره همین ثبت" data-testid="retry-same">
+          ارسال دوباره<span className="p7msg__long"> همین ثبت</span>
+        </button>
+        <button type="button" className="btn btn--outline" onClick={() => void intent.abandon()} disabled={busy} title="رها کردن و دیدن آنچه ثبت شده" data-testid="abandon">
+          {intent.checking ? <>در حال پرسیدن<span className="p7msg__long"> از سرور…</span></> : <>رها کردن<span className="p7msg__long"> و دیدن آنچه ثبت شده</span></>}
+        </button>
       </div>
     </div>
   );
 }
 
-export function SavedStrip({ notice, onClose }: { notice: Notice | null; onClose: () => void }) {
-  if (!notice) return null;
+/** What the page has to say about a record and about the connection, in one place (REV-2161): a bar at the lower edge of the
+ * window that is always there, also when it is empty, so nothing ever stands behind it that could be read or pressed before
+ * the message came; at the end of the page it is the last part of it. It keeps its height: a text that does not fit is opened
+ * by the person («متن کامل»). «ذخیره نشد» stays until it is sent again or dropped, a refusal until it is closed, «ثبت شد»
+ * until the next record or until it is closed. Both halves are there from the start, so a screen reader says what comes into
+ * them. The band of the shell about the connection is off while this bar is on the page (styles/phase07.css). */
+export function MessageBar({ intent, inDialog = false, saved = null, onClose, fields, says, children }: { intent?: Intent; inDialog?: boolean; saved?: Notice | null; onClose?: () => void; children?: ReactNode } & Words) {
+  const online = useOnline();
+  const ref = useRef<HTMLDivElement>(null);
+  const [whole, setWhole] = useState(false);
+  const [cut, setCut] = useState(false);
+  const unsaved = intent?.unsaved === true && !inDialog;
+  const refusal = intent && !inDialog && !intent.unsaved ? intent.error : null;
+  const other = unsaved || !!refusal || saved !== null;
+  const empty = online && !other && !children;
+  useEffect(() => {
+    const texts = [...(ref.current?.querySelectorAll<HTMLElement>(".p7msg__text") ?? [])];
+    if (texts.length === 0 || typeof ResizeObserver === "undefined") return undefined;
+    const look = () => { setCut(texts.some((t) => t.scrollHeight > t.clientHeight + 1)); };
+    const sizes = new ResizeObserver(look);
+    for (const t of texts) sizes.observe(t);
+    return () => { sizes.disconnect(); };
+  });
+  if (empty && whole) setWhole(false);
+  // a button of the bar goes away with its message; the focus then goes back to where the person was before (REV-2166)
+  const before = useRef<HTMLElement | null>(null);
+  const inBar = useRef(false);
+  useEffect(() => {
+    const keep = (e: FocusEvent) => {
+      const at = e.target instanceof HTMLElement ? e.target : null;
+      inBar.current = !!at && !!ref.current?.contains(at);
+      if (at && !inBar.current && !at.closest('[role="dialog"]')) before.current = at;
+    };
+    document.addEventListener("focusin", keep);
+    return () => { document.removeEventListener("focusin", keep); };
+  }, []);
+  useEffect(() => {
+    if (!inBar.current || (document.activeElement !== null && document.activeElement !== document.body)) return;
+    const back = before.current;
+    const on = back?.isConnected && !back.matches(":disabled") ? back : document.getElementById("main");
+    if (!on || (back?.matches(":disabled") && intent?.settling)) return; // the lists are still read; then the button is on again
+    inBar.current = false;
+    on.focus({ preventScroll: true });
+  });
+  const text = (children: ReactNode) => <div className="p7msg__text">{children}</div>;
+  const X = (onClick: () => void) => <button type="button" className="iconbtn" onClick={onClick} aria-label="بستن پیام" data-testid="message-close"><Icon name="close" size={16} /></button>;
   return (
-    <p className={notice.warn ? "p7saved p7saved--warn" : "p7saved"} role="status" data-testid={notice.warn ? "dropped" : "saved"}>
-      <Icon name={notice.warn ? "alert" : "check"} size={22} />
-      <span>{notice.text}</span>
-      <button type="button" className="iconbtn" onClick={onClose} aria-label="بستن پیام"><Icon name="close" size={16} /></button>
-    </p>
+    <div ref={ref} className={`p7bar${whole ? " p7bar--whole" : ""}${empty ? " p7bar--empty" : ""}`} data-testid="message-bar">
+      {empty ? <span className="p7bar__idle">پیام‌های ثبت و ارتباط اینجا می‌آید.</span> : null}
+      {cut || whole ? <button type="button" className="iconbtn p7bar__more" aria-expanded={whole} aria-label={whole ? "کوتاه کردن پیام" : "متن کامل پیام"} title={whole ? "کوتاه" : "متن کامل"} onClick={() => { setWhole((x) => !x); }} data-testid="message-whole"><Icon name="chevronDown" size={18} /></button> : null}
+      <div className="p7bar__live" aria-live="assertive">
+        {online ? null : (
+          <div className={`p7msg p7msg--bad${other ? " p7msg--short" : ""}`} data-testid="offline-strip">
+            {other ? null : <Icon name="alert" size={22} />}
+            {text(<><strong>ارتباط قطع است.</strong>{other ? null : " تا وصل شدن شبکه هیچ کاری ثبت و هیچ چیزی روی این دستگاه نگه داشته نمی‌شود."}</>)}
+          </div>
+        )}
+        {unsaved ? <SaveState intent={intent} /> : null}
+        {refusal ? <div className="p7msg p7msg--bad" data-testid="refused"><Icon name="alert" size={22} />{text(<ActionError error={refusal} fields={fields} says={says} />)}{X(() => { intent?.reset(); })}</div> : null}
+      </div>
+      <div className="p7bar__live" aria-live="polite">
+        {saved ? <div className={`p7msg ${saved.warn ? "p7msg--warn" : "p7msg--good"}`} data-testid={saved.warn ? "dropped" : "saved"}><Icon name={saved.warn ? "alert" : "check"} size={22} />{text(saved.text)}{X(() => { onClose?.(); })}</div> : null}
+        {children ? <div className="p7msg p7msg--warn">{text(children)}</div> : null}
+      </div>
+    </div>
   );
 }
 
@@ -154,7 +201,7 @@ export function GoneDialog({ title, intent, onClose, children }: { title: string
   return (
     <Dialog title={title} onClose={onClose} testId="gone-dialog">
       {intent.unsaved ? null : <p className="lead" role="status">{intent.pending ? "در حال ارسال…" : children}</p>}
-      <SaveState intent={intent} />
+      <div role="alert"><SaveState intent={intent} /></div>
       <div className="form__actions"><button type="button" className="btn btn--secondary p7step__go" onClick={onClose}>بستن</button></div>
     </Dialog>
   );
@@ -171,9 +218,12 @@ export function BatchNo({ no }: { no: string }) {
   return <bdi dir="ltr" data-testid="batch-no">{no}</bdi>;
 }
 
-/** The name of a person to choose, with his username when somebody else has the same name (REV-1964). */
-export function Name({ name, mark }: { name: string; mark?: string | null | undefined }) {
-  return mark ? <>{name} <bdi dir="ltr" className="p7mark" data-testid="name-mark">{mark}</bdi></> : <>{name}</>;
+/** The name of a person to choose, with what tells him apart when somebody else has the same name: his username or his crew,
+ * each with the word for it (REV-1964, REV-2168). `twin`: another person of the same list has this name and the server knows
+ * nothing that tells them apart; `brief`: in a narrow column. */
+export function Name({ name, mark, kind, twin = false, brief = false }: { brief?: boolean; name: string; mark?: string | null | undefined; kind?: MarkKind | undefined; twin?: boolean }) {
+  if (mark) return <>{name} <span className="p7mark">{MARK_FA[kind ?? "UNKNOWN"]} <bdi dir="ltr" data-testid="name-mark">{mark}</bdi></span></>;
+  return twin ? <>{name} <span className="p7mark" data-testid="name-twin">{brief ? TWIN_SHORT : NO_TWIN_MARK}</span></> : <>{name}</>;
 }
 
 /** Pieces: a large field for Persian or Latin digits with − / + (one hand, gloves). */
@@ -287,23 +337,74 @@ export function ScrollBox({ label, what, items, urgent, className = "", table = 
   );
 }
 
+/** The class of a table cell by the length of its text: a long name gets a wider column and not a higher row; the table
+ * scrolls sideways then (REV-2164). */
+export function cellFor(...texts: readonly (string | null | undefined)[]): string | undefined {
+  const n = Math.max(0, ...texts.map((t) => t?.length ?? 0));
+  return n > 110 ? "p7long p7long--3" : n > 50 ? "p7long p7long--2" : n > 30 ? "p7long" : undefined;
+}
+
+// ------------------------------------------------------------------------------------------- what could not be read
+const listed = (names: readonly string[]) => [...new Set(names)].join("، ");
+/** What a panel needs and could not read, by its name, with the way to try again; then how old the rest is. Nothing when all
+ * of it is there (REV-2163). The panel itself stays and shows «—» or «معلوم نیست», never «nothing»; the box stands in the
+ * scrolling part, so it never leaves the panel (REV-2162). */
+export function ReadNote({ sources }: { sources: readonly Source[] }) {
+  const now = useNow(5000);
+  const missing = sources.filter((x) => unread(x.q));
+  const closed = missing.length > 0 && missing.every((x) => notAllowed(x.q));
+  const error = missing.map((x) => x.q.error).find((e) => e instanceof ApiError);
+  const main = sources[0]?.q;
+  const old = sources.map((x) => x.q).filter((q) => q.data !== undefined && (q.isError || (q === main && now - q.dataUpdatedAt > STALE_AFTER_MS))).sort((a, b) => a.dataUpdatedAt - b.dataUpdatedAt)[0];
+  return (
+    <>
+      {missing.length === 0 ? null : (
+        <div className="p7unread" data-testid={closed ? "state-forbidden" : "state-error"}>
+          <p className="p7unread__text">
+            <strong>{listed(missing.map((x) => x.name))} {closed ? "برای نقش شما باز نیست." : "دریافت نشد."}</strong>{" "}
+            {closed ? null : <span data-testid="error-message">{error?.messageFa ?? "پاسخی از سرور نرسید."}</span>}
+            {error ? <small> کد خطا <code dir="ltr" data-testid="error-code">{error.code ?? (error.kind === "network" ? "NETWORK" : "CONTRACT")}</code>{error.requestId ? <> · شناسه <code dir="ltr" data-testid="error-request-id">{error.requestId}</code></> : null}</small> : null}
+          </p>
+          {closed ? null : <RetryButton sources={missing} />}
+        </div>
+      )}
+      {old ? <StaleBadge updatedAt={old.dataUpdatedAt} now={now} reason={old.isError ? "failed" : "age"} /> : null}
+    </>
+  );
+}
+function RetryButton({ sources }: { sources: readonly Source[] }) {
+  const busy = sources.some((x) => x.q.fetchStatus === "fetching");
+  return <button type="button" className="btn btn--outline btn--small" onClick={() => { for (const x of sources) void x.q.refetch(); }} disabled={busy} data-testid="unread-retry">{busy ? "در حال تلاش…" : "تلاش مجدد"}</button>;
+}
+/** The content of a panel: while its first source is read for the first time the loading line, afterwards always its frame,
+ * with the note for its scrolling part. */
+export function Read7({ sources, loading, children }: { sources: readonly [Source, ...Source[]]; loading: string; children: (note: ReactNode) => ReactNode }) {
+  const main = sources[0].q;
+  return main.isPending && !unread(main) ? <LoadingState label={loading} /> : children(<ReadNote sources={sources} />);
+}
+
 // ------------------------------------------------------------------------------------------- panels
 export interface CycleStep {
   label: string;
   icon: IconName;
-  state: "done" | "now" | "todo";
+  state: "done" | "now" | "todo" | "unknown";
   note: string;
 }
-const STEP_WORD = { done: "انجام شده", now: "در حال انجام", todo: "انجام نشده" } as const;
+const STEP_WORD = { done: "انجام شده", now: "در حال انجام", todo: "انجام نشده", unknown: "معلوم نیست" } as const;
 
-export function CyclePanel({ steps, hint, strip }: { steps: CycleStep[]; hint: string; strip?: ReactNode }) {
+export const NOT_KNOWN = "معلوم نیست";
+/** The steps of a cycle whose sources could not be read: nothing is said to be «not done». */
+export const cycleUnknown = (steps: CycleStep[], known: readonly boolean[]): CycleStep[] => steps.map((s, i) => (known[i] === false ? { ...s, state: "unknown" as const, note: NOT_KNOWN } : s));
+
+export function CyclePanel({ steps, hint, strip, sources = [] }: { steps: CycleStep[]; hint: string; strip?: ReactNode; sources?: readonly Source[] }) {
+  const missing = sources.filter((x) => unread(x.q));
   return (
     <section className="panel p3panel p7cyclepanel" aria-labelledby="p7-cycle" data-fid="flow" data-testid="cycle">
       <div className="p3panel__head">
         <h2 id="p7-cycle">چرخه و جریان عملیاتی</h2>
         <span className="muted">{hint}</span>
       </div>
-      {strip}
+      {missing.length > 0 ? <p className="p6trace p7strip p7strip--unread" data-testid="cycle-unread"><strong>{listed(missing.map((x) => x.name))} دریافت نشد.</strong> <RetryButton sources={missing} /></p> : strip}
       <ol className="p6cycle p7cycle" aria-label="چرخه و جریان عملیاتی">
         {steps.map((s) => (
           <li key={s.label} className={`p6cycle__step p7cycle__step--${s.state}`} data-fid-item data-state={s.state}>
@@ -325,23 +426,54 @@ export interface Alert7 {
   text: ReactNode;
   action?: ReactNode;
 }
+/** The text of an alert. Beside the table the list is low, so a long text ends there after three lines with «…» and a button
+ * opens it: then one whole alert is always in view (REV-2164). */
+function AlertText({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [whole, setWhole] = useState(false);
+  const [cut, setCut] = useState(false);
+  useEffect(() => {
+    const e = ref.current;
+    if (!e || typeof ResizeObserver === "undefined") return undefined;
+    const sizes = new ResizeObserver(() => { setCut(e.scrollHeight > e.clientHeight + 1); });
+    sizes.observe(e);
+    return () => { sizes.disconnect(); };
+  }, [children]);
+  return (
+    <>
+      <span ref={ref} className={whole ? "p7alerts__text p7alerts__text--whole" : "p7alerts__text"}>{children}</span>
+      {cut || whole ? <button type="button" className="iconbtn p7alerts__more" aria-expanded={whole} aria-label={whole ? "کوتاه کردن هشدار" : "متن کامل هشدار"} title={whole ? "کوتاه" : "متن کامل"} onClick={() => { setWhole((x) => !x); }} data-testid="alert-whole"><Icon name="chevronDown" size={16} /></button> : null}
+    </>
+  );
+}
 /** What is urgent comes first: red, then decisions, then information; within one kind the order of the page stays (REV-2122). */
 const URGENCY: Record<Alert7["tone"], number> = { danger: 0, decision: 1, info: 2 };
 const byUrgency = (items: readonly Alert7[]): Alert7[] => [...items].sort((a, b) => URGENCY[a.tone] - URGENCY[b.tone]);
-export function AlertsPanel({ items, loading = false }: { items: Alert7[]; loading?: boolean }) {
+/** `sources`: the lists the alerts are made of. Without one of them the panel does not know whether there are more: that is
+ * the first and an urgent entry, and «هشداری نیست» is said only when every list is there and fresh (REV-2163). */
+export function AlertsPanel({ items, sources }: { items: Alert7[]; sources: readonly Source[] }) {
+  const online = useOnline();
+  const loading = sources.some((x) => readingNow(x.q));
+  const missing = sources.filter((x) => unread(x.q) && !notAllowed(x.q));
+  const old = sources.filter((x) => x.q.isError && x.q.data !== undefined);
+  const all: Alert7[] = [
+    ...(missing.length > 0 ? [{ key: "unread", tone: "danger" as const, text: <span data-testid="alerts-unread">{listed(missing.map((x) => x.name))} دریافت نشد؛ شاید هشدار دیگری هم باشد.</span>, action: <RetryButton sources={missing} /> }] : []),
+    ...byUrgency([...items, ...(old.length > 0 ? [{ key: "old", tone: "decision" as const, text: <span data-testid="alerts-old">{listed(old.map((x) => x.name))} تازه نشد؛ هشدارها از داده قدیمی است.</span>, action: <RetryButton sources={old} /> }] : [])]),
+  ];
+  const count = loading ? "…" : missing.length > 0 ? (items.length > 0 ? `${toFaDigits(items.length)} مورد؛ ناقص` : NOT_KNOWN) : `${toFaDigits(items.length)} مورد`;
   return (
     <section className="panel p3panel" aria-labelledby="p7-alerts" data-fid="alerts" data-testid="alerts">
       <div className="p3panel__head">
         <h2 id="p7-alerts">هشدارها و تصمیم‌های لازم</h2>
-        <span className="p3pill" data-testid="alerts-count">{loading ? "…" : `${toFaDigits(items.length)} مورد`}</span>
+        <span className="p3pill" data-testid="alerts-count">{count}</span>
       </div>
       <ScrollBox label="فهرست هشدارها" what="هشدار" items=".p6alerts__item" urgent="[data-urgent]">
         <ul className="p6alerts p7alerts">
-          {items.length === 0 && !loading ? <li className="p6alerts__item p6alerts__item--info"><Icon name="check" size={16} /><span>هشداری نیست.</span></li> : null}
-          {byUrgency(items).map((a) => (
-            <li key={a.key} data-urgent={a.tone === "danger" ? "" : undefined} className={a.tone === "danger" ? "p6alerts__item" : `p6alerts__item p6alerts__item--${a.tone}`} data-testid="alert">
+          {all.length === 0 ? <li className="p6alerts__item p6alerts__item--info"><Icon name={loading ? "clock" : "check"} size={16} /><span>{loading ? "در حال دریافت…" : online ? "هشداری نیست." : "در آخرین داده هشداری نبود؛ اکنون معلوم نیست."}</span></li> : null}
+          {all.map((a) => (
+            <li key={a.key} data-urgent={a.tone === "danger" ? "" : undefined} className={a.tone === "danger" ? "p6alerts__item" : `p6alerts__item p6alerts__item--${a.tone}`} data-testid={a.key === "unread" || a.key === "old" ? "alert-source" : "alert"}>
               <Icon name={a.tone === "info" ? "check" : "alert"} size={16} />
-              <span>{a.text}</span>
+              <AlertText>{a.text}</AlertText>
               {a.action}
             </li>
           ))}
@@ -358,27 +490,34 @@ export interface Event7 {
   tone?: "ok" | "warn";
 }
 /** The last three events in the room of the picture, one line each; a text that does not fit ends with «…». «مشاهده تاریخچه»
- * opens all events with their whole text, so it is there as soon as there is an event (REV-2121). */
-export function EventsPanel({ items, empty, loading = false }: { items: Event7[]; empty: string; loading?: boolean }) {
+ * opens all events with their whole text, so it is there as soon as there is an event (REV-2121); they scroll in the same
+ * room, so the page stays as it is. */
+export function EventsPanel({ items, empty, sources }: { items: Event7[]; empty: string; sources: readonly Source[] }) {
   const [all, setAll] = useState(false);
-  const shown = all ? items : items.slice(0, 3);
+  const loading = sources.some((x) => readingNow(x.q));
+  const missing = sources.filter((x) => unread(x.q));
+  const shown = all ? items : items.slice(0, missing.length > 0 ? 2 : 3);
+  const list = (
+    <ul className={all ? "p3tasks p7tasks p7tasks--all" : "p3tasks p7tasks p7tasks--short"}>
+      {missing.length > 0 ? <li className="p3tasks__item p7tasks__unread" data-testid="events-unread"><span className="p3tasks__dot" aria-hidden="true" /><span className="p7tasks__text">{listed(missing.map((x) => x.name))} دریافت نشد.</span>{missing.every((x) => notAllowed(x.q)) ? null : <RetryButton sources={missing} />}</li> : null}
+      {loading && items.length === 0 ? <li className="p3tasks__item">در حال دریافت…</li> : null}
+      {!loading && missing.length === 0 && items.length === 0 ? <li className="p3tasks__item"><span className="p3tasks__dot p3tasks__dot--ok" aria-hidden="true" />{empty}</li> : null}
+      {shown.map((e) => (
+        <li key={e.key} className="p3tasks__item" data-testid="event">
+          <span className={e.tone === "ok" ? "p3tasks__dot p3tasks__dot--ok" : "p3tasks__dot"} aria-hidden="true" />
+          <span className="p7tasks__text">{e.text}</span>
+          <span className="muted">{e.at}</span>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <section className="panel p3panel" aria-labelledby="p7-events" data-fid="tasks" data-testid="events">
       <div className="p3panel__head">
         <h2 id="p7-events">تسک‌ها و رویدادهای اخیر</h2>
         {items.length > 0 ? <button type="button" className="btn btn--link btn--small" aria-expanded={all} onClick={() => { setAll((x) => !x); }} data-testid="events-all">{all ? "کمتر" : "مشاهده تاریخچه"}</button> : null}
       </div>
-      <ul className={all ? "p3tasks p7tasks p7tasks--all" : "p3tasks p7tasks p7tasks--short"}>
-        {loading ? <li className="p3tasks__item">در حال دریافت…</li> : null}
-        {!loading && items.length === 0 ? <li className="p3tasks__item"><span className="p3tasks__dot p3tasks__dot--ok" aria-hidden="true" />{empty}</li> : null}
-        {shown.map((e) => (
-          <li key={e.key} className="p3tasks__item" data-testid="event">
-            <span className={e.tone === "ok" ? "p3tasks__dot p3tasks__dot--ok" : "p3tasks__dot"} aria-hidden="true" />
-            <span className="p7tasks__text">{e.text}</span>
-            <span className="muted">{e.at}</span>
-          </li>
-        ))}
-      </ul>
+      {all ? <ScrollBox label="همه رویدادها" what="رویداد" items=".p3tasks__item" testId="events-box">{list}</ScrollBox> : list}
     </section>
   );
 }
@@ -463,7 +602,7 @@ export function StepDialog({ title, onClose, intent, testId, submit, onSubmit, d
 /** The answer of the server under a dialog; a 412 becomes the list of what changed. */
 export function Answer({ intent, changed, fields, says }: { intent: Intent; changed: Changed | null } & Words) {
   const conflict = intent.error instanceof ApiError && intent.error.code === "VERSION_CONFLICT";
-  if (!changed) return <SaveState intent={intent} fields={fields} says={says} />;
+  if (!changed) return <div aria-live="assertive"><SaveState intent={intent} fields={fields} says={says} /></div>;
   return <ChangedBox changed={changed} refused={conflict} />;
 }
 /** The button goes away with the question; the focus then goes to the first field of the dialog, or to its first button that

@@ -17,7 +17,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { PERM5 } from "../api/phase05";
 import { g7, get7, K7, PERM7, type HallBoard, type HallLine } from "../api/phase07";
 import { useAuth } from "../auth/context";
-import { DataView, ForbiddenState } from "../components/DataView";
+import { ForbiddenState } from "../components/DataView";
+import { EmptyState } from "../components/States";
 import { Kpi, PageHead, PageInfoButtons } from "../components/Phase02";
 import { StatusChip } from "../components/StatusChip";
 import { toFaDigits } from "../lib/format";
@@ -25,8 +26,9 @@ import { useMediaQuery, useNow } from "../lib/hooks";
 import { formatJalaliDate } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
 import { clockFa, HALL_ALERT, HALL_STATE } from "../lib/labels07";
+import { unread, type Source } from "../lib/queries07";
 import { Section, ToggleBar } from "./phase05Shared";
-import { DataTime, NoSwu, OfflineStrip, ScrollBox } from "./phase07Shared";
+import { DataTime, MessageBar, NoSwu, NOT_KNOWN, Read7, ScrollBox } from "./phase07Shared";
 
 const OWNER_LINE = "تولید · نمایشگر عمومی سالن · صفحه ۴۸";
 const TITLE = "تابلوی زنده عملکرد سالن تولید";
@@ -117,6 +119,8 @@ function Hall() {
   const shift = !b ? (board.isPending ? "…" : "—") : b.shift_title_fa ?? (b.lines.some((l) => l.state !== "NO_SHIFT") ? "چند شیفت" : "باز نیست");
   const { ref, full, refused, toggle } = useFullScreen();
   const { wall, byBrowser } = useWall(full, display);
+  const failed = unread(board);
+  const source: Source = { name: "تابلوی سالن", q: board };
   const hot = b ? alarmed(b).length : 0;
   return (
     <div className={wall ? "page p5page p5fit p7hall p7hall--full" : "page p5page p5fit p7hall"} ref={ref} data-testid="hall-page">
@@ -147,20 +151,18 @@ function Hall() {
           {TABS.map(([href, label, perm]) => (href === null ? <span key={label} className="pagetabs__item" aria-current="page">{label}</span> : can(perm) ? <a key={label} href={href} className="pagetabs__item">{label}</a> : null))}
         </nav>
       )}
-      <OfflineStrip />
-      {refused ? <p className="p6warn" role="status" data-testid="full-refused">مرورگر اجازه تمام‌صفحه نداد؛ کلید F11 را بزنید.</p> : null}
       <ul className="kpis" data-fid="kpis" aria-label="خلاصه سالن">
-        <Kpi label="شیفت فعلی" value={<span className={shift.length > 60 ? "p7hall__shift p7hall__shift--longest" : shift.length > 14 ? "p7hall__shift p7hall__shift--long" : "p7hall__shift"}>{shift}</span>} note={b ? formatJalaliDate(b.business_date) : "—"} testId="kpi-shift" />
+        <Kpi label="شیفت فعلی" value={<span className={shift.length > 60 ? "p7hall__shift p7hall__shift--longest" : shift.length > 14 ? "p7hall__shift p7hall__shift--long" : "p7hall__shift"}>{shift}</span>} note={b ? formatJalaliDate(b.business_date) : failed ? "دریافت نشد" : "—"} testId="kpi-shift" />
         <Kpi label="تحقق کل خروجی" value={<NoSwu />} note="منتظر عدد SWU" testId="kpi-achieved" />
         <Kpi label="سریال‌های در خطر" value={<span className="p7none">تعیین نشده</span>} note="تعریف «در خطر» داده نشده" tone="critical" testId="kpi-risk" />
-        <Kpi label="مانده شیفت" value={end ? remaining(Date.parse(end) - now) : "—"} note={end ? `پایان ساعت ${clockFa(end)}` : b?.lines.some((l) => l.state !== "NO_SHIFT") ? "پایان مشترک ندارد" : "ساعت:دقیقه"} testId="kpi-left" />
+        <Kpi label="مانده شیفت" value={end ? remaining(Date.parse(end) - now) : "—"} note={end ? `پایان ساعت ${clockFa(end)}` : b?.lines.some((l) => l.state !== "NO_SHIFT") ? "پایان مشترک ندارد" : failed ? "دریافت نشد" : "ساعت:دقیقه"} testId="kpi-left" />
       </ul>
-      <Wall board={board} wall={wall} turning={wall || display} />
+      <Wall board={board} source={source} wall={wall} turning={wall || display} />
       <div className="p7hall__pair">
         <Section fid="hall-alerts" title="هشدارهای مهم سالن" titleId="hall-alerts-title" testId="hall-alerts" extra={hot > 0 ? <span className="p3pill" data-testid="hall-alerts-count">{toFaDigits(hot)} خط</span> : null}>
-          <DataView query={board} loading="در حال دریافت هشدارها…" errorTitle="هشدارها دریافت نشد">
-            {(d) => <Alerts board={d} wall={wall} />}
-          </DataView>
+          <Read7 sources={[{ name: "هشدارها", q: board }]} loading="در حال دریافت هشدارها…">
+            {(missing) => (b ? <>{missing}<Alerts board={b} wall={wall} /></> : missing)}
+          </Read7>
         </Section>
         <Section fid="public-data" title="داده مجاز برای نمایشگر عمومی" titleId="hall-public" testId="hall-public-data">
           <ul className="p7hall__notes">
@@ -169,6 +171,7 @@ function Hall() {
           </ul>
         </Section>
       </div>
+      <MessageBar>{refused ? <span data-testid="full-refused">مرورگر اجازه تمام‌صفحه نداد؛ کلید F11 را بزنید.</span> : null}</MessageBar>
     </div>
   );
 }
@@ -215,7 +218,7 @@ function LinePages({ count, turns }: { count: number; turns: ReturnType<typeof u
 /** From this length on a name needs the whole width of its card; the state then stands beside the figure. */
 const LONG_NAME = 20;
 
-function Wall({ board, wall, turning }: { board: ReturnType<typeof useHallBoard>; wall: boolean; turning: boolean }) {
+function Wall({ board, source, wall, turning }: { source: Source; board: ReturnType<typeof useHallBoard>; wall: boolean; turning: boolean }) {
   const lines = board.data?.lines ?? [];
   const turns = useTurns(lines.length, PER_PAGE, turning);
   const wide = wall || lines.some((l) => l.line_title_fa.length > LONG_NAME); // all cards of the board alike
@@ -229,15 +232,34 @@ function Wall({ board, wall, turning }: { board: ReturnType<typeof useHallBoard>
           <li className="p7hall__key--risk">ریسک</li>
         </ul>
       </div>
-      <DataView query={board} loading="در حال دریافت خط‌ها…" errorTitle="تابلو دریافت نشد" isEmpty={(d) => d.lines.length === 0} empty={{ title: "خط فعالی در حوزه شما ثبت نشده است." }}>
-        {() => (
-          <ul className={wide ? "p7hall__grid p7hall__grid--wide" : "p7hall__grid"} aria-label="خط‌ها" data-testid="hall-grid">
-            {lines.slice(turns.from, turns.to).map((l) => <Line key={l.line_code} line={l} />)}
-          </ul>
+      <Read7 sources={[source]} loading="در حال دریافت خط‌ها…">
+        {(missing) => (
+          <>
+            {missing}
+            {board.data && lines.length === 0 ? <EmptyState title="خط فعالی در حوزه شما ثبت نشده است." /> : (
+              <ul className={!board.data ? "p7hall__grid p7hall__grid--unread" : wide ? "p7hall__grid p7hall__grid--wide" : "p7hall__grid"} aria-label="خط‌ها" data-testid="hall-grid">
+                {board.data ? lines.slice(turns.from, turns.to).map((l) => <Line key={l.line_code} line={l} />) : Array.from({ length: PER_PAGE }, (_, i) => <NoLine key={i} />)}
+              </ul>
+            )}
+          </>
         )}
-      </DataView>
+      </Read7>
       {board.data?.truncated ? <p className="field__hint">همه خط‌ها نشان داده نشده‌اند.</p> : null}
     </Section>
+  );
+}
+
+/** The place of a line while the board could not be read: it says so, and no line is named. */
+function NoLine() {
+  return (
+    <li className="p7hall__line p7hall__line--idle" data-testid="hall-line-unread">
+      <div className="p7hall__body">
+        <div className="p7hall__top"><h3>{NOT_KNOWN}</h3></div>
+        <strong className="p7hall__big" aria-hidden="true">—</strong>
+        <p className="p7hall__micro">وضعیت این خط از سرور نرسید.</p>
+        <span className="p7bars__rail p7hall__rail" aria-hidden="true" />
+      </div>
+    </li>
   );
 }
 

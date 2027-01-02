@@ -6,21 +6,20 @@
 //     the available time of today comes from the approved calendars (PHASE_05 getAvailableCapacity);
 //   * moving people / machines is a scenario of PHASE_05 (page 32): the button opens it, nothing is moved here.
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { g5, get5, PERM5, type AvailableCapacity, type Downtime, type Machine } from "../api/phase05";
 import { K7, PERM7, type Activity, type LineRow, type ProductionStop, type ReasonCode, type Station } from "../api/phase07";
 import { useAuth } from "../auth/context";
-import { DataView } from "../components/DataView";
 import { StatusChip } from "../components/StatusChip";
 import { toFaDigits } from "../lib/format";
 import { formatJalaliDate, todayTehranIso } from "../lib/jalali";
 import { toneLabel, type ToneLabel } from "../lib/labels";
 import { clockFa, minutesFa, stopCounts } from "../lib/labels07";
 import { fetchAllOptions } from "../lib/paging";
-import { useLineBoard, useOpenActivities, useReasonNames, useStations, useStops } from "../lib/queries07";
+import { unread, useLineBoard, useOpenActivities, useReasonNames, useStations, useStops, type Source } from "../lib/queries07";
 import { Denied, InfoButtons, SearchField, StatusFilter } from "./engTemplate";
-import { AlertsPanel, Bar7, CyclePanel, DataTime, EventsPanel, FactLines, Kpi7, NoSwu, OfflineStrip, RefreshButton, RulesPanel, ScrollBox, T7Page, Table7, type Alert7, type CycleStep, type Event7 } from "./phase07Shared";
+import { AlertsPanel, Bar7, cellFor, CyclePanel, cycleUnknown, DataTime, EventsPanel, FactLines, Kpi7, MessageBar, NoSwu, NOT_KNOWN, Read7, RefreshButton, RulesPanel, ScrollBox, T7Page, Table7, type Alert7, type CycleStep, type Event7 } from "./phase07Shared";
 
 const TITLE = "مدیریت اجرای خطوط تولید";
 const OWNER = "مالک: تولید. منبع: دسته‌های آزادشده، کارهای باز، ایستگاه‌ها و توقف‌های خط؛ ماشین‌ها و ظرفیت روز از برنامه‌ریزی و نگهداری. هر کس فقط خط‌های حوزه خودش را می‌بیند.";
@@ -32,8 +31,11 @@ const STATE: Record<string, ToneLabel> = {
   READY: { label: "آماده کار", tone: "success" },
   WAITING: { label: "در انتظار", tone: "neutral" },
   NO_WORK: { label: "بدون کار", tone: "neutral" },
+  UNKNOWN: { label: NOT_KNOWN, tone: "neutral" },
 };
-const ORDER = ["STOPPED", "RUNNING", "PAUSED", "READY", "WAITING", "NO_WORK"];
+const ORDER = ["STOPPED", "RUNNING", "PAUSED", "READY", "WAITING", "UNKNOWN", "NO_WORK"];
+/** For a figure whose list failed; a list this role does not ask for stays «—». */
+const gap = (q: Source["q"]): string => (unread(q) ? "دریافت نشد" : "—");
 const TONES = ["good", "info", "good"] as const;
 
 export function ProductionLinesPage() {
@@ -78,13 +80,15 @@ function Lines() {
   const today = board.data ? todayTehranIso(new Date(board.data.as_of)) : null;
   const { machines, down, capacity } = useResources(today);
 
+  const src = { board: { name: "خط‌ها", q: board }, acts: { name: "کارهای باز", q: acts }, stations: { name: "ایستگاه‌ها", q: stations }, stops: { name: "توقف‌های خط", q: stops }, reasons: { name: "نام علت‌ها", q: reasons }, machines: { name: "ماشین‌ها", q: machines }, down: { name: "خرابی ماشین‌ها", q: down }, capacity: { name: "ظرفیت نفرات", q: capacity } } satisfies Record<string, Source>;
+
   const active = lines.filter((l) => l.shift);
   const operations = rows.filter((r) => r.batch_operation_id !== null);
   const openStops = (stops.data?.items ?? []).filter((s) => s.status === "OPEN");
   const stopped = new Set(openStops.flatMap((s) => (s.station_id ? [s.station_id] : [])));
   const whole = openStops.filter((s) => !s.station_id).length;
   const move = can(PERM5.scenarioManage) ? null : can(PERM5.scenarioRead) ? "پیشنهاد جابه‌جایی با مسئول برنامه‌ریزی است." : "این کار برای نقش شما نیست.";
-  const table = tableOf(rows, acts.data ?? [], stations.data ?? [], machines.data ?? [], openStops, acts.isSuccess);
+  const table = tableOf(rows, acts.data ?? [], stations.data ?? [], machines.data ?? [], openStops, acts.data !== undefined, !unread(stops));
 
   return (
     <T7Page
@@ -99,13 +103,13 @@ function Lines() {
           {move === null ? <a className="btn btn--primary btn--compact" href="#/planning/scenarios" data-testid="move-open">درخواست جابه‌جایی منبع</a> : <button type="button" className="btn btn--primary btn--compact" disabled title={move} data-testid="move-open">درخواست جابه‌جایی منبع</button>}
         </>
       }
-      notices={<OfflineStrip />}
+      bar={<MessageBar />}
       kpiLabel="خلاصه خطوط"
       kpis={
         <>
-          <Kpi7 label="خطوط فعال" value={board.isPending ? "…" : board.data ? toFaDigits(active.length) : "—"} note={board.data ? `از ${toFaDigits(lines.length)} خط؛ شیفت باز` : "—"} testId="kpi-lines" />
+          <Kpi7 label="خطوط فعال" value={board.isPending ? "…" : board.data ? toFaDigits(active.length) : "—"} note={board.data ? `از ${toFaDigits(lines.length)} خط؛ شیفت باز` : gap(board)} testId="kpi-lines" />
           <Kpi7 label="خروجی معادل امروز" value={<NoSwu />} note="منتظر عدد SWU" tone="good" testId="kpi-output" />
-          <Kpi7 label="ایستگاه‌های متوقف" value={!can(PERM7.downtimeRead) ? "—" : stops.isLoading ? "…" : stops.data ? toFaDigits(stopped.size) : "—"} note={!can(PERM7.downtimeRead) ? "برای نقش شما نیست" : whole > 0 ? `و ${toFaDigits(whole)} توقف کل خط` : "توقف باز اکنون"} tone="bad" testId="kpi-stopped" />
+          <Kpi7 label="ایستگاه‌های متوقف" value={!can(PERM7.downtimeRead) ? "—" : stops.isLoading ? "…" : stops.data ? toFaDigits(stopped.size) : "—"} note={!can(PERM7.downtimeRead) ? "برای نقش شما نیست" : unread(stops) ? "دریافت نشد" : whole > 0 ? `و ${toFaDigits(whole)} توقف کل خط` : "توقف باز اکنون"} tone="bad" testId="kpi-stopped" />
           <Kpi7 label="تحقق برنامه" value={<NoSwu />} note="منتظر عدد SWU" tone="warn" testId="kpi-achieved" />
         </>
       }
@@ -113,45 +117,46 @@ function Lines() {
         <>
           <section className="panel p3panel" aria-labelledby="resources-title" data-fid="resources" data-testid="resources">
             <div className="p3panel__head"><div><h2 id="resources-title">بار منابع مشترک</h2><p className="p7sub" data-testid="resources-sub">{lines.length > 3 ? `ایستگاه‌های مشغول؛ ۳ خط از ${toFaDigits(lines.length)} خط، بقیه در جدول` : "ایستگاه‌های مشغول هر خط در این لحظه"}</p></div></div>
-            <DataView query={board} loading="در حال دریافت خط‌ها…" errorTitle="خط‌ها دریافت نشد">
-              {() => (
+            <Read7 sources={[src.board, src.stations, src.acts, src.machines, src.capacity]} loading="در حال دریافت خط‌ها…">
+              {(missing) => (
                 <ScrollBox className="p7side" label="مشغولی خط‌ها و وضع ماشین‌ها" what="مورد" items=".p7bars__row, .p7facts__row" testId="resource-facts">
+                  {missing}
                   <ul className="p7bars" aria-label="ایستگاه‌های مشغول هر خط و ماشین‌های آماده">
                     {[...lines].sort((a, b) => Number(b.shift) - Number(a.shift)).slice(0, 3).map((l, i) => {
                       const mine = (stations.data ?? []).filter((s) => s.line_id === l.id && s.status === "ACTIVE");
                       const busy = new Set((acts.data ?? []).filter((a) => a.state === "RUNNING").map((a) => a.station_id));
-                      return <Bar7 key={l.id} label={l.title} value={stations.data && acts.data && mine.length > 0 ? mine.filter((s) => busy.has(s.station_id)).length / mine.length : null} none={stations.data && acts.data ? "بی‌ایستگاه" : "—"} tone={TONES[i] ?? "good"} />;
+                      return <Bar7 key={l.id} label={l.title} value={stations.data && acts.data && mine.length > 0 ? mine.filter((s) => busy.has(s.station_id)).length / mine.length : null} none={stations.data && acts.data ? "بی‌ایستگاه" : unread(stations) ? gap(stations) : gap(acts)} tone={TONES[i] ?? "good"} />;
                     })}
-                    <Bar7 label="ماشین آماده" value={machines.data && machines.data.length > 0 ? machines.data.filter((m) => m.status === "IN_SERVICE").length / machines.data.length : null} none={machines.data ? "ثبت نشده" : "—"} tone="gold" />
+                    <Bar7 label="ماشین آماده" value={machines.data && machines.data.length > 0 ? machines.data.filter((m) => m.status === "IN_SERVICE").length / machines.data.length : null} none={machines.data ? "ثبت نشده" : gap(machines)} tone="gold" />
                     {/* a hall with fewer lines: the free places of the four bars say more about the same lines */}
-                    {lines.length < 3 ? <Bar7 label="شیفت باز" value={lines.length > 0 ? active.length / lines.length : null} none="بی‌خط" tone="info" /> : null}
-                    {lines.length < 2 ? <Bar7 label="عملیات در کار" value={operations.length > 0 && acts.data ? operations.filter((r) => acts.data.some((a) => a.batch_operation_id === r.batch_operation_id && a.state === "RUNNING")).length / operations.length : null} none={acts.data ? "بدون عملیات" : "—"} /> : null}
-                    {lines.length < 1 ? <Bar7 label="ایستگاه مشغول" value={null} none="بی‌خط" /> : null}
+                    {lines.length < 3 ? <Bar7 label="شیفت باز" value={lines.length > 0 ? active.length / lines.length : null} none={board.data ? "بی‌خط" : gap(board)} tone="info" /> : null}
+                    {lines.length < 2 ? <Bar7 label="عملیات در کار" value={operations.length > 0 && acts.data ? operations.filter((r) => acts.data.some((a) => a.batch_operation_id === r.batch_operation_id && a.state === "RUNNING")).length / operations.length : null} none={acts.data && board.data ? "بدون عملیات" : board.data ? gap(acts) : gap(board)} /> : null}
+                    {lines.length < 1 ? <Bar7 label="ایستگاه مشغول" value={null} none={board.data ? "بی‌خط" : gap(board)} /> : null}
                   </ul>
                   <FactLines
                     rows={[
-                      { label: "ماشین متوقف", value: machines.data ? downNames(machines.data) : "—", testId: "fact-down" },
-                      { label: "ماشین مشترک", value: machines.data ? `${toFaDigits(machines.data.filter((m) => m.shared).length)} ماشین میان خط‌ها` : "—" },
-                      { label: "ظرفیت امروز نفرات", value: capacity.data ? peopleMinutes(capacity.data) : "—", testId: "fact-capacity" },
+                      { label: "ماشین متوقف", value: machines.data ? downNames(machines.data) : gap(machines), testId: "fact-down" },
+                      { label: "ماشین مشترک", value: machines.data ? `${toFaDigits(machines.data.filter((m) => m.shared).length)} ماشین میان خط‌ها` : gap(machines) },
+                      { label: "ظرفیت امروز نفرات", value: capacity.data ? peopleMinutes(capacity.data) : gap(capacity), testId: "fact-capacity" },
                       { label: "درصد بار زمانی", value: <NoSwu testId="fact-load" /> },
                     ]}
                   />
                 </ScrollBox>
               )}
-            </DataView>
+            </Read7>
           </section>
-          <AlertsPanel loading={board.isPending} items={alertsOf(lines, openStops, reasons.data, machines.data ?? [], down.data ?? [], board.data?.truncated ?? false)} />
+          <AlertsPanel sources={[src.board, src.stops, src.machines, src.down, src.reasons]} items={alertsOf(lines, openStops, reasons.data, machines.data ?? [], down.data ?? [], board.data?.truncated ?? false)} />
         </>
       }
       main={
         <>
-          <CyclePanel hint="دستور کار، برنامه، تخصیص، اجرای واقعی" steps={cycle(active.length, acts.data, rows)} />
-          <LinesTable board={board} rows={table} calendars={can(PERM5.calendarRead)} />
+          <CyclePanel hint="دستور کار، برنامه، تخصیص، اجرای واقعی" sources={[src.board, src.acts]} steps={cycleUnknown(cycle(active.length, acts.data, rows), [!unread(board), !unread(acts), !unread(acts), !unread(board)])} />
+          <LinesTable board={board} sources={[src.board, src.acts, src.stations, src.stops]} rows={table} calendars={can(PERM5.calendarRead)} />
         </>
       }
       bottom={
         <>
-          <EventsPanel loading={stops.isLoading} empty={can(PERM7.downtimeRead) ? "امروز توقفی ثبت نشده است." : "رویدادها برای نقش شما نیست."} items={eventsOf(lines, stops.data?.items ?? [], reasons.data, down.data ?? [], machines.data ?? [], today)} />
+          <EventsPanel sources={[src.stops, src.down, src.machines, src.reasons, src.board]} empty={can(PERM7.downtimeRead) ? "امروز توقفی ثبت نشده است." : "رویدادها برای نقش شما نیست."} items={eventsOf(lines, stops.data?.items ?? [], reasons.data, down.data ?? [], machines.data ?? [], today)} />
           <RulesPanel items={["ساختن خط جدید، ظرفیت نفر یا ماشین تولید نمی‌کند.", "هر نفر و ماشین در یک بازه زمانی دو بار تخصیص داده نمی‌شود.", "سناریوی جابه‌جایی، افت ظرفیت خط‌دهنده را هم نشان می‌دهد."]} />
         </>
       }
@@ -166,7 +171,7 @@ function linesOf(rows: readonly LineRow[]): Line[] {
 }
 
 interface Row { key: string; line: string; serial: string; operation: string; figures: string; station: string; resource: string; state: string }
-function tableOf(rows: readonly LineRow[], acts: readonly Activity[], stations: readonly Station[], machines: readonly Machine[], openStops: readonly ProductionStop[], known: boolean): Row[] {
+function tableOf(rows: readonly LineRow[], acts: readonly Activity[], stations: readonly Station[], machines: readonly Machine[], openStops: readonly ProductionStop[], known: boolean, stopsKnown: boolean): Row[] {
   const station = new Map(stations.map((s) => [s.station_id, s.title_fa]));
   const machine = new Map(machines.map((m) => [m.machine_id, m.title_fa]));
   const lineStopped = new Set(openStops.filter((s) => !s.station_id && !s.activity_id).map((s) => s.line_id));
@@ -184,9 +189,9 @@ function tableOf(rows: readonly LineRow[], acts: readonly Activity[], stations: 
       serial: r.serial_number ?? "—",
       operation: r.operation_title_fa ?? "",
       figures: r.batch_operation_id ? `آماده ${toFaDigits(r.wip_ready_qty)} · خروجی ${toFaDigits(r.out_qty)}` : "",
-      station: names(mine.map((a) => a.station_id), station) || "—",
-      resource: !known || !r.batch_operation_id ? "—" : people === 0 ? "تخصیص نشده" : `${toFaDigits(people)} نفر${tools ? ` / ${tools}` : ""}`,
-      state: lineStopped.has(r.line_id) ? "STOPPED" : !r.batch_operation_id ? "NO_WORK" : mine.some((a) => a.state === "RUNNING") ? "RUNNING" : mine.length > 0 ? "PAUSED" : r.wip_ready_qty > 0 ? "READY" : "WAITING",
+      station: !known && r.batch_operation_id ? NOT_KNOWN : names(mine.map((a) => a.station_id), station) || "—",
+      resource: !r.batch_operation_id ? "—" : !known ? NOT_KNOWN : people === 0 ? "تخصیص نشده" : `${toFaDigits(people)} نفر${tools ? ` / ${tools}` : ""}`,
+      state: lineStopped.has(r.line_id) ? "STOPPED" : !r.batch_operation_id ? (stopsKnown ? "NO_WORK" : "UNKNOWN") : !known ? "UNKNOWN" : mine.some((a) => a.state === "RUNNING") ? "RUNNING" : mine.length > 0 ? "PAUSED" : !stopsKnown ? "UNKNOWN" : r.wip_ready_qty > 0 ? "READY" : "WAITING",
     };
   });
   // what needs eyes comes first; a line without work closes the list
@@ -242,7 +247,7 @@ function cycle(active: number, acts: readonly Activity[] | undefined, rows: read
 }
 
 // ------------------------------------------------------------------------------------------- the table
-function LinesTable({ board, rows, calendars }: { board: ReturnType<typeof useLineBoard>; rows: readonly Row[]; calendars: boolean }) {
+function LinesTable({ board, sources, rows, calendars }: { board: ReturnType<typeof useLineBoard>; sources: readonly [Source, ...Source[]]; rows: readonly Row[]; calendars: boolean }) {
   const [term, setTerm] = useState("");
   const [state, setState] = useState("");
   const t = toFaDigits(term.trim());
@@ -255,29 +260,30 @@ function LinesTable({ board, rows, calendars }: { board: ReturnType<typeof useLi
       filters={<><SearchField value={term} onChange={setTerm} placeholder="خط یا سریال" /><StatusFilter value={state} onChange={setState} options={STATE} /></>}
       note={<DataTime query={board} at={board.data?.as_of} />}
     >
-      <DataView query={board} loading="در حال دریافت خط‌ها…" errorTitle="خط‌ها دریافت نشد">
-        {(b) => (
+      <Read7 sources={sources} loading="در حال دریافت خط‌ها…">
+        {(missing: ReactNode) => (
           <ScrollBox className="p3tablewrap" label="جدول خط‌ها و عملیات جاری" what="ردیف" items="tbody tr" table>
-            <table className="p3table p7table" data-testid="lines-table" aria-label={`خط‌ها در ${formatJalaliDate(todayTehranIso(new Date(b.as_of)))}`}>
+            {missing}
+            <table className="p3table p7table" data-testid="lines-table" aria-label={board.data ? `خط‌ها در ${formatJalaliDate(todayTehranIso(new Date(board.data.as_of)))}` : "خط‌ها"}>
               <thead><tr><th scope="col">خط</th><th scope="col">سریال</th><th scope="col">ایستگاه فعال</th><th scope="col">منبع اصلی</th><th scope="col">هدف SWU</th><th scope="col">واقعی SWU</th><th scope="col">وضعیت</th></tr></thead>
               <tbody>
                 {shown.map((r) => (
                   <tr key={r.key} data-testid="line-row">
-                    <td>{r.line}</td>
+                    <td className={cellFor(r.line)}>{r.line}</td>
                     <td><bdi dir="ltr">{toFaDigits(r.serial)}</bdi></td>
-                    <td>{r.station}{r.operation ? <small className="cell-sub">{r.operation}</small> : null}</td>
-                    <td>{r.resource}{r.figures ? <small className="cell-sub">{r.figures}</small> : null}</td>
+                    <td className={cellFor(r.station, r.operation)}>{r.station}{r.operation ? <small className="cell-sub">{r.operation}</small> : null}</td>
+                    <td className={cellFor(r.resource)}>{r.resource}{r.figures ? <small className="cell-sub">{r.figures}</small> : null}</td>
                     <td><NoSwu /></td>
                     <td><NoSwu /></td>
                     <td><StatusChip {...toneLabel(STATE, r.state)} /></td>
                   </tr>
                 ))}
-                {shown.length === 0 ? <tr><td colSpan={7} className="table__empty" data-testid="lines-empty">{rows.length > 0 ? "ردیفی با این جستجو نیست." : "خط فعالی در حوزه شما ثبت نشده است."}</td></tr> : null}
+                {shown.length === 0 ? <tr><td colSpan={7} className="table__empty" data-testid="lines-empty">{!board.data ? NOT_KNOWN : rows.length > 0 ? "ردیفی با این جستجو نیست." : "خط فعالی در حوزه شما ثبت نشده است."}</td></tr> : null}
               </tbody>
             </table>
           </ScrollBox>
         )}
-      </DataView>
+      </Read7>
     </Table7>
   );
 }

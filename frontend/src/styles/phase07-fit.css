@@ -107,88 +107,88 @@
 }
 @media (min-width: 1201px) {
   .p7t--p23 [data-fid="flow"] {
-    min-height: 22.7cqw;
+    min-height: max(22.7cqw, 301px);
   }
   .p7t--p23 .p7t__main {
-    height: calc(46.7cqw + 12px);
+    height: calc(max(46.7cqw, 620px) + 12px);
   }
   .p7t--p23 [data-fid="table"] {
-    height: 24.1cqw;
+    height: max(24.1cqw, 320px);
   }
   .p7t--p23 [data-fid="work"] {
-    height: 43.2cqw;
+    height: max(43.2cqw, 573px);
   }
   .p7t--p23 .p7t__side {
-    height: calc(55.8cqw + 12px);
+    height: calc(max(55.8cqw, 741px) + 12px);
   }
   .p7t--p23 [data-fid="alerts"] {
-    height: 12.6cqw;
+    height: max(12.6cqw, 167px);
   }
   .p7t--p23 [data-fid="tasks"] {
-    height: 12.9cqw;
+    height: max(12.9cqw, 171px);
   }
   .p7t--p23 [data-fid="rules"] {
-    min-height: 12.9cqw;
+    min-height: max(12.9cqw, 171px);
   }
 }
 @media (min-width: 901px) and (max-width: 1200px) {
   .p7t--p23 [data-fid="flow"] {
-    min-height: 28.2cqw;
+    min-height: max(28.2cqw, 301px);
   }
   .p7t--p23 .p7t__main {
-    height: calc(58.1cqw + 12px);
+    height: calc(max(58.1cqw, 620px) + 12px);
   }
   .p7t--p23 [data-fid="table"] {
-    height: 29.9cqw;
+    height: max(29.9cqw, 319px);
   }
   .p7t--p23 [data-fid="work"] {
-    height: 53.7cqw;
+    height: max(53.7cqw, 573px);
   }
   .p7t--p23 .p7t__side {
-    height: calc(69.4cqw + 12px);
+    height: calc(max(69.4cqw, 741px) + 12px);
   }
   .p7t--p23 [data-fid="alerts"] {
-    height: 15.7cqw;
+    height: max(15.7cqw, 167px);
   }
   .p7t--p23 [data-fid="tasks"] {
-    height: 16.1cqw;
+    height: max(16.1cqw, 171px);
   }
   .p7t--p23 [data-fid="rules"] {
-    min-height: 16.1cqw;
+    min-height: max(16.1cqw, 171px);
   }
 }
 @media (min-width: 601px) and (max-width: 900px) {
   .p7t--p23 [data-fid="flow"] {
-    min-height: 56.4cqw;
+    min-height: max(56.4cqw, 376px);
   }
   .p7t--p23 [data-fid="table"] {
-    height: 59.6cqw;
+    height: max(59.6cqw, 398px);
   }
   .p7t--p23 [data-fid="work"] {
-    height: 95.4cqw;
+    height: max(95.4cqw, 637px);
   }
   .p7t--p23 [data-fid="tasks"] {
-    height: 28.7cqw;
+    height: max(28.7cqw, 191px);
   }
   .p7t--p23 [data-fid="rules"] {
-    min-height: 28.7cqw;
+    min-height: max(28.7cqw, 191px);
   }
 }
 @media (max-width: 600px) {
   .p7t--p23 [data-fid="flow"] {
-    min-height: 103.6cqw;
+    min-height: max(103.6cqw, 377px);
   }
   .p7t--p23 [data-fid="table"] {
-    height: 109.3cqw;
+    height: max(109.3cqw, 397px);
   }
   .p7t--p23 [data-fid="work"] {
-    height: 175.0cqw;
+    height: max(175.0cqw, 637px);
   }
   .p7t--p23 [data-fid="tasks"] {
-    height: 52.7cqw;
+    height: max(52.7cqw, 191px);
   }
   .p7t--p23 [data-fid="rules"] {
-    min-height: 52.7cqw;
+    min-height: max(52.7cqw, 191px);
   }
 }
 /* ---- page 28 (21_28 template) ---- */
@@ -298,88 +298,88 @@
 }
 @media (min-width: 1201px) {
   .p7t--p28 [data-fid="flow"] {
-    min-height: 20.2cqw;
+    min-height: max(20.2cqw, 268px);
   }
   .p7t--p28 .p7t__main {
-    height: calc(47.8cqw + 12px);
+    height: calc(max(47.8cqw, 634px) + 12px);
   }
   .p7t--p28 [data-fid="table"] {
-    height: 27.7cqw;
+    height: max(27.7cqw, 367px);
   }
   .p7t--p28 [data-fid="oversight"] {
-    height: 33.0cqw;
+    height: max(33.0cqw, 438px);
   }
   .p7t--p28 .p7t__side {
-    height: calc(45.7cqw + 12px);
+    height: calc(max(45.7cqw, 606px) + 12px);
   }
   .p7t--p28 [data-fid="alerts"] {
-    height: 12.7cqw;
+    height: max(12.7cqw, 168px);
   }
   .p7t--p28 [data-fid="tasks"] {
-    height: 12.9cqw;
+    height: max(12.9cqw, 171px);
   }
   .p7t--p28 [data-fid="rules"] {
-    min-height: 12.9cqw;
+    min-height: max(12.9cqw, 171px);
   }
 }
 @media (min-width: 901px) and (max-width: 1200px) {
   .p7t--p28 [data-fid="flow"] {
-    min-height: 25.1cqw;
+    min-height: max(25.1cqw, 268px);
   }
   .p7t--p28 .p7t__main {
-    height: calc(59.4cqw + 12px);
+    height: calc(max(59.4cqw, 634px) + 12px);
   }
   .p7t--p28 [data-fid="table"] {
-    height: 34.4cqw;
+    height: max(34.4cqw, 367px);
   }
   .p7t--p28 [data-fid="oversight"] {
-    height: 41.0cqw;
+    height: max(41.0cqw, 437px);
   }
   .p7t--p28 .p7t__side {
-    height: calc(56.8cqw + 12px);
+    height: calc(max(56.8cqw, 606px) + 12px);
   }
   .p7t--p28 [data-fid="alerts"] {
-    height: 15.8cqw;
+    height: max(15.8cqw, 168px);
   }
   .p7t--p28 [data-fid="tasks"] {
-    height: 16.0cqw;
+    height: max(16.0cqw, 170px);
   }
   .p7t--p28 [data-fid="rules"] {
-    min-height: 16.0cqw;
+    min-height: max(16.0cqw, 170px);
   }
 }
 @media (min-width: 601px) and (max-width: 900px) {
   .p7t--p28 [data-fid="flow"] {
-    min-height: 46.3cqw;
+    min-height: max(46.3cqw, 309px);
   }
   .p7t--p28 [data-fid="table"] {
-    height: 71.4cqw;
+    height: max(71.4cqw, 476px);
   }
   .p7t--p28 [data-fid="oversight"] {
-    height: 65.6cqw;
+    height: max(65.6cqw, 438px);
   }
   .p7t--p28 [data-fid="tasks"] {
-    height: 28.7cqw;
+    height: max(28.7cqw, 191px);
   }
   .p7t--p28 [data-fid="rules"] {
-    min-height: 28.7cqw;
+    min-height: max(28.7cqw, 191px);
   }
 }
 @media (max-width: 600px) {
   .p7t--p28 [data-fid="flow"] {
-    min-height: 84.9cqw;
+    min-height: max(84.9cqw, 309px);
   }
   .p7t--p28 [data-fid="table"] {
-    height: 131.0cqw;
+    height: max(131.0cqw, 476px);
   }
   .p7t--p28 [data-fid="oversight"] {
-    height: 120.4cqw;
+    height: max(120.4cqw, 438px);
   }
   .p7t--p28 [data-fid="tasks"] {
-    height: 52.7cqw;
+    height: max(52.7cqw, 191px);
   }
   .p7t--p28 [data-fid="rules"] {
-    min-height: 52.7cqw;
+    min-height: max(52.7cqw, 191px);
   }
 }
 /* ---- page 22 (21_28 template) ---- */
@@ -489,144 +489,144 @@
 }
 @media (min-width: 1201px) {
   .p7t--p22 [data-fid="flow"] {
-    min-height: 20.2cqw;
+    min-height: max(20.2cqw, 268px);
   }
   .p7t--p22 .p7t__main {
-    height: calc(47.8cqw + 12px);
+    height: calc(max(47.8cqw, 634px) + 12px);
   }
   .p7t--p22 [data-fid="table"] {
-    height: 27.7cqw;
+    height: max(27.7cqw, 367px);
   }
   .p7t--p22 [data-fid="resources"] {
-    height: 29.9cqw;
+    height: max(29.9cqw, 397px);
   }
   .p7t--p22 .p7t__side {
-    height: calc(42.5cqw + 12px);
+    height: calc(max(42.5cqw, 564px) + 12px);
   }
   .p7t--p22 [data-fid="alerts"] {
-    height: 12.7cqw;
+    height: max(12.7cqw, 168px);
   }
   .p7t--p22 [data-fid="tasks"] {
-    height: 12.9cqw;
+    height: max(12.9cqw, 171px);
   }
   .p7t--p22 [data-fid="rules"] {
-    min-height: 12.9cqw;
+    min-height: max(12.9cqw, 171px);
   }
 }
 @media (min-width: 901px) and (max-width: 1200px) {
   .p7t--p22 [data-fid="flow"] {
-    min-height: 25.1cqw;
+    min-height: max(25.1cqw, 268px);
   }
   .p7t--p22 .p7t__main {
-    height: calc(59.4cqw + 12px);
+    height: calc(max(59.4cqw, 634px) + 12px);
   }
   .p7t--p22 [data-fid="table"] {
-    height: 34.4cqw;
+    height: max(34.4cqw, 367px);
   }
   .p7t--p22 [data-fid="resources"] {
-    height: 37.2cqw;
+    height: max(37.2cqw, 397px);
   }
   .p7t--p22 .p7t__side {
-    height: calc(52.9cqw + 12px);
+    height: calc(max(52.9cqw, 564px) + 12px);
   }
   .p7t--p22 [data-fid="alerts"] {
-    height: 15.7cqw;
+    height: max(15.7cqw, 167px);
   }
   .p7t--p22 [data-fid="tasks"] {
-    height: 16.0cqw;
+    height: max(16.0cqw, 170px);
   }
   .p7t--p22 [data-fid="rules"] {
-    min-height: 16.0cqw;
+    min-height: max(16.0cqw, 170px);
   }
 }
 @media (min-width: 601px) and (max-width: 900px) {
   .p7t--p22 [data-fid="flow"] {
-    min-height: 46.3cqw;
+    min-height: max(46.3cqw, 309px);
   }
   .p7t--p22 [data-fid="table"] {
-    height: 71.4cqw;
+    height: max(71.4cqw, 476px);
   }
   .p7t--p22 [data-fid="resources"] {
-    height: 59.4cqw;
+    height: max(59.4cqw, 396px);
   }
   .p7t--p22 [data-fid="tasks"] {
-    height: 28.7cqw;
+    height: max(28.7cqw, 191px);
   }
   .p7t--p22 [data-fid="rules"] {
-    min-height: 28.7cqw;
+    min-height: max(28.7cqw, 191px);
   }
 }
 @media (max-width: 600px) {
   .p7t--p22 [data-fid="flow"] {
-    min-height: 84.9cqw;
+    min-height: max(84.9cqw, 309px);
   }
   .p7t--p22 [data-fid="table"] {
-    height: 131.0cqw;
+    height: max(131.0cqw, 476px);
   }
   .p7t--p22 [data-fid="resources"] {
-    height: 109.0cqw;
+    height: max(109.0cqw, 396px);
   }
   .p7t--p22 [data-fid="tasks"] {
-    height: 52.7cqw;
+    height: max(52.7cqw, 191px);
   }
   .p7t--p22 [data-fid="rules"] {
-    min-height: 52.7cqw;
+    min-height: max(52.7cqw, 191px);
   }
 }
 /* ---- page 48 (45_52 shell) ---- */
 @media (min-width: 1391px) {
   .p7hall:not(.p7hall--full) [data-fid="kpis"] {
-    min-height: 6.4cqw;
+    min-height: max(6.4cqw, 85px);
   }
   .p7hall:not(.p7hall--full) [data-fid="wall"] {
-    min-height: 30.9cqw;
+    min-height: max(30.9cqw, 412px);
   }
   .p7hall:not(.p7hall--full) [data-fid="hall-alerts"] {
-    min-height: 12.1cqw;
+    min-height: max(12.1cqw, 161px);
   }
   .p7hall:not(.p7hall--full) [data-fid="public-data"] {
-    min-height: 12.1cqw;
+    min-height: max(12.1cqw, 161px);
   }
 }
 @media (min-width: 1101px) and (max-width: 1390px) {
   .p7hall:not(.p7hall--full) [data-fid="kpis"] {
-    min-height: 7.9cqw;
+    min-height: max(7.9cqw, 85px);
   }
   .p7hall:not(.p7hall--full) [data-fid="wall"] {
-    min-height: 38.2cqw;
+    min-height: max(38.2cqw, 412px);
   }
   .p7hall:not(.p7hall--full) [data-fid="hall-alerts"] {
-    min-height: 15.0cqw;
+    min-height: max(15.0cqw, 162px);
   }
   .p7hall:not(.p7hall--full) [data-fid="public-data"] {
-    min-height: 15.0cqw;
+    min-height: max(15.0cqw, 162px);
   }
 }
 @media (min-width: 641px) and (max-width: 1100px) {
   .p7hall:not(.p7hall--full) [data-fid="kpis"] {
-    min-height: 24.5cqw;
+    min-height: max(24.5cqw, 165px);
   }
   .p7hall:not(.p7hall--full) [data-fid="wall"] {
-    min-height: 55.9cqw;
+    min-height: max(55.9cqw, 377px);
   }
   .p7hall:not(.p7hall--full) [data-fid="hall-alerts"] {
-    min-height: 22.0cqw;
+    min-height: max(22.0cqw, 148px);
   }
   .p7hall:not(.p7hall--full) [data-fid="public-data"] {
-    min-height: 22.0cqw;
+    min-height: max(22.0cqw, 148px);
   }
 }
 @media (max-width: 640px) {
   .p7hall:not(.p7hall--full) [data-fid="kpis"] {
-    min-height: 44.3cqw;
+    min-height: max(44.3cqw, 163px);
   }
   .p7hall:not(.p7hall--full) [data-fid="wall"] {
-    min-height: 123.8cqw;
+    min-height: max(123.8cqw, 458px);
   }
   .p7hall:not(.p7hall--full) [data-fid="hall-alerts"] {
-    min-height: 42.2cqw;
+    min-height: max(42.2cqw, 156px);
   }
   .p7hall:not(.p7hall--full) [data-fid="public-data"] {
-    min-height: 48.1cqw;
+    min-height: max(48.1cqw, 177px);
   }
 }

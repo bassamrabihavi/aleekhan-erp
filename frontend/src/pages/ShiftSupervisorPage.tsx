@@ -15,9 +15,9 @@
 //   * no SWU figure, no percent (DEC-113): «تعیین نشده».
 // The rows are in the order of the people's names; there is no sorting by a figure.
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 
-import { get5, g5, PERM5, type Downtime } from "../api/phase05";
+import { get5, g5, PERM5, type Downtime, type WorkforceMember } from "../api/phase05";
 import { g7, get7, K7, PERM7, send7, type Activity, type BatchOperation, type BatchTransfer, type Handover, type LedgerEntry, type LineRow, type Performance, type PerformanceRow, type PresenceBoard, type ProductionStop, type ReasonCode, type ShiftInstance, type ShiftPlan, type Station } from "../api/phase07";
 import { useAuth } from "../auth/context";
 import { DataView } from "../components/DataView";
@@ -30,9 +30,9 @@ import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { useOnline } from "../lib/hooks";
 import { formatJalaliDate, todayTehranIso, toLatinDigits } from "../lib/jalali";
 import { toneLabel, type ToneLabel } from "../lib/labels";
-import { clockFa, ENTRY_KIND, hhmm, lateSpan, ltr, minutesFa, minutesInput, nameText, NO_SWU_WHY, pieces, SHIFT_STATUS, stoodThen, stopCounts, stopMinutes } from "../lib/labels07";
+import { clockFa, ENTRY_KIND, hhmm, lateSpan, ltr, markKind, minutesFa, minutesInput, nameText, NO_SWU_WHY, pieces, SHIFT_STATUS, stoodThen, stopCounts, stopMinutes, twinsOf, type MarkKind } from "../lib/labels07";
 import { fetchAllOptions } from "../lib/paging";
-import { useHandover, useLineBatches, useLineBoard, useOpenActivities, usePerformance, usePresence, useReasonNames, useReasons, useServerClock, useShiftPlan, useShifts, useStations, useStops, useTransfers, useWaitingShifts } from "../lib/queries07";
+import { unread, useHandover, useLineBatches, useLineBoard, useMembers, useOpenActivities, usePerformance, usePresence, useReasonNames, useReasons, useServerClock, useShiftPlan, useShifts, useStations, useStops, useTransfers, useWaitingShifts, type Source } from "../lib/queries07";
 import type { Intent } from "../lib/useIntent";
 import { useSaver, type Save } from "../lib/useSaver";
 import { moved, others, useSeen } from "../lib/useSeen";
@@ -40,7 +40,7 @@ import { Denied, InfoButtons, SearchField, StatusFilter } from "./engTemplate";
 import { LateEntriesDialog, NoMinutes, VoidDialog } from "./supervisorLate";
 import { StandinDialog } from "./supervisorStandin";
 import { ResumeForDialog, StartForDialog } from "./supervisorStart";
-import { AlertsPanel, Answer, Bar7, BatchNo, CyclePanel, DataTime, EventsPanel, FactLines, GoneDialog, Kpi7, LookButton, Name, NoSwu, OfflineStrip, PiecesField, ReasonChoices, RefreshButton, RulesPanel, SavedStrip, SaveState, ScrollBox, StepDialog, T7Page, Table7, WhyField, WhyLine, type Alert7, type CycleStep, type Event7 } from "./phase07Shared";
+import { AlertsPanel, Answer, Bar7, BatchNo, cellFor, CyclePanel, cycleUnknown, DataTime, EventsPanel, FactLines, GoneDialog, Kpi7, LookButton, MessageBar, Name, NoSwu, NOT_KNOWN, PiecesField, Read7, ReadNote, ReasonChoices, RefreshButton, RulesPanel, ScrollBox, StepDialog, T7Page, Table7, WhyField, WhyLine, type Alert7, type CycleStep, type Event7 } from "./phase07Shared";
 
 const TITLE = "داشبورد سرپرست خط و تحویل شیفت";
 const OWNER = "مالک: تولید. منبع: شیفت باز خط، حضور ثبت‌شده، دفتر تعداد تولید و توقف‌ها. کارکرد هر نفر را خود او، سرپرست خط، مدیر تولید و مدیریت می‌بینند.";
@@ -52,7 +52,10 @@ const STATE: Record<string, ToneLabel> = {
   PRESENT: { label: "حاضر", tone: "success" },
   ABSENT: { label: "غایب", tone: "neutral" },
   UNKNOWN: { label: "حضور ثبت نشده", tone: "neutral" },
+  NOT_READ: { label: NOT_KNOWN, tone: "neutral" },
 };
+/** For a figure whose list failed; a list this role does not ask for stays as `else_` says. */
+const gap = (q: Source["q"], else_: string): string => (unread(q) ? "دریافت نشد" : else_);
 
 type Open = "start" | "resume" | "sendback" | "late" | "lates" | "handover" | "presence" | "stop" | "fix" | "target" | "open" | "withdraw" | "stops" | null;
 
@@ -81,7 +84,8 @@ function Supervisor() {
   const known = (shifts.data?.items ?? []).filter((s) => s.status !== "WITHDRAWN");
   const shift = known.find((s) => s.business_date === today) ?? null;
   const earlier = known.filter((s) => s.business_date < today);
-  const waiting = (useWaitingShifts(lineId).data ?? []).filter((s) => s.business_date < today);
+  const waitingDays = useWaitingShifts(lineId);
+  const waiting = (waitingDays.data ?? []).filter((s) => s.business_date < today);
   // a day that was never handed over is still open: it is closed first
   const forgotten = waiting.find((s) => s.status === "OPEN") ?? null;
   const pending = waiting.filter((s) => s.status === "HANDOVER_PENDING");
@@ -98,6 +102,15 @@ function Supervisor() {
   const transfers = useTransfers(lineId);
   const lastHandover = useHandover(last?.handover_id);
   const ownHandover = useHandover(shift?.handover_id);
+
+  const members = useMembers();
+  const src = {
+    board: { name: "خط‌ها", q: board }, shifts: { name: "شیفت‌ها", q: shifts }, waiting: { name: "شیفت‌های تحویل‌نشده", q: waitingDays }, plan: { name: "تقویم امروز", q: plan },
+    presence: { name: "حضور", q: presence }, perf: { name: "کارکرد نفرات", q: perf }, acts: { name: "کارهای باز", q: acts }, stations: { name: "ایستگاه‌ها", q: stations },
+    stops: { name: "توقف‌ها", q: stops }, reasons: { name: "نام علت‌ها", q: reasons }, transfers: { name: "تحویل‌های خط به خط", q: transfers }, last: { name: "تحویل شیفت قبل", q: lastHandover }, own: { name: "تحویل این شیفت", q: ownHandover },
+  } satisfies Record<string, Source>;
+  const noLines = unread(board) ? "خط‌ها دریافت نشد؛ «تلاش مجدد» را بزنید." : null;
+  const noShifts = noLines ?? (unread(shifts) ? "شیفت‌های این خط دریافت نشد؛ «تلاش مجدد» را بزنید." : null);
 
   const clock = useServerClock(board.data?.as_of);
 
@@ -117,18 +130,18 @@ function Supervisor() {
   const off = !online ? "ارتباط قطع است؛ چیزی ثبت نمی‌شود." : intent.settling ? "ثبت شد؛ فهرست‌ها تازه می‌شود." : busy ? "ثبت قبلی هنوز تأیید نشده است." : null;
   const role = "این کار برای نقش شما نیست.";
   const closing = forgotten ?? shift;
-  const handoverWhy = !manage ? role : off ?? (closing?.status === "OPEN" ? null : shift ? "شیفت امروز تحویل داده شده است." : "شیفت بازی برای این خط نیست.");
-  const recordWhy = !can(PERM7.downtimeRecord) ? role : off ?? (lineId ? null : "خطی نیست.");
-  const startWhy = !can(PERM7.activityRecord) ? role : off ?? (lineId ? null : "خطی نیست.");
-  const presentWhy = !manage ? role : off ?? (shift && shift.status !== "CLOSED" ? null : "شیفت بازی برای این خط نیست.");
-  const fixWhy = !(can(PERM7.ledgerRead) && can(PERM7.ledgerReverse)) ? role : off ?? (lineId ? null : "خطی نیست.");
+  const handoverWhy = !manage ? role : off ?? (closing?.status === "OPEN" ? null : noShifts ? noShifts : shift ? "شیفت امروز تحویل داده شده است." : "شیفت بازی برای این خط نیست.");
+  const recordWhy = !can(PERM7.downtimeRecord) ? role : off ?? noLines ?? (lineId ? null : "خطی نیست.");
+  const startWhy = !can(PERM7.activityRecord) ? role : off ?? noLines ?? (lineId ? null : "خطی نیست.");
+  const presentWhy = !manage ? role : off ?? noShifts ?? (unread(presence) ? "حضور دریافت نشد؛ «تلاش مجدد» را بزنید." : shift && shift.status !== "CLOSED" ? null : "شیفت بازی برای این خط نیست.");
+  const fixWhy = !(can(PERM7.ledgerRead) && can(PERM7.ledgerReverse)) ? role : off ?? noLines ?? (lineId ? null : "خطی نیست.");
 
-  const people = peopleOf(perf.data, presence.data, acts.data ?? [], rows, stations.data ?? []);
+  const people = peopleOf(perf.data, presence.data, acts.data ?? [], rows, stations.data ?? [], { acts: !unread(acts), stations: !unread(stations), presence: !unread(presence) }, members.data ?? []);
   const here = presence.data?.people.filter((p) => p.present).length;
   const total = presence.data?.people.length;
   const working = new Set((acts.data ?? []).filter((a) => a.state === "RUNNING").flatMap((a) => a.participants.filter((p) => p.to_at === null).map((p) => p.member_id))).size;
   const openStops = (stops.data?.items ?? []).filter((x) => x.status === "OPEN");
-  const stopsWhere = (control: boolean | null) => (stops.data?.items ?? []).filter((x) => stopCounts(x) && reasons.data?.get(x.reason_code_id)?.outside_operator_control === control);
+  const stopsWhere = (control: boolean | null) => (stops.data?.items ?? []).filter((x) => stopCounts(x) && x.counts_for_people !== false && reasons.data?.get(x.reason_code_id)?.outside_operator_control === control);
   const minutesOf = (control: boolean | null) => (shift && stops.data && reasons.data && board.data ? stopMinutes(stopsWhere(control), shift.planned_start_at, board.data.as_of) : null);
   const stopped = minutesOf(true);
   const undecided = minutesOf(null); // nobody has said yet whether these reasons are outside the control of the operator
@@ -152,34 +165,29 @@ function Supervisor() {
           <button type="button" className="btn btn--primary btn--compact" disabled={handoverWhy !== null} title={handoverWhy ?? undefined} onClick={() => { show("handover"); }} data-testid="handover-open">ثبت تحویل شیفت</button>
         </>
       }
-      notices={
-        <>
-          <OfflineStrip />
-          {inDialog ? null : <SaveState intent={intent} />}
-          <SavedStrip notice={saved} onClose={() => { setSaved(null); }} />
-        </>
-      }
+      bar={<MessageBar intent={intent} inDialog={inDialog} saved={saved} onClose={() => { setSaved(null); }} />}
       kpiLabel="خلاصه شیفت"
       kpis={
         <>
-          <Kpi7 label="نفرات حاضر" value={!manage ? "—" : presence.isLoading ? "…" : here === undefined || !presence.data?.recorded_at ? "—" : toFaDigits(here)} note={!manage ? "فقط سرپرست و مدیر تولید" : !shift ? "شیفت امروز باز نشده" : presence.data?.recorded_at ? `از ${toFaDigits(total ?? 0)} نفر خط` : "حضور هنوز ثبت نشده"} testId="kpi-present" />
+          <Kpi7 label="نفرات حاضر" value={!manage ? "—" : presence.isLoading ? "…" : here === undefined || !presence.data?.recorded_at ? "—" : toFaDigits(here)} note={!manage ? "فقط سرپرست و مدیر تولید" : noShifts || unread(presence) ? "دریافت نشد" : !shift ? "شیفت امروز باز نشده" : presence.data?.recorded_at ? `از ${toFaDigits(total ?? 0)} نفر خط` : "حضور هنوز ثبت نشده"} testId="kpi-present" />
           <Kpi7 label="خروجی استاندارد" value={<NoSwu />} note="منتظر عدد SWU" tone="good" testId="kpi-output" />
           <Kpi7 label="تحقق هدف" value={<NoSwu />} note="منتظر عدد SWU" tone="good" testId="kpi-achieved" />
-          <Kpi7 label="توقف خارج از کنترل" value={stops.isLoading || reasons.isLoading ? "…" : stopped === null ? "—" : toFaDigits(stopped)} note={undecided ? `دقیقه؛ ${toFaDigits(undecided)} دقیقه دیگر هنوز تعیین نشده` : can(PERM7.downtimeRead) ? "دقیقه از شروع شیفت" : "برای نقش شما نیست"} tone="warn" testId="kpi-stopped" />
+          <Kpi7 label="توقف خارج از کنترل" value={stops.isLoading || reasons.isLoading ? "…" : stopped === null ? "—" : toFaDigits(stopped)} note={unread(stops) || unread(reasons) || noShifts ? "دریافت نشد" : undecided ? `دقیقه؛ ${toFaDigits(undecided)} دقیقه دیگر هنوز تعیین نشده` : can(PERM7.downtimeRead) ? "دقیقه از شروع شیفت" : "برای نقش شما نیست"} tone="warn" testId="kpi-stopped" />
         </>
       }
       side={
         <>
           <section className="panel p3panel" aria-labelledby="oversight-title" data-fid="oversight" data-testid="oversight">
             <div className="p3panel__head"><h2 id="oversight-title">نظارت بر شیفت</h2>{shift ? <StatusChip {...toneLabel(SHIFT_STATUS, shift.status)} /> : null}</div>
-            <DataView query={board} loading="در حال دریافت خط‌ها…" errorTitle="خط‌ها دریافت نشد">
-              {() => (
+            <Read7 sources={[src.board, src.shifts, src.presence, src.acts]} loading="در حال دریافت خط‌ها…">
+              {(missing) => (
                 <>
-                  <ScrollBox className="p7side" label="وضع شیفت و هدف" what="مورد" items=".p7bars__row, .p7facts__row" testId="oversight-facts">
+                  <ScrollBox className="p7side" label="وضع شیفت و هدف" what="مورد" items=".p7unread, .stale, .p7bars__row, .p7facts__row" testId="oversight-facts">
+                  {missing}
                   <ul className="p7bars">
-                    <Bar7 label="حضور" value={here === undefined || !presence.data?.recorded_at ? null : share(here, total ?? 0)} none={manage ? "ثبت نشده" : "—"} />
-                    <Bar7 label="نفرات مشغول" value={total ? share(working, total) : null} none="—" tone="info" />
-                    <Bar7 label="زمان شیفت" value={elapsed} none="شیفت باز نیست" tone="gold" />
+                    <Bar7 label="حضور" value={here === undefined || !presence.data?.recorded_at ? null : share(here, total ?? 0)} none={!manage ? "—" : noShifts || unread(presence) ? "دریافت نشد" : "ثبت نشده"} />
+                    <Bar7 label="نفرات مشغول" value={total && acts.data ? share(working, total) : null} none={gap(unread(presence) ? presence : acts, "—")} tone="info" />
+                    <Bar7 label="زمان شیفت" value={elapsed} none={noShifts ? "دریافت نشد" : "شیفت باز نیست"} tone="gold" />
                     <Bar7 label="تحقق هدف" value={null} none="تعیین نشده" />
                   </ul>
                   <FactLines
@@ -190,13 +198,13 @@ function Supervisor() {
                           <select className="input p7pick" aria-label="انتخاب خط" value={lineId} disabled={intent.unsaved} onChange={(e) => { setPicked(e.target.value); }} data-testid="line-pick">
                             {lines.map((l) => <option key={l.line_id} value={l.line_id}>{l.line_title_fa}</option>)}
                           </select>
-                        ) : line?.line_title_fa ?? "خطی برای شما ثبت نشده",
+                        ) : line?.line_title_fa ?? (noLines ? NOT_KNOWN : "خطی برای شما ثبت نشده"),
                         testId: "fact-line",
                       },
-                      { label: "هدف اولیه", value: minutes(first?.target_person_min), testId: "target-first" },
-                      { label: "هدف اصلاح‌شده", value: revised ? <span title={revised.reason}>{minutes(revised.target_person_min)}</span> : "تغییری ثبت نشده", testId: "target-revised" },
+                      { label: "هدف اولیه", value: noShifts ? NOT_KNOWN : minutes(first?.target_person_min), testId: "target-first" },
+                      { label: "هدف اصلاح‌شده", value: revised ? <span title={revised.reason}>{minutes(revised.target_person_min)}</span> : noShifts ? NOT_KNOWN : "تغییری ثبت نشده", testId: "target-revised" },
                       { label: "خروجی واقعی", value: <NoSwu /> },
-                      { label: "شیفت بعد", value: shift?.status === "HANDOVER_PENDING" ? "منتظر تأیید سرپرست روز بعد" : "روز کاری بعد؛ نیازمند صورت‌جلسه", testId: "fact-next" },
+                      { label: "شیفت بعد", value: noShifts ? NOT_KNOWN : shift?.status === "HANDOVER_PENDING" ? "منتظر تأیید سرپرست روز بعد" : "روز کاری بعد؛ نیازمند صورت‌جلسه", testId: "fact-next" },
                     ]}
                   />
                   </ScrollBox>
@@ -207,22 +215,23 @@ function Supervisor() {
                   </div>
                 </>
               )}
-            </DataView>
+            </Read7>
           </section>
           <AlertsPanel
-            loading={board.isPending}
+            sources={[src.board, src.shifts, src.waiting, src.stops, src.transfers, src.plan, src.reasons, src.last, src.own]}
             items={[...transferAlerts(transfers.data?.wait ?? [], lineId, { receive: can(PERM7.transferReceive), propose: can(PERM7.transferPropose) }, off, (t) => { intent.reset(); setCounting(t); }), ...alertsOf({ shift, forgotten, pending, me: manage ? me?.user.user_id : undefined, lastHandover: lastHandover.data, ownHandover: ownHandover.data, plan: plan.data, openStops, reasons: reasons.data, off, manage, noReasons: reasons.isSuccess && ![...reasons.data.values()].some((r) => r.kind === "LINE_STOP" && r.status === "ACTIVE"), record: recordWhy === null, onReceive: (s) => { intent.reset(); setReceiving(s); }, onReplace: manage && rolesFor(PERM7.shiftManage).has("production_manager") ? (id) => { intent.reset(); setReplacing(id); } : null, onStops: () => { show("stops"); } })]}
           />
         </>
       }
       main={
         <>
-          <CyclePanel hint="حضور، دستور کار، هدف، توقف" steps={cycle(shift, presence.data, acts.data ?? [], perf.data)} />
+          <CyclePanel hint="حضور، دستور کار، هدف، توقف" sources={[src.board, src.shifts, src.presence, src.acts, src.perf]} steps={cycleUnknown(cycle(shift, presence.data, acts.data ?? [], perf.data), [!noShifts && !unread(presence), !unread(acts) && !unread(perf) && !noLines, !unread(acts) && !noLines, true, !noShifts])} />
           <People
             query={shiftId ? perf : board}
+            sources={[shiftId ? src.perf : src.board, src.shifts, src.presence, src.acts, src.stations]}
             at={shiftId ? perf.data?.as_of : board.data?.as_of}
             rows={people}
-            empty={shiftId ? "برای این شیفت هنوز کاری ثبت نشده است." : "شیفتی برای این خط باز نیست."}
+            empty={noShifts || unread(perf) || unread(presence) ? NOT_KNOWN : shiftId ? "برای این شیفت هنوز کاری ثبت نشده است." : "شیفتی برای این خط باز نیست."}
             truncated={perf.data?.truncated ?? false}
             onPerson={setPerson}
             why={[handoverWhy, presentWhy, recordWhy, fixWhy, startWhy]}
@@ -239,18 +248,18 @@ function Supervisor() {
       }
       bottom={
         <>
-          <EventsPanel loading={shifts.isLoading} empty="رویدادی برای این شیفت نیست." items={eventsOf(targets, stops.data?.items ?? [], shift, ownHandover.data, reasons.data)} />
+          <EventsPanel sources={[src.board, src.shifts, src.stops, src.own, src.reasons]} empty="رویدادی برای این شیفت نیست." items={eventsOf(targets, stops.data?.items ?? [], shift, ownHandover.data, reasons.data)} />
           <RulesPanel items={["هدف اولیه و اصلاح‌شده و دلیل تغییر هر دو حفظ می‌شوند.", "گزارش سرپرست حقوق کسی را تغییر نمی‌دهد و خروجی فایل ندارد.", "تحویل‌گیرنده، سرپرست روز کاری بعد است."]} />
         </>
       }
     >
-      {open === "handover" && closing?.status === "OPEN" ? <HandoverDialog shift={closing} rows={closing === shift ? rows : []} acts={closing === shift ? acts.data ?? [] : []} stops={openStops.length} forgotten={closing === forgotten} intent={intent} save={save} onClose={close} /> : null}
+      {open === "handover" && closing?.status === "OPEN" ? <HandoverDialog shift={closing} rows={closing === shift ? rows : []} acts={closing === shift ? acts.data ?? null : []} stops={stops.data ? openStops.length : null} forgotten={closing === forgotten} intent={intent} save={save} onClose={close} /> : null}
       {(open === "handover" && closing?.status !== "OPEN") || (open === "withdraw" && !shift) ? <GoneDialog title="این شیفت دیگر باز نیست" intent={intent} onClose={close}>وضعیت شیفت در این فاصله عوض شده است. صفحه تازه شد.</GoneDialog> : null}
       {receiving ? <ReceiveDialog from={receiving} me={me?.user.user_id} intent={intent} save={save} onClose={close} /> : null}
       {replacing ? <StandinDialog shiftId={replacing} lineTitle={line?.line_title_fa ?? "این خط"} intent={intent} save={save} onClose={close} /> : null}
-      {open === "presence" && presence.data ? <PresenceDialog board={presence.data} intent={intent} save={save} onClose={close} /> : null}
-      {open === "late" ? <LateStopDialog lineId={lineId} stations={stations.data ?? []} today={today} stops={(stops.data?.items ?? []).filter((x) => x.recorded_late && stopCounts(x))} names={reasons.data} intent={intent} save={save} onClose={close} /> : null}
-      {open === "stop" ? <StopDialog lineId={lineId} onLate={() => { show("late"); }} onEntries={() => { show("lates"); }} stations={stations.data ?? []} clock={clock} intent={intent} save={save} onClose={close} /> : null}
+      {open === "presence" && presence.data ? <PresenceDialog board={presence.data} members={members.data ?? []} intent={intent} save={save} onClose={close} /> : null}
+      {open === "late" ? <LateStopDialog lineId={lineId} sources={[src.stations, src.stops]} stations={stations.data ?? []} today={today} stops={(stops.data?.items ?? []).filter((x) => x.recorded_late && stopCounts(x))} names={reasons.data} intent={intent} save={save} onClose={close} /> : null}
+      {open === "stop" ? <StopDialog lineId={lineId} sources={[src.stations]} onLate={() => { show("late"); }} onEntries={() => { show("lates"); }} stations={stations.data ?? []} clock={clock} intent={intent} save={save} onClose={close} /> : null}
       {open === "lates" ? <LateEntriesDialog lineId={lineId} reasons={reasons.data} onVoid={(x) => { setOpen(null); intent.reset(); setVoiding(x); }} onClose={close} /> : null}
       {voiding ? <VoidDialog opened={voiding} lineId={lineId} name={reasons.data?.get(voiding.reason_code_id)?.title_fa ?? "توقف"} intent={intent} save={save} onClose={close} /> : null}
       {open === "stops" ? <StopsDialog stops={openStops} reasons={reasons.data} onEnd={(x) => { setOpen(null); setEnding(x); }} onClose={close} /> : null}
@@ -258,12 +267,12 @@ function Supervisor() {
       {open === "fix" ? <FixDialog lineId={lineId} rows={rows} onSendBack={transfers.data?.accepted.length ? () => { show("sendback"); } : null} intent={intent} save={save} onClose={close} /> : null}
       {open === "sendback" && transfers.data ? <SendBackDialog rows={transfers.data.accepted} more={transfers.data.more} me={me?.user.user_id} intent={intent} save={save} onClose={close} /> : null}
       {counting ? <CountDialog key={counting.batch_transfer_id} opened={counting} now={transfers.data?.wait.find((t) => t.batch_transfer_id === counting.batch_transfer_id && t.status === counting.status)} incoming={counting.status === "PROPOSED"} me={me?.user.user_id} intent={intent} save={save} onClose={close} /> : null}
-      {open === "start" && line ? <StartForDialog line={line} rows={rows} stations={stations.data ?? []} presence={presence.data} worked={perf.data?.rows ?? []} lines={lines} paused={(acts.data ?? []).filter((a) => a.state === "PAUSED").length} onResume={() => { show("resume"); }} intent={intent} save={save} onClose={close} /> : null}
+      {open === "start" && line ? <StartForDialog line={line} rows={rows} stations={stations.data ?? []} presence={presence.data} worked={perf.data?.rows ?? []} sources={[src.stations, src.presence]} lines={lines} paused={(acts.data ?? []).filter((a) => a.state === "PAUSED").length} onResume={() => { show("resume"); }} intent={intent} save={save} onClose={close} /> : null}
       {open === "resume" ? <ResumeForDialog rows={rows} acts={acts} presence={presence.data} worked={perf.data?.rows ?? []} intent={intent} save={save} onClose={close} /> : null}
       {open === "target" && shift ? <TargetDialog shift={shift} intent={intent} save={save} onClose={close} /> : null}
       {open === "open" ? <OpenDialog lineId={lineId} plan={plan} intent={intent} save={save} onClose={close} /> : null}
       {open === "withdraw" && shift ? <WithdrawDialog shift={shift} intent={intent} save={save} onClose={close} /> : null}
-      {person ? <PersonDialog rows={(perf.data?.rows ?? []).filter((r) => r.member_id === person)} mark={people.find((p) => p.member === person)?.mark} onClose={close} /> : null}
+      {person ? <PersonDialog rows={(perf.data?.rows ?? []).filter((r) => r.member_id === person)} who={people.find((p) => p.member === person)} onClose={close} /> : null}
     </T7Page>
   );
 }
@@ -282,6 +291,8 @@ interface PersonLine {
   name: string;
   /** his username, when the server says that somebody else has the same name (REV-1964) */
   mark: string | null | undefined;
+  kind: MarkKind;
+  twin: boolean;
   operation: string;
   station: string;
   serial: string;
@@ -289,7 +300,8 @@ interface PersonLine {
   figures: boolean;
 }
 /** One line per person and operation, then the people without work. In the order the server gives (by name). */
-function peopleOf(perf: Performance | undefined, presence: PresenceBoard | undefined, acts: readonly Activity[], rows: readonly LineRow[], stations: readonly Station[]): PersonLine[] {
+function peopleOf(perf: Performance | undefined, presence: PresenceBoard | undefined, acts: readonly Activity[], rows: readonly LineRow[], stations: readonly Station[], known: { acts: boolean; stations: boolean; presence: boolean }, members: readonly WorkforceMember[]): PersonLine[] {
+  const kindOf = (id: string, mark: string | null | undefined) => markKind(members.find((m) => m.member_id === id), mark);
   const out: PersonLine[] = [];
   const at = new Map(rows.map((r) => [r.batch_operation_id, r]));
   const marks = new Map((presence?.people ?? []).map((p) => [p.member_id, p.name_mark]));
@@ -300,17 +312,21 @@ function peopleOf(perf: Performance | undefined, presence: PresenceBoard | undef
       member: r.member_id,
       name: r.display_label,
       mark: marks.get(r.member_id),
+      kind: kindOf(r.member_id, marks.get(r.member_id)),
+      twin: false,
       operation: r.operation_title_fa,
-      station: stations.find((s) => s.station_id === a?.station_id)?.title_fa ?? "—",
-      serial: (a && at.get(a.batch_operation_id)?.serial_number) ?? "—",
-      state: a ? a.state : "DONE",
+      station: !known.acts || (a?.station_id && !known.stations) ? NOT_KNOWN : stations.find((s) => s.station_id === a?.station_id)?.title_fa ?? "—",
+      serial: !known.acts ? NOT_KNOWN : (a && at.get(a.batch_operation_id)?.serial_number) ?? "—",
+      state: a ? a.state : known.acts ? "DONE" : "NOT_READ",
       figures: true,
     });
   }
   for (const p of presence?.people ?? []) {
     if (out.some((x) => x.member === p.member_id)) continue;
-    out.push({ key: p.member_id, member: p.member_id, name: p.display_label, mark: p.name_mark, operation: "", station: "—", serial: "—", state: p.present === null ? "UNKNOWN" : p.present ? "PRESENT" : "ABSENT", figures: false });
+    out.push({ key: p.member_id, member: p.member_id, name: p.display_label, mark: p.name_mark, kind: kindOf(p.member_id, p.name_mark), twin: false, operation: "", station: "—", serial: "—", state: p.present === null ? "UNKNOWN" : p.present ? "PRESENT" : "ABSENT", figures: false });
   }
+  const twins = known.presence && presence ? twinsOf(out.map((x) => ({ id: x.member, name: x.name, mark: x.mark }))) : new Set<string>();
+  for (const x of out) x.twin = twins.has(x.member);
   return out.sort((a, b) => a.name.localeCompare(b.name, "fa")); // by name, never by a figure (DEC-120 (c))
 }
 
@@ -421,7 +437,7 @@ function Tool({ label, why, onClick, testId }: { label: string; why: string | nu
   return <button type="button" className="btn btn--outline btn--compact" disabled={why !== null} title={why ?? undefined} onClick={onClick} data-testid={testId}>{label}</button>;
 }
 
-function People({ query, at, rows, empty, truncated, onPerson, tools, why }: { query: ReturnType<typeof usePerformance> | ReturnType<typeof useLineBoard>; at: string | undefined; rows: PersonLine[]; empty: string; truncated: boolean; onPerson: (id: string) => void; tools: React.ReactNode; why: (string | null)[] }) {
+function People({ query, sources, at, rows, empty, truncated, onPerson, tools, why }: { query: ReturnType<typeof usePerformance> | ReturnType<typeof useLineBoard>; sources: readonly [Source, ...Source[]]; at: string | undefined; rows: PersonLine[]; empty: string; truncated: boolean; onPerson: (id: string) => void; tools: ReactNode; why: (string | null)[] }) {
   const [term, setTerm] = useState("");
   const [state, setState] = useState("");
   const t = toFaDigits(term.trim());
@@ -429,18 +445,19 @@ function People({ query, at, rows, empty, truncated, onPerson, tools, why }: { q
   return (
     <Table7 title="عملکرد و وضعیت اپراتورهای شیفت" titleId="people-title" actions={<>{tools}<RefreshButton query={query} /></>} filters={<><SearchField value={term} onChange={setTerm} placeholder="نام یا ایستگاه" /><StatusFilter value={state} onChange={setState} options={STATE} /></>} note={<DataTime query={query} at={at} />}>
       <WhyLine why={why} testId="tools-why" />
-      <DataView<unknown> query={query} loading="در حال دریافت نفرات…" errorTitle="نفرات شیفت دریافت نشد">
-        {() => (
+      <Read7 sources={sources} loading="در حال دریافت نفرات…">
+        {(missing) => (
           <>
           {truncated ? <p className="field__hint p7cut" data-testid="people-cut">همه ردیف‌ها نشان داده نشده‌اند.</p> : null}
           <ScrollBox className="p3tablewrap" label="جدول اپراتورهای شیفت" what="ردیف" items="tbody tr" table>
+            {missing}
             <table className="p3table p7table" data-testid="people-table">
               <thead><tr><th scope="col">اپراتور</th><th scope="col">ایستگاه</th><th scope="col">سریال</th><th scope="col">هدف اولیه</th><th scope="col">هدف اصلاح‌شده</th><th scope="col">SWU واقعی</th><th scope="col">وضعیت</th></tr></thead>
               <tbody>
                 {shown.map((r) => (
                   <tr key={r.key} data-testid="person-row">
-                    <td>{r.figures ? <button type="button" className="btn btn--link btn--small" onClick={() => { onPerson(r.member); }} data-testid="person-open"><Name name={r.name} mark={r.mark} /></button> : <Name name={r.name} mark={r.mark} />}{r.operation ? <small className="cell-sub">{r.operation}</small> : null}</td>
-                    <td>{r.station}</td>
+                    <td className={cellFor(r.name, r.operation)}>{r.figures ? <button type="button" className="btn btn--link btn--small" onClick={() => { onPerson(r.member); }} data-testid="person-open"><Name name={r.name} mark={r.mark} kind={r.kind} twin={r.twin} brief /></button> : <Name name={r.name} mark={r.mark} kind={r.kind} twin={r.twin} brief />}{r.operation ? <small className="cell-sub">{r.operation}</small> : null}</td>
+                    <td className={cellFor(r.station)}>{r.station}</td>
                     <td><bdi dir="ltr">{toFaDigits(r.serial)}</bdi></td>
                     <td><NoSwu /></td>
                     <td><NoSwu /></td>
@@ -454,21 +471,21 @@ function People({ query, at, rows, empty, truncated, onPerson, tools, why }: { q
           </ScrollBox>
           </>
         )}
-      </DataView>
+      </Read7>
     </Table7>
   );
 }
 
-function PersonDialog({ rows, mark, onClose }: { rows: PerformanceRow[]; mark: string | null | undefined; onClose: () => void }) {
+function PersonDialog({ rows, who, onClose }: { rows: PerformanceRow[]; who: PersonLine | undefined; onClose: () => void }) {
   return (
-    <Dialog title={`کارکرد ${nameText(rows[0]?.display_label ?? "", mark)} در این شیفت`} onClose={onClose} testId="person-dialog">
+    <Dialog title={`کارکرد ${nameText(rows[0]?.display_label ?? "", who?.mark, who?.kind)} در این شیفت`} onClose={onClose} testId="person-dialog">
       <TableWrap>
         <table className="p3table p7table">
           <thead><tr><th scope="col">عملیات</th><th scope="col">سالم</th><th scope="col">ضایعات</th><th scope="col">دوباره‌کاری (عدد)</th><th scope="col">دقیقه کار</th><th scope="col">از آن، دوباره‌کاری</th><th scope="col">توقف خارج از کنترل (دقیقه)</th><th scope="col">SWU</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.opc_operation_id}>
-                <td>{r.operation_title_fa}{r.group_work ? <small className="cell-sub">کار گروهی؛ تعداد تقسیم نشده</small> : null}</td>
+                <td className={cellFor(r.operation_title_fa)}>{r.operation_title_fa}{r.group_work ? <small className="cell-sub">کار گروهی؛ تعداد تقسیم نشده</small> : null}</td>
                 <td>{toFaDigits(r.good_qty)}</td>
                 <td>{toFaDigits(r.scrap_qty)}</td>
                 <td>{toFaDigits(r.rework_qty)}</td>
@@ -530,7 +547,7 @@ function WithdrawDialog({ shift, intent, save, onClose }: Act & { shift: ShiftIn
   );
 }
 
-function HandoverDialog({ shift, rows, acts, stops, forgotten, intent, save, onClose }: Act & { shift: ShiftInstance; rows: readonly LineRow[]; acts: readonly Activity[]; stops: number; forgotten: boolean }) {
+function HandoverDialog({ shift, rows, acts, stops, forgotten, intent, save, onClose }: Act & { shift: ShiftInstance; rows: readonly LineRow[]; acts: readonly Activity[] | null; stops: number | null; forgotten: boolean }) {
   const [note, setNote] = useState("");
   const { version, changed } = useSeenShift(shift);
   const work = rows.filter((r) => r.batch_operation_id !== null);
@@ -540,8 +557,8 @@ function HandoverDialog({ shift, rows, acts, stops, forgotten, intent, save, onC
         <FactLines
           rows={[
             { label: "عملیات باز روی خط", value: `${toFaDigits(work.length)} عملیات`, testId: "handover-work" },
-            { label: "کار در حال انجام یا متوقف", value: `${toFaDigits(acts.length)} کار`, testId: "handover-running" },
-            { label: "توقف باز", value: `${toFaDigits(stops)} توقف` },
+            { label: "کار در حال انجام یا متوقف", value: acts ? `${toFaDigits(acts.length)} کار` : NOT_KNOWN, testId: "handover-running" },
+            { label: "توقف باز", value: stops === null ? NOT_KNOWN : `${toFaDigits(stops)} توقف` },
           ]}
         />
       )}
@@ -599,7 +616,7 @@ function Receive({ title, handover, giver, intent, save, onClose }: Act & { titl
                 {handover.wip_lines.map((l) => (
                   <tr key={l.batch_operation_id}>
                     <td><bdi dir="ltr">{toFaDigits(l.serial_number)}</bdi></td>
-                    <td>{l.operation_title_fa}</td>
+                    <td className={cellFor(l.operation_title_fa)}>{l.operation_title_fa}</td>
                     <td>{toFaDigits(l.ready_qty)}</td>
                     <td>{toFaDigits(l.rework_open_qty)}</td>
                     <td>{toFaDigits(l.qc_undecided_qty)}</td>
@@ -628,11 +645,13 @@ function Receive({ title, handover, giver, intent, save, onClose }: Act & { titl
   );
 }
 
-function PresenceDialog({ board, intent, save, onClose }: Act & { board: PresenceBoard }) {
+function PresenceDialog({ board, members, intent, save, onClose }: Act & { board: PresenceBoard; members: readonly WorkforceMember[] }) {
+  const kind = (p: PresenceBoard["people"][number]) => markKind(members.find((m) => m.member_id === p.member_id), p.name_mark);
+  const twins = twinsOf(board.people.map((p) => ({ id: p.member_id, name: p.display_label, mark: p.name_mark })));
   const [marks, setMarks] = useState<Record<string, boolean>>({});
   const { seen, changed, look } = useSeen(board);
   const word = (v: boolean | null | undefined) => (v === undefined ? null : v === null ? "ثبت نشده" : v ? "حاضر" : "غایب");
-  const news = changed ? { lines: board.people.map((p) => moved(nameText(p.display_label, p.name_mark), word(seen?.people.find((x) => x.member_id === p.member_id)?.present), word(p.present))), look } : null;
+  const news = changed ? { lines: board.people.map((p) => moved(nameText(p.display_label, p.name_mark, kind(p)), word(seen?.people.find((x) => x.member_id === p.member_id)?.present), word(p.present))), look } : null;
   const entries = board.people.flatMap((p) => { const v = marks[p.member_id]; return v === undefined || v === p.present ? [] : [{ member_id: p.member_id, present: v }]; });
   return (
     <StepDialog title="حضور و غیاب" onClose={onClose} intent={intent} changed={news} testId="presence-dialog" submit="ثبت حضور" disabled={entries.length === 0} onSubmit={() => save("حضور و غیاب", "حضور ثبت شد.", (key) => send7(`/production/shifts/${board.shift_instance_id}/presence`, g7.presenceResult, { entries }, key, (seen ?? board).row_version))}>
@@ -642,7 +661,7 @@ function PresenceDialog({ board, intent, save, onClose }: Act & { board: Presenc
           const v = marks[p.member_id] ?? p.present;
           return (
             <li key={p.member_id} className="p7presence__row" data-testid="presence-row">
-              <span id={`pr-${p.member_id}`}><Name name={p.display_label} mark={p.name_mark} /></span>
+              <span id={`pr-${p.member_id}`}><Name name={p.display_label} mark={p.name_mark} kind={kind(p)} twin={twins.has(p.member_id)} /></span>
               <span className="p7presence__pick" role="radiogroup" aria-labelledby={`pr-${p.member_id}`}>
                 {([[true, "حاضر"], [false, "غایب"]] as const).map(([x, label]) => (
                   <label key={label} className="p7presence__opt"><input type="radio" name={p.member_id} checked={v === x} onChange={() => { setMarks((m) => ({ ...m, [p.member_id]: x })); }} />{label}</label>
@@ -718,7 +737,7 @@ const SAYS_LATE: Readonly<Record<string, string>> = {
   "late_reason:INVALID": "روز این توقف هنوز تمام نشده است؛ آن را با «توقف خط» ثبت کنید.",
 };
 
-function StopDialog({ lineId, stations, clock, intent, save, onClose, onLate, onEntries }: Act & { lineId: string; stations: readonly Station[]; clock: () => number | null; onLate: () => void; onEntries: () => void }) {
+function StopDialog({ lineId, sources, stations, clock, intent, save, onClose, onLate, onEntries }: Act & { lineId: string; sources: readonly Source[]; stations: readonly Station[]; clock: () => number | null; onLate: () => void; onEntries: () => void }) {
   const manager = useAuth().rolesFor(PERM7.downtimeRecord).has("production_manager");
   const [reason, setReason] = useState("");
   const [at, setAt] = useState<"reason" | "when">("reason");
@@ -750,6 +769,7 @@ function StopDialog({ lineId, stations, clock, intent, save, onClose, onLate, on
     <StepDialog key="when" title="توقف خط — زمان" onClose={onClose} intent={intent} testId="stop-dialog" fields={FIELD_STOP} says={SAYS_STOP} submit="ثبت توقف خط" disabled={minutes === null || (picked?.needs_machine === true && !machine)} onSubmit={send}>
       <p className="lead">{picked?.title_fa}</p>
       <Field label="چند دقیقه پیش شروع شد؟ (۰: همین حالا)">{(id) => <input id={id} className="input p7select" inputMode="numeric" autoComplete="off" maxLength={4} value={ago} onChange={(e) => { setAgo(toFaDigits(e.target.value)); }} data-testid="stop-ago" />}</Field>
+      <ReadNote sources={sources} />
       <StationPick stations={stations} value={station} onChange={setStation} />
       {picked?.needs_machine ? <MachinePick query={machines} value={machine} onChange={setMachine} /> : null}
       <p className="field__hint">کار باز نفرات با این ثبت متوقف نمی‌شود؛ هر اپراتور کار خود را در ترمینال متوقف می‌کند.</p>
@@ -759,7 +779,7 @@ function StopDialog({ lineId, stations, clock, intent, save, onClose, onLate, on
 
 /** A stop of an earlier day that nobody recorded (packet part 4, question 10): the production manager, with a reason. It
  * stays marked as recorded late. */
-function LateStopDialog({ lineId, stations, today, stops, names, intent, save, onClose }: Act & { lineId: string; stations: readonly Station[]; today: string; stops: readonly ProductionStop[]; names: ReadonlyMap<string, ReasonCode> | undefined }) {
+function LateStopDialog({ lineId, sources, stations, today, stops, names, intent, save, onClose }: Act & { lineId: string; sources: readonly Source[]; stations: readonly Station[]; today: string; stops: readonly ProductionStop[]; names: ReadonlyMap<string, ReasonCode> | undefined }) {
   const [reason, setReason] = useState("");
   const [at, setAt] = useState<"reason" | "when">("reason");
   const [day, setDay] = useState<string | null>(null);
@@ -808,6 +828,7 @@ function LateStopDialog({ lineId, stations, today, stops, names, intent, save, o
       {!runs && hhmm(start) !== null && hhmm(start) === hhmm(end) ? <p className="field__hint p7bad" role="alert">شروع و پایان توقف یک ساعت است.</p> : null}
       {span?.nextDay ? <p className="field__hint" data-testid="late-next-day">پایان این توقف در روز بعد است.</p> : null}
       <label className="p7presence__opt"><input type="checkbox" checked={runs} onChange={(e) => { setRuns(e.target.checked); }} data-testid="late-runs" />هنوز تمام نشده است</label>
+      <ReadNote sources={sources} />
       <StationPick stations={stations} value={station} onChange={setStation} />
       {picked?.needs_machine ? <MachinePick query={machines} value={machine} onChange={setChosen} during={span} /> : null}
       <WhyField value={why} onChange={setWhy} />

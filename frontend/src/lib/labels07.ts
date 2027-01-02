@@ -243,7 +243,25 @@ export function stopMinutes(stops: readonly { started_at: string; ended_at: stri
 /** A Latin text (a batch number) kept together inside a Persian one, where no element can stand: options, labels. */
 export const ltr = (x: string): string => `\u2066${x}\u2069`;
 /** A name in a plain text, with the username beside it when the server marks that somebody else has the same name (REV-1964). */
-export const nameText = (name: string, mark?: string | null): string => (mark ? `${name} (${ltr(mark)})` : name);
+export const nameText = (name: string, mark?: string | null, kind?: MarkKind): string => (mark ? `${name} (${MARK_FA[kind ?? "UNKNOWN"]} ${ltr(mark)})` : name);
+/** What the mark of a person is. The server sends only the mark; the kind is known where the list of people is read too: who
+ * has an account is marked by his username, everybody else by his crew (backend workforce/namesakes.py). */
+export type MarkKind = "USERNAME" | "CREW" | "UNKNOWN";
+export const MARK_FA: Readonly<Record<MarkKind, string>> = { USERNAME: "نام کاربری", CREW: "گروه", UNKNOWN: "نشان" };
+/** Both lists must agree: one of them may be a minute older than the other. */
+export const markKind = (member: { user_id: string | null; crew_code: string | null } | undefined, mark: string | null | undefined): MarkKind =>
+  !member || !mark ? "UNKNOWN" : member.user_id === null ? (mark === member.crew_code ? "CREW" : "UNKNOWN") : mark === member.crew_code ? "UNKNOWN" : "USERNAME";
+/** Beside two people of one name whom nothing tells apart. */
+export const TWIN_SHORT = "هم‌نام، بدون نشان";
+export const NO_TWIN_MARK = "هم‌نام؛ سامانه نشانی برای جدا کردن ندارد. با ثبت گروه کاری جدا می‌شوند.";
+/** One kind of yeh, kaf, space and case: when two names are the same for the server. */
+export const plainName = (s: string): string => s.replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/\u200c/g, " ").toLowerCase().split(/\s+/).filter(Boolean).join(" ");
+/** Those of a list who have no mark although somebody else in it has the same name. */
+export function twinsOf(people: readonly { id: string; name: string; mark?: string | null | undefined }[]): ReadonlySet<string> {
+  const ids = new Map<string, Set<string>>();
+  for (const p of people) { const k = plainName(p.name); ids.set(k, (ids.get(k) ?? new Set()).add(p.id)); }
+  return new Set(people.filter((p) => !p.mark && (ids.get(plainName(p.name))?.size ?? 0) > 1).map((p) => p.id));
+}
 
 /** «08:30» of what a person typed («۸:۳۰», "8:30"), or null. */
 export function hhmm(text: string): string | null {

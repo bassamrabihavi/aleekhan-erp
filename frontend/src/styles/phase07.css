@@ -102,40 +102,258 @@
   color: var(--color-danger);
   font-weight: var(--font-weight-bold);
 }
-.p7lost,
-.p7saved {
+/* The one place for «ثبت شد», «ثبت نشد», «ذخیره نشد» and the lost connection (REV-2161): the last line of the page, held at
+   the lower edge of the window. It is always there with the same height, so a message moves nothing and covers nothing; at
+   the end of the page it stands below the last panel. */
+.p7bar {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 15; /* below the top bar, the phone menu and the dialogs */
+  box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 0 0 12px;
-  padding: 12px 14px;
-  border: 2px solid var(--color-danger);
-  border-radius: 12px;
+  gap: 8px;
+  height: 56px;
+  margin: 0;
+  padding: 3px 8px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px 12px 0 0;
+  background: var(--color-surface);
+  box-shadow: 0 -4px 12px rgb(0 0 0 / 8%);
+  font-size: var(--font-size-xs);
+  line-height: 18px;
+}
+.p7bar__idle {
+  color: var(--color-muted);
+}
+.p7bar__live {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 8px;
+  min-width: 0;
+  height: 100%;
+}
+.p7bar__live:empty {
+  display: none;
+}
+.p7msg {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid currentColor;
+  border-radius: 9px;
+}
+.p7msg > .icon,
+.p7msg > svg {
+  flex: none;
+}
+.p7msg--short {
+  flex: 0 1 auto;
+}
+.p7msg--bad {
+  border-width: 2px;
   background: var(--color-danger-tint);
   color: var(--color-danger);
 }
-.p7lost--action {
-  align-items: flex-start;
-}
-.p7lost strong {
-  font-size: 1.15em;
-}
-.p7lost .actions {
-  margin-block-start: 10px;
-}
-.p7saved {
-  border-color: var(--color-success);
+.p7msg--good {
   background: var(--color-success-tint);
   color: var(--color-success);
-  font-weight: var(--font-weight-bold);
 }
-.p7saved--warn {
-  border-color: var(--color-warning);
+.p7msg--warn {
   background: var(--color-warning-tint);
   color: var(--color-warning);
 }
-.p7saved > span {
-  flex: 1;
+.p7msg__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-height: 36px;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+.p7msg__text p,
+.p7msg__text ul {
+  display: inline;
+  margin: 0;
+  padding: 0;
+}
+.p7msg__do {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+.p7msg__do .btn {
+  min-height: 44px;
+  margin: 0;
+  padding-inline: 12px;
+  white-space: nowrap;
+}
+.p7bar .iconbtn {
+  flex: none;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  margin: 0;
+}
+.p7bar__more {
+  transform: rotate(180deg);
+}
+.p7bar--whole .p7bar__more {
+  transform: none;
+}
+/* the whole text, opened by the person: the bar grows upwards */
+.p7bar--whole {
+  height: auto;
+  min-height: 56px;
+  max-height: 60vh;
+  overflow: auto;
+}
+.p7bar--whole .p7msg {
+  padding-block: 6px;
+}
+.p7bar--whole .p7msg__text {
+  max-height: none;
+}
+/* in a dialog the same words stand in its flow, with the buttons under them */
+[role="dialog"] .p7msg {
+  flex-wrap: wrap;
+  padding: 10px 12px;
+}
+[role="dialog"] .p7msg__text {
+  flex-basis: calc(100% - 40px);
+  max-height: none;
+}
+@media (max-width: 1100px) {
+  .p7bar .p7msg__long {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .p7bar {
+    inset-block-end: 40px; /* the menu of the phone */
+    height: 72px;
+    gap: 4px;
+    padding-inline: 4px;
+    font-size: 11px;
+    line-height: 15px;
+  }
+  /* with a record that is not saved, the lost connection is one line above it */
+  .p7bar__live {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .p7bar .p7msg--short {
+    flex: none;
+    padding-block: 0;
+    border-width: 0;
+    background: none;
+  }
+  .p7bar .p7msg--short + .p7msg .p7msg__text {
+    max-height: 45px;
+  }
+  .p7msg {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  .p7bar .p7msg__text {
+    max-height: 60px;
+  }
+  .p7bar--whole .p7msg__text {
+    max-height: none;
+  }
+  .p7bar .p7msg > .icon,
+  .p7bar .p7msg > svg {
+    display: none;
+  }
+  .p7bar .p7msg__do {
+    gap: 4px;
+  }
+  .p7bar .p7msg__do .btn {
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+  .p7bar--whole .p7msg--ask {
+    flex-wrap: wrap;
+  }
+  .p7bar--whole .p7msg--ask .p7msg__text {
+    flex-basis: 100%;
+  }
+}
+/* the connection is said once, in the bar */
+.shell:has(.p7bar) .banner--offline {
+  display: none;
+}
+/* what the keyboard reaches does not stop behind the top bar or behind the messages */
+html:has(.p7bar) {
+  scroll-padding-block: 76px 64px;
+}
+@media (max-width: 600px) {
+  html:has(.p7bar) {
+    scroll-padding-block-end: 120px;
+  }
+}
+
+/* ---- what could not be read (REV-2162, REV-2163): in the scrolling part of its panel, with «تلاش مجدد» ---- */
+.p7unread {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 0 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-danger);
+  border-radius: 9px;
+  background: var(--color-danger-tint);
+  color: var(--color-danger);
+  font-size: var(--font-size-xs);
+  text-align: start;
+}
+.p7unread__text {
+  flex: 1 1 150px;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: break-word;
+}
+/* the table reaches the edges of its panel, the note does not */
+.p7t [data-fid="table"] > .p7scroll > .p7unread {
+  margin: 8px 14px;
+}
+.p7t .p7unread {
+  padding-block: 4px;
+}
+/* lower to look at, 44 px to press (the invisible edge of the buttons of a panel) */
+.p7t .p7unread .btn,
+.p7t .p7strip--unread .btn {
+  min-height: 32px;
+  padding-block: 2px;
+}
+.p7t .p7tasks .p7tasks__unread .btn {
+  min-height: 28px;
+  padding-block: 0;
+}
+.p7unread code {
+  overflow-wrap: anywhere;
+}
+.p7unread .btn,
+.p7strip--unread .btn {
+  position: relative;
+  flex: none;
+  min-height: 44px;
+  margin: 0;
+}
+.p7strip--unread {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--color-danger);
+}
+.p7cycle__step--unknown .p6cycle__dot {
+  border: 1px dashed var(--color-danger);
+  background: var(--color-surface);
+  color: var(--color-danger);
 }
 .p7none {
   font-size: 0.72em;
@@ -175,6 +393,14 @@ dd .p7none {
   padding: 10px 14px;
   min-height: 50px;
   border-block-end: 1px solid var(--color-line);
+}
+
+/* up to 900 px the panels have 11 px of padding, so their heads and lists reach out as far and not further (REV-2164) */
+@media (max-width: 900px) {
+  .p7t .p3panel__head {
+    margin-inline: -11px;
+    padding-inline: 11px;
+  }
 }
 
 /* tablet and phone: the title block fills its box as in the phone render (larger title, more air) */
@@ -252,8 +478,8 @@ dd .p7none {
     min-height: 72px;
   }
 }
-/* the five steps stay in one row on the phone, as in the render */
-@media (max-width: 600px) {
+/* the five steps stay in one row on the phone, as in the render, and up to the width where page 24 has two rows */
+@media (max-width: 640px) {
   .p7t .p7cycle {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 2px;
@@ -320,6 +546,7 @@ dd .p7none {
   align-content: stretch;
 }
 .p7tiles {
+  container: p7tiles / size;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
@@ -346,6 +573,15 @@ dd .p7none {
 .p7tiles__tile span {
   color: var(--color-muted);
   font-size: var(--font-size-sm);
+}
+/* the figure becomes smaller before it leaves its tile (REV-2165) */
+@container p7tiles (max-height: 74px) {
+  .p7tiles__tile {
+    gap: 0;
+  }
+  .p7tiles__tile strong {
+    font-size: 24px;
+  }
 }
 .p7pad {
   display: grid;
@@ -425,6 +661,28 @@ dd .p7none {
 }
 /* a long title of a person or an operation wraps instead of pushing the other columns out of view (REV-1065) */
 .p7table td {
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+/* a serial number stays on one line and a word stays whole: a table with less room scrolls sideways (REV-2164, REV-2167) */
+.p7table td bdi,
+.p7table td .chip {
+  white-space: nowrap;
+}
+.p7table td.p7long,
+.p7t.p3page--t .p3tablewrap td.p7long {
+  min-width: min(130px, 84cqw);
+  line-height: 17px;
+}
+.p7table td.p7long--2,
+.p7t.p3page--t .p3tablewrap td.p7long--2 {
+  min-width: min(210px, 84cqw);
+}
+.p7table td.p7long--3,
+.p7t.p3page--t .p3tablewrap td.p7long--3 {
+  min-width: min(400px, 84cqw);
+}
+.p7table td .p7mark bdi {
   overflow-wrap: anywhere;
   white-space: normal;
 }
@@ -472,12 +730,17 @@ dd .p7none {
   border-inline: 0;
   border-radius: 0;
 }
+@media (max-width: 900px) {
+  .p7t [data-fid="table"] > .p7scroll {
+    margin-inline: -11px;
+  }
+}
 .p7t [data-fid="alerts"] > .p7scroll {
   min-height: 60px;
 }
-/* the last three events have one line each; the history somebody opens is shown whole */
-.p7t [data-fid="tasks"]:has(> .p7tasks--all) {
-  height: auto;
+/* the last three events have one line each; the history somebody opens scrolls in the room of its panel (REV-1161, 07.5) */
+.p7t [data-fid="tasks"] > .p7scroll {
+  min-height: 60px;
 }
 .p7tasks--short .p7tasks__text {
   overflow: hidden;
@@ -533,16 +796,52 @@ dd .p7none {
   flex: none;
   min-height: 44px;
 }
+/* a long alert: three lines and a button for the rest, only where the list is low */
+.p7alerts__more {
+  display: none;
+  flex: none;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  margin: 0;
+}
+.p7alerts__more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+@media (min-width: 1101px) {
+  .p7alerts .p7alerts__text {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+  .p7alerts .p7alerts__text--whole {
+    display: block;
+    -webkit-line-clamp: none;
+  }
+  .p7alerts__more {
+    display: inline-flex;
+  }
+}
+@media (min-width: 1101px) and (max-width: 1179px) {
+  .p7alerts .p7alerts__text {
+    line-height: 17px;
+  }
+  /* a button for the rest and a button to act: the sign gives its room to the text */
+  .p7alerts .p6alerts__item:has(> .p7alerts__more):has(> .btn) > :is(.icon, svg) {
+    display: none;
+  }
+}
 /* and the smaller buttons of the pages keep their look and get an invisible edge (REV-2124); rows of wrapped buttons are at
    least 44 px apart, so no edge lies over a neighbour */
 .p7t [data-fid] .btn,
 .p7hall .page__actions .btn,
-.p7saved .iconbtn {
+.p7hall .p7unread .btn {
   position: relative;
 }
 .p7t [data-fid] .btn::after,
 .p7hall .page__actions .btn::after,
-.p7saved .iconbtn::after {
+.p7hall .p7unread .btn::after {
   content: "";
   position: absolute;
   inset-block-start: 50%;
@@ -917,6 +1216,17 @@ dd .p7none {
   font-size: 40px;
   line-height: 1.1;
 }
+/* while the board could not be read, its cards leave the room of the note, so the panel keeps its height (REV-2162) */
+.p7hall__grid--unread .p7hall__line {
+  padding-block: 4px;
+}
+.p7hall__grid--unread .p7hall__big {
+  font-size: 34px;
+  line-height: 0.9;
+}
+.p7hall__grid--unread .p7hall__micro {
+  padding-block-end: 4px;
+}
 /* with long names every name has the whole width of its card and the state stands beside the figure */
 .p7hall__grid--wide .p7hall__body {
   display: grid;
@@ -1253,7 +1563,8 @@ html.p7wall .p7hall--full:not(:fullscreen) {
 .p7hall--full .p7hall__turn,
 .p7hall--full .p7hall__bar .btn,
 .p7hall--full .p7hall__turned,
-.p7hall--full .p7lost,
+.p7hall--full .p7msg,
+.p7hall--full .p7unread,
 .p7hall--full .stale,
 .p7hall--full .field__hint {
   font-size: calc(var(--u));
@@ -1269,6 +1580,12 @@ html.p7wall .p7hall--full:not(:fullscreen) {
 .p7hall--full .p7hall__turned {
   margin: 0 0 calc(0.4 * var(--u));
   color: var(--color-muted);
+}
+.p7hall--full .p7bar {
+  position: static;
+}
+.p7hall--full .p7bar--empty {
+  display: none;
 }
 .p7hall--full [data-fid="wall"] {
   flex: 1 1 0;
@@ -1442,7 +1759,7 @@ html.p7wall .p7hall--full:not(:fullscreen) {
    and the whole lists stand below. The heights are those of phase05-fit.css, on a tablet a little less. */
 .p51 [data-fid="machines"],
 .p51 [data-fid="maintenance"] {
-  --p51h: 28.9cqw;
+  --p51h: max(28.9cqw, 386px);
   display: flex;
   flex-direction: column;
   height: var(--p51h);
@@ -1471,22 +1788,22 @@ html.p7wall .p7hall--full:not(:fullscreen) {
 @media (min-width: 1101px) and (max-width: 1390px) {
   .p51 [data-fid="machines"],
   .p51 [data-fid="maintenance"] {
-    --p51h: 35.7cqw;
+    --p51h: max(35.7cqw, 385px);
   }
 }
 @media (min-width: 641px) and (max-width: 1100px) {
   .p51 [data-fid="machines"] {
-    --p51h: 43cqw;
+    --p51h: max(43cqw, 290px);
   }
   .p51 [data-fid="maintenance"] {
-    --p51h: 50.3cqw;
+    --p51h: max(50.3cqw, 340px);
   }
 }
 @media (max-width: 640px) {
   .p51 [data-fid="machines"] {
-    --p51h: 91.3cqw;
+    --p51h: max(91.3cqw, 337px);
   }
   .p51 [data-fid="maintenance"] {
-    --p51h: 101.2cqw;
+    --p51h: max(101.2cqw, 374px);
   }
 }
