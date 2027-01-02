@@ -113,8 +113,6 @@ def test_only_platform_tables_no_business_or_django_auth_tables() -> None:
     phase04 = import_module("platform_core.migrations.0040_phase04_db_guards").PHASE04_TABLES
     # PHASE_04 / 04.6 (migration 0045): the legacy BOM column-map table
     phase04_integration = (import_module("platform_core.migrations.0045_phase04_integration").TABLE,)
-    # DEC-011 item 6 (migration 0064): style time groups
-    phase04_groups = import_module("platform_core.migrations.0064_dec011_style_time_groups").TABLES
     # PHASE_05 / 05.2 (migration 0046): planning_* / resource_* / workforce_* / maintenance_*
     phase05 = import_module("platform_core.migrations.0047_phase05_db_guards").PHASE05_TABLES
     # PHASE_05 / 05.6 (migration 0050): planning input signals + repair needs
@@ -123,6 +121,8 @@ def test_only_platform_tables_no_business_or_django_auth_tables() -> None:
     phase06 = import_module("platform_core.migrations.0052_phase06_db_guards").PHASE06_TABLES
     # PHASE_06 / 06.6 (migration 0058): the warehouse input-need queue
     phase06_integration = import_module("platform_core.migrations.0058_phase06_integration").TABLES
+    # PHASE_04 follow-up DEC-011 item 6 (migration 0064): style time groups + members
+    dec011_groups = import_module("platform_core.migrations.0064_dec011_style_time_groups").TABLES
     # PHASE_11 / 11.2 (migration 1101, temporary number): rules, layouts, AI gateway, monitoring
     phase11 = import_module("platform_core.migrations.1102_phase11_db_guards").PHASE11_TABLES
     # PHASE_11 / 11.6 (migration 1104): the request to retire a dynamic field (two people)
@@ -138,11 +138,11 @@ def test_only_platform_tables_no_business_or_django_auth_tables() -> None:
         *phase03,
         *phase04,
         *phase04_integration,
-        *phase04_groups,
         *phase05,
         *phase05_integration,
         *phase06,
         *phase06_integration,
+        *dec011_groups,
         *phase11,
         *phase11_retirement,
         "platform_number_counter",

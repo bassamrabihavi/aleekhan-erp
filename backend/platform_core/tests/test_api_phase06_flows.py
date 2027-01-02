@@ -355,6 +355,18 @@ def test_blind_cycle_count_is_approved_by_a_manager_with_fresh_mfa(p: People) ->
 
 
 # ================================================================ import -> snapshot -> reconciliation
+PRICE = "1234"  # the synthetic unit price of the stock workbook (column IGNORED_SENSITIVE)
+
+
+def _leaf_values(obj: Any) -> set[str]:
+    """Every scalar value of a JSON answer, as text (keys are not values)."""
+    if isinstance(obj, dict):
+        return set().union(*(_leaf_values(v) for v in obj.values())) if obj else set()
+    if isinstance(obj, list):
+        return set().union(*(_leaf_values(v) for v in obj)) if obj else set()
+    return {str(obj)}
+
+
 def test_rahkaran_import_snapshot_and_reconciliation_through_http(
     p: People, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -390,7 +402,7 @@ def test_rahkaran_import_snapshot_and_reconciliation_through_http(
     # a CLEAN synthetic xlsx document; the bytes come from the (monkeypatched) encrypted store
     content = w.synthetic_stock_workbook(
         [
-            [known.code, "نام ساختگی یک", w.UNIT_LABEL, "SYN-ST", 5, 3, 2, ("=", 6), 1234],
+            [known.code, "نام ساختگی یک", w.UNIT_LABEL, "SYN-ST", 5, 3, 2, ("=", 6), int(PRICE)],
             ["SYN-NOT-IN-MASTER", "نام ساختگی سه", w.UNIT_LABEL, "SYN-ST", 1, 0, 0, 1, 7],
         ]
     )
@@ -421,7 +433,9 @@ def test_rahkaran_import_snapshot_and_reconciliation_through_http(
     refused(post(cl(p.who), B, data, **idem()), B, "post", 403, "ACCESS_DENIED")
     batch = ok(post(dio, B, data, **idem()), B, status=201)
     assert batch["status"] == "VALIDATED" and batch["source_snapshot_id"]
-    assert "1234" not in str(batch)  # the price column is never stored
+    # the price column (1234) is never stored: no value of the answer is that price (an exact match, not a
+    # substring - a random id may contain "1234")
+    assert PRICE not in _leaf_values(batch)
     same = ok(post(dio, B, data, **idem()), B, status=200)  # WH-01: the same file is the same batch
     assert same["import_batch_id"] == batch["import_batch_id"]
     bid = batch["import_batch_id"]
@@ -429,7 +443,10 @@ def test_rahkaran_import_snapshot_and_reconciliation_through_http(
     assert ok(get(dio, f"{B}/{bid}"), BG, "get")["row_count"] == 2
     ok(get(dio, f"{B}/{bid}/findings"), f"{BG}/findings", "get")
     rows = ok(get(dio, f"{B}/{bid}/staging-rows"), f"{BG}/staging-rows", "get")
-    assert len(rows["items"]) == 2 and all("1234" not in str(x) for x in rows["items"])
+    assert len(rows["items"]) == 2
+    for x in rows["items"]:
+        assert set(x["mapped"]) <= set(w.TARGETS) - {"IGNORED_SENSITIVE"}  # the price column is not staged
+        assert PRICE not in _leaf_values(x)
     # raw cells: DEC-101 (a) APPROVED (06.8 final wiring); without its registry line they are refused naming
     # it; then bounds 400 and an offset page
     RC = f"{BG}/raw-cells"

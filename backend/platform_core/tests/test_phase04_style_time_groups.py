@@ -27,6 +27,7 @@ from typing import Any
 import pytest
 from django.db import IntegrityError, connection, transaction
 
+from platform_core.devtools import phase02_factories as f2
 from platform_core.devtools import phase03_factories as f3
 from platform_core.devtools import phase04_factories as f4
 from platform_core.devtools.phase02_engine import Who, chain, holder
@@ -42,6 +43,7 @@ from platform_core.engineering.time_models import (
 )
 from platform_core.identity.models import Permission, Role, RolePermission
 from platform_core.models import AuditEvent, OutboxEvent
+from platform_core.product_identity.models import StyleRevision
 from platform_core.tests.test_phase04_dec011 import THREE, _draft, _published
 from platform_core.tests.test_phase04_dec011 import p5 as p5  # pytest fixture
 from platform_core.tests.test_phase04_engine_services import (
@@ -145,10 +147,17 @@ def _route(
 
 
 def _source(
-    ppl: dict[str, Who], tpl: OperationTemplate, pattern: Any, *, basis: str = "MEASURED", **route: Any
+    ppl: dict[str, Who],
+    tpl: OperationTemplate,
+    pattern: Any,
+    *,
+    basis: str = "MEASURED",
+    on: tuple[Any, Any] | None = None,
+    **route: Any,
 ) -> tuple[Any, Any, Any, TimeStandard]:
-    """Style A: an approved route whose operation has a PUBLISHED standard (3 operators, DEC-011)."""
-    style, sr = chain()
+    """Style A: an approved route whose operation has a PUBLISHED standard (3 operators, DEC-011); ``on`` =
+    an existing (style, style revision) instead of a fresh chain."""
+    style, sr = on if on is not None else chain()
     r, op = _route(ppl, sr, tpl, node=_part(ppl, sr, pattern=pattern), **route)
     st = time_study.create_study(
         ppl["engo"].caller,
@@ -557,6 +566,51 @@ def test_estimate_source_is_reused_with_its_label(ppl: dict[str, Who]) -> None:
     _group(ppl, [style_a, style_b])
     got = _resolve(ppl, sr_b, op_b)
     assert got.standard_id == std.pk and got.basis == "ESTIMATE" and got.reuse is not None
+
+
+def _next_revision(style: Any, sr: Any) -> Any:
+    """The style's next revision (the PHASE_02 lifecycle: the ACTIVE one becomes SUPERSEDED, the new one is
+    ACTIVE); its BOM gets a new material through ``_part``."""
+    StyleRevision.objects.filter(pk=sr.pk).update(status="SUPERSEDED")
+    return f2.style_revision(style, revision_no=sr.revision_no + 1, status="ACTIVE")
+
+
+def test_new_revision_of_the_same_style_reuses_its_earlier_time_when_only_material_differs(
+    ppl: dict[str, Who],
+) -> None:
+    """REV-1115 / REV-1117 (a): style A revision 2 (only its material differs) reuses the time of A revision 1
+    inside an approved group; A is a member of its own group (a group has at least two styles)."""
+    tpl = _template(ppl["engo"].user)
+    art = f3.dxf_artifact(ppl["engo"].user)
+    style_a, sr_a1, op_a1, std = _source(ppl, tpl, art)
+    sr_a2 = _next_revision(style_a, sr_a1)
+    _r, op_a2 = _route(ppl, sr_a2, tpl, node=_part(ppl, sr_a2, pattern=art))  # new material, same shape
+    assert time_groups.restudy_differences(op_a1, op_a2) == []
+    _no_value(ppl, sr_a2, op_a2)  # a new revision is a new scope: no group, no reuse
+    style_b, _sr_b = chain()
+    g = _group(ppl, [style_a, style_b])
+    got = _resolve(ppl, sr_a2, op_a2)
+    assert got.standard_id == std.pk and got.reuse is not None
+    assert got.reuse.style_time_group_id == g.pk
+    assert got.reuse.source_style_revision_id == sr_a1.pk and got.reuse.source_opc_operation_id == op_a1.pk
+    assert got.person_min_per_unit == std.std_person_min_per_unit
+
+
+def test_the_newest_qualifying_revision_of_a_source_style_wins(ppl: dict[str, Who]) -> None:
+    """REV-1117 (b): two revisions of source style A both qualify -> the newest (A revision 2) is used; that
+    is not an ambiguity (one source style) and never an average."""
+    tpl = _template(ppl["engo"].user)
+    art = f3.dxf_artifact(ppl["engo"].user)
+    style_a, sr_a1, _op_a1, std1 = _source(ppl, tpl, art)
+    sr_a2 = _next_revision(style_a, sr_a1)
+    _style, _sr, op_a2, std2 = _source(ppl, tpl, art, on=(style_a, sr_a2))
+    assert std1.pk != std2.pk
+    style_b, sr_b = chain()
+    _r, op_b = _route(ppl, sr_b, tpl, node=_part(ppl, sr_b, pattern=art))
+    _group(ppl, [style_a, style_b])
+    got = _resolve(ppl, sr_b, op_b)
+    assert got.standard_id == std2.pk and got.reuse is not None
+    assert got.reuse.source_style_revision_id == sr_a2.pk and got.reuse.source_opc_operation_id == op_a2.pk
 
 
 # ---------------------------------------------------------------------------------------------- HTTP
