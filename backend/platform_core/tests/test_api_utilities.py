@@ -193,6 +193,7 @@ def test_update_with_if_match_and_idempotency_key_then_replay(client: Client) ->
     r2 = _patch(client, row.pk, {"last_error": "note-1"}, if_match='"1"', key=key, **who)
     assert r2.status_code == 200 and r2["Idempotent-Replayed"] == "true"
     assert _json(r2) == _json(r1) and r2["ETag"] == '"2"'
+    assert r1["Cache-Control"] == "no-store" and r2["Cache-Control"] == "no-store"  # REV-1955
     row.refresh_from_db()
     assert row.row_version == 2 and row.last_error == "note-1"
     assert AuditEvent.objects.count() == 1

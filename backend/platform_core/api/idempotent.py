@@ -68,4 +68,5 @@ def idempotent_response(
     content_type = next((v for k, v in stored.headers.items() if k.lower() == "content-type"), None)
     if result.replayed:
         headers[REPLAY_HEADER] = "true"
+    headers["Cache-Control"] = "no-store"  # REV-1955: never cache a write answer
     return Response(stored.body, status=stored.status, headers=headers, content_type=content_type)
