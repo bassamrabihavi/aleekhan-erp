@@ -7,7 +7,7 @@
 * :func:`request_cancel` (``platform.ops.job.cancel``, MFA step-up, reason >= 3): protected or non-cancellable
   job types -> 409 ``JOB_PROTECTED`` (the DB trigger refuses too); QUEUED -> CANCELLED at once, RUNNING ->
   CANCEL_REQUESTED. **Force kill does not exist**: :func:`force_kill` always refuses, names the reason
-  (``JOB_PROTECTED`` or DEC-024) and audits the attempt (SEC-02, 11.3).
+  (``JOB_PROTECTED`` or ``JOB_FORCE_CANCEL_NOT_AVAILABLE``, DEC-024: no) and audits the attempt (SEC-02).
 * :data:`HOUSEKEEPING` maps the job types seeded by migration 0011 to their functions; :func:`run_job` runs
   one
   under the job-run lifecycle with a checkpoint after each batch.
@@ -32,7 +32,6 @@ from platform_core.engine.errors import (
     FieldError,
     JobProtected,
     NotFound,
-    RuleNotApproved,
     StateTransitionNotAllowed,
     ValidationFailed,
     VersionConflict,
@@ -302,8 +301,9 @@ def force_kill(
     expected_version: int | None = None,
     request_id: uuid.UUID | None = None,
 ) -> NoReturn:
-    """SEC-02: a job is never stopped by force. Every attempt is refused **and audited**, also the one of a
-    person without the right; the audit row says whether the job is protected and which refusal was given.
+    """SEC-02, DEC-024 (employer, 2026-12-30: safe stop only): a job is never stopped by force.
+    Every attempt is refused **and audited**, also the one of a person without the right; the audit row says
+    whether the job is protected and which refusal was given.
 
     The audit row must survive the refusal, so this function opens its own unit of work and refuses to run
     inside another one (``run_idempotent`` would roll the row back together with the error)."""
@@ -367,7 +367,10 @@ def _force_refusal(
         return ValidationFailed("a reason is required", errors=[FieldError("reason", "REQUIRED")])
     if expected_version is not None and run.row_version != expected_version:
         return VersionConflict()
-    return RuleNotApproved("DEC-024", "force stop of a job is not approved; use the safe cancel")
+    return refusals.error(
+        refusals.R11.JOB_FORCE_CANCEL_NOT_AVAILABLE,
+        detail="no job is stopped by force (DEC-024); use the safe cancel",
+    )
 
 
 # --------------------------------------------------------------------------------------- housekeeping

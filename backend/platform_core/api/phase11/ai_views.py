@@ -164,9 +164,7 @@ class NotesView(AssistantView):
     def get(self, request: Request) -> Response:
         caller = self.caller()
         rows = proposals.my_rows(caller)
-        return page_of(
-            self, rows, lambda page: [proposals.view(caller, p) for p in page], "-created_at", "id"
-        )
+        return page_of(self, rows, lambda page: proposals.views(caller, page), "-created_at", "id")
 
 
 class DismissNoteView(AssistantView):

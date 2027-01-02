@@ -97,6 +97,10 @@ export const NAV: readonly NavItem[] = [
   { path: "/status", label: "وضعیت زیرساخت", icon: "status" },
 ];
 
+/** Pages a note of the assistant may point to (DEC-138): every numbered page of the menu but the assistant itself and
+ * the form of a new order. The server has the same list (backend ai/pages.py; `notePages.test.ts` compares them). */
+export const NOTE_PAGES = NAV.filter((n): n is NavItem & { page: number; anyOf: readonly string[] } => n.page !== undefined && n.anyOf !== undefined && n.path !== "/assistant" && n.path !== "/orders/new");
+
 export function useVersion() {
   return useQuery({ queryKey: ["platform", "version"], queryFn: ({ signal }) => fetchVersion(signal), staleTime: 300_000 });
 }

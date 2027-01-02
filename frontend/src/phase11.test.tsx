@@ -440,7 +440,10 @@ describe("page 36: health and jobs (11.5)", () => {
     open("#/ops");
     const force = await screen.findByTestId("job-force-disabled");
     expect(force).toBeDisabled();
-    expect(screen.getByTestId("force-note")).toHaveTextContent("DEC-024");
+    expect(force).toHaveAttribute("title", expect.stringContaining("پایان امن"));
+    const note = screen.getByTestId("force-note");
+    for (const part of ["DEC-024", "نزدیک‌ترین نقطه امن", "شاید کمی طول بکشد"]) expect(note).toHaveTextContent(part);
+    expect(screen.getByTestId("page-ops")).not.toHaveTextContent(/منتظر تصمیم کارفرما[^.]*DEC-024/); // decided, not waiting
   });
 
   it("says who repeats and who discards (DEC-139), without calling it temporary; if the server closes it again, that it waits", async () => {

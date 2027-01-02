@@ -2,7 +2,7 @@
 # TECHNICAL DEFAULT template, not installed or enabled anywhere: IT confirms user, paths and the environment file
 # on staging. Each job works in batches and can be stopped safely.
 # Type=oneshot: the timer never starts a second pass while one runs. No time, memory or CPU limit on purpose: such
-# a limit would stop a running job by force, which is not decided (DEC-024). A pass that takes too long is
+# a limit would stop a running job by force, which is ruled out (DEC-024). A pass that takes too long is
 # shown by `manage.py job_status` (RUNNER_SLOW). See docs/ops/JOB_MONITORING.md "11.6 additions".
 [Unit]
 Description=Aleekhan daily housekeeping (run_housekeeping --all)

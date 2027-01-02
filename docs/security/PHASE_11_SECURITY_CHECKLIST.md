@@ -17,7 +17,7 @@ failed, so it can see it. In faults 6 and 11 one layer was removed and the next 
 |---|---|---|
 | Payroll and price stay confidential in what the assistant says | DONE for the program (scripted provider) / OPEN for a real provider (DEC-140) | `test_phase11_ai.py::test_ai01_*` (question refused and recorded; an obeying model gets nothing; hostile company data never sent; an answer with such content is thrown away); `test_api_phase11_flows.py::test_ai01_payroll_is_refused_over_http`; P `::test_hostile_text_in_any_column_never_leaves`, `::test_every_tool_sends_only_fields_of_the_approved_list`. Faults 1-5, 14 |
 | Tool calls denied by role | DONE | R `::test_a_tool_never_gives_more_than_the_page_of_the_same_data` (every role x every released tool against the page of the same data), `::test_a_right_for_one_unit_opens_no_tool`; `test_phase11_ai.py::test_every_layer_of_the_right_is_needed`, `::test_a_tool_permission_has_two_people_and_ends_at_once`; `test_phase11_ai_review_r2.py::test_rev1152_*`. Faults 6, 7 |
-| A protected or migration job is not killed | DONE (refusal for every job); GATED beyond that (DEC-024) | `test_phase11_monitoring.py::test_sec02_*` (3), `test_api_phase11_flows.py::test_sec02_force_stop_is_refused_and_audited_over_http`, `test_phase11_schema.py::test_no_force_stop_exists_and_a_protected_run_still_cannot_be_cancelled`; the check in the program itself: `test_phase01_params_jobs_engine.py::test_protected_jobs_are_never_cancelled`. Fault 13 |
+| A protected or migration job is not killed | DONE: every job, for good (DEC-024, APPROVED: safe stop only) | `test_phase11_monitoring.py::test_sec02_*` (3), `test_api_phase11_flows.py::test_sec02_force_stop_is_refused_and_audited_over_http`, `test_phase11_schema.py::test_no_force_stop_exists_and_a_protected_run_still_cannot_be_cancelled`; the check in the program itself: `test_phase01_params_jobs_engine.py::test_protected_jobs_are_never_cancelled`. Fault 13 |
 | A rule is published and put back | DONE; the way with two people rests on DEC-135 (APPROVED) | `test_phase11_rules.py::test_rule_is_put_back_by_two_people`, `::test_result_names_its_revision_and_history_is_untouched`; `test_api_phase11_flows.py::test_a_rollback_needs_dec_135_and_a_second_person`; the same life as the least-privilege database role (`ops/db/roles_check.sh`) and in the drill. Faults 11, 12 |
 
 ## 2. Every threat of the discovery (section 10) and the acceptance cases
@@ -31,7 +31,7 @@ failed, so it can see it. In faults 6 and 11 one layer was removed and the next 
 | R-05 | misuse of a tool | DONE | P `::test_no_argument_of_the_model_opens_anything` (1 200 random and hostile calls, all ten tools); `test_the_model_cannot_try_codes`, `test_a_slow_tool_is_a_timeout`. Fault 5 |
 | R-06, AI-02 | a write without a person | DONE | `test_ai02_*`; `test_phase11_ai_static.py::test_only_the_adapter_reads_company_data_and_nothing_imports_a_writer`; `test_a_read_only_transaction_stops_a_write` |
 | R-07 | SQL or file access | DONE | `test_phase11_ai_static.py` (whole file); `test_only_a_closed_expression_tree_can_be_stored` |
-| R-08 | link or picture in an answer | DONE | `test_ai01_an_answer_with_excluded_content_is_thrown_away`; no raw HTML in `frontend/src` (search of 11.7) |
+| R-08 | link or picture in an answer; link of a note (DEC-138) | DONE | `test_phase11_notes.py` (closed list, only pages the reader may open), `frontend/src/phase11b.test.tsx` (own menu address only); `test_ai01_an_answer_with_excluded_content_is_thrown_away`; no raw HTML in `frontend/src` (search of 11.7) |
 | R-09 | more data leaves than allowed | DONE | `test_no_customer_name_in_anything_that_leaves`, `test_every_question_is_sent_alone`; P 3 and 4. Fault 3 |
 | R-10 | invented figures | DONE (a source is demanded) / PARTIAL (nobody can prove that the sentence repeats its source rightly; the page shows source and age) | `test_an_answer_without_a_real_source_is_refused`, `test_an_answer_needs_a_source_returned_in_the_same_request` |
 | R-11 | old stock or plan taken for current | DONE | `test_the_stock_tool_behind_its_condition`, `test_an_answer_with_source_time_trace_and_cost` |
@@ -94,11 +94,10 @@ failed, so it can see it. In faults 6 and 11 one layer was removed and the next 
 | Decision | Subject | What the program does meanwhile |
 |---|---|---|
 | DEC-134 | who holds the new permissions | the keys do not exist, everybody gets 403 |
-| DEC-138 | notes from the assistant | refused |
 | DEC-140 | provider, account, terms, ceiling | the assistant cannot be turned on |
 | DEC-141 | capacity, downtime, shortage, production for the assistant | these four tools never answer |
 | DEC-142 | how long health samples are kept | none are stored |
-| DEC-024 | stop by force | always refused and audited |
+| not numbered | time and memory limits of `capacity-solves` and `outbox-dispatcher`; not on the card of DEC-024 | they stay as they are |
 | PHASE_06 Gate | stock for the assistant | that tool never answers |
 
 ## Sign-off (each row is filled only from the signer's own statement at the Gate)

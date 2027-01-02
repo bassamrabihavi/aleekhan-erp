@@ -73,7 +73,7 @@ Rollback: `python manage.py migrate platform_core 0064_dec011_style_time_groups`
 | Placeholders | random code per question, linked to the customer or brand row, never a name; removed with the text |
 | Answer | ANSWERED needs a source returned by a tool of the same request |
 | AI writes no business data | no business table refers to an AI table; AI triggers write only `platform_ai_*`; a suggestion has no target record or command |
-| Job retry | only a FAILED or CANCELLED run of the same, not protected type, once. There is no force-stop column or state (DEC-024 open) |
+| Job retry | only a FAILED or CANCELLED run of the same, not protected type, once. There is no force-stop column or state (DEC-024: safe stop only) |
 
 Cost locks, always in this order: usage row, gateway row (`FOR SHARE`), then the budget lock. A stop therefore waits only for running short
 transactions, and no reservation made next to it slips through. Publication of rules takes one advisory lock. A value

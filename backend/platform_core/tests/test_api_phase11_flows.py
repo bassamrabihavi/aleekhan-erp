@@ -722,8 +722,9 @@ def test_sec02_force_stop_is_refused_and_audited_over_http(owner: Who) -> None:
         refused(r, FORCE, "post", 409, "JOB_PROTECTED", "JOB_FORCE_CANCEL_PROTECTED")
         assert rows.count() == n and "Idempotent-Replayed" not in r
     out = refused(post(c, f"/admin/jobs/{plain.pk}/request-force-cancel", WHY, **if_match(plain.row_version)),
-                  FORCE, "post", 409, "RULE_NOT_APPROVED")  # fmt: skip
-    assert out["decision_id"] == "DEC-024"
+                  FORCE, "post", 409, "STATE_TRANSITION_NOT_ALLOWED",
+                  "JOB_FORCE_CANCEL_NOT_AVAILABLE")  # fmt: skip
+    assert "decision_id" not in out  # decided for good (DEC-024): nothing to wait for
     refused(post(nobody, path, WHY, **key), FORCE, "post", 403, "ACCESS_DENIED")
     assert rows.count() == 4
     refused(post(cl_old(owner), path, WHY, **key), FORCE, "post", 401, "MFA_REQUIRED")
@@ -790,12 +791,13 @@ def test_the_assistant_answers_with_a_source_and_leaves_no_text_behind(
         trace = ok(get(c, f"{path}/trace"), f"{REQ}/trace", "get")
         assert trace["tool_calls"][0]["tool_key"] == "order_lookup"
         ok(get(c, f"{TALKS}/{talk}/requests"), ASK, "get")
-        made = ok(post(c, f"{path}/action-proposals", {"text": note, "target_page": 5}, **idem()),
+        made = ok(post(c, f"{path}/action-proposals", {"text": note, "target_page": 29}, **idem()),
                   f"{REQ}/action-proposals", status=201)  # fmt: skip
         assert set(made) == {"proposal_id", "status", "row_version"}
-        assert_hash_is_keyed("POST", f"{path}/action-proposals", {"text": note, "target_page": 5})
+        assert_hash_is_keyed("POST", f"{path}/action-proposals", {"text": note, "target_page": 29})
         [shown] = ok(get(c, NOTES), NOTES, "get")["items"]
         assert shown["text"] == note and shown["executable"] is False
+        assert shown["target_link"] == {"page": 29, "label_fa": "ثبت سفارش و کدگذاری", "path": "/orders"}
         gone = ok(post(c, f"{NOTES}/{made['proposal_id']}/dismiss", WHY, **if_match(made["row_version"])),
                   f"{NOTES}/{{proposal_id}}/dismiss")  # fmt: skip
         assert gone["status"] == "DISMISSED"

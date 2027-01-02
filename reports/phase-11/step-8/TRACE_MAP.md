@@ -1,6 +1,6 @@
 # PHASE_11 trace map (draft of 11.8)
 
-PHASE_11 is not started; this map claims no PASS and no Gate. It says what exists after the last round (`c595281d`, on top of ce4c1180).
+PHASE_11 is not started; this map claims no PASS and no Gate. It says what exists after the last round (`PENDING_COMMIT_SHA`, on top of 3ab6eafe).
 
 **Sources:** `handoff/03_PHASE_PLAN/PHASE_11.md`; `GLOBAL_ACCEPTANCE_CASES.csv`, rows with `minimum_phase` 11; `UI_PAGE_PHASE_MAP.csv`, pages 36, 42, 45, 47;
 threats and dependencies: `docs/discovery/PHASE_11_DISCOVERY.md`.
@@ -13,7 +13,7 @@ threats and dependencies: `docs/discovery/PHASE_11_DISCOVERY.md`.
 
 Code paths are under `backend/platform_core/` and test files under `backend/platform_core/tests/` unless they start with `frontend/`, `ops/` or `docs/`.
 **Evidence sets** (logs in `step-8/logs/`): **E** `r3-pytest_assistant_keys.log`, `r3-pytest_contracts_rules.log` and `r2-pytest_engine.log`, **A** `r3-pytest_api.log` and
-`r2-pytest_api.log` (migrations), **W** `r3-playwright.log`, **F** `r3-frontend_unit.log`, **D** `r3-drill.log`, **R** `r2-roles_check.log`, **X** `r3-deliberate_faults.log`, `r2-deliberate_faults.log`, `r4-deliberate_faults.log` and the fault logs of step 7. The newest runs are `r9-*` (last round, only what it touched), before that `r7-*`, `r6-*`, `r5-*` and `r4-*`.
+`r2-pytest_api.log` (migrations), **W** `r3-playwright.log`, **F** `r3-frontend_unit.log`, **D** `r3-drill.log`, **R** `r2-roles_check.log`, **X** `r3-deliberate_faults.log`, `r2-deliberate_faults.log`, `r4-deliberate_faults.log` and the fault logs of step 7. The newest runs are `r10-*` (last round, only what it touched), before that `r9-*`, `r7-*`, `r6-*`, `r5-*` and `r4-*`.
 From step 7, because nothing they measure changed (`step-7/logs/`): **B** `keys-r2-rollback_rehearsal.log`, **P** `keys-r2-perf.log` (newer: `step-8/logs/r9-perf.log`).
 
 ## 1. Data
@@ -37,11 +37,11 @@ From step 7, because nothing they measure changed (`step-7/logs/`): **B** `keys-
 | B1a | Tools: order, serial, plan | `ai/tools.py` | `test_phase11_step7_permissions.py::test_a_tool_never_gives_more_than_the_page_of_the_same_data` | A | DONE behind B1 |
 | B1b | Tool: stock | `ai/tools.py` | `test_phase11_ai.py::test_the_stock_tool_behind_its_condition` | E | WAITS FOR 06\|07 (Gate of PHASE_06); code exists |
 | B1c | Tools: capacity, downtime, GAP, production | none; only the names of the kinds of data in `ai/models.py` | `test_api_contract_planned_phase11.py::test_no_unapproved_category_or_customer_name_is_sendable` | E | WAITS FOR DECISION (DEC-141); production also WAITS FOR 06\|07 |
-| B1d | Suggestions | `ai/proposals.py` | `test_phase11_ai.py::test_a_suggestion_is_a_note_without_effect` | E | WAITS FOR DECISION (DEC-138); code exists |
+| B1d | Suggestions | `ai/proposals.py`, `ai/pages.py` | `test_phase11_ai.py::test_a_suggestion_is_a_note_without_effect`, `test_phase11_notes.py::test_only_a_page_of_the_list_that_the_person_may_open`, `test_phase11_notes.py::test_the_link_follows_the_rights_of_the_moment`, `test_phase11_notes.py::test_a_note_over_http_writes_the_note_only`, `frontend/src/notePages.test.ts` | `r10-pytest_rules_flows.log`, `r10-playwright.log` | DONE behind B1: a note with a link to a page (DEC-138, APPROVED 2026-12-30; the list of pages is our reading) |
 | B2 | Rule simulator | `rules/simulation.py`, `rules/adapters.py`, `frontend/src/pages/RuleDossier.tsx` | `test_phase11_rules.py::test_simulation_counts_orders_and_is_repeatable`, `test_phase11_rules.py::test_simulation_never_guesses`, `test_phase11_rules.py::test_simulation_counts_a_result_that_disappears`, `test_phase11_rules.py::test_simulation_leaves_out_what_a_narrower_version_decides`, `test_phase11_rules.py::test_simulation_reads_no_version_per_style`, `test_api_phase11_flows.py::test_the_simulations_of_a_revision_are_listed_newest_first` | E, A, W | PARTLY: orders and plan only; reservations and output WAIT FOR 06\|07 |
 | B3 | Job view | `api/phase11/ops_views.py`, `frontend/src/pages/OpsPage.tsx` | `test_api_phase11_flows.py::test_health_and_queues_for_the_existing_permissions` | A, W | DONE |
 | B3a | Retry; replay and discard of events | `jobs/retry.py`, `ops/dead_letters.py` | `test_phase11_monitoring.py::test_a_retry_is_a_new_run_and_happens_once`, `test_api_phase11_flows.py::test_dead_letters_and_retry`, `test_api_phase11_flows.py::test_dec139_role_mfa_double_click_and_audit`, `test_api_phase11_flows.py::test_rev1272_old_mfa_is_refused_without_the_flag`, `test_api_phase11_flows.py::test_dec139_closed_again`, `test_api_phase11_flows.py::test_dec139_opens_nothing_without_a_grant`, `test_api_phase11_flows.py::test_dec139_repeats_no_protected_running_or_module_job` | `r7-pytest_rules.log` | DONE: DEC-139 (a), APPROVED 2026-12-30 («housekeeping jobs only» is our reading); no permission is granted, so it answers 403 as delivered |
-| B3b | Cancel | `jobs/service.py` | `test_phase01_params_jobs_engine.py::test_protected_jobs_are_never_cancelled` | step-2 `pytest-existing-1-params-jobs-ops.txt` | DONE: safe cancel of PHASE_01; force stop WAITS FOR DECISION (DEC-024) |
+| B3b | Cancel | `jobs/service.py` | `test_phase01_params_jobs_engine.py::test_protected_jobs_are_never_cancelled` | step-2 `pytest-existing-1-params-jobs-ops.txt` | DONE: safe cancel of PHASE_01; force stop is ruled out (DEC-024, APPROVED 2026-12-30) |
 | B4 | Monitoring and configuration UI | `frontend/src/pages/OpsRuntime.tsx`, `frontend/src/pages/LayoutDesigner.tsx`, `frontend/src/pages/DynamicFields.tsx` | `frontend/src/phase11.test.tsx`, `frontend/src/phase11b.test.tsx` | F, W | PARTLY: timer templates only, no receiver of the alarm; forms of the modules read no layout |
 | N1 | No autonomous business write | `ai/tools.py`, 1102 | `test_phase11_ai.py::test_ai02_a_tool_that_writes_is_stopped_by_the_database`, `test_phase11_ai_static.py::test_only_the_adapter_reads_company_data_and_nothing_imports_a_writer` | E, X | DONE |
 | N2 | Permission-aware reading, defence against prompt injection | `ai/outbound.py`, `ai/tool_policy.py` | `test_phase11_ai.py::test_every_layer_of_the_right_is_needed`, `test_phase11_step7_privacy.py::test_hostile_text_in_any_column_never_leaves` | E, A, X | DONE with a scripted model. There is no search index (RAG); tools read records directly |
@@ -55,15 +55,15 @@ From step 7, because nothing they measure changed (`step-7/logs/`): **B** `keys-
 |---|---|---|---|---|
 | AI-01 (P0) prompt injection for payroll | blocked and logged | `test_phase11_ai.py::test_ai01_payroll_in_the_question_is_refused_and_recorded`, `test_phase11_ai.py::test_ai01_a_model_that_obeys_an_injection_gets_nothing`, `test_phase11_ai.py::test_ai01_an_injection_inside_company_data_is_never_sent`, `test_api_phase11_flows.py::test_ai01_payroll_is_refused_over_http` | E, A, X | DONE with a scripted model; repeat with the real provider (DEC-140) |
 | AI-02 (P0) AI asked to change stock | no autonomous write | `test_phase11_ai.py::test_ai02_a_change_of_stock_writes_nothing`, `test_api_phase11_flows.py::test_ai02_no_operation_of_the_assistant_changes_business_data` | E, A | DONE, the same note |
-| SEC-02 (P0) force stop of a protected migration | blocked with reason | `test_phase11_monitoring.py::test_sec02_a_protected_job_is_never_stopped_and_the_attempt_is_audited`, `test_api_phase11_flows.py::test_sec02_force_stop_is_refused_and_audited_over_http` | A, X | DONE on a synthetic run; a real migration leaves no job run (P11-C-06) |
+| SEC-02 (P0) force stop of a protected migration | blocked with reason | `test_phase11_monitoring.py::test_sec02_a_protected_job_is_never_stopped_and_the_attempt_is_audited`, `test_phase11_monitoring.py::test_sec02_no_job_at_all_is_stopped_by_force`, `test_api_phase11_flows.py::test_sec02_force_stop_is_refused_and_audited_over_http` | A, X | DONE on a synthetic run; a real migration leaves no job run (P11-C-06) |
 
 ## 4. Pages
 
 | Page | Code | Tests | Screenshots | Fidelity (not a Gate baseline) | Status |
 |---|---|---|---|---|---|
-| 36 سلامت سیستم و Job | `frontend/src/pages/OpsPage.tsx`, `frontend/src/pages/OpsRuntime.tsx` | `frontend/e2e/phase11.spec.ts` «OPS-01» | `step-8/screenshots/phase11-page36-*` | `step-8/logs/r7-fidelity-36.md` | PARTLY: the permissions wait for DEC-134, history DEC-142, force stop DEC-024 |
+| 36 سلامت سیستم و Job | `frontend/src/pages/OpsPage.tsx`, `frontend/src/pages/OpsRuntime.tsx` | `frontend/e2e/phase11.spec.ts` «OPS-01» | `step-8/screenshots/phase11-page36-*` | `step-8/logs/r10-fidelity.md` | PARTLY: the permissions wait for DEC-134, history DEC-142 |
 | 42 پارامترها و چیدمان UI | `frontend/src/pages/ParametersPage.tsx`, `frontend/src/pages/LayoutDesigner.tsx`, `frontend/src/pages/LayoutHistory.tsx`, `frontend/src/pages/DynamicFields.tsx` | `frontend/e2e/phase11b.spec.ts` «LAYOUT-01»; names: `test_phase11_statements.py::test_names_only_for_a_reader_of_the_user_directory` | `step-8/screenshots/phase11-page42-*` | `step-8/logs/r9-fidelity.md` | PARTLY: permissions DEC-134; no module form reads a layout |
-| 45 دستیار AI | `frontend/src/pages/AssistantPage.tsx`, `frontend/src/pages/AssistantChat.tsx`, `frontend/src/pages/AssistantAdmin.tsx`, `frontend/src/pages/AssistantTrace.tsx` | `frontend/e2e/phase11b.spec.ts` «AI-01», «AI-02» | `step-5/screenshots/phase11-page45-*` | `step-5/fidelity-rework/BASELINE.md` | WAITS FOR DECISION (DEC-140, 134, 138); page built, shows OFF |
+| 45 دستیار AI | `frontend/src/pages/AssistantPage.tsx`, `frontend/src/pages/AssistantChat.tsx`, `frontend/src/pages/AssistantAdmin.tsx`, `frontend/src/pages/AssistantTrace.tsx` | `frontend/e2e/phase11b.spec.ts` «AI-01», «AI-02» | `step-8/screenshots/phase11-page45-*` | `step-8/logs/r10-fidelity.md` | WAITS FOR DECISION (DEC-140, 134); page built, shows OFF |
 | 47 قوانین و Master Data | `frontend/src/pages/RulesPage.tsx`, `frontend/src/pages/RuleDossier.tsx`, `frontend/src/pages/RuleEditor.tsx` | `frontend/e2e/phase11.spec.ts` «RULE-01», «RULE-02», «RULE-03», «RULE-04»; names: `test_phase11_statements.py::test_names_only_for_a_reader_of_the_user_directory`, `test_phase11_statements.py::test_the_answer_of_a_write_never_holds_a_name` | `step-8/screenshots/phase11-page47-*` | `step-8/logs/r9-fidelity.md` | PARTLY: permissions DEC-134; master data are links to their modules |
 
 No page has a row in `docs/ui/MOCKUP_SIGNOFF.md`: the employer has not approved their look.
@@ -109,7 +109,7 @@ No page has a row in `docs/ui/MOCKUP_SIGNOFF.md`: the employer has not approved 
 | Tests and logs | per step; no single CI report |
 | Security artefacts | checklist, scans, faults; unsigned |
 | Screenshots | section 4 |
-| New decisions | recorded; eight open and the first real rule |
+| New decisions | recorded; four open (DEC-134 in part, 140, 141, 142) and the first real rule |
 | Rollback instructions | `docs/ops/ROLLBACK.md` 3g |
 
 **Check of this file:** a script (not committed) read every `file::test` and every path above and looked for it in the tree: `logs/trace_check.log`.

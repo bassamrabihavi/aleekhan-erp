@@ -157,13 +157,10 @@ class TestCommitted:
         catalogue_rows()
         c = session_client(role_with(contract_permissions(), OWNER))
         blocked = [o for o in OPS if "x-aleekhan-blocked-by" in o[2]]
-        assert len(blocked) == 7
+        assert len(blocked) == 5  # DEC-140
         before = OutboxEvent.objects.count()
         for o in blocked:
             r = call(c, o)
-            if _name(o) == "requestJobForceCancel":  # real records are in the flow tests
-                refused(r, o[0], o[1], 404, "NOT_FOUND")
-                continue
             out = refused(r, o[0], o[1], 409, "RULE_NOT_APPROVED", "GOVERNANCE_NOT_OPEN")
             assert [out["decision_id"]] == o[2]["x-aleekhan-blocked-by"], _name(o)
         assert OutboxEvent.objects.count() == before

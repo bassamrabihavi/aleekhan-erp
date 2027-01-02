@@ -5,10 +5,9 @@ import type { ToneLabel } from "./labels";
 
 /** Subject of the decisions PHASE_11 waits for (control/decisions; no answer is implied). */
 export const DECISION_FA11: Readonly<Record<string, string>> = {
-  "DEC-024": "توقف اجباری یک پردازش",
   "DEC-134": "چه کسی کدام اقدام پلتفرم را انجام دهد",
   "DEC-135": "بازگشت به نسخه قبلی قاعده یا چیدمان و بازنشسته کردن فیلد با تأیید چند نفر",
-  "DEC-138": "پیشنهادهای دستیار",
+  "DEC-138": "یادداشت پیشنهاد دستیار",
   "DEC-139": "اجرای دوباره پردازش و رسیدگی به رویداد شکست‌خورده از وب",
   "DEC-140": "تأمین‌کننده، قرارداد و سقف هزینه دستیار",
   "DEC-141": "داده‌های بیشتر برای دستیار (ظرفیت، توقف، کسری مواد و تولید)",
@@ -39,6 +38,7 @@ export const REASON11: Readonly<Record<string, string>> = {
   JOB_NOT_RETRYABLE: "این اجرا قابل تکرار نیست (ناموفق یا لغوشده نیست، یا قبلاً تکرار شده است).",
   JOB_OWNED_BY_MODULE: "این پردازش فقط از صفحه ماژول خودش تکرار می‌شود.",
   JOB_FORCE_CANCEL_PROTECTED: "پردازش محافظت‌شده متوقف نمی‌شود.",
+  JOB_FORCE_CANCEL_NOT_AVAILABLE: "هیچ پردازشی با زور متوقف نمی‌شود؛ از «پایان امن» استفاده کنید (DEC-024).",
   APPROVER_IS_AUTHOR: "نویسنده نسخه نمی‌تواند آن را تأیید یا رد کند (DEC-111).",
   PUBLISHER_IS_AUTHOR: "نویسنده نسخه نمی‌تواند آن را منتشر کند (قاعده‌ها: DEC-111، چیدمان و فیلد: DEC-136).",
   RULE_DECISION_NOT_APPROVED: "تصمیمی که این قاعده به آن تکیه دارد هنوز در فهرست تصمیم‌های تصویب‌شده سامانه نیست.",

@@ -7,7 +7,7 @@ time and the 2-hour deadline (DEC-068), translates, and asks **one question at a
 Asked: `<YYYY-MM-DD HH:MM UTC>`. Default after: `<asked + 2 h>`.
 Never by default: any further data for the cloud (N11-10), provider, account and cost ceiling (N11-9), a rule value, the period for keeping AI text, Gate acceptance.
 
-Order: N11-9, N11-1, DEC-024, N11-8 (to confirm), N11-7, N11-11; later N11-10.
+Order: N11-9, N11-1, N11-11; later N11-10. To ask as well: the limits of two older services (under DEC-024).
 
 ## DEC-023 (P0) — answered, do not ask again
 The employer chose (b), an external cloud service, on 2026-12-22 16:46 UTC. It covers the kind of service only.
@@ -68,12 +68,14 @@ page 47?
 
 Separate question: which rule should be first, and what is its value? Which scope wins was not on the card: N11-12.
 
-## DEC-024 (P1) — may a running job be force-stopped?
+## DEC-024 (P1) — may a running job be force-stopped? — answered, do not ask again
+Answer 2026-12-30 16:15 UTC: (a), «نه، فقط توقف امن», card text «کار در نزدیک‌ترین نقطه امن می‌ایستد و داده نیمه‌کاره نمی‌ماند؛ شاید کمی طول بکشد.»
 - (a) No. Only safe stop; migration, backup and restore are never stopped. **Recommended.**
 - (b) Yes for a named list, by the owner, with a data check by a second person.
 - (c) Yes for every job except the protected ones.
 
-Blocked while open: force stop stays refused.
+Force stop stays refused for good.
+Still to ask, it was not on the card: two older services (capacity calculation, sending of events) have a time or memory limit that ends them without a safe point. Keep it?
 
 ## N11-4 = DEC-136 (P1) — new fields and form layout — answered, do not ask again
 Answer 2026-12-23 11:30 UTC: (a). A second person approves layouts and new fields, never the author.
@@ -105,12 +107,13 @@ Extension 2026-12-24 04:37 UTC, for older backups: «بله، با کلید جد
 
 The gate waits for the entry APPROVED in the decision log.
 
-## N11-7 = DEC-138 (P1) — suggestions of the assistant
+## N11-7 = DEC-138 (P1) — suggestions of the assistant — answered, do not ask again
+Answer 2026-12-30 16:14 UTC: (a), «یادداشت با لینک صفحه», card text «پیشنهاد فقط نوشته است؛ خود شخص با دسترسی خودش در صفحه اقدام می‌کند.» Which pages are in the list is our reading.
 - (a) A note with a link; the person does the work himself. **Recommended.**
 - (b) A button prepares a task that the person confirms.
 - (c) No suggestions.
 
-Blocked while open: saving suggestions.
+Waits for DEC-134 (permissions) and DEC-140 (the assistant itself).
 
 ## N11-10 = DEC-141 (P1, later) — may more data be sent to the cloud service?
 Your answer named orders, serials, plan and stock. Not named, so not sent: available capacity, machine downtime, material

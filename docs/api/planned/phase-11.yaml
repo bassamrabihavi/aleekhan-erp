@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan PHASE_11 API (preparatory, not merged into the main contract)
-  version: 0.16.0-unmerged
+  version: 0.17.0-unmerged
   description: ENGINE BUILT, NOT MERGED. The operations of this file are implemented (11.4) and routed, but the
     file is not part of openapi-draft.yaml and of its CONTRACT_VERSION. PHASE_11 is not formally started (depends
     on PHASE_06, in progress, and PHASE_07, not started); no step status, PASS or Gate is claimed. Permissions marked
@@ -1265,14 +1265,16 @@ paths:
       tags:
       - ops-monitoring
       operationId: requestJobForceCancel
-      summary: 'REFUSAL ONLY: force stop is not available'
+      summary: 'REFUSAL ONLY: no job is stopped by force'
       x-aleekhan-permission: platform.ops.job.force_cancel
       x-aleekhan-mfa-step-up: true
-      x-aleekhan-blocked-by:
+      x-aleekhan-decided-by:
       - DEC-024
       description: 'Requires permission `platform.ops.job.force_cancel` (PROPOSED, DEC-134; not in the catalogue,
-        nobody holds it: 403). Fresh MFA step-up. Answers 409 RULE_NOT_APPROVED while DEC-024 is open. Has no success
-        answer. A protected job answers 409 JOB_PROTECTED (SEC-02); every other job answers 409 RULE_NOT_APPROVED.
+        nobody holds it: 403). Fresh MFA step-up. DEC-024 (a) APPROVED (employer, 2026-12-30 16:15 UTC): safe stop
+        only, so this refuses for good and has no success answer. A protected job answers 409 JOB_PROTECTED (SEC-02);
+        every other job answers 409 STATE_TRANSITION_NOT_ALLOWED with the reason JOB_FORCE_CANCEL_NOT_AVAILABLE. The
+        safe stop is requestJobCancel.
         Each refused attempt is audited with its reason. A refused caller is audited too. A repeated Idempotency-Key
         is a new attempt, never a replay.'
       parameters:
@@ -3055,11 +3057,13 @@ paths:
       operationId: createAiActionProposal
       summary: Keep a suggestion of an answer as a note
       x-aleekhan-permission: ai.proposal.create
-      x-aleekhan-blocked-by:
+      x-aleekhan-decided-by:
       - DEC-138
       description: 'Requires permission `ai.proposal.create` (PROPOSED, DEC-134; not in the catalogue, nobody holds
-        it: 403). Answers 409 RULE_NOT_APPROVED (decision_id DEC-138) until it is approved. Executes nothing. A
-        task is created only by a person through the existing createTask. The answer holds ids, status and version
+        it: 403). DEC-138 (a) APPROVED (employer, 2026-12-30 16:14 UTC): a suggestion is only a note with a link to a
+        page; the person acts there himself with his own rights. Executes nothing, creates no task and fills in no
+        form. Only for an answered question of the caller. target_page is a page of ai_note_pages that the caller may
+        open, otherwise 400 INVALID (the same answer for both). The answer holds ids, status and version
         only: no text is kept in the idempotency record.'
       x-aleekhan-writes:
       - platform_ai_action_proposal
@@ -6381,6 +6385,7 @@ components:
       - request_id
       - text
       - target_page
+      - target_link
       - status
       - executable
       - created_at
@@ -6402,6 +6407,11 @@ components:
           - 'null'
           minimum: 1
           maximum: 52
+        target_link:
+          description: Null without a page, for a page the reader may not open now, and for one no longer in the list.
+          oneOf:
+          - $ref: '#/components/schemas/AiNoteLink'
+          - type: 'null'
         status:
           type: string
           enum:
@@ -6416,6 +6426,59 @@ components:
           type: integer
           minimum: 1
       description: A note for a person. No operation executes, approves or converts it.
+    AiNoteLink:
+      type: object
+      additionalProperties: false
+      required:
+      - page
+      - label_fa
+      - path
+      properties:
+        page:
+          type: integer
+          minimum: 1
+          maximum: 52
+        label_fa:
+          type: string
+          minLength: 1
+          maxLength: 200
+        path:
+          type: string
+          enum:
+          - /serials
+          - /planning
+          - /products
+          - /engineering/production-sheets
+          - /engineering/dxf
+          - /engineering/dies
+          - /supply/fabrication
+          - /engineering/cliches
+          - /engineering/jigs
+          - /engineering/skiving
+          - /engineering/bom
+          - /engineering/opc
+          - /engineering/packages
+          - /warehouse/separations
+          - /warehouse/gaps
+          - /supply/requirements
+          - /qa/materials
+          - /orders
+          - /planning/programs
+          - /planning/schedule
+          - /planning/scenarios
+          - /changes
+          - /ops
+          - /work
+          - /documents
+          - /parameters
+          - /integration/imports
+          - /integration/reconciliation
+          - /security
+          - /rules
+          - /warehouse/stock
+          - /maintenance/machines
+      description: A page of the program from the closed list ai_note_pages. Never an outside address, a record or
+        a value for a form.
     AiActionProposalRef:
       type: object
       additionalProperties: false
@@ -6466,6 +6529,7 @@ components:
           - 'null'
           minimum: 1
           maximum: 52
+          description: A page of ai_note_pages that the caller may open.
     AiGatewayStatus:
       type: object
       additionalProperties: false
@@ -7158,16 +7222,12 @@ x-aleekhan-conventions:
   - /admin/health
   - /admin/jobs/{job_id}
   blocked_by_decisions:
-    requestJobForceCancel:
-    - DEC-024
     createAiConversation:
     - DEC-140
     askAiQuestion:
     - DEC-140
     confirmAiQuestion:
     - DEC-140
-    createAiActionProposal:
-    - DEC-138
     enableAiGateway:
     - DEC-140
     setAiBudget:
@@ -7201,7 +7261,40 @@ x-aleekhan-conventions:
   if_match_on_create:
     addRuleGoldenCases: Changes the parent DRAFT revision.
     enableAiGateway: Singleton with row_version.
-  force_cancel_rule: requestJobForceCancel has no success response while DEC-024 is open (SEC-02).
+  force_cancel_rule: requestJobForceCancel has no success response, for good (SEC-02; DEC-024 (a), safe stop only).
+  ai_note_pages:
+    1: /serials
+    3: /planning
+    4: /products
+    5: /engineering/production-sheets
+    7: /engineering/dxf
+    8: /engineering/dies
+    10: /supply/fabrication
+    11: /engineering/cliches
+    13: /engineering/jigs
+    14: /engineering/skiving
+    15: /engineering/bom
+    16: /engineering/opc
+    17: /engineering/packages
+    18: /warehouse/separations
+    19: /warehouse/gaps
+    20: /supply/requirements
+    24: /qa/materials
+    29: /orders
+    30: /planning/programs
+    31: /planning/schedule
+    32: /planning/scenarios
+    33: /changes
+    36: /ops
+    39: /work
+    40: /documents
+    42: /parameters
+    43: /integration/imports
+    44: /integration/reconciliation
+    46: /security
+    47: /rules
+    49: /warehouse/stock
+    51: /maintenance/machines
   ai_rule: AI operations write only platform_ai_* tables (plus the platform audit, outbox and idempotency records).
     Every tool is a READ of an existing operation, checked with the permission, record scope and field rules of
     the asking user at call time. No SQL, no file path, no network tool.
@@ -7511,6 +7604,7 @@ x-aleekhan-conventions:
     LAYOUT_ACCESS_WIDENED: VALIDATION_FAILED
     JOB_NOT_RETRYABLE: STATE_TRANSITION_NOT_ALLOWED
     JOB_OWNED_BY_MODULE: STATE_TRANSITION_NOT_ALLOWED
+    JOB_FORCE_CANCEL_NOT_AVAILABLE: STATE_TRANSITION_NOT_ALLOWED
     JOB_FORCE_CANCEL_PROTECTED: JOB_PROTECTED
     AI_GATEWAY_OFF: RULE_NOT_APPROVED
     AI_GATEWAY_SUSPENDED: STATE_TRANSITION_NOT_ALLOWED
@@ -7559,7 +7653,7 @@ x-aleekhan-conventions:
     questions per hour and the open questions of a person (AI_QUOTA_EXCEEDED).'
   out_of_scope_phase_11:
   - any AI write to orders, engineering, stock, production, quality, HR or configuration
-  - force stop of a job before DEC-024
+  - force stop of a job (DEC-024, answered with no)
   - per-job CPU / RAM / lock figures of page 36 (no measurement exists)
   - master data editing on page 47 (owned by each module)
   - free analytics query (C-12, PHASE_10)

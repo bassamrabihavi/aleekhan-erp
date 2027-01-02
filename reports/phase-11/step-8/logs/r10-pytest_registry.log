@@ -1,0 +1,9 @@
+# command: python -m pytest -q --create-db platform_core/tests/test_engine_rules_state.py platform_core/tests/test_phase11_notes.py
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_ENV=test db=test_p11a
+# started (UTC): 2027-01-02T05:24:53Z
+# ---- output
+..................................                                       [100%]
+34 passed in 89.21s (0:01:29)
+# exit code: 0
+# finished (UTC): 2027-01-02T05:26:23Z

@@ -22,8 +22,9 @@ DEC-144 (the more specific scope of a rule wins) is open since 2026-12-24 14:44 
 DEC-068; APPROVED by the employer on 2026-12-27 05:09 UTC.
 DEC-139 (failed jobs and events on the web) is open since 2026-12-28, first as a default of DEC-068;
 APPROVED by the employer on 2026-12-30 13:17 UTC.
-DEC-024 (force stop) has no gate: there is nothing behind it that could be opened
-(``jobs.service.force_kill``).
+DEC-138 (a suggestion is a note with a link) is open since 2026-12-30: APPROVED by the employer, 16:14 UTC.
+DEC-024 (force stop) is answered with no (employer, 2026-12-30 16:15 UTC: safe stop only). It has no gate and
+no line in the registry: there is nothing behind it that could be opened (``jobs.service.force_kill``).
 """
 
 from __future__ import annotations
@@ -43,7 +44,7 @@ PROPOSAL_DECISION: Final[Mapping[str, str | None]] = MappingProxyType(
         "N11-3": "DEC-135",  # two people for a rollback or a retirement: APPROVED (REV-1175)
         "N11-4": "DEC-136",  # dynamic fields and form layouts: APPROVED (a)
         "N11-6": "DEC-137",  # how long questions and answers are kept, and who reads them
-        "N11-7": "DEC-138",  # suggestions of the assistant
+        "N11-7": "DEC-138",  # suggestions of the assistant: APPROVED (a)
         "N11-8": "DEC-139",  # retry and dead letters on the web: APPROVED (a)
         "N11-9": "DEC-140",  # provider, account, terms and cost ceiling of the assistant
         "N11-10": "DEC-141",  # more data for the cloud service (capacity, downtime, GAP, production)
@@ -97,7 +98,7 @@ IMPLEMENTED_OPTION: Final[Mapping[str, str]] = MappingProxyType(
         "N11-3": "(b) two people: never who asked or an author, the owner included",
         "N11-4": "(a) five forms, second person approves, mandatory only for new records, no S3 field",
         "N11-6": "(a) encrypted, read by its user only, deleted after the period (90 days, ai/policy.py)",
-        "N11-7": "(a) a note with a page number; nothing executes it",
+        "N11-7": "(a) a note with a link to a page of ai/pages.py; nothing executes it",
         "N11-12": "(a) the more specific scope wins: style > product > line > unit > factory",
         "N11-8": "(a) replay and retry owner / IT, discard owner; housekeeping jobs only is our reading",
     }

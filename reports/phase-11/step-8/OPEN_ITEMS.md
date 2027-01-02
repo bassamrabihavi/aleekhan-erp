@@ -10,8 +10,6 @@ Full texts: `docs/discovery/PHASE_11_DECISION_INPUTS.md`.
 | Decision | Question | Options | Recommendation | Default |
 |---|---|---|---|---|
 | **DEC-134** (rest) | Who publishes a new field, besides `config_approver` also the owner? Which roles carry the rights? To confirm: those who approve a layout also publish it (our reading, his answer names approving only). **Answered:** rules (DEC-111) and, 2026-12-24 11:33 UTC, layouts: «نفر دوم یا شما», so `config_approver` or the owner, never an author; and, 2026-12-30 13:17 UTC with DEC-139, the owner and IT see page 36 | (a) the table in Discovery section 9: new roles «rule editor» and «AI user». (b) as (a), and the owner may also publish fields, never his own. (c) existing roles only | (a) | yes; no user gets a role by it |
-| **DEC-024** | May a running job be stopped by force? This also covers the time and memory limits of two older services | (a) no, safe stop only. (b) a named list, by the owner. (c) every unprotected job | (a) | yes |
-| **DEC-138** | May the assistant make suggestions? | (a) a note with a page number. (b) a prefilled task after confirmation. (c) none | (a) | yes |
 | **DEC-140** (P1 in the register; the discovery papers proposed P0) | Provider, account of the company, written terms, place of the data, cost ceiling, acceptance that it does not work without internet | needed from the employer, not a choice between options | none for the provider | **no** |
 | **DEC-141** | May available capacity, machine downtime, GAP and later production status also be sent? | (a) not now, decide after the pilot of the assistant. (b) yes for those he names | (a) | **no** (data would leave the company) |
 | **DEC-142** | After how many days is a health sample deleted? | a number of days | none | **no** |
@@ -22,13 +20,14 @@ What each one opens:
 | Decision | Closed until then |
 |---|---|
 | DEC-134 | nearly every page and operation (30 permissions nobody holds, also `retryJob`, `replayDeadLetter`, `discardDeadLetter`); values of a serial |
-| DEC-024 | `requestJobForceCancel` (always refuses and records the attempt) |
-| DEC-138 | `createAiActionProposal` |
 | DEC-140 | `createAiConversation`, `askAiQuestion`, `confirmAiQuestion`, `enableAiGateway`, `setAiBudget` |
 | DEC-141 | the tools for these four kinds of data |
 | DEC-142 | storing health samples; the live view works |
 
-**Answered since the last draft:** DEC-139 (a), 2026-12-30 13:17 UTC: the owner and IT see page 36 and repeat, only the owner discards for good (a default since 2026-12-28).
+**Answered since the last draft:** DEC-138 (a), 2026-12-30 16:14 UTC: a suggestion is a note with a link to a page; nothing executes it. Our reading: which pages are in the list,
+the link is optional, the person keeps the note himself, and a page closed to the reader shows its number without a link. It works only when DEC-134 and DEC-140 are answered.
+DEC-024 (a), 2026-12-30 16:15 UTC: safe stop only, so `requestJobForceCancel` refuses for good. Not on his card: a job that never reaches a safe point is ended by IT on the server.
+DEC-139 (a), 2026-12-30 13:17 UTC: the owner and IT see page 36 and repeat, only the owner discards for good (a default since 2026-12-28).
 «Housekeeping jobs only» was not on his card and is our reading. DEC-144 (a), 2026-12-27 05:09 UTC: the more specific rule applies (a default since 2026-12-24 14:44 UTC). His card named style and factory; product, line
 and unit between them are our reading. To tell him before the first real rule: once a style has its own value, a new factory value never reaches it again, and no operation
 ends the value of a style.
@@ -44,7 +43,9 @@ Smaller questions without a number, to be asked together with the decision named
 6. A name made only of ordinary words («تولید جدید») is replaced also for a person who may not see customers. That shows that such a customer exists. Acceptable? (in the UAT)
 7. Can a customer be recognised without his name? The employer looks at the synthetic examples in `step-7/logs/r18_outgoing_message_samples.txt`. (R-18)
 8. `management_viewer` can read the health of the system since PHASE_01, so he sees the upper part of page 36. Is that wanted, now that he said the page is for the owner and IT? (DEC-134)
-9. The Gate acceptance of PHASE_06, PHASE_07 and later PHASE_11 is never a default.
+9. Two older services have limits that end them without a safe point: the capacity calculation (45 minutes, 4 GB memory, slowed above two processors) and the sending of events
+   (10 minutes). He chose «safe stop only» for jobs; these limits were not on that card. Keep them? They stay as they are until he answers. (beside DEC-024)
+10. The Gate acceptance of PHASE_06, PHASE_07 and later PHASE_11 is never a default.
 
 ## b. Integration at the formal start, in this order
 
@@ -106,6 +107,7 @@ Windows was not tried for the key directory.
 
 **Assistant**
 - Never tried with a real provider. A real model behaves differently from the scripted one.
+- The filter also works on notes: a word it does not know is replaced in the stored note («[نامشخص]» at display), although a note is never sent. The dialog says so.
 - Misspelt customer names are not recognised; the person sees the text before it leaves and must confirm it.
 - The filter is strict: lists of numbers, some harmless words and figures on both sides of an id are refused; many unknown words are flagged.
 - Results of tools are not shown to the person before they are sent; they hold only fields of the approved list.
@@ -115,7 +117,7 @@ Windows was not tried for the key directory.
 - A question asked while the key file of its month is damaged waits, and its page says why. If the file is not back within the queue timeout, it is closed as `QUEUE_TIMEOUT`.
 
 **Operation**
-- Nobody is told about a cost stop. A run that hangs but is alive is shown, and nothing ends it (DEC-024).
+- Nobody is told about a cost stop. A run that hangs but is alive is shown, and nothing in the program ends it (DEC-024: safe stop only).
 - Dead runs of drawing, solver and BOM jobs are judged by their start time only (other modules).
 - Migration, backup and restore leave no job run (P11-C-06), so page 36 does not show them.
 - A row that cannot be deleted stops its own batch of the retention.
@@ -162,4 +164,4 @@ Evidence: `PHASE_REPORT_DRAFT.md` section 5. The rest keeps its number and is no
 Recommended first: 7, 8. Number 12 is the only one that changes what a published layout does; it should wait until PHASE_06 no longer moves these files.
 
 Buildable as code but **not** counted, because it waits for a decision or a Gate before use: tools for capacity and downtime (DEC-141), GAP (DEC-141 and PHASE_06),
-health samples (DEC-142), force stop (DEC-024).
+health samples (DEC-142).

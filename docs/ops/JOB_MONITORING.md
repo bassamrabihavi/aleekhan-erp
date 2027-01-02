@@ -325,7 +325,8 @@ PHASE_11 is not formally started. The units are templates; nothing is installed 
 own alarm, for example with `OnFailure=` in a drop-in file; no receiver is decided, and the program sends nothing.
 
 All are `oneshot`, so a timer never starts a second pass beside the first. They have no time, memory or CPU limit, because such a limit
-would stop a running job by force (DEC-024 is open). The older units `capacity-solves` and `outbox-dispatcher` do have limits.
+would stop a running job by force, and the employer wants safe stop only (DEC-024, 2026-12-30). The older units `capacity-solves` and
+`outbox-dispatcher` do have limits; whether they stay was not on his card and is an open question.
 
 **`job_status`** has three more blocks, all counts, times and codes only: `runners`, `queues` (`housekeeping`, `rule_simulation`,
 `ai_request`), `assistant`. `outbox_status` has `assistant` too. All reasons are `warn`; `--fail-on warn` exits 1.

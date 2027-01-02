@@ -1,6 +1,6 @@
 # API runtime of PHASE_11 (11.4)
 
-Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.16.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
+Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.17.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
 General behaviour (request id, errors, cursors, ETag, idempotency): [API_RUNTIME.md](API_RUNTIME.md). Engine:
 [../engine/PHASE_11_ENGINE.md](../engine/PHASE_11_ENGINE.md).
 
@@ -39,10 +39,8 @@ owner, `replayDeadLetter` and `retryJob` owner or IT, layouts and values also th
 
 | Decision | Operations |
 |---|---|
-| DEC-138 | `createAiActionProposal` |
 | DEC-140 | `createAiConversation`, `askAiQuestion`, `confirmAiQuestion`, `enableAiGateway`, `setAiBudget` |
 | DEC-134 | `updateDynamicFieldValues` for a serial |
-| DEC-024 | `requestJobForceCancel`: always |
 
 DEC-136 is open since 2026-12-23: fields, layouts and values wait only for the permissions (DEC-134).
 DEC-135 is open: a default (DEC-068) since 2026-12-24, **APPROVED** by the employer the same day at 08:23 UTC: `rollbackRule`, `rollbackFormLayout`,
@@ -53,6 +51,11 @@ answers the more specific one, style > product > line > unit > factory, and name
 DEC-139 is open: a default (DEC-068) since 2026-12-28, **APPROVED** by the employer on 2026-12-30 13:17 UTC: `retryJob` and `replayDeadLetter` for owner or IT,
 `discardDeadLetter` for the owner. The contract marks them with `x-aleekhan-decided-by`. The code asks for role and fresh MFA itself, whatever the flags of the permission say.
 **Nobody holds the three permissions (DEC-134), so as delivered they still answer 403.** Way back: `PHASE_11_ENGINE.md` section 14.
+
+DEC-138 is open, **APPROVED** by the employer on 2026-12-30 16:14 UTC: `createAiActionProposal` stores a note with an optional link. Nobody holds `ai.proposal.create` (DEC-134), and without the
+assistant (DEC-140) there is no answered question to write a note about.
+DEC-024, **APPROVED** on 2026-12-30 16:15 UTC (safe stop only): `requestJobForceCancel` is not waiting for anything. It refuses for good: `JOB_PROTECTED`, or for every other job 409
+`STATE_TRANSITION_NOT_ALLOWED` with the reason `JOB_FORCE_CANCEL_NOT_AVAILABLE` and no `decision_id`. Both: `PHASE_11_ENGINE.md` section 15.
 
 A test compares these markers with `rules/gates.py` and with the decision log.
 
@@ -65,6 +68,9 @@ A test compares these markers with `rules/gates.py` and with the decision log.
 - **Every question is confirmed.** `askAiQuestion` stores and filters; the state is `NEEDS_CONFIRMATION`. The page shows
   `outbound_question` and `flagged_items`; `confirmAiQuestion` with the ETag of that text queues it. A runner of the server sends.
 - **`answer_withheld`**: the reader lost a right of the data behind the answer. Text and sources are empty.
+- **Notes of the assistant.** `target_page` is a number of the closed list `ai/pages.py` (map `ai_note_pages` in the contract) that the writer may open; anything else is 400 on the field
+  `target_page`, the same for an unknown page and a closed one. No address is accepted. The list answers `target_link` (`page`, `label_fa`, `path`), made at display from that list; it is `null` without
+  a page and for a page the reader may not open (any more). The page is then opened with the person's own rights. A note executes nothing.
 - **Force stop.** Never 2xx. Every attempt that reaches the engine is audited, also without the permission, without a fresh
   MFA, and with a body that is wrong or too large (it counts as an empty reason: 400, not 413). A repeated `Idempotency-Key`
   is a new attempt. Refused before the engine, without an audit row: no usable session (401), no CSRF token (403), the rate limit

@@ -1,5 +1,5 @@
 // TEST-ONLY: starts and stops the second server of page 45 (phase11_fake_server.py: scripted provider, no connection
-// outside, DEC-138 / DEC-140 opened in that process only) and sends the API calls of a browser context to it.
+// outside, DEC-140 opened in that process only) and sends the API calls of a browser context to it.
 import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

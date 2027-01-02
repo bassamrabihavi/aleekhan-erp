@@ -56,7 +56,7 @@ These three are the only rows with minimum phase 11 in `GLOBAL_ACCEPTANCE_CASES.
 | D3 | Dead-letter replay / discard on the web | no | no | engine and roles exist, console only: `ops/dead_letters.py` l.36–39 | **yes** (N11-8) |
 | D4 | Job retry on the web | no | no | housekeeping jobs are idempotent; DXF / solver / BOM jobs belong to their modules (P11-C-05) | **yes**, housekeeping only (N11-8) |
 | D5 | Runner heartbeat | no | no | health answers `worker: unknown` (`ops_views.py` l.83); Celery is "still not wired", jobs run from database queues by console runners (`docs/adr/ADR-001.md` l.93–94) | **yes** for the console runners; a Celery worker is a separate ADR-001 task |
-| D6 | Force stop with recovery | no | no | `jobs/service.py` l.283 always refuses; needs DEC-024 and a way to stop a runner process | **no**: DEC-024 |
+| D6 | Force stop with recovery | no | no | `jobs/service.py` l.283 always refuses | **no**: ruled out by DEC-024 (2026-12-30, safe stop only) |
 | D7 | Parameters | no | no | complete: `params/service.py` | exists |
 | D8 | Dynamic fields + layout for Customer, Product, Style, Order, Serial | no | no | these entities are PHASE_02; publishing is refused by a CHECK today (`params/models.py` l.277) | **yes** (N11-4) |
 | D9 | The same for lots, receipts, GAP, batches, stations | **yes**, for warehouse forms | **yes**, for production forms | warehouse forms have no page yet (no warehouse page in `frontend/src/pages`); production tables do not exist | **no** |
@@ -77,8 +77,8 @@ These three are the only rows with minimum phase 11 in `GLOBAL_ACCEPTANCE_CASES.
 
 Corrections to the first assumption (monitoring, parameters / layout, rule engine and gateway frame independent; stock and
 production tools and module rules not):
-1. Broadly right, but **real AI answers wait for N11-6, N11-9 and a permanently running queue runner** (D16), and force stop for
-   DEC-024 and process control (D6). Neither comes from PHASE_06 or PHASE_07.
+1. Broadly right, but **real AI answers wait for N11-6, N11-9 and a permanently running queue runner** (D16). Force stop is
+   ruled out (DEC-024, D6). Neither comes from PHASE_06 or PHASE_07.
 2. **Layout is independent only for PHASE_02 forms** (D8 / D9).
 3. **AI stock tools are nearer than assumed**: the read operations exist; what is missing is acceptance and real data (D18).
 4. **Machine downtime is not a PHASE_07 dependency**: PHASE_05 already has it. Its data may still
@@ -101,14 +101,14 @@ production tools and module rules not):
 | P11-C-01 | Page 47 shows all rules in one engine; five kinds of rule already live in their modules (`product_identity/models.py` l.434, `engineering/models.py` l.730, `engineering/bom_models.py` l.167, `engineering/time_models.py` l.85, `planning/snapshot.py` l.124) | ANSWERED by N11-2 (a), 2026-12-23: module rules are shown read-only with a link; nothing is migrated |
 | P11-C-02 | "Publish" on page 47 vs `engine/rules.py` l.7–8: a decision is unlocked only by a reviewed commit | PROPOSED: publishing changes a rule's content; it never unlocks a decision. Publish is refused while the decision is not in the registry |
 | P11-C-03 | "Rollback" vs immutable history | PROPOSED: rollback publishes the earlier content as a **new** revision. Built: the new revision waits for a second person (DEC-135, APPROVED) |
-| P11-C-04 | Page 36 offers force cancel; security baseline §4 forbids it until a recovery path exists | OPEN → DEC-024 (continues C-25 / C-31). Refusal-only operation meanwhile |
+| P11-C-04 | Page 36 offers force cancel; security baseline §4 forbids it until a recovery path exists | SETTLED by DEC-024 (2026-12-30; continues C-25 / C-31): safe stop only, the operation refuses for good |
 | P11-C-05 | A generic "retry" would bypass DEC-073: a failed DXF run is re-queued only by an engineering approver, at most 3 attempts | RESOLVED by DEC-073: module jobs answer `JOB_OWNED_BY_MODULE` |
 | P11-C-06 | Page 36 shows a running migration as a job; no code creates a run for `db_migrate`, `db_backup` or `db_restore` (`enqueue` callers: housekeeping, DXF, BOM, solver) | NOTED: SEC-02 is tested with a synthetic run; making the console commands record runs is proposed for 11.3 |
 | P11-C-07 | `force_kill` refuses with DEC-024 for every job, does not check the protected flag and writes no audit row (`jobs/service.py` l.283–285); SEC-02 wants the reason, the Gate wants evidence | PROPOSED for 11.3: check permission, answer `JOB_PROTECTED` for protected types, audit the attempt |
 | P11-C-08 | The redaction guard looks at key names only (`engine/redaction.py` l.128); personal or price text inside a free-text field passes | PROPOSED: each AI tool has an **allow-list** of output fields; free-text fields are off by default |
 | P11-C-09 | A read service is not always enough on its own: `control_tower()` has no caller, and `get_order` checks the action but not the record scope; the views add it (`planning/read_models.py` l.272, `commercial/orders.py` l.265, `api/phase02/common.py` l.37–39) | PROPOSED: the gateway checks permission and record scope itself before every tool call. `get_order` also shares a module with write functions and writes a `representative_read` audit row (l.279–288), and the reads for serial, tracking and commitments exist only inside views. 11.3 therefore adds read functions in the owning modules, among them an order read without the representative name (P11-INV-04) |
 | P11-C-10 | Page 45 has a "confidence" field; a model's own confidence is not a measurement | PROPOSED: not shown. Sources, revision and age are shown |
-| P11-C-11 | Page 45 "proposal → Draft and Task" vs phase text "read-only assistant" | OPEN → N11-7 |
+| P11-C-11 | Page 45 "proposal → Draft and Task" vs phase text "read-only assistant" | SETTLED by DEC-138 (2026-12-30): a note with a link to a page, no draft and no task |
 | P11-C-12 | Idempotency stores response bodies for 24 h (`engine/idempotency.py` l.71) → a second copy of the answers | PROPOSED: `askAiQuestion` answers ids only |
 | P11-C-13 | Catalogue path names (`/commands/…`, Persian segments, `SimulateRuleImpact`) vs repository naming (C-09) | PROPOSED: plural kebab nouns as in the contract file |
 | P11-C-14 | Page 36 shows percentages, CPU, RAM and lock per job; nothing measures them | PROPOSED: state and reason codes only; the rest is not shown |
@@ -217,8 +217,8 @@ Invariants:
   unsure) or `→ REFUSED`. `NEEDS_CONFIRMATION → QUEUED | CANCELLED`. `QUEUED → RUNNING | REFUSED | FAILED | CANCELLED`.
   `RUNNING → ANSWERED | REFUSED | FAILED | CANCELLED`. Nothing leaves the company before `RUNNING`.
 - **Tool permission:** `PROPOSED → ACTIVE | REJECTED`; `ACTIVE → REVOKED`.
-- **Job run:** unchanged (`jobs/service.py` l.44–55). Retry adds a new run. `RECOVERY_REQUIRED` of page 36 exists only if
-  DEC-024 chooses option (b).
+- **Job run:** unchanged (`jobs/service.py` l.44–55). Retry adds a new run. `RECOVERY_REQUIRED` of page 36 does not
+  exist: DEC-024 chose (a), safe stop only.
 - **Dead letter:** existing engine: `DEAD_LETTER → PENDING | DISCARDED`.
 
 ## 7. API summary
@@ -282,7 +282,7 @@ The matrix version number is the coordinator's. No migration of 11.2 grants anyt
 | `platform.ops.dead_letter.replay` | MFA | OA, IT (as REV-0133) |
 | `platform.ops.dead_letter.discard` | MFA | OA (as REV-0133) |
 | `platform.ops.job.retry` | MFA | OA, IT |
-| `platform.ops.job.force_cancel` | MFA | nobody until DEC-024 |
+| `platform.ops.job.force_cancel` | MFA | nobody; the operation refuses for good (DEC-024) |
 | `ai.assistant.use`, `ai.proposal.create` | | AIU |
 | `ai.gateway.read`, `ai.usage.read` | | OA, IT |
 | `ai.gateway.enable`, `ai.budget.set` | MFA | OA only; the engine asks for the owner role too |
@@ -330,7 +330,7 @@ Rule of the design: **the model is treated as untrusted**. Safety does not depen
 |---|---|---|
 | Payroll / price confidentiality in AI output | P11-R-01…03, -09 and -17 tests with the fake provider | real answers: N11-6, N11-9 |
 | Tool calls denied by role | P11-R-04; revoke test; unapproved category refused | N11-1; four tools: N11-10 |
-| Unsafe kill / migration prohibited | SEC-02 on a synthetic protected run | DEC-024 for anything beyond refusal |
+| Unsafe kill / migration prohibited | SEC-02 on a synthetic protected run | none: refused for good (DEC-024) |
 | Rules publish and rollback test | publish R2, roll back to R1, results of R2 keep R2 | N11-2, N11-3 |
 
 General Gate conditions also apply: PHASE_06 and PHASE_07 accepted, matrix approved, real UI, full trace.

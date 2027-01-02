@@ -2,7 +2,7 @@
 
 ``python3 e2e/phase11_fake_server.py <port>`` (started and stopped by ``e2e/phase11-assistant.ts``). It serves the
 throw-away E2E database under ``ALEEKHAN_ENV=test`` (REV-1182: it refuses every other database, judged on the connection
-Django really uses and the marker of ``scripts/e2e.sh``) and, in this process only, treats the open decisions DEC-138 and
+Django really uses and the marker of ``scripts/e2e.sh``) and, in this process only, treats the open decision
 DEC-140 as approved and installs the scripted ``FakeProvider`` of the backend tests: no connection leaves the machine and
 every answer is synthetic. The ordinary server of the suite keeps every gate closed and has no provider."""
 
@@ -61,7 +61,6 @@ from platform_core.engine import rules
 rules.APPROVED_RULE_DECISIONS = MappingProxyType(
     {
         **rules.APPROVED_RULE_DECISIONS,
-        "DEC-138": "E2E (synthetic)",
         "DEC-140": "E2E (synthetic)",
     }
 )

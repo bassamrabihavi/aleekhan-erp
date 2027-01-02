@@ -11,7 +11,7 @@ The tests need no database. They pin what a later step may not weaken:
 * AI-02: AI operations write only ``platform_ai_*`` tables, every tool is a READ of an existing GET operation
   with that operation's own permission, and nothing executes a proposal;
 * AI-01: no AI tool or field covers payroll, price, contact data or credentials;
-* SEC-02: force cancel has no success response while DEC-024 is open;
+* SEC-02: force cancel has no success response, for good (DEC-024: safe stop only);
 * DEC-023 (external cloud service) fixes the kind of provider only and DEC-137 the period of the texts: every
   operation that starts or sends a question stays refused by DEC-140 (provider, account, ceiling);
 * the decision markers are exactly the gates of ``rules/gates.py``;
@@ -33,6 +33,7 @@ from typing import Any
 import yaml
 from openapi_spec_validator import validate
 
+from platform_core.ai import pages
 from platform_core.engine import rules
 from platform_core.rules import gates
 from platform_core.rules.refusals import REASON_CODE
@@ -55,8 +56,6 @@ _RETIRE = ("retireDynamicField", "approveDynamicFieldRetirement", "rejectDynamic
 _FIELD = ("publishDynamicField", *_RETIRE, "updateDynamicFieldValues")
 _QUESTION = ("createAiConversation", "askAiQuestion", "confirmAiQuestion", "enableAiGateway")
 REQUIRED_BLOCKS: dict[str, set[str]] = {
-    "requestJobForceCancel": {"DEC-024"},
-    "createAiActionProposal": {"DEC-138"},
     **{k: {"DEC-140"} for k in (*_QUESTION, "setAiBudget")},
 }
 DECIDED: dict[str, set[str]] = {
@@ -68,6 +67,8 @@ DECIDED: dict[str, set[str]] = {
     **{k: {"DEC-135", "DEC-136"} for k in ("rollbackFormLayout", *_RETIRE)},
     **{k: {"DEC-137"} for k in _QUESTION},
     "getEffectiveRule": {"DEC-144"},  # PROVISIONAL until 2026-12-27 05:09 UTC
+    "createAiActionProposal": {"DEC-138"},
+    "requestJobForceCancel": {"DEC-024"},  # decided: no. The operation refuses for good
     # PROVISIONAL until 2026-12-30 13:17 UTC
     **{k: {"DEC-139"} for k in ("replayDeadLetter", "discardDeadLetter", "retryJob")},
 }
@@ -274,7 +275,7 @@ def _decisions() -> tuple[set[str], dict[str, str]]:
 # ------------------------------------------------------------------------------------------- document
 def test_document_is_valid_and_says_that_it_is_not_merged() -> None:
     validate(doc())
-    assert doc()["openapi"].startswith("3.1") and doc()["info"]["version"] == "0.16.0-unmerged"
+    assert doc()["openapi"].startswith("3.1") and doc()["info"]["version"] == "0.17.0-unmerged"
     for path, item in doc()["paths"].items():
         assert item["x-aleekhan-merged-into-main-contract"] is False, path
         assert not {"x-aleekhan-status", "x-aleekhan-step"} & set(item), (
@@ -405,8 +406,20 @@ def test_decision_markers_are_the_gates_of_the_engine() -> None:
     assert gates.is_open(gates.CONDITIONAL_GATES["scope_precedence"])
     assert rules.APPROVED_RULE_DECISIONS["DEC-144"].startswith("APPROVED option (a)")
     assert decided["getEffectiveRule"] == {"DEC-144"} and "getEffectiveRule" not in applied
-    assert set(blocked) - set(gates.OPERATION_GATES) == {"requestJobForceCancel"}
-    assert set(decided) - set(gates.OPERATION_GATES) == {"getEffectiveRule"}
+    assert set(blocked) <= set(gates.OPERATION_GATES)
+    assert set(decided) - set(gates.OPERATION_GATES) == {"getEffectiveRule", "requestJobForceCancel"}
+    # answered with no: nothing behind it, so it is in no list of things that are open
+    assert not rules.is_rule_approved("DEC-024") and "DEC-024" not in gates.PROPOSAL_DECISION.values()
+
+
+def test_the_pages_of_a_note_are_the_closed_list_of_the_program() -> None:
+    listed = {n: p.path for n, p in pages.PAGES.items()}
+    assert _conv()["ai_note_pages"] == listed
+    path = doc()["components"]["schemas"]["AiNoteLink"]["properties"]["path"]
+    assert path["enum"] == list(listed.values())
+    assert all(
+        re.fullmatch(r"(/[a-z][a-z-]*)+", p) for p in listed.values()
+    )  # inside the program, no form, no record
 
 
 def test_no_ai_call_can_succeed_while_its_blockers_are_open() -> None:

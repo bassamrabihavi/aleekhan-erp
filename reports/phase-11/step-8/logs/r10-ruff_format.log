@@ -1,0 +1,8 @@
+# command: ruff format --check .
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_ENV=test db=
+# started (UTC): 2027-01-02T05:28:43Z
+# ---- output
+623 files already formatted
+# exit code: 0
+# finished (UTC): 2027-01-02T05:28:43Z

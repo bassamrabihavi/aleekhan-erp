@@ -5,7 +5,7 @@
 //          (DEC-111); a second person approves with MFA; publication waits for the invented decision DEC-999
 //   RULE-02 (page 47): a module rule is read-only (DEC-133); a version put back is decided by a second person (DEC-135); a failed golden case is shown and
 //          stops the submission; the simulation is queued and shows no invented figure
-//   OPS-01 (page 36): measured parts, queues, events; force stop unavailable (DEC-024); IT repeats a job and an event,
+//   OPS-01 (page 36): measured parts, queues, events; no force stop (DEC-024); IT repeats a job and an event,
 //          only the owner discards an event (DEC-139 (a))
 //   [simulated failure] loading, error and stale states; keyboard; denied roles; axe; screenshots 1440/1180/768/390.
 import { expect, test, type Page } from "@playwright/test";
@@ -220,7 +220,7 @@ test("OPS-01 (page 36): parts, queues and events; no force stop; IT repeats, onl
   const failed = p.getByTestId("job-approval_expiry_sweep").first();
   await expect(failed).toContainText("ناموفق");
   for (const b of await p.getByTestId("job-force-disabled").all()) await expect(b).toBeDisabled();
-  await expect(p.getByTestId("force-note")).toContainText("DEC-024");
+  await expect(p.getByTestId("force-note")).toContainText("وجود ندارد (DEC-024)");
   // DEC-139 (a): IT repeats a failed job once ...
   await p.getByTestId("job-retry").first().click();
   await expect(p.getByTestId("job-retry-dialog")).toContainText("فقط مالک یا IT");

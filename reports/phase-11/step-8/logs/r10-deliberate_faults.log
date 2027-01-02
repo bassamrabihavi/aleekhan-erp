@@ -1,0 +1,103 @@
+# command: python /tmp/r10/faults.py
+# cwd: /tmp/r10
+# env: ALEEKHAN_ENV=test db=test_p11a
+# started (UTC): 2027-01-02T05:03:18Z
+# ---- output
+ 1 CAUGHT (exit 1) a note accepts any page, also one the person may not open [backend/platform_core/ai/proposals.py]
+      FAILED platform_core/tests/test_phase11_notes.py::test_only_a_page_of_the_list_that_the_person_may_open[0]
+      FAILED platform_core/tests/test_phase11_notes.py::test_only_a_page_of_the_list_that_the_person_may_open[2]
+      FAILED platform_core/tests/test_phase11_notes.py::test_only_a_page_of_the_list_that_the_person_may_open[45]
+      FAILED platform_core/tests/test_phase11_notes.py::test_only_a_page_of_the_list_that_the_person_may_open[53]
+      E           psycopg.errors.CheckViolation: new row for relation "platform_ai_action_proposal" violates check constraint "ck_ai_action_proposal_page"
+      E           DETAIL:  Failing row contains (9249dd5a-ae0b-425a-915c-6541b5d41a0c, 9926f820-2ab5-4070-8d7a-30c17edd64d1, \x414b4531b384ef26a1a572f3a3ffb418ca7da5f6018a8e5e6a698b6eb7a6a3..., ai-2027-01, 0, OPEN, null, 2027-
+      6 failed, 10 passed in 79.64s (0:01:19)
+ 2 CAUGHT (exit 1) true counts as page 1 [backend/platform_core/ai/proposals.py]
+      FAILED platform_core/tests/test_phase11_notes.py::test_only_a_page_of_the_list_that_the_person_may_open[True]
+      E       Failed: DID NOT RAISE AleekhanError
+      1 failed, 15 passed in 81.08s (0:01:21)
+ 3 CAUGHT (exit 1) the link is shown although the right is gone [backend/platform_core/ai/proposals.py]
+      FAILED platform_core/tests/test_phase11_notes.py::test_the_link_follows_the_rights_of_the_moment
+      E       AssertionError: assert (29 == 29 and {'page': 29, 'label_fa': 'ثبت سفارش و کدگذاری', 'path': '/orders'} is None)
+      1 failed, 15 passed in 83.30s (0:01:23)
+ 4 CAUGHT (exit 1) the rights of a page are not read [backend/platform_core/ai/pages.py]
+      FAILED platform_core/tests/test_phase11_notes.py::test_only_a_page_of_the_list_that_the_person_may_open[46]
+      FAILED platform_core/tests/test_phase11_notes.py::test_the_link_follows_the_rights_of_the_moment
+      FAILED platform_core/tests/test_phase11_notes.py::test_a_note_over_http_writes_the_note_only
+      E       Failed: DID NOT RAISE AleekhanError
+      E       AssertionError: assert (29 == 29 and {'page': 29, 'label_fa': 'ثبت سفارش و کدگذاری', 'path': '/orders'} is None)
+      3 failed, 13 passed in 84.60s (0:01:24)
+ 5 CAUGHT (exit 1) a page outside the list is accepted [backend/platform_core/ai/pages.py]
+      FAILED platform_core/tests/test_phase11_notes.py::test_only_a_page_of_the_list_that_the_person_may_open[0]
+      FAILED platform_core/tests/test_phase11_notes.py::test_only_a_page_of_the_list_that_the_person_may_open[2]
+      FAILED platform_core/tests/test_phase11_notes.py::test_only_a_page_of_the_list_that_the_person_may_open[45]
+      FAILED platform_core/tests/test_phase11_notes.py::test_only_a_page_of_the_list_that_the_person_may_open[53]
+      E           psycopg.errors.CheckViolation: new row for relation "platform_ai_action_proposal" violates check constraint "ck_ai_action_proposal_page"
+      E           DETAIL:  Failing row contains (041737dd-2e73-4643-bfa4-ef5d329fd82b, ba3081cc-137b-4382-bcaf-b9a9a6f3d870, \x414b453107a33f9fffdac7c15f22239acb59a521058edc24319e08f8153782..., ai-2027-01, 0, OPEN, null, 2027-
+      6 failed, 10 passed in 80.99s (0:01:20)
+ 6 CAUGHT (exit 1) the text of the note goes into the audit [backend/platform_core/ai/proposals.py]
+      FAILED platform_core/tests/test_phase11_notes.py::test_the_link_follows_the_rights_of_the_moment
+      FAILED platform_core/tests/test_phase11_notes.py::test_a_note_over_http_writes_the_note_only
+      FAILED platform_core/tests/test_phase11_notes.py::test_the_text_goes_with_its_question
+      FAILED platform_core/tests/test_phase11_notes.py::test_a_longer_list_of_notes_reads_no_more
+      E           platform_core.engine.errors.EngineContractError: EVENT_PAYLOAD_INVALID: platform.ai_action_proposal.created v1 ['text:UNKNOWN_FIELD']
+      E       AssertionError: ('post', '/ai/requests/{request_id}/action-proposals', 500, b'{"type":"https://errors.aleekhan.invalid/INTERNAL_ERROR","title":"Internal error","status":500,"code":"INTERNAL_ERROR","message_fa":"\
+      4 failed, 12 passed in 80.44s (0:01:20)
+ 7 CAUGHT (exit 1) notes of other people are listed [backend/platform_core/ai/proposals.py]
+      FAILED platform_core/tests/test_phase11_ai.py::test_a_suggestion_is_a_note_without_effect
+      E           AssertionError: assert [{'proposal_i...ge': 29, ...}] == []
+      E
+      1 failed, 105 passed in 215.51s (0:03:35)
+ 8 NOT CAUGHT (exit 0) the rights are read per note [backend/platform_core/ai/proposals.py]
+      16 passed in 84.12s (0:01:24)
+ 9 CAUGHT (exit 1) the line of DEC-138 is missing in the registry [backend/platform_core/engine/rules.py]
+      FAILED platform_core/tests/test_phase11_notes.py::test_the_decision_opens_the_note_and_nothing_else
+      E       KeyError: 'DEC-138'
+      1 failed, 15 passed in 77.64s (0:01:17)
+10 CAUGHT (exit 1) force stop says it waits for a decision [backend/platform_core/jobs/service.py]
+      FAILED platform_core/tests/test_phase11_monitoring.py::test_sec02_no_job_at_all_is_stopped_by_force
+      FAILED platform_core/tests/test_api_phase11_flows.py::test_sec02_force_stop_is_refused_and_audited_over_http
+      E       AssertionError: assert 'RULE_NOT_APPROVED' == 'STATE_TRANSITION_NOT_ALLOWED'
+      E
+      2 failed, 3 passed, 74 deselected in 56.46s
+11 CAUGHT (exit 1) a protected job gets the ordinary refusal [backend/platform_core/jobs/service.py]
+      FAILED platform_core/tests/test_phase11_monitoring.py::test_sec02_a_protected_job_is_never_stopped_and_the_attempt_is_audited[QUEUED]
+      FAILED platform_core/tests/test_phase11_monitoring.py::test_sec02_a_protected_job_is_never_stopped_and_the_attempt_is_audited[RUNNING]
+      FAILED platform_core/tests/test_api_phase11_flows.py::test_sec02_force_stop_is_refused_and_audited_over_http
+      E       AssertionError: assert ('STATE_TRANS...T_AVAILABLE']) == ('JOB_PROTECT...L_PROTECTED'])
+      E
+      3 failed, 2 passed, 74 deselected in 57.23s
+12 CAUGHT (exit 1) force stop really stops the job [backend/platform_core/jobs/service.py]
+      FAILED platform_core/tests/test_phase11_monitoring.py::test_sec02_a_protected_job_is_never_stopped_and_the_attempt_is_audited[QUEUED]
+      FAILED platform_core/tests/test_phase11_monitoring.py::test_sec02_a_protected_job_is_never_stopped_and_the_attempt_is_audited[RUNNING]
+      FAILED platform_core/tests/test_phase11_monitoring.py::test_sec02_no_job_at_all_is_stopped_by_force
+      FAILED platform_core/tests/test_api_phase11_flows.py::test_sec02_force_stop_is_refused_and_audited_over_http
+      E           psycopg.errors.CheckViolation: ck_job_run_not_cancellable: job type db_backup is protected or not cancellable (JOB_PROTECTED)
+      E           CONTEXT:  PL/pgSQL function public.platform_job_run_guard() line 11 at RAISE
+      4 failed, 1 passed, 74 deselected in 58.69s
+13 CAUGHT (exit 1) the server calls a page differently from the menu [backend/platform_core/ai/pages.py]
+      FAIL  src/notePages.test.ts > menu and server have the same pages, names and rights
+      AssertionError: expected [ { page: 1, …(3) }, …(31) ] to deeply equal [ { page: 1, …(3) }, …(31) ]
+      Tests  1 failed | 69 passed (70)
+14 CAUGHT (exit 1) the server links a page the menu does not have [backend/platform_core/ai/pages.py]
+      FAIL  src/notePages.test.ts > menu and server have the same pages, names and rights
+      AssertionError: expected [ { page: 1, …(3) }, …(31) ] to deeply equal [ { page: 1, …(3) }, …(31) ]
+      Tests  1 failed | 69 passed (70)
+15 CAUGHT (exit 1) the page shows a link the server did not give [frontend/src/pages/AssistantChat.tsx]
+      FAIL  src/phase11b.test.tsx > page 45: assistant > the link of a note goes to our own page; no link without the right, and never the address of an answer
+      AssertionError: expected [ Array(3) ] to deeply equal [ '#/orders', '#/orders' ]
+      Tests  1 failed | 69 passed (70)
+16 CAUGHT (exit 1) the page follows the address of the answer [frontend/src/pages/AssistantChat.tsx]
+      FAIL  src/phase11b.test.tsx > page 45: assistant > the link of a note goes to our own page; no link without the right, and never the address of an answer
+      AssertionError: expected [ '/orders', '//example.org' ] to deeply equal [ '#/orders', '#/orders' ]
+      Tests  1 failed | 69 passed (70)
+17 CAUGHT (exit 1) the page offers pages he may not open [frontend/src/pages/AssistantChat.tsx]
+      FAIL  src/phase11b.test.tsx > page 45: assistant > a note is a text with a page chosen from the pages he may open; nothing waits for DEC-138 any more
+      AssertionError: expected [ '', '39', '1', '29', '33', …(28) ] to deeply equal [ '', '29' ]
+      Tests  1 failed | 69 passed (70)
+Traceback (most recent call last):
+  File "/tmp/r10/faults.py", line 30, in <module>
+    n+=1; f=C+path; s=open(f).read(); assert s.count(old)==1,(i,s.count(old)); open(f,'w').write(s.replace(old,new))
+                                             ^^^^^^^^^^^^^^^
+AssertionError: (18, 2)
+# exit code: 1
+# finished (UTC): 2027-01-02T05:21:23Z

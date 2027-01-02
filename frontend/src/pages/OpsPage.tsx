@@ -309,7 +309,7 @@ const JOB_FILTERS: { id: JobFilter; label: string }[] = [
   { id: "SUCCEEDED", label: "تکمیل‌شده" },
   { id: "PROTECTED", label: "حفاظت‌شده" },
 ];
-const NO_FORCE = "توقف اجباری هیچ پردازشی ممکن نیست؛ منتظر تصمیم کارفرما (DEC-024) است.";
+const NO_FORCE = "هیچ پردازشی با زور متوقف نمی‌شود؛ فقط «پایان امن» هست (DEC-024).";
 /** Newest runs of each protected type: first, and after «بیشتر» (the largest page of the API). */
 const PROTECTED_ROWS = 25;
 const PROTECTED_MOST = 100;
@@ -388,7 +388,7 @@ function JobsPanel() {
       ) : (
         <ForbiddenState />
       )}
-      <p className="ruleline ruleline--danger ruleline--tight" data-testid="force-note">توقف اجباری برای هیچ پردازشی فعال نیست و منتظر تصمیم کارفرما (DEC-024) است. پایان امن دلیل و تأیید دومرحله‌ای می‌خواهد و در ممیزی ثبت می‌شود.</p>
+      <p className="ruleline ruleline--danger ruleline--tight" data-testid="force-note">توقف اجباری وجود ندارد (DEC-024). «پایان امن» کار را در نزدیک‌ترین نقطه امن نگه می‌دارد؛ شاید کمی طول بکشد. دلیل و تأیید دومرحله‌ای می‌خواهد و ثبت می‌شود.</p>
       {dialog?.kind === "cancel" ? (
         <ReasonDialog
           title="پایان امن Job"

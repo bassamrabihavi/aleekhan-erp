@@ -5,7 +5,7 @@ until it has ended. PostgreSQL frees the lock when the session ends: exit, crash
 connection. So:
 
 * **lock held**: the process, or the statement it sent, is still working. The run is left alone however long
-  it takes. Nothing here stops a process (DEC-024 is open).
+  it takes. Nothing here stops a process (DEC-024: safe stop only).
 * **lock free and the lease has passed**: nobody can finish the run. A RUNNING run is never taken over, so it
   stays dead and a sweep may close it. The lease only covers a runner that lost its connection or runs an
   older version without the lock.

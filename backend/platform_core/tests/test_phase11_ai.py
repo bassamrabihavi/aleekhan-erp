@@ -434,7 +434,7 @@ def test_a_suggestion_is_a_note_without_effect(aw: AiWorld) -> None:
         r = answered(aw.seer, f"وضعیت سفارش {no} و {a.CUSTOMER}")
         assert r.state == "ANSWERED"
         before = business_tables()
-        note = proposals.create(aw.seer.caller, r.pk, text=f"پیگیری {a.CUSTOMER}", target_page=12)
+        note = proposals.create(aw.seer.caller, r.pk, text=f"پیگیری {a.CUSTOMER}", target_page=29)
         view = proposals.view(aw.seer.caller, note)
         assert view["executable"] is False and view["text"] == f"پیگیری {a.CUSTOMER}"
         assert a.CUSTOMER.encode() not in bytes(note.text_ciphertext or b"")

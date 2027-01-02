@@ -450,16 +450,32 @@ describe("page 45: assistant", () => {
     expect(screen.queryByTestId("answer-text")).not.toBeInTheDocument();
   });
 
-  it("a note waits for DEC-138: a state, not an error", async () => {
+  it("a note is a text with a page chosen from the pages he may open; nothing waits for DEC-138 any more", async () => {
     const path = `/ai/requests/${ASKED}/action-proposals`;
-    stub(ASK, assistant("ON", [question({ state: "ANSWERED", answer_text: "پاسخ ساختگی" })], { [`POST ${path}`]: () => prob("RULE_NOT_APPROVED", 409, "DEC-138") }));
+    const calls = stub([...ASK, "commercial.order.read"], assistant("ON", [question({ state: "ANSWERED", answer_text: "پاسخ ساختگی" })], { [`POST ${path}`]: () => ok({ proposal_id: LREV, status: "OPEN", row_version: 1 }, 201) }));
     open(`#/assistant/${TALK}`);
     await userEvent.click(await screen.findByTestId("note-new"));
     const dialog = screen.getByTestId("note-dialog");
+    expect(dialog).not.toHaveTextContent("منتظر تصمیم");
+    const pages = within(dialog).getByTestId("note-page");
+    expect(within(pages).getAllByRole("option").map((o) => o.getAttribute("value"))).toEqual(["", "29"]);
     await userEvent.type(within(dialog).getByTestId("note-text"), "یادداشت");
+    await userEvent.selectOptions(pages, "29");
     await userEvent.click(within(dialog).getByTestId("note-submit"));
-    expect(await within(dialog).findByTestId("rule-blocked")).toHaveTextContent("DEC-138");
-    expect(within(dialog).queryByTestId("action-error")).not.toBeInTheDocument();
+    await waitFor(() => { expect(calls.find((c) => c.path === path)?.body).toEqual({ text: "یادداشت", target_page: 29 }); });
+    await waitFor(() => { expect(screen.queryByTestId("note-dialog")).not.toBeInTheDocument(); });
+  });
+
+  it("the link of a note goes to our own page; no link without the right, and never the address of an answer", async () => {
+    const note = (over: Record<string, unknown>) => ({ proposal_id: LREV, request_id: ASKED, text: "یادداشت https://example.org/x", target_page: 29, target_link: { page: 29, label_fa: "ثبت سفارش و کدگذاری", path: "/orders" }, status: "OPEN", executable: false, created_at: NOW, row_version: 1, ...over });
+    const rows = [note({}), note({ proposal_id: LAY, target_page: 46, target_link: null }), note({ proposal_id: ASKED, target_page: 29, target_link: { page: 29, label_fa: "x", path: "//example.org" } }), note({ proposal_id: TALK, target_page: null, target_link: null })];
+    stub(ASK, assistant("ON", [], { "GET /ai/action-proposals": () => page(rows) }));
+    open("#/assistant");
+    const panel = await screen.findByTestId("notes-panel");
+    const links = await within(panel).findAllByRole("link");
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(["#/orders", "#/orders"]);
+    expect(within(panel).getByTestId("note-no-link")).toHaveTextContent("صفحه ۴۶ برای شما باز نیست");
+    expect(within(panel).getAllByTestId("note")).toHaveLength(4);
   });
 
   it("a daily ceiling carries no calendar of months", async () => {

@@ -75,6 +75,7 @@ class R11(StrEnum):
     FIELD_CONDITION_IN_USE = "FIELD_CONDITION_IN_USE"  # a condition of a layout in use reads the field
     RECORD_NOT_EDITABLE = "RECORD_NOT_EDITABLE"  # the owning module does not edit the record directly now
     JOB_NOT_RETRYABLE = "JOB_NOT_RETRYABLE"  # contract
+    JOB_FORCE_CANCEL_NOT_AVAILABLE = "JOB_FORCE_CANCEL_NOT_AVAILABLE"  # contract; for good (DEC-024: no)
     JOB_OWNED_BY_MODULE = "JOB_OWNED_BY_MODULE"  # contract; DEC-073: only its module repeats it
     AI_GATEWAY_SUSPENDED = "AI_GATEWAY_SUSPENDED"  # contract
     AI_BUDGET_NOT_SET = "AI_BUDGET_NOT_SET"  # contract
@@ -107,6 +108,7 @@ _STATE = (
     R11.FIELD_CONDITION_IN_USE,
     R11.RECORD_NOT_EDITABLE,
     R11.JOB_NOT_RETRYABLE,
+    R11.JOB_FORCE_CANCEL_NOT_AVAILABLE,
     R11.JOB_OWNED_BY_MODULE,
     R11.AI_GATEWAY_SUSPENDED,
     R11.AI_BUDGET_NOT_SET,

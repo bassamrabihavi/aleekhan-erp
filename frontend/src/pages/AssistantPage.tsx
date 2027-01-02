@@ -113,7 +113,7 @@ function ToolsPanel() {
         <li className="bullet"><strong>جستجو در سفارش و سریال</strong><p>سفارش، سریال، ردیابی و تعهد تحویل؛ فقط خواندن، با مجوز خود شما.</p></li>
         <li className="bullet"><strong>تحلیل ظرفیت و سناریو</strong><p>نمای کلی برنامه مصوب؛ ظرفیت آزاد و توقف دستگاه منتظر تصمیم (DEC-141).</p></li>
         <li className="bullet"><strong>بررسی مواد و قیمت</strong><p>موجودی، پس از پذیرش فاز انبار؛ قیمت هرگز به دستیار داده نمی‌شود.</p></li>
-        <li className="bullet"><strong>پیشنهاد تصمیم</strong><p>فقط یادداشت خود شما (منتظر DEC-138)؛ هیچ چیزی اجرا نمی‌شود.</p></li>
+        <li className="bullet"><strong>پیشنهاد تصمیم</strong><p>فقط یادداشت با پیوند صفحه (DEC-138)؛ اقدام را خودتان با دسترسی خودتان انجام می‌دهید.</p></li>
       </ul>
       <p className="ruleline ruleline--danger ruleline--tight">متن اسناد، یادداشت‌ها و فایل‌ها «داده» است نه دستور؛ دستیار از آن‌ها فرمان نمی‌گیرد و ابزاری برای نوشتن ندارد.</p>
     </Section>

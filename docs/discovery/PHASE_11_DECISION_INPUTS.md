@@ -3,7 +3,7 @@
 Status: PREPARATORY DRAFT; PHASE_11 is not formally started. Nothing here decides anything. Recommendations are proposals.
 No threshold, retention period, price, budget or factory number is given; where one is needed the employer or IT must
 state it. Evidence and ids: `PHASE_11_DISCOVERY.md`. Register rows: `handoff/11_PROJECT_MANAGEMENT/DECISION_REGISTER.csv`
-(DEC-023 P0, answered 2026-12-22; DEC-024 P1 PROPOSED). `N11-x` names are temporary; the headings give
+(DEC-023 P0, answered 2026-12-22; DEC-024 P1, answered 2026-12-30). `N11-x` names are temporary; the headings give
 the number of the decision log (added 2026-12-23). N11-12 is DEC-144.
 
 ## DEC-023 (P0) — where the AI model runs: ANSWERED (b)
@@ -27,7 +27,7 @@ provider, account and ceiling (N11-9). The decision log entry and the CHANGELOG 
 **Still blocked:** `createAiConversation`, `askAiQuestion`, `confirmAiQuestion`, `enableAiGateway`, now by N11-6 and N11-9
 as marked in the contract.
 
-## DEC-024 (P1) — force stop of jobs
+## DEC-024 (P1), APPROVED (a) — force stop of jobs
 **Question.** Which jobs may never be force-stopped, and how is a force-stopped job recovered?
 **Facts.** Migration, backup and restore are protected and can never be cancelled (`migrations/0010…` l.235, CHECK in
 `jobs/models.py`). Safe stop works at checkpoints. A crashed DXF or solver run is closed by a sweep. Nothing can
@@ -40,7 +40,10 @@ stop a runner process from the web.
   control first.
 - (c) Force stop for every unprotected job. Not recommended: DXF and import work could stop halfway.
 
-**Default?** (a) yes; it changes nothing. **Blocks:** `requestJobForceCancel` stays refusal-only in every option until built.
+**Answered by the employer, 2026-12-30 16:15 UTC: (a).** Question: «کاری که در سیستم گیر کرده را بشود با زور متوقف کرد؟». Chosen: «نه، فقط توقف امن»,
+card text «کار در نزدیک‌ترین نقطه امن می‌ایستد و داده نیمه‌کاره نمی‌ماند؛ شاید کمی طول بکشد.» `requestJobForceCancel` refuses for good.
+**Not on the card:** that a job without a checkpoint is ended by IT on the server; and the time and memory limits of two older services, `capacity-solves` and
+`outbox-dispatcher`, which end a process without a safe point. The second stays an open question.
 
 ## N11-1 = DEC-134 (P0) — who may do what
 **Question.** Who drafts, approves and publishes rules and layouts, who uses and controls the assistant?
@@ -162,13 +165,16 @@ This covers the copy in the company. The provider's own retention is part of N11
 **Default?** The access rule of (a) yes; the period no. It is stated now: 90 days.
 **Blocks:** `createAiConversation`, `askAiQuestion`, `confirmAiQuestion`.
 
-## N11-7 = DEC-138 (P1) — suggestions of the assistant
+## N11-7 = DEC-138 (P1), APPROVED (a) — suggestions of the assistant
 - (a) **A suggestion is a note with a link to the page; a person acts there with his own permission, and may create a
   task himself with the existing function. Recommended.**
 - (b) A button creates a pre-filled task after the person confirms it. Quicker; the task must be marked as AI-suggested.
 - (c) No suggestions, answers only.
 
-No option lets the assistant execute anything. **Default?** (a) yes. **Blocks:** `createAiActionProposal`.
+No option lets the assistant execute anything.
+**Answered by the employer, 2026-12-30 16:14 UTC: (a).** Question: «دستیار هوشمند اجازه دارد به کاربر پیشنهاد کار هم بدهد؟». Chosen: «یادداشت با لینک صفحه»,
+card text «پیشنهاد فقط نوشته است؛ خود شخص با دسترسی خودش در صفحه اقدام می‌کند.» Built: `PHASE_11_ENGINE.md` section 15.
+**Our reading, not his word:** which pages are in the list; the link is optional; the person keeps the note himself; a page closed to the reader shows its number without a link.
 
 ## N11-8 = DEC-139 (P1), APPROVED (a) — retry and failed events on the web
 - (a) **Owner and IT may replay a failed event; only the owner may discard one (as decided 2026-11-10); owner and IT may
@@ -250,14 +256,14 @@ The priority is the one this paper proposed. The register (`control/decisions/DE
 | Decision | Priority | Recommendation | Default possible? | What can proceed meanwhile |
 |---|---|---|---|---|
 | DEC-023 | P0 | answered: (b) external cloud service | not applicable | gateway frame with a fake provider |
-| DEC-024 | P1 | (a) no force stop | yes | all |
+| DEC-024 | P1 | ANSWERED (a), 2026-12-30 16:15 UTC: safe stop only | not applicable | everything; limits of two older services still to ask |
 | N11-1 = DEC-134 | P0 | answered for rules and layouts (second person or owner, never the author) and for the switch of the assistant (owner only); rest (a) | rest yes | engine; no page access |
 | N11-2 = DEC-133 | P1 | answered: (a) | not applicable | catalogue, creating rules |
 | N11-3 = DEC-135 | P0 | ANSWERED: approver (DEC-111); two people for going back and retiring (2026-12-24 08:23 UTC) | not applicable | everything; permissions wait for DEC-134 |
 | N11-4 = DEC-136 | P1 | answered: (a) | not applicable | everything; values of a serial wait for DEC-134 |
 | N11-5 = DEC-110 | P0 | answered: option 1, without customer names | not applicable | gateway frame, filter, order / serial / plan tools |
 | N11-6 = DEC-137 | P1 | answered: (a), 90 days; backups: a key per month, destroyed | not applicable | gateway frame |
-| N11-7 = DEC-138 | P1 | (a) | yes | all |
+| N11-7 = DEC-138 | P1 | ANSWERED (a), 2026-12-30 16:14 UTC: a note with a link to a page | not applicable | everything; permissions wait for DEC-134, the assistant for DEC-140 |
 | N11-8 = DEC-139 | P1 | ANSWERED (a), 2026-12-30 13:17 UTC: owner and IT repeat, only the owner discards (a default since 2026-12-28) | not applicable | everything; permissions wait for DEC-134 |
 | N11-9 = DEC-140 | P0 | none; employer input | **no** | gateway frame |
 | N11-10 = DEC-141 | P1 | (a) keep them inside for now | **no** | the tools with the fake provider |

@@ -1,3 +1,4 @@
 # script not committed: names of tests, paths, commit ids, report schema
-checked {'tests': 71, 'paths': 127, 'shas': 32} schema errors (commit id still a placeholder, replaced for the check): []
-missing: none
+checked {'tests': 92, 'paths': 164, 'shas': 50} schema errors (commit id still a placeholder, replaced for the check): []
+missing: none (six files `ops/*.py` are under backend/platform_core/, checked there)
+unknown commit ids: none

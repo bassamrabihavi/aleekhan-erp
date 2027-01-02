@@ -15,11 +15,12 @@ import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { isoToJalaliInput, todayTehranIso } from "../lib/jalali";
 import { AI_ERROR, TOOL_CLOSED, WAITS } from "../lib/labels11";
 import { useConversations, useMyTools, useNotes } from "../lib/queries11";
+import { NOTE_PAGES } from "../lib/nav";
 import { navigate } from "../lib/router";
 import { useAction } from "../lib/useAction";
 import { Outcome, type AssistantState } from "./AssistantPage";
 import { Section } from "./phase05Shared";
-import { Action11, WaitingNote } from "./phase11Shared";
+import { Action11 } from "./phase11Shared";
 import { Submit } from "./RuleEditor";
 
 const MAX_QUESTION = 4000;
@@ -213,23 +214,37 @@ function NoteDialog({ requestId, onClose }: { requestId: string; onClose: () => 
   const action = useAction();
   const [text, setText] = useState("");
   const [page, setPage] = useState("");
+  const { can } = useAuth();
+  const choices = NOTE_PAGES.filter((n) => n.anyOf.some(can));
   const no = page === "" ? null : Number(page);
-  const pageOk = no === null || (Number.isInteger(no) && no >= 1 && no <= 52);
   async function save(): Promise<void> {
     if (await action.run((key) => send11(`/ai/requests/${requestId}/action-proposals`, g11.noteRef, { text: text.trim(), target_page: no }, key), [[...K11.ai, "notes"]])) onClose();
   }
   return (
     <Dialog title="یادداشت پیشنهاد" onClose={onClose} testId="note-dialog">
       <form className="form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        <WaitingNote decision="DEC-138">تا آن زمان سرور یادداشتی ثبت نمی‌کند.</WaitingNote>
-        <p className="lead">یادداشت فقط برای خود شماست. چیزی را اجرا یا تأیید نمی‌کند؛ اقدام را خودتان در صفحه خودش انجام می‌دهید. واژه‌ای که سامانه نشناسد با «{REPLACED}» جایگزین می‌شود.</p>
+        <p className="lead">یادداشت فقط برای خود شماست و فقط نوشته است؛ اقدام را خودتان با دسترسی خودتان در صفحه انجام می‌دهید (DEC-138). متن آن مثل پاسخ‌ها ۹۰ روز پس از پرسش پاک می‌شود. واژه‌ای که سامانه نشناسد با «{REPLACED}» جایگزین می‌شود.</p>
         <Field label="متن یادداشت">{(id) => <textarea id={id} className="input" rows={4} required maxLength={MAX_QUESTION} value={text} onChange={(e) => { setText(e.target.value); }} data-testid="note-text" />}</Field>
-        <Field label="شماره صفحه مربوط (اختیاری، ۱ تا ۵۲)">{(id) => <input id={id} className="input" type="number" min={1} max={52} dir="ltr" value={page} onChange={(e) => { setPage(e.target.value); }} data-testid="note-page" />}</Field>
+        <Field label="پیوند به صفحه (اختیاری)">
+          {(id) => (
+            <select id={id} className="input" value={page} onChange={(e) => { setPage(e.target.value); }} data-testid="note-page">
+              <option value="">بدون پیوند</option>
+              {choices.map((n) => <option key={n.page} value={n.page}>{n.label} (صفحه {toFaDigits(n.page)})</option>)}
+            </select>
+          )}
+        </Field>
         <ActionError error={action.error} />
-        <Submit label="ثبت یادداشت" pending={action.pending} disabled={text.trim() === "" || !pageOk} onClose={onClose} testId="note-submit" />
+        <Submit label="ثبت یادداشت" pending={action.pending} disabled={text.trim() === ""} onClose={onClose} testId="note-submit" />
       </form>
     </Dialog>
   );
+}
+
+/** The address is the one of our own menu for that page, never a text of the note or of the answer. */
+function NoteLink({ n }: { n: AiNote }) {
+  const to = NOTE_PAGES.find((x) => x.page === n.target_link?.page);
+  if (to) return <a href={`#${to.path}`} data-testid="note-link">{to.label} (صفحه {toFaDigits(to.page)})</a>;
+  return <span data-testid="note-no-link">صفحه {toFaDigits(n.target_page ?? 0)} برای شما باز نیست</span>;
 }
 
 export function NotesSection() {
@@ -238,7 +253,7 @@ export function NotesSection() {
   const [gone, setGone] = useState<AiNote | null>(null);
   return (
     <Section title="یادداشت‌های پیشنهاد من" titleId="p45-notes" testId="notes-panel">
-      <p className="field__hint">این‌ها فقط متن است: هیچ‌کدام چیزی را اجرا یا تأیید نمی‌کند. ثبت یادداشت تازه منتظر تصمیم کارفرما (<bdi dir="ltr">DEC-138</bdi>) است.</p>
+      <p className="field__hint">پیشنهاد فقط نوشته است و چیزی را اجرا نمی‌کند؛ خودتان با دسترسی خودتان در صفحه اقدام می‌کنید (<bdi dir="ltr">DEC-138</bdi>).</p>
       <DataView query={q} loading="در حال دریافت یادداشت‌ها…" errorTitle="یادداشت‌ها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "یادداشتی ندارید." }}>
         {(d) => (
           <ul className="bullets">
@@ -246,7 +261,7 @@ export function NotesSection() {
               <li key={n.proposal_id} className="bullet" data-testid="note">
                 <p className="chat11__text">{n.text}</p>
                 <span className="rowactions11">
-                  <StatusChip tone={n.status === "OPEN" ? "warning" : "neutral"} label={n.status === "OPEN" ? "باز" : "کنار گذاشته"} /> {formatJalaliDateTime(n.created_at)}{n.target_page ? ` · صفحه ${toFaDigits(n.target_page)}` : ""}
+                  <StatusChip tone={n.status === "OPEN" ? "warning" : "neutral"} label={n.status === "OPEN" ? "باز" : "کنار گذاشته"} /> {formatJalaliDateTime(n.created_at)}{n.target_page ? <NoteLink n={n} /> : null}
                   {n.status === "OPEN" ? <button type="button" className="btn btn--outline btn--small" onClick={() => { action.reset(); setGone(n); }} data-testid="note-dismiss">کنار گذاشتن</button> : null}
                 </span>
               </li>

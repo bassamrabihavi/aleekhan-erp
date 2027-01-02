@@ -170,7 +170,7 @@ export function RecoveryPanel() {
     <Section fid="recovery" title="رفتار Recovery و Audit" titleId="p36-recovery" testId="recovery-panel">
       <ul className="bullets">
         <li className="bullet"><strong>پایان امن</strong><p>درخواست لغو ثبت می‌شود؛ پردازش در نقطه امن بعدی می‌ایستد و نتیجه ثبت می‌شود.</p></li>
-        <li className="bullet"><strong>توقف اجباری</strong><p>وجود ندارد و منتظر تصمیم کارفرما (DEC-024) است؛ پردازش محافظت‌شده هرگز متوقف نمی‌شود.</p></li>
+        <li className="bullet"><strong>توقف اجباری</strong><p>وجود ندارد (DEC-024)؛ داده نیمه‌کاره نمی‌ماند و پردازش محافظت‌شده هرگز متوقف نمی‌شود.</p></li>
         <li className="bullet"><strong>مصرف منابع</strong><p>پردازنده، حافظه و قفل پایگاه داده اندازه‌گیری نمی‌شود؛ عددی نشان داده نمی‌شود.</p></li>
       </ul>
     </Section>

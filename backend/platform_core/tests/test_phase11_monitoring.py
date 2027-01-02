@@ -97,7 +97,8 @@ def test_sec02_no_job_at_all_is_stopped_by_force(world: None) -> None:
     run = jobs.start(jobs.enqueue(SYS, job_type=SWEEP, task_key="syn-r").pk)
     with pytest.raises(AleekhanError) as exc:
         jobs.force_kill(owner.caller, run.pk, reason="synthetic attempt")
-    assert str(exc.value.code) == "RULE_NOT_APPROVED" and getattr(exc.value, "decision_id", "") == "DEC-024"
+    assert str(exc.value.code) == "STATE_TRANSITION_NOT_ALLOWED"  # decided (DEC-024: no), not waiting
+    assert reasons_of(exc.value) == ["JOB_FORCE_CANCEL_NOT_AVAILABLE"] and exc.value.decision_id is None
     assert forced(owner, run.pk, reason="")[0] == "VALIDATION_FAILED"
     assert forced(owner, run.pk, expected_version=99)[0] == "VERSION_CONFLICT"
     assert forced(owner, uuid.uuid4())[0] == "NOT_FOUND"

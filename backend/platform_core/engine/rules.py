@@ -143,6 +143,13 @@ _APPROVED_RULE_DECISIONS: Final[dict[str, str]] = {
     # not the repeats the system makes itself. Removing this line closes the three.
     "DEC-139": "APPROVED option (a) owner and IT repeat, only the owner discards (employer "
     "2026-12-30 13:17 UTC); 11.8; reports/phase-11/step-8/REVIEW_R4.md",
+    # PHASE_11 / 11.8: DEC-138 (N11-7) APPROVED option (a) by the employer (card 2026-12-30 16:14 UTC): a
+    # suggestion of the assistant is only a note with a link to a page; the person acts there himself with his
+    # own rights (ai/proposals.py, ai/pages.py). Which pages can be linked, that the link is optional and that
+    # the person keeps the note himself are our reading. It turns nothing on: a note needs an answered
+    # question, so DEC-140. Removing this line closes it.
+    "DEC-138": "APPROVED option (a) a note with a link, nothing executes it (employer 2026-12-30 16:14 UTC); "
+    "11.8; reports/phase-11/step-8/REVIEW_R5.md",
 }
 APPROVED_RULE_DECISIONS: Final[Mapping[str, str]] = MappingProxyType(_APPROVED_RULE_DECISIONS)
 

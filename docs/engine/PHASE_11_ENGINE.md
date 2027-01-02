@@ -66,7 +66,7 @@ decides on the committed result of the winner.
 | approve a tool for a role | DEC-110: approved, gate open |
 | use the stock tool | also `PHASE_06_GATE` |
 | capacity, downtime, GAP, production tools | DEC-141 (N11-10): cannot be proposed or used |
-| keep a suggestion as a note | DEC-138 (N11-7) |
+| keep a suggestion as a note | DEC-138 (N11-7): approved (a), gate open, section 15 |
 
 Without a gate: stop of the assistant, cancel, archive, dismiss, reject a question, revoke, take back a request to retire a field. They only take something away.
 Stopping an assistant that is not on changes nothing; the attempt is audited without an event (11.4).
@@ -77,7 +77,7 @@ Stopping an assistant that is not on changes nothing; the attempt is audited wit
 A refused revocation is audited in the same way (`ai/owner_only.py`). `tool_policy.revoke` needs its permission **and** the role `owner_admin` as well (employer, 2026-12-23 11:04 UTC): revoking every
 tool would have the effect of a stop.
 
-Force stop (DEC-024) has no gate either: there is no code behind it.
+Force stop has no gate either: the employer ruled it out (DEC-024, section 15), and there is no code behind it.
 
 **Naming.** A closed gate answers `RULE_NOT_APPROVED` with the reason `GOVERNANCE_NOT_OPEN` and the number in `decision_id`.
 `PROPOSAL_DECISION` in `rules/gates.py` maps each N11 item to its number; a test compares it with the decision log. A
@@ -85,7 +85,7 @@ condition without a number (`PHASE_06_GATE`) has no `decision_id`: the reason is
 names it: `{"field": "pending_proposal", "code": "PHASE_06_GATE"}`. No number is invented.
 
 **Opening a gate** takes one reviewed line in `engine/rules.APPROVED_RULE_DECISIONS`. DEC-110, DEC-111, DEC-133,
-DEC-136, DEC-137 (11.4) and DEC-135 (11.6) are there, all with the label `APPROVED`. Every other gate is closed. The planned permissions do not exist either,
+DEC-136, DEC-137 (11.4), DEC-135 (11.6), DEC-144, DEC-139 and DEC-138 (11.8) are there, all with the label `APPROVED`. Every other gate is closed. The planned permissions do not exist either,
 so every call ends with `ACCESS_DENIED`. (Exception: health, queues and the options of a field use permissions of PHASE_01.)
 
 ## 4. Rules
@@ -301,7 +301,7 @@ lock disappears with the connection, so also after `kill -9`. A sweep only reads
 lock is free; the state is checked again under the row lock. A run whose lock is held is never touched, however long it takes. It is
 shown as `RUN_SLOW`. **Exception:** a process can lose its database session and live on; its locks are gone then. It takes them again at its next
 checkpoint (`liveness.keep`: housekeeping batch, step of a question, sign of a runner). If the lease passes before that, the run is closed
-and the runner shown as `RUNNER_LOST` although the process lives. There is no double effect: the process finds its run closed and stops. Nothing ends it: DEC-024 is open. This needs direct connections: a pooler that shares sessions would
+and the runner shown as `RUNNER_LOST` although the process lives. There is no double effect: the process finds its run closed and stops. Nothing in the program ends it (DEC-024: safe stop only). This needs direct connections: a pooler that shares sessions would
 break it (none is used).
 
 | Run | A dead one ends as | Again? |
@@ -440,7 +440,7 @@ All three need the permission **and** the role, a fresh MFA (role and MFA are ch
 **No permission was granted.** Until the matrix of DEC-134 gives them, the owner and IT get 403 too. In that matrix the three must not be marked «business approval»:
 the policy never lets a technical role such as `it_ops` hold such a right (Discovery section 9 marks them MFA only).
 
-**Not decided by it:** force stop (DEC-024, still refused); the repeats the system makes itself for a run whose process died, 3 runs at most (section 11), which were
+**Not decided by it:** the repeats the system makes itself for a run whose process died, 3 runs at most (section 11), which were
 not on the card.
 
 **The way back**
@@ -451,3 +451,29 @@ not on the card.
 | other people | `ALLOWED_ROLES` in `jobs/retry.py` and `ops/dead_letters.py`, with the matrix |
 
 Runs that were repeated and events that were sent again or discarded stay as they are; the audit names who did it.
+
+## 15. Suggestions as notes (DEC-138) and no force stop (DEC-024), both APPROVED 2026-12-30
+
+**DEC-138 (a)**, 16:14 UTC: «یادداشت با لینک صفحه», card text «پیشنهاد فقط نوشته است؛ خود شخص با دسترسی خودش در صفحه اقدام می‌کند.»
+
+- A note is a text of a person about his own answered question, with the number of a page if he wants. It executes nothing, creates no task, fills in no form and holds no address (`ai/proposals.py`).
+- Pages come from the closed list `ai/pages.py`. Name and address are added at display, only for a page the reader may open then; otherwise he sees the number without a link. The web page follows
+  only the address of its own menu. `frontend/src/notePages.test.ts` holds both lists equal.
+- The text has the rules of every text of the assistant: key of the month, deleted with its question after 90 days, read by its user only, screened by the filter, audit without the text.
+- No migration: `target_page` was in the table already. The gateway stays OFF.
+
+**Our reading, not on the card:** which pages are in the list (every numbered page of the menu except page 45 itself and «ثبت سفارش جدید», which opens a form); the link is optional; the person keeps
+the note himself, the assistant writes none on its own; a page closed to the reader shows its number.
+
+**DEC-024 (a)**, 16:15 UTC: «نه، فقط توقف امن», card text «کار در نزدیک‌ترین نقطه امن می‌ایستد و داده نیمه‌کاره نمی‌ماند؛ شاید کمی طول بکشد.»
+
+- `requestJobForceCancel` stays, refuses every job for good and audits each attempt (SEC-02). «پایان امن» is the only stop. There is no line in the registry, because there is nothing to open.
+- **Consequence, not on the card:** a job that never reaches a checkpoint is ended by IT on the server, or not at all.
+- **Still open:** the time and memory limits of the two older units `capacity-solves` and `outbox-dispatcher` (`docs/ops/JOB_MONITORING.md`) end a process without a safe point. They were not on the card.
+
+**The way back**
+
+| Later answer | What to do |
+|---|---|
+| no suggestions, or another form | remove the DEC-138 line in `engine/rules.py`: new notes answer `RULE_NOT_APPROVED` with DEC-138 again, existing ones stay readable until their 90 days are over. A prefilled task would be new work with its own right |
+| force stop for some jobs | new work: control of processes, a state «needs recovery» and a second person. Nothing of it exists |

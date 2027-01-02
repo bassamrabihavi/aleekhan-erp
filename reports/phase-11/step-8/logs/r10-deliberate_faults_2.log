@@ -1,0 +1,17 @@
+# command: python /tmp/r10/faults.py 8 18
+# cwd: /tmp/r10
+# env: ALEEKHAN_ENV=test db=test_p11a
+# started (UTC): 2027-01-02T05:23:20Z
+# ---- output
+ 8 CAUGHT (exit 1) the rights are read per note [backend/platform_core/ai/proposals.py]
+      FAILED platform_core/tests/test_phase11_notes.py::test_a_longer_list_of_notes_reads_no_more
+      E       assert 27 == 23
+      E        +  where 27 = <function test_a_longer_list_of_notes_reads_no_more.<locals>.cost at 0x7f34fddd6fc0>()
+      1 failed, 15 passed in 85.61s (0:01:25)
+18 CAUGHT (exit 1) page 36 says force stop waits for the employer [frontend/src/pages/OpsPage.tsx]
+      FAIL  src/phase11.test.tsx > page 36: health and jobs (11.5) > force stop cannot be used on any run and says why (DEC-024)
+      Error: expect(element).not.toHaveTextContent()
+      Tests  1 failed | 69 passed (70)
+2 of 2 caught
+# exit code: 0
+# finished (UTC): 2027-01-02T05:24:53Z
