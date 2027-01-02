@@ -77,6 +77,8 @@ export const REASON8: Readonly<Record<string, string>> = {
   RELEASE_NOT_ON_HOLD: "این سند آزادسازی در توقف نیست.",
   BLOCKED_GOODS_STILL_OPEN: "تکلیف کالای مسدود هنوز روشن نشده است.",
   BLOCKED_GOODS_QUANTITY_EXCEEDED: "از تعداد کالای مسدود بیشتر است.",
+  BLOCKED_GOODS_STILL_IN_STORE: "هنوز کالایی از این ترخیص در انبار است؛ اول از انبار خارج شود.",
+  GRADED_RETURN_STILL_OPEN: "کالای با گرید اشتباه هنوز بازرسی و تعیین تکلیف نشده است؛ توقف برداشته نمی‌شود.",
   RETURN_ALREADY_DECIDED: "برای این مرجوعی قبلاً تصمیم گرفته شده است.",
   RETURN_REQUEST_CONTENT_DIFFERS: "این مرجوعی قبلاً با اطلاعات دیگری ثبت شده است.",
   RETURN_QUANTITY_EXCEEDED: "تعداد مرجوعی از تعداد اعلام‌شده بیشتر است.",

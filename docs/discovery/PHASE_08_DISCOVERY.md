@@ -594,7 +594,7 @@ GradeLot, QuarantineLot → PHASE_06 `setLotGrade`, `applyQualityHold`; ApproveL
 VerifyCAPAEffectiveness → `recordCapaEffectiveness`; GetDeviationEffectivity → `getDeviationPermit`.
 
 ## 10. Permission matrix (N8-1 = DEC-143; version 8.0, extended by 8.1)
-**Version 8.1 (0808, step 08.4b)** grants the permissions of inspection, decision, release and holds and the hand-over of blocked goods. Its cells and which of them are only proposals: `PHASE_08_INTEGRATION_NOTES.md` §42.
+**Version 8.1 (0808, step 08.4b)** grants the permissions of inspection, decision, release and holds and the hand-over of blocked goods. All its cells are APPROVED (2026-12-30): `PHASE_08_INTEGRATION_NOTES.md` §42.
 
 **DECIDED (employer card, 2026-12-23 06:06 UTC):** inspectors of materials and inspectors of products inspect, the quality manager decides, nobody decides on
 his own inspection. Built for the **routed** operations: migration `0803_phase08_matrix_v80`, on top of the production matrix 7.0.

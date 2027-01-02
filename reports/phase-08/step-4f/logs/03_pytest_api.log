@@ -1,0 +1,7 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08_store_port.py platform_core/tests/test_api_phase08_contract.py platform_core/tests/test_api_phase08_products.py platform_core/tests/test_api_contract_planned_phase08.py platform_core/tests/test_phase08_engine_pure.py platform_core/tests/test_phase08_ncr_required.py
+tree: 08.4f working tree on f84afcce; database test_imp_a
+........................................................................ [ 49%]
+........................................................................ [ 99%]
+.                                                                        [100%]
+145 passed in 278.12s (0:04:38)
+EXIT 0

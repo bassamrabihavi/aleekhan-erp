@@ -237,6 +237,7 @@ _DB_RULES: Final[tuple[tuple[str, R8], ...]] = (
     ("uq_quality_product_hold_one_active", R8.PRODUCT_ON_HOLD),
     ("ck_quality_product_hold_record_open", R8.RELEASE_RECORD_WITHDRAWN),
     ("ck_quality_product_hold_blocked_open", R8.BLOCKED_GOODS_STILL_OPEN),
+    ("ck_quality_product_hold_graded_return_open", R8.GRADED_RETURN_STILL_OPEN),
     ("ck_quality_product_hold_released_by_ender", R8.APPROVER_IS_MAKER),
     ("ck_quality_blocked_goods_disposition_ended_by_other", R8.APPROVER_IS_MAKER),
     ("ck_quality_product_hold_released_by_other", R8.HOLD_RELEASED_BY_APPLIER),

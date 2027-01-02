@@ -3059,7 +3059,8 @@ paths:
         the maker (403 SELF_APPROVAL_FORBIDDEN). If-Match = the row version (ETag) of the resource (412 on a stale version).
         Decided: N8-5 = DEC-150 (employer card,
         2026-12-24 04:36 UTC).
-        Refused while a blocked-goods disposition of the record is OPEN (BLOCKED_GOODS_STILL_OPEN).'
+        Refused while a blocked-goods disposition of the record is OPEN (BLOCKED_GOODS_STILL_OPEN) and while goods of the
+        record are back for a wrong grade, from the notice of PHASE_09 until the decision (GRADED_RETURN_STILL_OPEN).'
       x-aleekhan-permission: quality.product_hold.release
       x-aleekhan-mfa-step-up: true
       parameters:
@@ -3803,7 +3804,8 @@ paths:
         2026-12-24 04:36 UTC).
         If-Match = the row version of the product hold; every such decision raises it (412 on a stale version).
         Goods come back or are blocked in the store only once PHASE_09 is connected. Takes the row lock of the release record. The sum of all such dispositions
-        never exceeds what was received and is still there. A decision is never taken back; only the part that cannot be posted out can be ended (endBlockedGoodsDisposition). After PHASE_09 has posted goods out, Quality calls production.services.qc.open_returned_goods_rework
+        never exceeds what was received and is still there, and what PHASE_09 has in the store unpicked once it is connected
+        (BLOCKED_GOODS_QUANTITY_EXCEEDED). A decision is never taken back; only the part that cannot be posted out can be ended (endBlockedGoodsDisposition). After PHASE_09 has posted goods out, Quality calls production.services.qc.open_returned_goods_rework
         with source_kind STORE_BLOCKED, source_id = the id of this disposition and returned_qty = its quantity.
         The hold belongs to the release record of the path (SUBJECT_REFERENCE_MISMATCH otherwise). The ETag is the row version of the disposition.'
       x-aleekhan-permission: quality.qc_disposition.decide
@@ -3908,7 +3910,8 @@ paths:
         (403 SELF_APPROVAL_FORBIDDEN otherwise). Nothing is booked: posted pieces stay posted, the ended ones are neither released
         nor reworked, and the release stays ON_HOLD. Whoever ended the rest does not lift that hold.
         If-Match = the row version of the disposition; every posting raises it (412 on a stale version). 409
-        STATE_NOT_ALLOWED when it is ISSUED or ENDED already. PHASE_09 confirms first that the pieces are not in its store.
+        STATE_NOT_ALLOWED when it is ISSUED or ENDED already. PHASE_09 confirms first that no piece of the release lies in its
+        store (BLOCKED_GOODS_STILL_IN_STORE otherwise, also while one is picked; UPSTREAM_PHASE_NOT_AVAILABLE while PHASE_09 is not connected).
         Goods come back or are blocked in the store only once PHASE_09 is connected.'
       x-aleekhan-permission: quality.qc_disposition.decide
       x-aleekhan-mfa-step-up: true
@@ -10814,8 +10817,8 @@ x-aleekhan-conventions:
     - quality.spec.manage
     - quality.spec.read
     - quality.summary.read
-    permission_without_operation: 'quality.blocked_goods.hand_over (matrix 8.1; its holders are a proposal of PHASE_08, not an employer
-      decision): Production asks it of whoever carries out a decision on goods that were in the store: the officer who posts them out,
+    permission_without_operation: 'quality.blocked_goods.hand_over (matrix 8.1; its holders are APPROVED by the employer, 2026-12-30
+      16:14 UTC): Production asks it of whoever carries out a decision on goods that were in the store: the officer who posts them out,
       and the quality manager for a return he decides.'
     mfa_permissions:
     - quality.capa.verify_effectiveness
@@ -10938,6 +10941,8 @@ x-aleekhan-conventions:
       - RELEASE_NOT_ON_HOLD
       - BLOCKED_GOODS_STILL_OPEN
       - BLOCKED_GOODS_QUANTITY_EXCEEDED
+      - BLOCKED_GOODS_STILL_IN_STORE
+      - GRADED_RETURN_STILL_OPEN
       - RETURN_ALREADY_DECIDED
       - RETURN_REQUEST_CONTENT_DIFFERS
       - PRODUCT_ON_HOLD

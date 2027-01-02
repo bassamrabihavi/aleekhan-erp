@@ -3,11 +3,10 @@ and additive. Temporary number, see ``0800_phase08_quality_core``. **PHASE_09 de
 
 Source: DEC-143 (= N8-1 (a)), APPROVED by the employer (card, 2026-12-23 06:06 UTC): material inspectors and product
 inspectors inspect, the quality manager decides, nobody decides on his own inspection. The cells that this
-decision does not settle (who reads, who applies a hold, who hands blocked goods over) are a **PROPOSAL** to the
-employer, one line of reason each in docs/discovery/PHASE_08_INTEGRATION_NOTES.md section 42.
-``decision_id`` of a row is therefore DEC-143 only for the four permissions of ``SETTLED``. The column allows no empty
-value and no other form, so the proposals carry DEC-068 (the rule for a default without an answer), as 0049 did
-with a PROVISIONAL decision; a later migration writes the number of the answer.
+decision does not settle (who reads, who applies a hold, who hands blocked goods over) are **APPROVED by the employer
+exactly as listed** (2026-12-30 16:14 UTC), docs/discovery/PHASE_08_INTEGRATION_NOTES.md section 42.
+``decision_id`` of a row is DEC-143 only for the four permissions of ``SETTLED``; the nine others carry DEC-166, the
+number of that approval.
 
 * The permissions that 0803 left out (``LATER``) because their operations were not routed; ``quality.summary.read``
   is still left out. MFA as in the contract; every MFA row is a business approval with maker != checker.
@@ -27,7 +26,7 @@ from django.db import migrations
 
 MATRIX_VERSION = "8.1"
 DECISION = "DEC-143"
-PROPOSAL = "DEC-068"  # no decision on the cell: a proposal that waits for the employer
+LISTED = "DEC-166"  # APPROVED by the employer 2026-12-30 16:14 UTC, as listed in notes section 42
 OWNER = "owner_admin"
 QAI = "qa_inspector"
 QCI = "qc_inspector"
@@ -98,7 +97,7 @@ assert {c for codes in MATRIX.values() for c in codes} == set(PREVIOUS_VERSIONS)
 
 
 def decision_of(action: str) -> str:
-    return DECISION if action in SETTLED else PROPOSAL
+    return DECISION if action in SETTLED else LISTED
 
 
 def _roles(apps: Any, db: str) -> list[str]:

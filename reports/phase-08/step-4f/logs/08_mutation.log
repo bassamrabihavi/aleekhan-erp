@@ -1,0 +1,11 @@
+$ python ~/aleekhan-erp/reports/phase-08/step-4f/logs/mutation.py <tmp>/s4f
+tree: 08.4f working tree on f84afcce; database test_imp_a
+DETECTED the store is not asked before a decision: test_a_decision_covers_what_the_store_has_unpicked | 1 failed, 10 passed in 82.33s (0:01:22)
+DETECTED the store is not asked before the end: test_the_rest_of_a_decision_ends_only_when_the_pieces_are_gone | 1 failed, 10 passed in 79.66s (0:01:19)
+DETECTED without the store the pieces count as gone: test_the_rest_of_a_decision_ends_only_when_the_pieces_are_gone | 1 failed, 10 passed in 79.19s (0:01:19)
+DETECTED a notice without a count is no wrong grade: test_a_hold_stays_between_the_notice_and_the_count[engine], test_a_hold_stays_between_the_notice_and_the_count[database] | 2 failed, 9 passed in 78.30s (0:01:18)
+DETECTED a receipt that goes back is a wrong grade: test_a_receipt_that_goes_back_is_no_wrong_grade_before_its_count | 1 failed, 10 passed in 79.75s (0:01:19)
+DETECTED every open return keeps the hold: test_another_return_does_not_keep_the_hold[REFUSED] | 1 failed, 10 passed in 81.08s (0:01:21)
+DETECTED the database does not refuse: test_a_hold_stays_until_the_wrong_grade_is_decided[database], test_a_hold_stays_between_the_notice_and_the_count[database] | 2 failed, 9 passed in 77.68s (0:01:17)
+7 mutations, 0 not detected or broken
+EXIT 0

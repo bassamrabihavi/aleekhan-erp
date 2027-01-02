@@ -508,7 +508,7 @@ submission keeps the hold. Whoever inspected with such a finding decides on no o
 - Decisions: N8-5 = **DEC-150 APPROVED** (employer card, 2026-12-24 04:36 UTC, option (a)): production submits a counted quantity; QC divides it into good, rework, held and scrap; every reworked piece is inspected again. DEC-149 = N8-2, **APPROVED (a)** (employer message, 2026-12-24 08:23 UTC: what went ahead provisionally is approved). N8-4 = **DEC-151 APPROVED (a)** (employer card, 2026-12-24 08:13 UTC).
 - `RISKS.md`: "Until PHASE_09 is connected, rework and scrap of goods that a customer sent back answer `INTERFACE_NOT_CONNECTED`."
 
-## 30. Proposal of the later grants (**built as matrix 8.1 in 0808, still a proposal where DEC-143 is silent: §42**)
+## 30. Proposal of the later grants (**built as matrix 8.1 in 0808, APPROVED: §42**)
 Follows DEC-143 (inspectors inspect, the quality manager decides) and DEC-003 (the owner reads).
 
 | Permission | Proposed holder |
@@ -743,10 +743,10 @@ Django renders the models again for every separate operation. 0807 had 60 operat
 - **No route, because PHASE_09 calls them inside its transaction** (§31): `returns.announce`, `request_reinspection`, `counted_zero`, `blocked.goods_issued`, `permit_use.book_use`.
 - `quality/services/both_kinds.py` finds the kind of an inspection by its id; the permission is asked before the id is looked at. Views hold no rule.
 
-## 42. Matrix 8.1: what is decided and what is a proposal
+## 42. Matrix 8.1: APPROVED
 **DEC-143 settles:** the two inspectors record, only the quality manager decides, nobody decides on his own inspection. That covers `inspection.record` (QAI, QCI) and QM alone for `incoming_inspection.decide`, `qc_disposition.decide`, `qc_disposition.reverse`.
-**Everything else is a PROPOSAL of PHASE_08 for the employer** (seeded, no user assigned, so nobody uses it before he assigns the roles).
-In the catalogue only the four permissions that DEC-143 settles carry `decision_id` DEC-143. The nine proposed ones carry DEC-068, the rule for a default without an answer: the column takes only `DEC-nnn` and may not be empty (REV-1373). After the answer a small migration writes its number.
+**Everything else is APPROVED by the employer exactly as listed here, 2026-12-30 16:14 UTC.** Before that it was a proposal of PHASE_08. No user is assigned, so nobody uses it before he assigns the roles.
+In the catalogue only the four permissions that DEC-143 settles carry `decision_id` DEC-143. The nine others carry DEC-166, the number of the approval of 2026-12-30 (REV-1373). 0808 was changed in place for it: create every database anew.
 
 
 | No. | Cell | Granted | Reason |
@@ -792,7 +792,7 @@ In the catalogue only the four permissions that DEC-143 settles carry `decision_
 
 ## 46. Texts
 - `docs/api/API_RUNTIME.md`: "`/quality/inspections`, `/qc-submissions`, `/release-records`, `/product-holds`, `/return-reinspections`, `/blocked-goods-dispositions`, `/release-status`, `/grade-allowance`: inspection of products, returns and material lots, the decision of the quality manager, release, hold and return. Decisions need fresh MFA and another person than the inspector (403 `SELF_APPROVAL_FORBIDDEN`). `/quality/inspections` lists both kinds; its cursor is opaque like every other."
-- `docs/security/PERMISSION_MATRIX_DRAFT.md` (after the text of §19): "**Matrix v8.1 (0808), DEC-143:** 13 permissions, no new role; the table of §42 of the integration notes. Cells that DEC-143 does not settle are proposals until the employer answers."
+- `docs/security/PERMISSION_MATRIX_DRAFT.md` (after the text of §19): "**Matrix v8.1 (0808), DEC-143:** 13 permissions, no new role; the table of §42 of the integration notes. The cells that DEC-143 does not settle are APPROVED as listed (2026-12-30 16:14 UTC)."
 - `docs/ops/ROLLBACK.md`: "`0808_phase08_matrix_v81` is reversible at any time: it takes the 13 permissions away and gives the seven roles their former version. A reverse beyond it that is refused because quality rows exist leaves it reversed (every migration is its own transaction): migrate forward again, otherwise nobody inspects or decides."
 - `CHANGELOG.md`: "08.4b HTTP API of inspection, disposition, release records, product holds, returned and blocked goods, permit uses and material lots (work-ahead): 39 operations; matrix 8.1 (0808)."
 
@@ -829,7 +829,7 @@ In the catalogue only the four permissions that DEC-143 settles carry `decision_
 ## 48. Files, standard, Persian texts
 - **Six new read operations** (107 of 110 operations routed, 88 of 91 paths): `listReleaseRecordFiles`, `downloadReleaseRecordFile`, `listProductHoldFiles`, `downloadProductHoldFile`, `listQcDispositionFiles`, `downloadQcDispositionFile`. Who may read the record opens its files and no other (REV-1280): `quality.release_status.read`, `quality.product_hold.read`, `quality.inspection.read`.
   A file belongs to the record when it is attached, or when the document was registered with it as owner entity (`quality_release_record`, `quality_product_hold`, `quality_disposition`). The files of a decision are those of its reversal; the evidence of the goods is with the inspection.
-  Consequence of proposal 5 of §42: the commercial manager reads release records, so he opens the evidence of a withdrawal or correction too.
+  Consequence of line 5 of §42: the commercial manager reads release records, so he opens the evidence of a withdrawal or correction too.
 - **A product or return inspection that names no standard while the customer has one in force is refused** (400, `REQUIRED` at `spec_revision_id`). The lot side lets the system name it, because a material has exactly one factory standard. Here that would answer DEC-019 Q5 (which revision a running order uses), which is open. Without a standard in force the inspection starts as before: the goods can be held, reworked or scrapped, never graded. Rule of the service, not of the database.
 - **Persian texts:** `frontend/src/lib/labels08.ts`, all reasons of `quality/refusals.py` and `LOT_INSPECTION_REQUIRED`. `src/errorLabels.phase08.test.ts` fails when a reason has no text, and when a text of an earlier phase would change.
 
@@ -853,7 +853,7 @@ In the catalogue only the four permissions that DEC-143 settles carry `decision_
 ## 52. Texts
 - Decision register: DEC-156 APPROVED (b) and DEC-163 APPROVED, both 2026-12-30.
 - `docs/ui/MOCKUP_SIGNOFF.md`: pages 24, 25 and 50 (PHASE_08), APPROVED as shown (DEC-163), G-1 applies, 2026-12-30.
-- `docs/security/PERMISSION_MATRIX_DRAFT.md` (matrix 8.1): "nine of the 13 permissions carry DEC-068 instead of a decision until the employer answers the eight cells".
+- `docs/security/PERMISSION_MATRIX_DRAFT.md` (matrix 8.1): "the eight cells are APPROVED (2026-12-30 16:14 UTC); DEC-166; four of the 13 permissions carry DEC-143".
 - `CHANGELOG.md`: "08.4d the product inspector writes nothing into the inspection of a lot; provenance of matrix 8.1; tests for five rules."
 
 # PHASE_08 / 08.4e (review points of 08.4c) — integration notes
@@ -888,3 +888,28 @@ In the catalogue only the four permissions that DEC-143 settles carry `decision_
 ## 56. Texts
 - `CHANGELOG.md`: "08.5a page 24 records, submits and decides the inspection of a material lot."
 - `frontend/e2e/fidelity/README.md`: changed here (row of page 24).
+
+# PHASE_08 / 08.4f (requests of PHASE_09, answer on §42) — integration notes
+
+## 57. What changed
+- **New port `quality/ports.py` (`StorePort`): Quality asks, PHASE_09 answers.** Quality never imports `dispatch` (a test reads the sources). Both questions are asked under the lock of the release record.
+
+| Question | Asked by | Answer that refuses | PHASE_09 not connected |
+|---|---|---|---|
+| `free_in_store(release_record_id) -> int` | `decideBlockedGoods` | fewer than the quantity: `BLOCKED_GOODS_QUANTITY_EXCEEDED` at `quantity` | Quality's own count alone decides, as before. A refusal would stop the whole operation, and no goods leave without PHASE_09 |
+| `blocked_pieces_gone(blocked_goods_disposition_id) -> bool` | `endBlockedGoodsDisposition` | a piece of the release is still there, also a picked one: `BLOCKED_GOODS_STILL_IN_STORE` | **refused**, `UPSTREAM_PHASE_NOT_AVAILABLE`: nothing can have left, so there is nothing to end |
+
+  Both limits of the first question count: the smaller one wins.
+- **For PHASE_09 at the next merge:** add to `PlatformCoreConfig.ready` a `quality.ports.connect(...)` with an object that has these two methods. `dispatch.partners` has both functions with the same names and parameters in the same place, so a thin class is enough.
+- **Effect to know:** until PHASE_09 is connected, an open decision on blocked goods cannot be finished at all, and so its hold cannot be lifted. That was true for the posting before, too.
+- **`releaseProductHold` refuses while a return for a wrong grade is open** (`GRADED_RETURN_STILL_OPEN`, service and 0805 `ck_quality_product_hold_graded_return_open`): from the notice until the decision, or until a count of zero.
+  - The notice does not name its origin. Before the count, an open notice **without a receipt** is a wrong grade, because PHASE_09 announces shipped goods in the same transaction that requests their inspection (`receive_return`). **If PHASE_09 ever announces shipped goods earlier, this must change** (then the notice needs the origin). Holds are then kept too long, never too short.
+  - Other returns do not keep a hold.
+- Two new reasons: `BLOCKED_GOODS_STILL_IN_STORE`, `GRADED_RETURN_STILL_OPEN` (both 409). They cannot occur inside a command of PHASE_09; its test that reads `refusals.py` still has to know them.
+- **0805 and 0808 (comments, one constant) are changed in place;** create every database anew.
+- §42 is APPROVED as listed. Open: the DEC number.
+
+## 58. Texts
+- Decision register: "Grants of matrix 8.1 (PHASE_08 notes §42), APPROVED by the employer exactly as listed, 2026-12-30 16:14 UTC."
+- `docs/engine/ERROR_CODES.md`: the two reasons above, `STATE_TRANSITION_NOT_ALLOWED`.
+- `CHANGELOG.md`: "08.4f Quality asks the store before it decides on blocked goods and before it ends such a decision; a hold stays until a wrong-grade return is decided; matrix 8.1 approved."

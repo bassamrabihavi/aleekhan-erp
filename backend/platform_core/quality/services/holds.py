@@ -3,7 +3,8 @@
 
 * A product hold stops one whole release record: nothing is received or shipped under it. Whoever may apply
   holds does so at once; another person, who did not inspect the goods either (INTERIM, REV-1296), lifts it
-  (N8-5), and only after goods that were blocked under it are posted out.
+  (N8-5), and only after goods that were blocked under it are posted out and a return for a wrong grade is
+  decided (asked by PHASE_09, its notes section 36).
 * :func:`quality_hold_state` is a service call only, no HTTP operation. UNKNOWN blocks like ON_HOLD."""
 
 from __future__ import annotations
@@ -144,6 +145,8 @@ def release_hold(
             refuse(R8.APPROVER_IS_MAKER, field="product_hold_id", detail="who ended blocked goods")
         if blocked.filter(state="OPEN").exists():
             refuse(R8.BLOCKED_GOODS_STILL_OPEN, field="product_hold_id")
+        if goods.wrong_grade_open(r.pk):
+            refuse(R8.GRADED_RETURN_STILL_OPEN, field="product_hold_id", detail="its goods wait for QC again")
         c.step(machines.RELEASE, r, "ACTIVE")
         c.step(machines.HOLD, h, "RELEASED", released_by_id=c.by, released_at=Now(), release_note=memo)
         goods.add_evidence(c, files, product_hold=h)

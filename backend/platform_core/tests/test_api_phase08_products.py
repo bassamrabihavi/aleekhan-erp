@@ -777,7 +777,7 @@ class _without:
 def test_blocked_goods_are_decided_and_the_rest_is_ended_by_another_person(d: Desk) -> None:
     plant = Plant(d.w)
     of = f"{REC}/blocked-goods-dispositions"
-    with with_store():
+    with with_store() as store:
         rec, foreign = _stored(plant, 6), _stored(plant, 3)
         h = plant.hold(rec)
         cut: dict[str, Any] = {"product_hold_id": str(h.pk), "kind": "SCRAP", "quantity": 4, **reason}
@@ -799,6 +799,9 @@ def test_blocked_goods_are_decided_and_the_rest_is_ended_by_another_person(d: De
         d.qm.no(f"{BLOCKED}/end", reason, GONE, pk, at)
         at = d.qm.get(BLOCKED, pk)["row_version"]
         d.qm.no(f"{BLOCKED}/end", reason, (*SELF, "APPROVER_IS_MAKER"), pk, at)
+        store.gone = False  # PHASE_09 still has a piece of the release
+        d.qm2.no(f"{BLOCKED}/end", reason, (*CONFLICT, "BLOCKED_GOODS_STILL_IN_STORE"), pk, at)
+        store.gone = True
         out, _ = d.prove(d.qm2, f"{BLOCKED}/end", reason, pk, at, again=(*CONFLICT, None))
         assert (out["state"], out["issued_quantity"]) == ("ENDED", 1)
 
