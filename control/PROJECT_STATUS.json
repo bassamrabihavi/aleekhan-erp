@@ -4021,9 +4021,9 @@
       "owner": "Employer",
       "phase": "PHASE_10",
       "source": "PHASE_10 thread packet (employer 2027-01-02 07:20 UTC)",
-      "resolution": "P10-D10: employer 2027-01-02 07:20 UTC",
-      "decided_by": "Bassam (employer)",
-      "decided_at": "2027-01-02T11:13:27+00:00"
+      "resolution": "second part PROVISIONAL since 2027-01-02 13:20 UTC (PHASE_10 card unanswered): a valid offer is renewed at most once without a fresh estimate",
+      "decided_by": "Bassam (employer); second part DEC-068 default",
+      "decided_at": "2027-01-02T14:14:13+00:00"
     },
     {
       "id": "DEC-177",
@@ -9196,7 +9196,15 @@
       "status": "PROVISIONAL",
       "by": "DEC-068 default",
       "note": "PHASE_08 card asked 2027-01-02 10:44 UTC, unanswered: option (a) from 12:44 UTC; card open"
+    },
+    {
+      "at": "2027-01-02T14:14:13+00:00",
+      "kind": "decision",
+      "id": "DEC-176",
+      "status": "APPROVED",
+      "by": "Bassam (employer); second part DEC-068 default",
+      "note": "second part PROVISIONAL since 2027-01-02 13:20 UTC (PHASE_10 card unanswered): a valid offer is renewed at most once without a fresh estimate"
     }
   ],
-  "updated_at": "2027-01-02T13:54:16+00:00"
+  "updated_at": "2027-01-02T14:14:13+00:00"
 }

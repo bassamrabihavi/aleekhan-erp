@@ -117,6 +117,7 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2027-01-02T14:14:13+00:00` decision id=DEC-176 status=APPROVED by=Bassam (employer); second part DEC-068 default note=second part PROVISIONAL since 2027-01-02 13:20 UTC (PHASE_10 card unanswered): a valid offer is renewed at most once without a fresh estimate
 - `2027-01-02T13:54:16+00:00` decision id=DEC-189 status=PROVISIONAL by=DEC-068 default note=PHASE_08 card asked 2027-01-02 10:44 UTC, unanswered: option (a) from 12:44 UTC; card open
 - `2027-01-02T13:54:16+00:00` decision_added id=DEC-189 status=OPEN
 - `2027-01-02T12:40:49+00:00` decision id=DEC-188 status=PROVISIONAL by=DEC-068 default note=PHASE_09 card asked 2027-01-02 10:10 UTC, unanswered: option (a) from 12:10 UTC; card open; one setting reverses it
@@ -131,4 +132,3 @@ flowchart LR
 - `2027-01-02T11:13:28+00:00` decision id=DEC-185 status=APPROVED by=Bassam (employer) note=P10-D19: employer 2027-01-02 04:32 UTC (a)
 - `2027-01-02T11:13:28+00:00` decision_added id=DEC-185 status=OPEN
 - `2027-01-02T11:13:28+00:00` decision id=DEC-184 status=APPROVED by=Bassam (employer) note=P10-D18: employer 2026-12-30 13:41 UTC (b)
-- `2027-01-02T11:13:28+00:00` decision_added id=DEC-184 status=OPEN
