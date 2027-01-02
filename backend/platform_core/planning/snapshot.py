@@ -116,7 +116,8 @@ from .refusals import Violation
 SNAPSHOT_VERSION: Final = 3
 MAX_HORIZON_DAYS: Final = 92  # TECHNICAL DEFAULT (model size), not a business number
 TECHNICAL_DEFAULT_RULE_SET: Final[dict[str, Any]] = {
-    # DEC-088 (a): lexicographic order of the objective; the values (time limit, freeze horizon, FastTrack
+    # DEC-088 (a): lexicographic order of the objective (serials in work come before it, see ``solver``);
+    # the values (time limit, freeze horizon, FastTrack
     # cap / ageing) are the employer's - until approved these TECHNICAL DEFAULTS are labelled on every
     # run and a
     # run under them is never eligible for a FIRM commitment (DEC-085 (a)).

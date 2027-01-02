@@ -928,6 +928,19 @@ New migration `0910_phase09_frozen_allocations` (temporary number, depends on 09
 
 **Open points.**
 1. **The open work of a serial in progress is planned on its line also after the line was closed** (INACTIVE), without a warning (tried). It is no stop of the plan, so it is not changed here. To decide: leave it out with a reason (`NO_ELIGIBLE_LINE`) until a planner acts, or let it go on another line of the same product type. The first one invents no rule and is recommended.
-2. Two scenarios whose horizons start on different seconds of a minute shift frozen work by less than a minute, because planning counts whole minutes. For a machine out of use the guard then refuses the run, as its times are not the same. Horizons on whole minutes do not have this; a check of the horizon is not added here.
+2. Closed by REV-1957, see below.
 3. Work of a retired machine still counts in the list of bottlenecks (`run_impact`), without available minutes and so at the top. It goes when past work may leave the plan (§37, question 3). **Nothing here depends on that answer.**
 4. Order of the migrations now: … 0900 – 0910; section 40 and the log evidence in the security checklist name 0909 as the last one. `drill.sh` expects 11 rows.
+
+**After the review of 09.6d (REV-1956, REV-1957).** Files of PHASE_05 changed: `planning/solver.py`, `scenarios.py`, a comment in `snapshot.py`, `test_phase05_engine_pure.py`, `test_api_phase05_flows.py`. No migration; the snapshot and its hash are the same.
+
+| Finding | What changed | Proof |
+|---|---|---|
+| REV-1956 | Work in progress comes first again, as it did from 05.3 until 09.6d. Before the objective of DEC-088 the solver finds out how many serials with frozen **and** open work fit together; the plan then holds at least that many, whatever it costs the serials that have not started and also when the started ones are late. If all fit, this is exactly the earlier model. If not, the largest number of them is planned and the objective decides which; only then is one left out (REV-1952). Serials with frozen work only do not count | `test_rev1956_a_started_serial_comes_before_new_ones` (both repros), `test_property_rev1956_…` (random cases against the earlier forced model: same plan value, and the best number when it has no plan) |
+| REV-1957 | `scenarios._horizon` (new scenario, repair): a horizon that does not start and end on a whole minute is refused, `VALIDATION_FAILED` / `INVALID` at `horizon_from`, `horizon_to` or both | `test_rev1957_a_horizon_is_on_whole_minutes` (API, three cases) |
+
+- **Why a step and not a weight.** One more dominating weight multiplies the objective by the number of started serials, and plans that fit today would be refused with `MODEL_TOO_LARGE`. The step has its own small model (the started serials and the frozen work) and leaves the weights alone.
+- **Time and gap.** The first step gets at most half of the time limit, the second one the rest. OPTIMAL is reported only when both are proven; otherwise the run is FEASIBLE / TIME_LIMIT and its gap is at least the one of the first step. In that case a started serial that fits may be left out; the run names it.
+- **For the employer** (asked in the review): work in progress before orders that have not started. Built: yes, as it always was. Another answer changes one step of the solver.
+- **For `docs/api/openapi-draft.yaml`** at the integration, `horizon_from` and `horizon_to` of the scenario and of the repair: "On a whole minute (seconds 0), otherwise VALIDATION_FAILED / INVALID." No new code. The page sends whole minutes.
+- A schedule version whose horizon has seconds (possible through the API until now) is repaired with a horizon given in the request.

@@ -1,0 +1,50 @@
+# ALEEKHAN_TEST_DB_NAME=test_p09_mc3 pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_phase05_integration.py platform_core/tests/test_api_phase05_contract.py platform_core/tests/test_api_phase05_flows.py
+........................................................................ [ 33%]
+........................................................................ [ 67%]
+...................................................FFF..............     [100%]
+=================================== FAILURES ===================================
+_ test_rev1957_a_horizon_is_on_whole_minutes[2030-03-04T04:30:30Z-2030-03-06T04:30:00Z-fields0] _
+platform_core/tests/test_api_phase05_flows.py:810: in test_rev1957_a_horizon_is_on_whole_minutes
+    refused(r, SCS, "post", 400, "VALIDATION_FAILED", "INVALID")
+platform_core/tests/test_api_phase05_flows.py:95: in refused
+    assert reason in [e["code"] for e in body(r)["errors"]], body(r)
+E   AssertionError: {'type': 'https://errors.aleekhan.invalid/VALIDATION_FAILED', 'title': 'Validation failed', 'status': 400, 'code': 'VALIDATION_FAILED', ...}
+E   assert 'INVALID' in ['REQUIRED']
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2027-01-02T11:53:31.948+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2a7600ad-a256-491b-b348-124cfca1a4ae", "event": "http_request", "method": "POST", "path": "/api/v1/planning/capacity-scenarios", "status": 400, "duration_ms": 18.1, "error_code": "VALIDATION_FAILED"}
+{"ts": "2027-01-02T11:53:31.948+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/planning/capacity-scenarios", "request_id": "2a7600ad-a256-491b-b348-124cfca1a4ae"}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/planning/capacity-scenarios
+_ test_rev1957_a_horizon_is_on_whole_minutes[2030-03-04T04:30:00Z-2030-03-06T04:30:00.5Z-fields1] _
+platform_core/tests/test_api_phase05_flows.py:810: in test_rev1957_a_horizon_is_on_whole_minutes
+    refused(r, SCS, "post", 400, "VALIDATION_FAILED", "INVALID")
+platform_core/tests/test_api_phase05_flows.py:95: in refused
+    assert reason in [e["code"] for e in body(r)["errors"]], body(r)
+E   AssertionError: {'type': 'https://errors.aleekhan.invalid/VALIDATION_FAILED', 'title': 'Validation failed', 'status': 400, 'code': 'VALIDATION_FAILED', ...}
+E   assert 'INVALID' in ['REQUIRED']
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2027-01-02T11:53:37.330+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "72f5e5da-3bfa-4d11-9a39-c6a8c22666d5", "event": "http_request", "method": "POST", "path": "/api/v1/planning/capacity-scenarios", "status": 400, "duration_ms": 17.3, "error_code": "VALIDATION_FAILED"}
+{"ts": "2027-01-02T11:53:37.330+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/planning/capacity-scenarios", "request_id": "72f5e5da-3bfa-4d11-9a39-c6a8c22666d5"}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/planning/capacity-scenarios
+_ test_rev1957_a_horizon_is_on_whole_minutes[2030-03-04T04:30:30Z-2030-03-06T04:30:30Z-fields2] _
+platform_core/tests/test_api_phase05_flows.py:810: in test_rev1957_a_horizon_is_on_whole_minutes
+    refused(r, SCS, "post", 400, "VALIDATION_FAILED", "INVALID")
+platform_core/tests/test_api_phase05_flows.py:95: in refused
+    assert reason in [e["code"] for e in body(r)["errors"]], body(r)
+E   AssertionError: {'type': 'https://errors.aleekhan.invalid/VALIDATION_FAILED', 'title': 'Validation failed', 'status': 400, 'code': 'VALIDATION_FAILED', ...}
+E   assert 'INVALID' in ['REQUIRED']
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2027-01-02T11:53:42.391+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "7d1d3639-db2f-4c53-9fbd-fc0c570a3e44", "event": "http_request", "method": "POST", "path": "/api/v1/planning/capacity-scenarios", "status": 400, "duration_ms": 15.3, "error_code": "VALIDATION_FAILED"}
+{"ts": "2027-01-02T11:53:42.391+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/planning/capacity-scenarios", "request_id": "7d1d3639-db2f-4c53-9fbd-fc0c570a3e44"}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/planning/capacity-scenarios
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase05_flows.py::test_rev1957_a_horizon_is_on_whole_minutes[2030-03-04T04:30:30Z-2030-03-06T04:30:00Z-fields0]
+FAILED platform_core/tests/test_api_phase05_flows.py::test_rev1957_a_horizon_is_on_whole_minutes[2030-03-04T04:30:00Z-2030-03-06T04:30:00.5Z-fields1]
+FAILED platform_core/tests/test_api_phase05_flows.py::test_rev1957_a_horizon_is_on_whole_minutes[2030-03-04T04:30:30Z-2030-03-06T04:30:30Z-fields2]
+3 failed, 209 passed in 524.57s (0:08:44)
+exit=1

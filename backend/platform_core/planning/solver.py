@@ -17,8 +17,15 @@ model (OR-Tools CP-SAT, pinned 9.15.6755):
 * **no person and no machine slot ever holds two overlapping intervals** (NoOverlap per person and per
   machine slot, including the frozen operations of the committed schedule as fixed intervals; Gate (a));
 * frozen operations keep their start, end, line and resources (INV-05-17) and are in every plan. "Scheduled"
-  means the open operations of a serial: one in work whose open operations do not fit is left out like one
-  that has not started, and only its frozen operations stay (REV-1952).
+  means the open operations of a serial: one in work whose open operations do not fit is left out, and only
+  its frozen operations stay (REV-1952).
+
+**Started serials come first** (REV-1956; so since 05.3, when a serial with frozen work was forced into the
+plan): as many serials with frozen and open operations as fit together are planned, whatever it costs the
+serials that have not started, and also when they are late. Only then the objective decides, also which
+of them when not all fit. This is a step before the objective and not one more weight, so the largest model
+that fits into :data:`_MAX_OBJECTIVE` is the same as without it. A serial with frozen
+operations only does not count.
 
 Objective (DEC-088 (a) order, TECHNICAL DEFAULT weights so each level dominates the next): unscheduled
 serials, late FastTrack serials (WHAT_IF only), late serials, total lateness minutes, operations moved against
@@ -26,9 +33,9 @@ the committed schedule, sum of serial end minutes (compact plans). Weights that 
 refused (``MODEL_TOO_LARGE``) instead of silently changing the order.
 
 Reproducibility: one search worker and a fixed seed (same snapshot + same OR-Tools build -> same plan); a
-time limit (``max_time_in_seconds``) and, for tests, a deterministic limit. Cancellation: the search runs in a
-helper thread and the caller's ``should_stop`` is polled; a stop request calls ``StopSearch`` and the result
-is marked ``stopped`` (the caller discards it - INV-05-06).
+time limit (``max_time_in_seconds``, for both steps together) and, for tests, a deterministic limit.
+Cancellation: the search runs in a helper thread and the caller's ``should_stop`` is polled; a stop
+request calls ``StopSearch`` and the result is marked ``stopped`` (the caller discards it - INV-05-06).
 
 :func:`check_plan` is the **independent checker** (Gate a, TC08): it re-verifies a result from the snapshot
 alone (overlaps, windows, precedence, units, skills) without trusting the model.
@@ -41,7 +48,7 @@ import threading
 import time
 from collections import defaultdict
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
 from ortools.sat.python import cp_model
@@ -198,7 +205,16 @@ class _Model:
             return self.end[o["key"]]
         return max(-self.top, min(self.top, int(o["fixed"][1])))
 
-    def build(self) -> None:
+    def started(self) -> set[str]:
+        """Serials in work: some of their operations are fixed and some are still open."""
+        return {
+            sid
+            for sid, ops in self.ops_by_serial.items()
+            if any(o["fixed"] is None for o in ops) and any(o["fixed"] is not None for o in ops)
+        }
+
+    def build(self, *, only_count: bool = False) -> None:
+        """``only_count``: the objective is the number of serials left out, nothing else."""
         m = self.m
         for sid, s in self.serials.items():
             p = m.new_bool_var(f"present_{sid}")
@@ -227,7 +243,10 @@ class _Model:
                 self.res_intervals[res].append(iv)
         for ivs in self.res_intervals.values():  # Gate (a): one resource, one interval at a time
             m.add_no_overlap(ivs)
-        self._objective()
+        if only_count:
+            m.minimize(sum(1 - p for p in self.present.values()))
+        else:
+            self._objective()
 
     def _vars(self, key: str, o: dict[str, Any]) -> None:
         m = self.m
@@ -378,18 +397,10 @@ _STATUS = {
 }
 
 
-def solve(
-    snap: dict[str, Any],
-    params: SolveParams,
-    *,
-    should_stop: Callable[[], bool] | None = None,
-) -> SolveResult:
-    """Build and solve; ``should_stop`` is polled every ``poll_s`` from the calling thread (DB access stays
-    on the caller's connection); a True answer stops the search (result ``stopped``)."""
-    if not snap["serials"]:
-        return SolveResult(cp_status="OPTIMAL", objective=0.0, bound=0.0)
-    model = _Model(snap)
-    model.build()
+def _search(
+    model: _Model, params: SolveParams, should_stop: Callable[[], bool] | None
+) -> tuple[cp_model.CpSolver, str, bool]:
+    """One search in a helper thread: (solver, status, stopped)."""
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = float(params.time_limit_s)
     if params.deterministic_limit is not None:
@@ -405,9 +416,6 @@ def solve(
             out["error"] = exc
 
     stopped = False
-    if should_stop is not None and should_stop():
-        return SolveResult(cp_status="UNKNOWN", stopped=True)
-    t0 = time.monotonic()
     worker = threading.Thread(target=run, name="capacity-solve", daemon=True)
     worker.start()
     while worker.is_alive():
@@ -417,12 +425,94 @@ def solve(
             stopped = True
     if "error" in out:
         raise out["error"]
-    status = _STATUS.get(out["status"], "UNKNOWN")
+    return solver, _STATUS.get(out["status"], "UNKNOWN"), stopped
+
+
+@dataclass
+class _Started:
+    """Answer of the first step: so many started serials can be planned together. ``gap`` = how far the
+    number may be from the best one (0 = proven)."""
+
+    planned: int
+    gap: float
+    stopped: bool
+    deterministic_time: float
+
+
+def _most_started(
+    snap: dict[str, Any], started: set[str], params: SolveParams, should_stop: Callable[[], bool] | None
+) -> _Started:
+    """First step: the largest number of started serials whose open work fits. Serials that have not started
+    can always be left out, so they are not even in this model; all frozen work is."""
+    model = _Model(
+        {
+            **snap,
+            "serials": [s for s in snap["serials"] if s["serial_id"] in started],
+            "operations": [o for o in snap["operations"] if o["serial_id"] in started],
+        }
+    )
+    model.build(only_count=True)
+    solver, status, stopped = _search(model, params, should_stop)
+    used = float(solver.deterministic_time)
+    if status not in ("OPTIMAL", "FEASIBLE"):  # nothing found in time: no promise, and nothing is proven
+        return _Started(0, 1.0, stopped, used)
+    out, best = round(solver.objective_value), max(0.0, float(solver.best_objective_bound))
+    gap = 0.0 if status == "OPTIMAL" else (out - best) / max(1, out)
+    return _Started(len(started) - out, gap, stopped, used)
+
+
+def solve(
+    snap: dict[str, Any],
+    params: SolveParams,
+    *,
+    should_stop: Callable[[], bool] | None = None,
+) -> SolveResult:
+    """Build and solve; ``should_stop`` is polled every ``poll_s`` from the calling thread (DB access stays
+    on the caller's connection); a True answer stops the search (result ``stopped``).
+
+    Two steps when serials have started (REV-1956): :func:`_most_started`, with at most half of the time, then
+    the whole model with at least that number of them. OPTIMAL only when both steps are proven; otherwise the
+    bound is taken down so far that the gap of the run is not smaller than the one of the first step."""
+    if not snap["serials"]:
+        return SolveResult(cp_status="OPTIMAL", objective=0.0, bound=0.0)
+    model = _Model(snap)
+    model.build()
+    if should_stop is not None and should_stop():
+        return SolveResult(cp_status="UNKNOWN", stopped=True)
+    t0 = time.monotonic()
+    first = _Started(0, 0.0, False, 0.0)
+    started = model.started()
+    if started:
+        half = replace(
+            params,
+            time_limit_s=params.time_limit_s / 2,
+            deterministic_limit=None
+            if params.deterministic_limit is None
+            else params.deterministic_limit / 2,
+        )
+        first = _most_started(snap, started, half, should_stop)
+        if first.stopped:
+            return SolveResult(cp_status="UNKNOWN", stopped=True, wall_s=time.monotonic() - t0)
+        model.m.add(sum(model.present[sid] for sid in sorted(started)) >= first.planned)
+        params = replace(
+            params,
+            time_limit_s=max(0.0, params.time_limit_s - (time.monotonic() - t0)),
+            deterministic_limit=None
+            if params.deterministic_limit is None
+            else max(0.0, params.deterministic_limit - first.deterministic_time),
+        )
+    solver, status, stopped = _search(model, params, should_stop)
+    if status == "OPTIMAL" and first.gap > 0:
+        status = "FEASIBLE"
     res = SolveResult(cp_status=status, stopped=stopped, wall_s=time.monotonic() - t0)
     if status not in ("OPTIMAL", "FEASIBLE"):
         return res
     res.objective = float(solver.objective_value)
-    res.bound = float(solver.best_objective_bound)
+    res.bound = (
+        min(float(solver.best_objective_bound), res.objective - first.gap * max(1.0, abs(res.objective)))
+        if first.gap > 0
+        else float(solver.best_objective_bound)
+    )
     _extract(model, solver, res)
     return res
 

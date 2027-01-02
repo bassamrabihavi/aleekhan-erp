@@ -33,7 +33,7 @@ from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
 from platform_core.commercial.models import CustomerOrderLine
-from platform_core.engine.errors import NotFound
+from platform_core.engine.errors import FieldError, NotFound
 from platform_core.engine.uow import unit_of_work
 from platform_core.maintenance.models import Machine, MachineStatus
 from platform_core.resources.models import LineInstance
@@ -91,6 +91,15 @@ def _sc_payload(sc: CapacityScenario) -> dict[str, Any]:
 
 def _horizon(start: Any, end: Any) -> tuple[dt.datetime, dt.datetime]:
     s, e = interval(start, end, field="horizon_from")
+    # planning counts whole minutes: another second would shift frozen work against its version (REV-1957)
+    odd = [f for f, t in (("horizon_from", s), ("horizon_to", e)) if t.second or t.microsecond]
+    if odd:
+        refuse(
+            R5.INVALID,
+            field=odd[0],
+            detail="a horizon starts and ends on a whole minute",
+            extra=tuple(FieldError(f, R5.INVALID.value) for f in odd[1:]),
+        )
     if e - s > dt.timedelta(days=MAX_HORIZON_DAYS):
         refuse(R5.HORIZON_TOO_LONG, field="horizon_to")
     return s, e

@@ -33,7 +33,7 @@ from platform_core.devtools.phase02_engine import Who
 from platform_core.identity.models import User
 from platform_core.models import AuditEvent, OutboxEvent
 from platform_core.planning import programs as prg
-from platform_core.planning.models import ForecastConsumption, ScenarioRun
+from platform_core.planning.models import CapacityScenario, ForecastConsumption, ScenarioRun
 
 from . import openapi_contract as oc
 from . import phase05_world as w5
@@ -784,6 +784,35 @@ def _new_scenario(c: Client, w: World, kind: str) -> tuple[dict[str, Any], int]:
     r = call(c, "post", SCS, data, **idem())
     out = ok(r, SCS, status=201)
     return out, etag(r)
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "fields"),
+    [
+        ("2030-03-04T04:30:30Z", "2030-03-06T04:30:00Z", ["horizon_from"]),
+        ("2030-03-04T04:30:00Z", "2030-03-06T04:30:00.5Z", ["horizon_to"]),
+        ("2030-03-04T04:30:30Z", "2030-03-06T04:30:30Z", ["horizon_from", "horizon_to"]),
+    ],
+)
+def test_rev1957_a_horizon_is_on_whole_minutes(
+    p: dict[str, Who], start: str, end: str, fields: list[str]
+) -> None:
+    c, w = clients(p), two_op_world(p)
+    before = CapacityScenario.objects.count()
+    data = {
+        "code": f"SYN-SC-{uuid.uuid4().hex[:6].upper()}",
+        "title_fa": "سناریوی ساختگی",
+        "kind": "COMMIT_CANDIDATE",
+        "horizon_from": start,
+        "horizon_to": end,
+        "demand_scope": {"order_line_ids": [str(x) for x in w.order_line_ids]},
+    }
+    r = call(c["po"], "post", SCS, data, **idem())
+    refused(r, SCS, "post", 400, "VALIDATION_FAILED", "INVALID")
+    assert [x["field"] for x in body(r)["errors"]] == fields
+    assert CapacityScenario.objects.count() == before
+    whole = {**data, "horizon_from": "2030-03-04T04:30:00Z", "horizon_to": "2030-03-06T04:30:00Z"}
+    ok(call(c["po"], "post", SCS, whole, **idem()), SCS, status=201)
 
 
 def test_scenario_run_queue_approve_apply_commitments_and_control_tower(p: dict[str, Who]) -> None:

@@ -1,0 +1,62 @@
+# b183b816 with the new tests (failures expected): ALEEKHAN_TEST_DB_NAME=test_p09_mc2 pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_phase05_engine_pure.py platform_core/tests/test_api_phase05_flows.py -k 'comes_before or whole_minutes'
+FFFFF                                                                    [100%]
+=================================== FAILURES ===================================
+_ test_rev1957_a_horizon_is_on_whole_minutes[2030-03-04T04:30:30Z-2030-03-06T04:30:00Z-fields0] _
+platform_core/tests/test_api_phase05_flows.py:811: in test_rev1957_a_horizon_is_on_whole_minutes
+    refused(r, SCS, "post", 400, "VALIDATION_FAILED", "INVALID")
+platform_core/tests/test_api_phase05_flows.py:93: in refused
+    assert r.status_code == status and code(r) == top, (tpl, r.status_code, r.content[:800])
+E   AssertionError: ('/planning/capacity-scenarios', 201, b'{"scenario_id":"d5671d5c-aa4d-43fb-a6a5-1fa41206bde5","code":"SYN-SC-C4A073","...,"repair_trigger_kind":null,"latest_run_id":null,"created_by":"ea08f9f1-0585-429a-abc8-6ef3aadaae14","row_version":2}')
+E   assert (201 == 400)
+E    +  where 201 = <Response status_code=201, "application/json">.status_code
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2027-01-02T11:56:20.616+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "a584f533-9cc1-45e0-baf8-897f24928e3c", "event": "http_request", "method": "POST", "path": "/api/v1/planning/capacity-scenarios", "status": 201, "duration_ms": 559.8}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+_ test_rev1957_a_horizon_is_on_whole_minutes[2030-03-04T04:30:00Z-2030-03-06T04:30:00.5Z-fields1] _
+platform_core/tests/test_api_phase05_flows.py:811: in test_rev1957_a_horizon_is_on_whole_minutes
+    refused(r, SCS, "post", 400, "VALIDATION_FAILED", "INVALID")
+platform_core/tests/test_api_phase05_flows.py:93: in refused
+    assert r.status_code == status and code(r) == top, (tpl, r.status_code, r.content[:800])
+E   AssertionError: ('/planning/capacity-scenarios', 201, b'{"scenario_id":"a2f08546-da07-4249-9040-c674c98baec9","code":"SYN-SC-2302D0","...,"repair_trigger_kind":null,"latest_run_id":null,"created_by":"9a5597b0-5678-4769-a1bd-136b372bca41","row_version":2}')
+E   assert (201 == 400)
+E    +  where 201 = <Response status_code=201, "application/json">.status_code
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2027-01-02T11:56:25.703+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e27c4793-0c86-4515-8ed8-a262e7015131", "event": "http_request", "method": "POST", "path": "/api/v1/planning/capacity-scenarios", "status": 201, "duration_ms": 64.5}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+_ test_rev1957_a_horizon_is_on_whole_minutes[2030-03-04T04:30:30Z-2030-03-06T04:30:30Z-fields2] _
+platform_core/tests/test_api_phase05_flows.py:811: in test_rev1957_a_horizon_is_on_whole_minutes
+    refused(r, SCS, "post", 400, "VALIDATION_FAILED", "INVALID")
+platform_core/tests/test_api_phase05_flows.py:93: in refused
+    assert r.status_code == status and code(r) == top, (tpl, r.status_code, r.content[:800])
+E   AssertionError: ('/planning/capacity-scenarios', 201, b'{"scenario_id":"42e5dd34-a533-4f92-bec6-f272297fc07f","code":"SYN-SC-116108","...,"repair_trigger_kind":null,"latest_run_id":null,"created_by":"b5dd408a-973f-4234-a3e7-096beb31dacc","row_version":2}')
+E   assert (201 == 400)
+E    +  where 201 = <Response status_code=201, "application/json">.status_code
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2027-01-02T11:56:30.292+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "ec733137-0115-4e3e-9508-f4f070755ea7", "event": "http_request", "method": "POST", "path": "/api/v1/planning/capacity-scenarios", "status": 201, "duration_ms": 56.6}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+______ test_rev1956_a_started_serial_comes_before_new_ones[400-None-new0] ______
+platform_core/tests/test_phase05_engine_pure.py:632: in test_rev1956_a_started_serial_comes_before_new_ones
+    assert res.scheduled == ["WIP"] and len(res.unscheduled) == len(new)
+E   AssertionError: assert (['NEW0', 'NEW1'] == ['WIP']
+E     
+E     At index 0 diff: 'NEW0' != 'WIP'
+E     Left contains one more item: 'NEW1'
+E     Use -v to get more diff)
+______ test_rev1956_a_started_serial_comes_before_new_ones[300--10-new1] _______
+platform_core/tests/test_phase05_engine_pure.py:632: in test_rev1956_a_started_serial_comes_before_new_ones
+    assert res.scheduled == ["WIP"] and len(res.unscheduled) == len(new)
+E   AssertionError: assert (['NEW0'] == ['WIP']
+E     
+E     At index 0 diff: 'NEW0' != 'WIP'
+E     Use -v to get more diff)
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase05_flows.py::test_rev1957_a_horizon_is_on_whole_minutes[2030-03-04T04:30:30Z-2030-03-06T04:30:00Z-fields0]
+FAILED platform_core/tests/test_api_phase05_flows.py::test_rev1957_a_horizon_is_on_whole_minutes[2030-03-04T04:30:00Z-2030-03-06T04:30:00.5Z-fields1]
+FAILED platform_core/tests/test_api_phase05_flows.py::test_rev1957_a_horizon_is_on_whole_minutes[2030-03-04T04:30:30Z-2030-03-06T04:30:30Z-fields2]
+FAILED platform_core/tests/test_phase05_engine_pure.py::test_rev1956_a_started_serial_comes_before_new_ones[400-None-new0]
+FAILED platform_core/tests/test_phase05_engine_pure.py::test_rev1956_a_started_serial_comes_before_new_ones[300--10-new1]
+5 failed, 54 deselected in 123.72s (0:02:03)
+exit=1

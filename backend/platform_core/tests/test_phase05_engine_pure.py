@@ -9,6 +9,7 @@ count here is a factory value."""
 from __future__ import annotations
 
 import datetime as dt
+import itertools
 import json
 import random
 from decimal import Decimal
@@ -522,8 +523,9 @@ def _fixed(snap: dict[str, Any], sid: str, start: int, end: int, lines: list[str
     snap["frozen"].append(f)
     snap["serials"].append({"serial_id": sid, "lines": lines, "due": None, "fast_track": False})
     snap["operations"].append(
-        {**snap["operations"][0], "key": f"{sid}:x", "serial_id": sid, "duration": end - start, "skills": [],
-         "fixed": [start, end], "frozen": f["instance_id"], "fixed_resources": f["resources"]}
+        {**_syn_snapshot()["operations"][0], "key": f"{sid}:x", "serial_id": sid,
+         "duration": end - start, "skills": [], "fixed": [start, end],
+         "frozen": f["instance_id"], "fixed_resources": f["resources"]}
     )  # fmt: skip
 
 
@@ -589,6 +591,116 @@ def test_rev1952_open_work_that_fits_is_planned_after_the_fixed_work() -> None:
     res = solver.solve(snap, solver.SolveParams(time_limit_s=10))
     assert solver.check_plan(snap, res) == [] and res.unscheduled == []
     assert res.ops["OLD:y"].start >= 60
+
+
+def _in_work(
+    snap: dict[str, Any], sid: str, minutes: int, due: int | None, *, fixed: tuple[int, int] | None
+) -> None:
+    """A serial with one open operation of P1; with ``fixed`` it has started."""
+    if fixed is not None:
+        _fixed(snap, sid, *fixed, ["L1"])
+    else:
+        snap["serials"].append({"serial_id": sid, "lines": ["L1"], "due": None, "fast_track": False})
+    snap["serials"][-1]["due"] = due
+    snap["operations"].append(
+        {**_syn_snapshot()["operations"][0], "key": f"{sid}:open", "serial_id": sid, "duration": minutes,
+         "preds": [f"{sid}:x"] if fixed is not None else []}
+    )  # fmt: skip
+
+
+def _only(snap: dict[str, Any]) -> dict[str, Any]:
+    return {**snap, "serials": [], "operations": [], "frozen": []}
+
+
+@pytest.mark.parametrize(
+    ("wip", "due", "new"),
+    [
+        (400, None, [(200, None), (200, None)]),  # one in work against two new ones
+        (300, -10, [(300, 480)]),  # late already, the new one would be in time
+    ],
+)
+def test_rev1956_a_started_serial_comes_before_new_ones(
+    wip: int, due: int | None, new: list[tuple[int, int | None]]
+) -> None:
+    """480 minutes of P1. Before 09.6d the started serial was forced into the plan; that holds again."""
+    snap = _only(_syn_snapshot())
+    _in_work(snap, "WIP", wip, due, fixed=(-100, -50))
+    for i, (minutes, new_due) in enumerate(new):
+        _in_work(snap, f"NEW{i}", minutes, new_due, fixed=None)
+    res = solver.solve(snap, solver.SolveParams(time_limit_s=10))
+    assert res.cp_status == "OPTIMAL" and solver.check_plan(snap, res) == []
+    assert res.scheduled == ["WIP"] and len(res.unscheduled) == len(new)
+    # when it cannot fit, it is left out and the new ones are planned (REV-1952)
+    next(o for o in snap["operations"] if o["key"] == "WIP:open")["duration"] = 481
+    res = solver.solve(snap, solver.SolveParams(time_limit_s=10))
+    assert res.cp_status == "OPTIMAL" and res.unscheduled == ["WIP"]
+
+
+def _forced(snap: dict[str, Any], sids: set[str]) -> tuple[str, float | None]:
+    """The model as it was before 09.6d, in which these serials have to be planned."""
+    model = solver._Model(snap)
+    model.build()
+    for sid in sids:
+        model.m.add(model.present[sid] == 1)
+    found, status, _ = solver._search(model, solver.SolveParams(time_limit_s=20), None)
+    return status, float(found.objective_value) if status == "OPTIMAL" else None
+
+
+@settings(max_examples=40, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@given(st.integers(min_value=0, max_value=10**6))
+def test_property_rev1956_started_serials_are_planned_as_when_they_were_forced(seed: int) -> None:
+    """Oracle: the forced model. If it has a plan, every started serial is planned and the plan is as good as
+    the one of that model; if not, as many started serials are planned as any forced subset allows."""
+    rng = random.Random(seed)  # noqa: S311 - reproducible SYN instances, not crypto
+    snap = _only(_syn_snapshot())
+    started = set()
+    for i in range(rng.randint(2, 5)):
+        minutes, due = rng.randint(60, 300), rng.choice([None, -10, 200, 480])
+        has_begun = rng.random() < 0.6
+        _in_work(snap, f"S{i}", minutes, due, fixed=(-60 * i - 60, -60 * i) if has_begun else None)
+        if has_begun:
+            started.add(f"S{i}")
+    _fixed(snap, "DONE", 0, rng.choice([30, 120]), ["L1"])  # owes nothing open: does not count
+    res = solver.solve(snap, solver.SolveParams(time_limit_s=20))
+    assert res.cp_status == "OPTIMAL" and solver.check_plan(snap, res) == []
+    status, objective = _forced(snap, started)
+    planned = started & set(res.scheduled)
+    if status == "OPTIMAL":
+        assert planned == started and res.objective == objective
+        return
+    assert status == "INFEASIBLE" and planned != started
+    best = max(
+        n
+        for n in range(len(started) + 1)
+        if any(_forced(snap, set(c))[0] == "OPTIMAL" for c in itertools.combinations(sorted(started), n))
+    )
+    assert len(planned) == best
+
+
+def test_rev1956_without_open_work_in_progress_there_is_no_first_step(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def never(*_args: Any) -> Any:
+        raise AssertionError("no serial is in work")
+
+    monkeypatch.setattr(solver, "_most_started", never)
+    snap = _syn_snapshot()
+    _fixed(snap, "DONE", 0, 60, ["L1"])
+    assert solver.solve(snap, solver.SolveParams(time_limit_s=10)).cp_status == "OPTIMAL"
+
+
+def test_rev1956_an_unproven_first_step_is_never_optimal(monkeypatch: pytest.MonkeyPatch) -> None:
+    """TC14: the time ran out while the number of started serials was not proven: FEASIBLE, with its gap."""
+    snap = _only(_syn_snapshot())
+    _in_work(snap, "WIP", 100, None, fixed=(-100, -50))
+    monkeypatch.setattr(solver, "_most_started", lambda *_a: solver._Started(0, 0.5, False, 0.0))
+    res = solver.solve(snap, solver.SolveParams(time_limit_s=10))
+    assert solver.map_status(res) == ("FEASIBLE", "TIME_LIMIT") and res.has_plan
+    gap = solver.relative_gap(res)
+    assert gap is not None and gap >= 0.5
+    monkeypatch.setattr(solver, "_most_started", lambda *_a: solver._Started(0, 0.0, True, 0.0))
+    res = solver.solve(snap, solver.SolveParams(time_limit_s=10))
+    assert res.stopped and not res.has_plan
 
 
 def test_no_candidate_means_unscheduled_never_an_invented_resource() -> None:
