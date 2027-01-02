@@ -117,6 +117,8 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2027-01-02T04:32:45+00:00` decision id=DEC-167 status=APPROVED by=Bassam (employer) note=card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhSmUZGvMKt9K19wa6iQx5mw 2027-01-02 04:32 UTC: «بله، همه تأیید», all 10 interpretations as recommended
+- `2027-01-02T04:32:44+00:00` decision_added id=DEC-167 status=OPEN
 - `2027-01-02T04:27:40+00:00` decision id=DEC-166 status=APPROVED by=Bassam (employer) note=PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh5YqqGdhQsoCCN6RhnbertG 2026-12-30 16:14:40 UTC: matrix 8.1 as listed; nobody holds a role until the owner assigns it
 - `2027-01-02T04:27:40+00:00` decision_added id=DEC-166 status=OPEN
 - `2027-01-02T04:27:40+00:00` decision id=DEC-024 status=APPROVED by=Bassam (employer) note=PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh9kmh4V5ekHnuBqRVRMRuQC 2026-12-30 16:15:04 UTC: option (a), no forced stop of a stuck job, only the safe stop. NOT decided: time and memory limits of the two older services
@@ -130,5 +132,3 @@ flowchart LR
 - `2026-12-30T14:12:17+00:00` decision id=DEC-161 status=APPROVED by=Bassam (employer) note=PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhKNdFUf6fpsqAaErPJRhAPj 2026-12-30 13:17:28 UTC: option (a), production manager names a substitute supervisor with a reason; the new supervisor accepts or disputes
 - `2026-12-30T14:12:16+00:00` decision id=DEC-160 status=APPROVED by=Bassam (employer) note=PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh1nCWn3iiybfY6aKxjDanZm 2026-12-30 13:17:18 UTC: option (a), operator starts only on own line; help started by that line's supervisor
 - `2026-12-30T14:12:16+00:00` decision id=DEC-163 status=APPROVED by=Bassam (employer) note=PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh7RVZrk4V1HwRV7WGzySzWS 2026-12-30 13:17:59 UTC: option (a), designs of pages 24, 25, 50 approved as shown (numbers are samples)
-- `2026-12-30T14:12:16+00:00` decision id=DEC-139 status=APPROVED by=Bassam (employer) note=PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh1AsQoP78bpcV5qpvQe7AgS 2026-12-30 13:17:35 UTC: option (a), owner and IT see page 36 and repeat failed jobs; permanent discard only by the owner; viewing is a partial answer to DEC-134 (stays OPEN)
-- `2026-12-30T14:12:16+00:00` decision id=DEC-156 status=APPROVED by=Bassam (employer) note=PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhXE3mcHLKqybuggDXZ7DCSz 2026-12-30 13:16:49 UTC: option (b), material without an approved standard released after visual inspection; quality manager releases with a reason; item keeps label 'no standard'

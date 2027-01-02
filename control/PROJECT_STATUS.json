@@ -3884,6 +3884,20 @@
       "resolution": "PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh5YqqGdhQsoCCN6RhnbertG 2026-12-30 16:14:40 UTC: matrix 8.1 as listed; nobody holds a role until the owner assigns it",
       "decided_by": "Bassam (employer)",
       "decided_at": "2027-01-02T04:27:40+00:00"
+    },
+    {
+      "id": "DEC-167",
+      "priority": "P1",
+      "gate": "G04",
+      "domain": "engineering",
+      "issue": "DEC-011 interpretations (10 items, /mnt/project-files/phase-04/DEC011_INTERPRETATIONS_FA.md; reports/phase-04/dec011/RULE6_REPORT.md section 7): 3 operators = 3 distinct operator numbers in one study; allowance on person time only; owner may approve a standard (DEC-074), production manager approves the time method; style group >=2 styles; no reuse without part shape on record; ambiguous match = no reuse; estimate reusable but never FIRM; a style may be in several groups; no group retire, new revision instead; same machine = same resource class and quantity",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_04",
+      "source": "PHASE_06 thread card 2027-01-02 04:32 UTC",
+      "resolution": "card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhSmUZGvMKt9K19wa6iQx5mw 2027-01-02 04:32 UTC: «بله، همه تأیید», all 10 interpretations as recommended",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2027-01-02T04:32:45+00:00"
     }
   ],
   "ready_for_test": [
@@ -8485,7 +8499,21 @@
       "status": "APPROVED",
       "by": "Bassam (employer)",
       "note": "PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh5YqqGdhQsoCCN6RhnbertG 2026-12-30 16:14:40 UTC: matrix 8.1 as listed; nobody holds a role until the owner assigns it"
+    },
+    {
+      "at": "2027-01-02T04:32:44+00:00",
+      "kind": "decision_added",
+      "id": "DEC-167",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T04:32:45+00:00",
+      "kind": "decision",
+      "id": "DEC-167",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhSmUZGvMKt9K19wa6iQx5mw 2027-01-02 04:32 UTC: «بله، همه تأیید», all 10 interpretations as recommended"
     }
   ],
-  "updated_at": "2027-01-02T04:27:40+00:00"
+  "updated_at": "2027-01-02T04:32:45+00:00"
 }
