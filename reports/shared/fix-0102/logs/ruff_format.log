@@ -1,0 +1,9 @@
+# command: ruff format --check .
+# cwd: ~/aleekhan-erp
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2027-01-02T14:26:08Z
+# ---- output
+839 files already formatted
+# exit code: 0
+# finished (UTC): 2027-01-02T14:26:08Z

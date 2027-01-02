@@ -28,7 +28,7 @@ from platform_core.engine.idempotency import StoredResponse
 from platform_core.engine.uow import UnitOfWork
 from platform_core.engineering.models import PackageStatus, TechnicalPackage
 from platform_core.engineering.opc_models import OpcOperation
-from platform_core.engineering.time_standards import find_published
+from platform_core.engineering.time_standards import find_for_operation
 from platform_core.planning import programs as prg
 from platform_core.planning.models import (
     Commitment,
@@ -412,9 +412,12 @@ _DEMAND_SQL: Final = (
 _SCAN_CAP: Final = 1000
 
 
-def _coverage(sr_ids: set[Any]) -> dict[Any, tuple[str | None, int, int]]:
-    """Per style revision: (released OPC revision, operations, operations with a PUBLISHED standard)."""
-    out: dict[Any, tuple[str | None, int, int]] = {}
+def _coverage(sr_ids: set[Any]) -> dict[Any, tuple[str | None, int, int, int]]:
+    """Per style revision: (released OPC revision, operations, operations with a PUBLISHED standard, of them
+    the ones whose standard comes from another style of an APPROVED style time group). The resolution is the
+    PHASE_05 snapshot's (``find_for_operation``, DEC-011 item 6); FIRM stays the snapshot's decision (an
+    ESTIMATE or a re-study-flagged source is never FIRM)."""
+    out: dict[Any, tuple[str | None, int, int, int]] = {}
     for sr in sr_ids:
         pkg = (
             TechnicalPackage.objects.filter(style_revision_id=sr, status=PackageStatus.RELEASED)
@@ -422,24 +425,28 @@ def _coverage(sr_ids: set[Any]) -> dict[Any, tuple[str | None, int, int]]:
             .first()
         )
         if pkg is None or pkg.released_opc_revision_id is None:
-            out[sr] = (None, 0, 0)
+            out[sr] = (None, 0, 0, 0)
             continue
         ops = list(
             OpcOperation.objects.filter(
                 opc_revision_id=pkg.released_opc_revision_id, optional=False
             ).values_list("pk", flat=True)
         )
-        published = sum(
-            1 for o in ops if find_published(style_revision_id=sr, opc_operation_id=o) is not None
-        )
-        out[sr] = (str(pkg.released_opc_revision_id), len(ops), published)
+        published = reused = 0
+        for o in ops:
+            found = find_for_operation(style_revision_id=sr, opc_operation_id=o)
+            if found is not None:
+                published += 1
+                reused += found[1] is not None
+        out[sr] = (str(pkg.released_opc_revision_id), len(ops), published, reused)
     return out
 
 
 class DemandsView(Phase05View):
     """Firm demand (``planning_demand_v``: CONFIRMED lines of RELEASED_TO_PLAN orders, C-194) with the
     planning facts of each line. ``committable`` = RELEASED package and a PUBLISHED standard for every
-    operation (the serial-level DEC-085 (a) blockers)."""
+    operation - of the exact scope or reused from an APPROVED style time group (DEC-011 item 6,
+    ``with_group_standard``) - the serial-level DEC-085 (a) blockers."""
 
     required_action = DEMAND_READ
 
@@ -467,7 +474,7 @@ class DemandsView(Phase05View):
         for r in scan:
             scanned += 1
             last = r["order_line_id"]
-            opc_rev, n_ops, n_pub = cov.get(r["style_revision_id"], (None, 0, 0))
+            opc_rev, n_ops, n_pub, n_group = cov.get(r["style_revision_id"], (None, 0, 0, 0))
             ok = r["technical_package_status"] == "RELEASED" and n_ops > 0 and n_pub == n_ops
             if committable is not None and ok is not committable:
                 continue
@@ -486,7 +493,11 @@ class DemandsView(Phase05View):
                     "order_status": "RELEASED_TO_PLAN",
                     "technical_package_status": r["technical_package_status"],
                     "opc_revision_id": opc_rev,
-                    "standard_coverage": {"operation_count": n_ops, "with_published_standard": n_pub},
+                    "standard_coverage": {
+                        "operation_count": n_ops,
+                        "with_published_standard": n_pub,
+                        "with_group_standard": n_group,
+                    },
                     "committable": ok,
                     "current_commitment_id": str(current[r["serial_id"]])
                     if r["serial_id"] in current

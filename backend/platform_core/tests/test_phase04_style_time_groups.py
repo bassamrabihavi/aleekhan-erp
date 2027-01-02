@@ -745,6 +745,107 @@ def test_phase05_schedules_the_reused_standard_firm_only_if_measured(p5: dict[st
         assert apply_mod._standards_firm({str(std.pk)}) is False
 
 
+@pytest.mark.parametrize("basis", ["MEASURED", "ESTIMATE"])
+def test_release_time_view_and_firm_demand_use_the_snapshot_resolution(
+    p5: dict[str, Who], basis: str
+) -> None:
+    """DEC-011 item 6 (PHASE_10 gap): the package release view and the firm demand list resolve a time the
+    same way as the PHASE_05 snapshot - a style whose operation has no own standard shows the standard of
+    another style of an APPROVED group, marked as reused with the group and the source. The demand stays
+    committable, but FIRM is still the snapshot's: never from an ESTIMATE or a flagged source."""
+    from platform_core.engineering import release
+    from platform_core.tests import phase05_world as w5
+    from platform_core.tests.test_phase05_engine_services import _run, _scenario
+
+    from . import openapi_contract as oc
+    from .phase01_api import body, get, session_client
+
+    tpl = _template(p5["engo"].user)
+    art = f3.dxf_artifact(p5["engo"].user)
+    w = w5.world(
+        p5, [w5.OpSpec("10", skills=("K",), publish=False, template=tpl, on_part=True)], n=1, pattern=art
+    )
+    w5.add_line(w, "L1")
+    w5.add_member(w, "A", "L1", skills=("K",))
+    src_style, src_sr = chain()
+    src_spec = w5.OpSpec("10", skills=("K",), basis=basis, template=tpl, on_part=True)
+    _pkg, _r, src_ops, stds = w5.engineering(p5, src_sr, [src_spec], w.classes, pattern=art)
+    std = stds["10"]
+    op_id = str(w.ops["10"].pk)
+    D = "/planning/demands"
+    viewer = session_client(p5["viewer"].user)
+    product = {"product_id": str(w.style.product_id)}
+
+    def demand() -> dict[str, Any]:
+        r = get(viewer, D, product)
+        assert r.status_code == 200, r.content
+        oc.validate_response(D, "get", r)
+        items = [x for x in body(r)["items"] if x["order_line_id"] == str(w.order_lines[0].pk)]
+        assert len(items) == 1
+        out: dict[str, Any] = items[0]
+        return out
+
+    # before the group: no time (release view and demand agree with the snapshot)
+    [before] = release.release_time_view(w.opc_revision)
+    assert before.as_dict() == {
+        "operation_id": op_id,
+        "standard_id": None,
+        "status": "NO_APPROVED_STANDARD",
+        "reuse": None,
+    }
+    d = demand()
+    assert d["committable"] is False
+    assert d["standard_coverage"] == {
+        "operation_count": 1,
+        "with_published_standard": 0,
+        "with_group_standard": 0,
+    }
+
+    g = _group(p5, [src_style, w.style])
+    reuse = {
+        "style_time_group_id": str(g.pk),
+        "group_code": g.group_code,
+        "source_style_revision_id": str(src_sr.pk),
+        "source_opc_operation_id": str(src_ops["10"].pk),
+    }
+    [entry] = release.release_time_view(w.opc_revision)
+    assert entry.shows_value and entry.reuse is not None
+    assert entry.as_dict() == {
+        "operation_id": op_id,
+        "standard_id": str(std.pk),
+        "status": "PUBLISHED",
+        "reuse": reuse,
+    }
+    assert release.time_entry_problems([entry]) == []
+    view = release.check_release(p5["engo"].caller, w.package.pk)
+    assert [e for e in view["time_view"] if e["operation_id"] == op_id] == [entry.as_dict()]
+    # the source's own package shows its standard as the exact scope (no reuse marker)
+    [own] = release.release_time_view(_r)
+    assert own.standard_id == str(std.pk) and own.reuse is None
+    d = demand()
+    assert d["committable"] is True
+    assert d["standard_coverage"] == {
+        "operation_count": 1,
+        "with_published_standard": 1,
+        "with_group_standard": 1,
+    }
+    # FIRM is unchanged: the snapshot decides it, only from a MEASURED, unflagged source
+    run = _run(w, _scenario(w))
+    assert run.state == "SUCCEEDED"
+    assert run.input_snapshot["serials"][0]["firm_ok"] is (basis == "MEASURED")
+    if basis == "MEASURED":
+        TimeStandard.objects.filter(pk=std.pk).update(
+            revalidation_required=True,
+            revalidation_reason="synthetic method change",
+            revalidation_cause="METHOD",
+        )
+        # the flagged source is still the shown value (labelled by the resolution), never FIRM
+        [flagged] = release.release_time_view(w.opc_revision)
+        assert flagged.standard_id == str(std.pk) and flagged.reuse is not None
+        assert demand()["committable"] is True
+        assert _run(w, _scenario(w)).input_snapshot["serials"][0]["firm_ok"] is False
+
+
 # ---------------------------------------------------------------------------------------------- migration
 def _grants(action: str) -> set[str]:
     return set(RolePermission.objects.filter(permission_id=action).values_list("role__code", flat=True))

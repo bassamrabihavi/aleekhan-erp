@@ -44157,15 +44157,22 @@ components:
     DemandStandardCoverage:
       type: object
       additionalProperties: false
-      description: 'TIME-01: operations without a PUBLISHED standard make the demand non-committable.'
+      description: 'TIME-01: operations without a PUBLISHED standard make the demand non-committable. A standard
+        reused from another style of an APPROVED style time group (DEC-011 item 6, the same resolution as the
+        planning snapshot) counts in `with_published_standard` and, in addition, in `with_group_standard`;
+        FIRM is decided by the snapshot (an ESTIMATE or a re-study-flagged source is never FIRM).'
       required:
       - operation_count
       - with_published_standard
+      - with_group_standard
       properties:
         operation_count:
           type: integer
           minimum: 0
         with_published_standard:
+          type: integer
+          minimum: 0
+        with_group_standard:
           type: integer
           minimum: 0
     Demand:

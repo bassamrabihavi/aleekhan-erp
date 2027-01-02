@@ -319,6 +319,7 @@ def test_firm_demand_list_filters_and_pages(p: dict[str, Who]) -> None:
         assert x["committable"] is True and x["standard_coverage"] == {
             "operation_count": 2,
             "with_published_standard": 2,
+            "with_group_standard": 0,
         }
         assert x["technical_package_status"] == "RELEASED" and x["current_commitment_id"] is None
     assert ok(call(c["viewer"], "get", D, params={"committable": "false"}), D, "get")["items"] == []
