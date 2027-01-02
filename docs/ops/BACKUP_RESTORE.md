@@ -213,9 +213,9 @@ archiving above and is not demonstrated by one dump. Repeat on staging with prod
   the dump and after the restore: every balance equals its ledger sum, of releases and of returns; nothing negative, and
   picked goods are exactly the living picks; one posting per pick of a departure; never more gone than ordered, no
   document overdrawn; the status of serials and orders is the one the quantities give; documents, discrepancies and
-  counts decided by another person; the receiver only masked; **no permission of this phase exists** (replace this check
+  counts decided by another person, a cancelled count by its starter and without a line; the receiver only masked; **no permission of this phase exists** (replace this check
   by the matrix when it is seeded). `VERIFY_SCOPE=stock` for a seed without deliveries.
-- Extra checks: counts identical before / after; migrations `0900`-`0910` recorded.
+- Extra checks: counts identical before / after; migrations `0900`-`0911` recorded.
 - The default prefix is `test_aleekhan_drill` now, and another one is refused: the builders of PHASE_06 and later write
   only to databases whose name starts with `test_`.
 - `drill_verify_phase02.py` leaves out numbers of the year 1300: the builders make them up, no counter issued them.

@@ -786,7 +786,7 @@ def test_views_are_those_of_the_contract(w: World, ln: CustomerOrderLine) -> Non
     line = view["lines"][0]
     assert set(line) == fields("ShipmentLine")
     (row,) = reads.list_open_commitments(who)
-    assert set(row) == fields("OpenCommitment")
+    assert set(row) == fields("OpenCommitment") - {"hidden_by_count"}  # added by the API
     assert set(row["quantities"]) == fields("SerialQuantities")
     check = reads.check_shipment_eligibility(who, sh.pk)
     assert set(check) == fields("EligibilityResult")

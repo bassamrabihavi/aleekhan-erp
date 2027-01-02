@@ -341,8 +341,12 @@ def count_views(counts: Iterable[FgCount]) -> list[dict[str, Any]]:
                 for ln in lines[c.pk]
             ],
             "uncounted_release_ids": _uncounted(c),
+            "started_by": c.created_by_id,
             "counted_by": sorted({ln.counted_by_id for ln in lines[c.pk]}),
             "decided_by": c.decided_by_id,
+            "cancelled_by": c.cancelled_by_id,
+            "cancelled_at": c.cancelled_at,
+            "cancel_reason": c.cancel_reason,
             "row_version": c.row_version,
         }
         for c in given
@@ -363,7 +367,7 @@ def query_count_goods(caller: Caller, count_id: Any, *, serial_number: Any = Non
     the books do not have them. The quantity of a balance decides only whether it is listed."""
     c = _one(caller, "listFgCountGoods", FgCount, count_id, field="count_id")
     if c.state != FgCountState.OPEN:
-        refuse(R9.STATE_NOT_ALLOWED, field="count_id", detail="the count is submitted")
+        refuse(R9.STATE_NOT_ALLOWED, field="count_id", detail="the count is not open any more")
     rows = QualityReleaseRecord.objects.all()
     if serial_number is None:
         here = FgStockBalance.objects.filter(location=c.location_id, on_hand_qty__gt=0)

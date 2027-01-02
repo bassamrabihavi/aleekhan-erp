@@ -1,0 +1,16 @@
+# command: python -m pytest -p no:cacheprovider -q --tb=short --show-capture=no --reuse-db platform_core/tests/test_phase09_migrations.py::test_reverse_to_the_phase08_head_and_forward_restore_the_same_schema platform_core/tests/test_phase09_migrations.py::test_reverse_of_the_delivery_brings_the_stock_side_back_as_it_was platform_core/tests/test_phase09_migrations.py::test_the_repetition_of_planned_work_replaces_two_guards_and_returns_them_word_for_word platform_core/tests/test_phase09_migrations.py::test_the_reverse_is_refused_while_a_cancelled_count_exists platform_core/tests/test_phase09_migrations.py::test_the_delivery_states_do_not_lose_a_state_on_the_way_back platform_core/tests/test_phase09_migrations.py::test_a_departure_in_an_unexpected_state_stops_the_migration platform_core/tests/test_phase09_migrations.py::test_reverse_is_refused_while_a_stock_row_exists platform_core/tests/test_phase09_migrations.py::test_the_rollback_guard_covers_every_table_and_the_names_fit_the_outbox_format
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_p09_mc2
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2027-01-02T14:53:43Z
+# ---- output
+........                                                                 [100%]
+8 passed in 418.71s (0:06:58)
+# exit code: 0
+# finished (UTC): 2027-01-02T15:00:44Z

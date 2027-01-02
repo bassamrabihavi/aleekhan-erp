@@ -28,6 +28,7 @@ STOCK_COMMANDS: dict[str, Callable[..., Outcome]] = {
     "startFgCount": counts.start_count,
     "recordFgCountLine": counts.record_count_line,
     "submitFgCount": counts.submit_count,
+    "cancelFgCount": counts.cancel_count,
     "approveFgCount": counts.approve_count,
     "rejectFgCount": counts.reject_count,
 }

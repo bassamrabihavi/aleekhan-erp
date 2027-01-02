@@ -18,6 +18,7 @@ from platform_core.dispatch.commands import Outcome
 from platform_core.dispatch.refusals import R9
 from platform_core.dispatch.services import counts, locations, receipts, stock
 from platform_core.dispatch.stock_models import (
+    FgCount,
     FgCountLine,
     FgReceipt,
     FgReceiptDiscrepancy,
@@ -133,6 +134,23 @@ def test_a_submit_does_not_close_over_an_unseen_line(w: Shop) -> None:
     line = w.line(2, second)
     _is(_race(lambda: w.call(counts.record_count_line, w.wo2, c, **line), late), "VERSION_CONFLICT")
     assert FgCountLine.objects.filter(count=c).count() == 2
+
+
+def test_a_cancel_and_the_first_line_of_a_count(w: Shop) -> None:
+    c, d = w.count(), w.count()
+
+    def line(x: FgCount) -> Any:
+        return w.call(counts.record_count_line, w.wo2, x, **w.line(1))
+
+    def cancel(x: FgCount) -> Any:
+        return w.call(counts.cancel_count, w.wo, x, reason=NOTE)
+
+    _is(_race(lambda: line(c), lambda: cancel(c)), "VERSION_CONFLICT")
+    _is(_race(lambda: cancel(d), lambda: line(d)), "VERSION_CONFLICT")
+    c.refresh_from_db()
+    d.refresh_from_db()
+    assert (c.state, d.state) == ("OPEN", "CANCELLED")
+    assert list(FgCountLine.objects.values_list("count", flat=True)) == [c.pk]
 
 
 def test_a_location_is_retired_or_filled(w: Shop) -> None:

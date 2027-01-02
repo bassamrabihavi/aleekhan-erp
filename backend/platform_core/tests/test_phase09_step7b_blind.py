@@ -268,6 +268,16 @@ def test_another_count_of_the_place_is_hidden_and_his_own_is_not(w: Depot) -> No
     assert ok(call(c, "getFgCount", old), "getFgCount")["lines"][0]["counted_qty"] == 6
 
 
+def test_a_cancelled_count_hides_nothing_any_more(w: Depot) -> None:
+    """09.7d: and a second count of the same place still does."""
+    before = {op: ok(r, op) for op, r in read(w.wo, w).items()}
+    first, second = start(w, line=False), start(w, line=False)
+    for count, hidden in ((first, True), (second, False)):
+        ok(call(cl(w.wo), "cancelFgCount", count, {"reason": "SYNTHETIC"}), "cancelFgCount")
+        for op, r in read(w.wo, w).items():
+            assert bool(leaves(before[op], ok(r, op))) == hidden, op
+
+
 def test_one_switch_gives_the_former_answers(w: Depot) -> None:
     start(w)
     with override_settings(FG_COUNT_HIDES_STOCK=False):

@@ -7,6 +7,7 @@ from __future__ import annotations
 import inspect
 import uuid
 from datetime import timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -38,7 +39,7 @@ from platform_core.production.models import FgReceiptMirror, WorkBatch
 from platform_core.quality.product_models import QualityBlockedGoodsDisposition, QualityReleaseRecord
 
 from .phase09_stock_world import HAND_OVER, STOCK_COMMANDS, Shop, shop
-from .phase09_world import GUARD, NOTE, codes, refused
+from .phase09_world import GUARD, NOTE, codes, engine_fields, refused
 from .test_api_contract_planned_phase09 import fragment
 from .test_phase09_delivery_schema import _triggers_off
 
@@ -408,6 +409,45 @@ def test_a_rejected_count_posts_nothing(w: Shop) -> None:
     refused(lambda: w.call(counts.approve_count, w.wm, c, reason=NOTE), R9.STATE_NOT_ALLOWED)
 
 
+def test_who_started_a_count_by_mistake_cancels_it_before_the_first_line(w: Shop) -> None:
+    w.receive(10)
+    c = w.count()
+    for reason, code in ((None, R9.REQUIRED), ("", R9.REQUIRED), ("xx", R9.REQUIRED)):
+        refused(lambda r=reason: w.call(counts.cancel_count, w.wo, c, reason=r), code)  # type: ignore[misc]
+    for who in (w.wo2, w.all):  # the same right, another person
+        refused(lambda x=who: w.call(counts.cancel_count, x, c, reason=NOTE), R9.STATE_NOT_ALLOWED)  # type: ignore[misc]
+    before = FgStockLedgerEntry.objects.count()
+    w.do(counts.cancel_count, w.wo, c, reason=NOTE)
+    c.refresh_from_db()
+    assert (c.state, c.cancelled_by_id, c.cancel_reason) == ("CANCELLED", w.wo.pk, NOTE)
+    assert c.cancelled_at and c.submitted_by_id is c.decided_by_id is None
+    assert FgStockLedgerEntry.objects.count() == before and w.on_hand(w.a) == 10
+    (e,) = events("fg.count.cancelled")
+    assert e.payload == {"id": str(c.pk), "location_id": str(w.a.pk), "state": "CANCELLED"}
+    told = audit("fg.count.cancel")
+    assert (told.before, told.after, told.reason) == ({"state": "OPEN"}, {"state": "CANCELLED"}, NOTE)
+    for who, fn, given in (  # the state is final
+        (w.wo, counts.cancel_count, {"reason": NOTE}),
+        (w.wo, counts.record_count_line, w.line(9)),
+        (w.wm, counts.reject_count, {"reason": NOTE}),
+    ):
+        refused(lambda x=who, f=fn, g=given: w.call(f, x, c, **g), R9.STATE_NOT_ALLOWED)  # type: ignore[misc]
+    refused(lambda: w.call(counts.submit_count, w.wo, c), R9.STATE_NOT_ALLOWED)
+    w.correct_stock(8)  # the place is free
+    assert w.on_hand(w.a) == 8
+
+
+def test_a_count_with_a_line_takes_the_normal_way(w: Shop) -> None:
+    w.receive(10)
+    c = w.count()
+    w.do(counts.record_count_line, w.wo2, c, **w.line(0))  # also a line that says: nothing found
+    refused(lambda: w.call(counts.cancel_count, w.wo, c, reason=NOTE), R9.STATE_NOT_ALLOWED)
+    w.do(counts.submit_count, w.wo, c)
+    refused(lambda: w.call(counts.cancel_count, w.wo, c, reason=NOTE), R9.STATE_NOT_ALLOWED)
+    w.do(counts.reject_count, w.wm, c, reason=NOTE)
+    assert FgCount.objects.get().state == "REJECTED" and w.on_hand(w.a) == 10
+
+
 def test_lines_are_written_only_while_open_and_corrected_by_their_counter(w: Shop) -> None:
     w.receive(10)
     c = w.count()
@@ -521,6 +561,7 @@ def _made(w: Shop) -> dict[str, tuple[Any, ...]]:
         "resolveFgDiscrepancy": (d,),
         "recordFgCountLine": (c,),
         "submitFgCount": (c,),
+        "cancelFgCount": (c,),
         "approveFgCount": (c,),
         "rejectFgCount": (c,),
     }
@@ -591,6 +632,7 @@ def _good(w: Shop, name: str) -> dict[str, Any]:
         "resolveFgDiscrepancy": {"resolution": "RECOUNTED", "reason": NOTE},
         "recordFgCountLine": w.line(1),
         "submitFgCount": {},
+        "cancelFgCount": {"reason": NOTE},
         "approveFgCount": {"reason": NOTE},
         "rejectFgCount": {"reason": NOTE},
     }[name]
@@ -626,6 +668,11 @@ def test_the_database_guard_refuses_with_the_same_reason(w: Shop, monkeypatch: p
         w.move(1, w.a, w.b)
         refused(lambda: w.call(counts.approve_count, w.wm, c, reason=NOTE), R9.COUNT_STALE, GUARD)
         w.call(counts.reject_count, w.wm, c, reason=NOTE)
+    with monkeypatch.context() as m:
+        c = w.count()
+        w.call(counts.record_count_line, w.wo, c, **w.line(9))
+        m.setattr(counts, "FgCountLine", SimpleNamespace(objects=FgCountLine.objects.none()))
+        refused(lambda: w.call(counts.cancel_count, w.wo, c, reason=NOTE), R9.STATE_NOT_ALLOWED, GUARD)
     held = p8.hold(w.rec)
     w.move(1, w.a, w.q)
     with monkeypatch.context() as m:
@@ -673,16 +720,16 @@ def test_reads_have_the_shape_of_the_contract_and_keep_the_scope(w: Shop) -> Non
         refused(lambda r=read: r(w.nobody.caller), code="ACCESS_DENIED")  # type: ignore[misc]
         got = read(w.co.caller)
         view = got[0] if name.startswith("list") else got
-        assert set(view) == set(SCHEMAS[SCHEMA_OF[name]]["required"]), name
+        assert set(view) == engine_fields(SCHEMAS[SCHEMA_OF[name]]), name
         assert view["row_version"] >= 1 if "row_version" in view else True
         if name.startswith("list"):
             assert read(w.unit.caller) == [], name
         else:
             refused(lambda r=read: r(w.unit.caller), code="NOT_FOUND")  # type: ignore[misc]
     line = stock_reads.get_count(w.co.caller, c.pk)["lines"][0]
-    assert set(line) == set(SCHEMAS["FgCountLine"]["required"])
+    assert set(line) == engine_fields(SCHEMAS["FgCountLine"])
     summary = stock_reads.get_summary(w.co.caller)
-    assert set(summary) == set(SCHEMAS["FgSummary"]["required"])
+    assert set(summary) == engine_fields(SCHEMAS["FgSummary"])
     refused(lambda: stock_reads.get_summary(w.nobody.caller), code="ACCESS_DENIED")
     empty = stock_reads.get_summary(w.unit.caller)
     assert {v for k, v in empty.items() if k != "as_of"} == {0}

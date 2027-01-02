@@ -57,7 +57,7 @@ def test_fragment_merges_into_the_shared_contract() -> None:
 
 
 def test_every_path_is_routed() -> None:
-    assert len(ops()) == 51 and len(fragment()["paths"]) == 44
+    assert len(ops()) == 52 and len(fragment()["paths"]) == 45
     routed = set()
     for path, item in fragment()["paths"].items():
         assert path.startswith(("/fg/", "/dispatch/"))

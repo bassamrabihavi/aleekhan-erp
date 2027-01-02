@@ -40,6 +40,7 @@ from .test_api_contract_planned_phase09 import by_id, fragment
 
 STOCK = import_module(f"platform_core.migrations.{names.STOCK_GUARDS}")
 DELIVERY = import_module(f"platform_core.migrations.{names.DELIVERY_GUARDS}")
+CANCEL = import_module(f"platform_core.migrations.{names.COUNT_CANCEL}")
 OF_THE_PATH = {"location_id", "receipt_id", "discrepancy_id", "count_id", "shipment_id", "return_id"}
 
 
@@ -162,7 +163,7 @@ def test_operations_permissions_and_inputs_are_those_of_the_contract() -> None:
 
 def test_every_rule_of_the_stock_side_is_mapped_or_known_as_unreachable() -> None:
     """A new guard without a decision here fails, so none reaches the user as a bare rule name by accident."""
-    guards = _named(STOCK) | _named(DELIVERY)
+    guards = _named(STOCK) | _named(DELIVERY) | _named(CANCEL)
     named = guards | _constraints(stock_models, delivery_models, core_models)
     mapped = set(guard_names.STOCK) | set(guard_names.DELIVERY)
     assert mapped <= named, mapped - named
@@ -176,10 +177,11 @@ def test_every_rule_of_the_stock_side_is_mapped_or_known_as_unreachable() -> Non
 def test_machines_are_the_life_cycles_of_the_database() -> None:
     for machine, key in ((COUNT, ("fg_count", "state")), (DISCREPANCY, ("fg_receipt_discrepancy", "state"))):
         edges = {f"{a}>{b}" for a, to in machine.transitions.items() for b in to}
-        assert edges == {e for e in STOCK.LIFECYCLES[key] if not e.startswith(">")}, key
+        of_database = {*STOCK.LIFECYCLES[key], *([CANCEL.EDGE] if machine is COUNT else [])}
+        assert edges == {e for e in of_database if not e.startswith(">")}, key
     edges = {f"{a}>{b}" for a, to in RETURN.transitions.items() for b in to}
-    of_database = DELIVERY.LIFECYCLES[("dispatch_return", "state")]
-    assert edges == {e for e in of_database if not e.startswith(">")}
+    of_returns = DELIVERY.LIFECYCLES[("dispatch_return", "state")]
+    assert edges == {e for e in of_returns if not e.startswith(">")}
 
 
 def test_the_answers_of_a_person_are_those_of_the_contract() -> None:

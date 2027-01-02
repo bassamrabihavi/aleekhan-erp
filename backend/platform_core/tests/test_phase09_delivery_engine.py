@@ -66,7 +66,7 @@ from platform_core.quality.services import returns as quality_returns
 
 from . import openapi_contract as oc
 from .phase09_delivery_world import DELIVERY_COMMANDS, DELIVERY_READS, Depot, depot
-from .phase09_world import GUARD, NOTE, YEAR, codes, pairs, permission, refused
+from .phase09_world import GUARD, NOTE, YEAR, codes, engine_fields, pairs, permission, refused
 from .test_api_contract_planned_phase09 import by_id, fragment
 from .test_phase09_delivery_schema import _triggers_off, undone
 
@@ -1323,18 +1323,18 @@ def test_reads_have_the_shape_of_the_contract_and_keep_the_scope(w: Depot) -> No
         refused(lambda f=read, a=args: f(w.nobody.caller, *a), code="ACCESS_DENIED")  # type: ignore[misc]
         got = read(w.co.caller, *args)
         view = got[0] if name.startswith("list") else got
-        assert set(view) == set(SCHEMAS[schema]["required"]), name
+        assert set(view) == engine_fields(SCHEMAS[schema]), name
         if name == "listReturns":
             assert read(w.unit.caller) == []
         elif name != "getDispatchSummary":
             refused(lambda f=read, a=args: f(w.unit.caller, *a), code="NOT_FOUND")  # type: ignore[misc]
             refused(lambda f=read: f(w.co.caller, uuid.uuid4()), code="NOT_FOUND")  # type: ignore[misc]
     view = reads.get_shipment(w.co.caller, sh.pk)
-    assert set(view) == set(SCHEMAS["Shipment"]["required"])
-    assert set(view["lines"][0]) == set(SCHEMAS["ShipmentLine"]["required"])
-    assert set(view["delivery"]) == set(SCHEMAS["ShipmentDelivery"]["required"])
+    assert set(view) == engine_fields(SCHEMAS["Shipment"])
+    assert set(view["lines"][0]) == engine_fields(SCHEMAS["ShipmentLine"])
+    assert set(view["delivery"]) == engine_fields(SCHEMAS["ShipmentDelivery"])
     (owed,) = reads.list_open_commitments(w.co.caller)
-    assert set(owed) == set(SCHEMAS["OpenCommitment"]["required"])
+    assert set(owed) == engine_fields(SCHEMAS["OpenCommitment"])
     (part,) = delivery_reads.get_return(w.co.caller, r.pk)["decided_parts"]
     assert part == {"disposition": "RELEASED", "qty": 1, "new_qc_release_id": w.new_release(r).pk}
     assert delivery_reads.list_returns(w.co.caller, serial_id=uuid.uuid4()) == []
@@ -1418,7 +1418,7 @@ def _picks(*rows: tuple[Any, Any, Any]) -> list[dict[str, Any]]:
 def test_eligibility_of_plans_and_picked_shipments(w: Depot) -> None:
     def check(sh: Any) -> tuple[bool, list[str], int]:
         got = reads.check_shipment_eligibility(w.wo.caller, sh.pk)
-        assert got["not_checked"] == [] and set(got) == set(SCHEMAS["EligibilityResult"]["required"])
+        assert got["not_checked"] == [] and set(got) == engine_fields(SCHEMAS["EligibilityResult"])
         return got["eligible"], [f["reason"] for f in got["findings"]], len(got["warnings"])
 
     draft = w.shipment((w.ln, 4))

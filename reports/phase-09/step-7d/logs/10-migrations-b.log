@@ -1,0 +1,28 @@
+# command: python -m pytest -p no:cacheprovider -q --tb=short --show-capture=no --reuse-db platform_core/tests/test_phase09_migrations.py::test_reverse_of_the_stock_tables_leaves_part_a_as_it_was platform_core/tests/test_phase09_migrations.py::test_the_delivery_states_replace_named_things_only_and_return_them_word_for_word platform_core/tests/test_phase09_migrations.py::test_the_cancel_of_a_count_changes_its_table_only_and_goes_back_word_for_word platform_core/tests/test_phase09_migrations.py::test_the_replaced_texts_are_the_newest_ones platform_core/tests/test_phase09_migrations.py::test_departures_older_than_the_states_are_brought_along platform_core/tests/test_phase09_migrations.py::test_reverse_is_refused_while_a_delivery_row_exists platform_core/tests/test_phase09_migrations.py::test_reverse_is_refused_while_a_dispatch_row_exists
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_p09_mc3
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2027-01-02T14:53:43Z
+# ---- output
+..F....                                                                  [100%]
+=================================== FAILURES ===================================
+_ test_the_cancel_of_a_count_changes_its_table_only_and_goes_back_word_for_word _
+platform_core/tests/test_phase09_migrations.py:222: in test_the_cancel_of_a_count_changes_its_table_only_and_goes_back_word_for_word
+    assert own == {
+E   AssertionError: assert {'columns': {...tep_columns'}} == {'columns': {...tep_columns'}}
+E     
+E     Omitting 3 identical items, use -vv to show
+E     Differing items:
+E     {'constraints': {'ck_fg_count_cancel_reason', 'ck_fg_count_cancelled', 'ck_fg_count_cancelled_by_starter', 'ck_fg_count_state', 'ck_fg_count_submitted', 'fk_fg_count__cancelled_by_id'}} != {'constraints': {'ck_fg_count_cancel_reason', 'ck_fg_count_cancelled', 'ck_fg_count_cancelled_by_starter', 'ck_fg_count_state', 'ck_fg_count_submitted', 'fk_fg_count_cancelled_by_id'}}
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase09_migrations.py::test_the_cancel_of_a_count_changes_its_table_only_and_goes_back_word_for_word
+1 failed, 6 passed in 359.76s (0:05:59)
+# exit code: 1
+# finished (UTC): 2027-01-02T14:59:46Z

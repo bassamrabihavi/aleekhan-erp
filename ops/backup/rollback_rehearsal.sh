@@ -70,13 +70,13 @@
 #   BY DESIGN at 0053 (PHASE06_ROLLBACK_REFUSED: PHASE_06 rows exist - a used warehouse history needs a
 #   compensation plan, never a silent delete); schema == fresh 0053; forward to head is clean (matrix v6.0
 #   again) and the stock invariants of drill_verify_phase06.py pass (VERIFY_SCOPE=stock).
-# PHASE_09 / 09.7 - rollback of the PHASE_09 migrations 0900-0910. Scenarios A-L seed no PHASE_09 rows
-# (DRILL_SKIP_PHASE09=1), so they pass through 0910-0900 on their way down.
+# PHASE_09 / 09.7 - rollback of the PHASE_09 migrations 0900-0911. Scenarios A-L seed no PHASE_09 rows
+# (DRILL_SKIP_PHASE09=1), so they pass through 0911-0900 on their way down.
 # Scenario M - all PHASE_09 rows, with serials and orders in a delivery state: rollback to 0809 is refused BY
-#   DESIGN after 0910, which keeps no data (PHASE09_ROLLBACK_REFUSED of 0909); the DB stays at 0909, rows
+#   DESIGN after 0911 and 0910, which hold nothing here (PHASE09_ROLLBACK_REFUSED of 0909); the DB stays at 0909, rows
 #   kept, forward clean (schema == fresh head) and ops/backup/drill_verify_phase09.py passes.
 # Scenario N - documents and stock, but nothing picked and nothing gone (DRILL_SKIP_PHASE09_DELIVERY=1): rollback
-#   to 0809 reverses 0910-0906 and stops BY DESIGN at 0905 (PHASE09_ROLLBACK_REFUSED: receipts and ledger entries
+#   to 0809 reverses 0911-0906 and stops BY DESIGN at 0905 (PHASE09_ROLLBACK_REFUSED: receipts and ledger entries
 #   exist); schema == fresh 0905; forward to head is clean and the stock invariants pass (VERIFY_SCOPE=stock).
 #
 # Database names must start with test_ (throw-away only; the seed additionally refuses anything that is not
@@ -629,7 +629,7 @@ else
   check "M: rollback of 0909 is refused" FAIL "unexpected error, see rollback_M.log"
 fi
 state="$(admin -d "$M" -c "SELECT count(*) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^090[0-9]_'")"
-if [ "$state" = "10" ]; then check "M: stopped at a consistent state (0900-0909 still applied, only 0910 reversed)" PASS; else check "M: stopped at a consistent state" FAIL "applied: $state"; fi
+if [ "$state" = "10" ]; then check "M: stopped at a consistent state (0900-0909 still applied, 0910 and 0911 reversed)" PASS; else check "M: stopped at a consistent state" FAIL "applied: $state"; fi
 M_AFTER="$(counts09 "$M") $(counts09m "$M")"
 if [ "$M_AFTER" = "$M_BEFORE" ]; then check "M: PHASE_09 rows kept ($M_AFTER)" PASS; else check "M: PHASE_09 rows kept" FAIL "$M_BEFORE -> $M_AFTER"; fi
 forward_checks "$M" M
@@ -641,7 +641,7 @@ fi
 
 # ------------------------------------------------------------------------------------------- scenario N
 N="${PREFIX}_n"
-echo "== [N] PHASE_09 documents and stock without deliveries: 0910-0906 reverse, 0905 refuses, forward + invariants"
+echo "== [N] PHASE_09 documents and stock without deliveries: 0911-0906 reverse, 0905 refuses, forward + invariants"
 fresh "$N" && seed "$N" 0 1 1 0 1 0 0 1 0 0 1 0 0 0 1 || { echo "FAIL: scenario N seed" >&2; exit 1; }
 N_BEFORE="$(counts09 "$N")"
 echo "N before: $N_BEFORE"
@@ -654,7 +654,7 @@ else
 fi
 state="$(admin -d "$N" -c "SELECT string_agg(substr(name, 1, 4), ',' ORDER BY name) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^09'")"
 if [ "$state" = "0900,0901,0902,0903,0904,0905" ]; then
-  check "N: stopped at a consistent state (0905 applied, 0906-0910 reversed)" PASS
+  check "N: stopped at a consistent state (0905 applied, 0906-0911 reversed)" PASS
 else
   check "N: stopped at a consistent state" FAIL "applied: $state"
 fi
@@ -665,7 +665,7 @@ else
   check "N: schema == fresh 0905 schema" FAIL "see schema_diff_N_0905.txt"
 fi
 N_AFTER="$(counts09 "$N")"
-if [ "$N_AFTER" = "$N_BEFORE" ]; then check "N: PHASE_09 rows kept by the 0910-0906 reverse ($N_AFTER)" PASS; else check "N: PHASE_09 rows kept" FAIL "$N_BEFORE -> $N_AFTER"; fi
+if [ "$N_AFTER" = "$N_BEFORE" ]; then check "N: PHASE_09 rows kept by the 0911-0906 reverse ($N_AFTER)" PASS; else check "N: PHASE_09 rows kept" FAIL "$N_BEFORE -> $N_AFTER"; fi
 forward_checks "$N" N
 if (cd "$ROOT" && PGDATABASE="$N" VERIFY_SCOPE=stock "$PYTHON" ops/backup/drill_verify_phase09.py) > "$OUT/phase09_N_forward.json" 2>&1; then
   check "N: PHASE_09 stock invariants after forward (balances = ledger, no negative stock, second person, no right)" PASS
@@ -677,7 +677,7 @@ fi
 FINISHED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
 {
-  printf '{\n  "rehearsal": "rollback-to-0010 (PHASE_01), 0028-0027-0018 (PHASE_02), 0038-0037-0036 (PHASE_03), 0045-0038 / 0045-0041 (PHASE_04), 0050-0045 (PHASE_05), 0059-0050 (PHASE_06), 0910-0809 (PHASE_09)",\n  "status": "%s",\n  "started_at": "%s",\n  "finished_at": "%s",\n' "$STATUS" "$STARTED" "$FINISHED"
+  printf '{\n  "rehearsal": "rollback-to-0010 (PHASE_01), 0028-0027-0018 (PHASE_02), 0038-0037-0036 (PHASE_03), 0045-0038 / 0045-0041 (PHASE_04), 0050-0045 (PHASE_05), 0059-0050 (PHASE_06), 0911-0809 (PHASE_09)",\n  "status": "%s",\n  "started_at": "%s",\n  "finished_at": "%s",\n' "$STATUS" "$STARTED" "$FINISHED"
   printf '  "machine": "%s",\n  "commit": "%s",\n  "server_version": "%s",\n  "synthetic_rows": %s,\n' "${ALEEKHAN_MACHINE:-unnamed}" "$COMMIT" "$SERVER" "$ROWS"
   printf '  "scenario_a_counts": "%s",\n  "scenario_b_counts": "%s",\n' "$A_BEFORE" "$B_BEFORE"
   printf '  "scenario_c_counts": "%s",\n  "scenario_d_counts": "%s",\n' "$C_BEFORE" "$D_BEFORE"

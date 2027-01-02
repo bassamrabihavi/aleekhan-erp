@@ -180,11 +180,13 @@ class FgCountState(models.TextChoices):
     SUBMITTED = "SUBMITTED", "Submitted (the database wrote the expected quantities)"
     APPROVED = "APPROVED", "Approved by another person, the differences are posted"
     REJECTED = "REJECTED", "Rejected, nothing posted"
+    CANCELLED = "CANCELLED", "Cancelled by its starter before the first line, nothing posted"
 
 
 class FgCount(AuditColumns):
     """A blind count of one location (DEC-131: as the material count). The states are those of the contract
-    fragment; a count that nobody wants any more is submitted and rejected."""
+    fragment. Who started a count by mistake cancels it while it has no line; with a line it is submitted and
+    rejected."""
 
     id = _uuid()
     count_no = models.CharField(max_length=DOC_NO_MAX)
@@ -196,6 +198,9 @@ class FgCount(AuditColumns):
     decided_by = _user_fk()
     decided_at = models.DateTimeField(null=True, blank=True)
     decision_reason = _reason()
+    cancelled_by = _user_fk()
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancel_reason = _reason()
 
     class Meta:
         db_table = "fg_count"
@@ -206,7 +211,10 @@ class FgCount(AuditColumns):
             CheckConstraint(condition=Q(blind=True), name="ck_fg_count_blind"),  # DEC-131 knows no other
             status_check("fg_count", "state", FgCountState.values),
             _set_exactly_when(
-                "ck_fg_count_submitted", ~Q(state=FgCountState.OPEN), "submitted_by", "submitted_at"
+                "ck_fg_count_submitted",
+                ~Q(state__in=[FgCountState.OPEN, FgCountState.CANCELLED]),
+                "submitted_by",
+                "submitted_at",
             ),
             _set_exactly_when(
                 "ck_fg_count_decided",
@@ -224,11 +232,26 @@ class FgCount(AuditColumns):
                 | _set("decided_by", "decision_reason") & _reason_text("decision_reason"),
                 name="ck_fg_count_decision_reason",
             ),
+            _set_exactly_when(
+                "ck_fg_count_cancelled",
+                Q(state=FgCountState.CANCELLED),
+                "cancelled_by",
+                "cancelled_at",
+                "cancel_reason",
+            ),
+            CheckConstraint(
+                condition=_null("cancelled_by") | Q(cancelled_by=F("created_by")),
+                name="ck_fg_count_cancelled_by_starter",
+            ),
+            CheckConstraint(
+                condition=_null("cancel_reason") | _reason_text("cancel_reason"),
+                name="ck_fg_count_cancel_reason",
+            ),
             _row_version("fg_count"),
         ]
         indexes = [
             models.Index(fields=["location", "state"], name="ix_fgcnt_location_state"),
-            *_ix("fgcnt", "submitted_by", "decided_by"),
+            *_ix("fgcnt", "submitted_by", "decided_by", "cancelled_by"),
             *_audit_indexes("fgcnt"),
         ]
 

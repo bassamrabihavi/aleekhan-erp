@@ -1,6 +1,7 @@
 """Blind counts of one location (DEC-131). The expected quantities are written by the submit; another person,
-who neither started, counted nor submitted, decides. Every line raises the version of the count, so a submit
-never closes over a line that the submitting person has not seen."""
+who neither started, counted nor submitted, decides. A count started by mistake is cancelled by its starter
+before the first line. Every line raises the version of the count, so a submit never closes over a line that
+the submitting person has not seen."""
 
 from __future__ import annotations
 
@@ -67,7 +68,7 @@ def record_count_line(
         pk = inputs.uid(qc_release_id, field="qc_release_id")
         c = cmd.versioned(FgCount, count_id, expected_version, field="count_id")
         if c.state != "OPEN":
-            refuse(R9.STATE_NOT_ALLOWED, field="count_id", detail="the count is submitted")
+            refuse(R9.STATE_NOT_ALLOWED, field="count_id", detail="the count is not open any more")
         rel = QualityReleaseRecord.objects.filter(pk=pk).first()
         if rel is None:
             raise NotFound()
@@ -135,6 +136,35 @@ def submit_count(
         return Outcome.of(c, warnings=[WARN_NOT_COUNTED] if missed else [])
 
     return run("submitFgCount", arguments, work)
+
+
+def cancel_count(
+    caller: Caller,
+    count_id: Any,
+    *,
+    reason: Any,
+    expected_version: int | None,
+    idempotency_key: uuid.UUID | None,
+    request_id: uuid.UUID | None = None,
+) -> Outcome:
+    """A count started by mistake: only who started it, only before the first line. Nothing is posted and
+    nobody has to agree; with a line the count is submitted and another person decides."""
+    arguments = dict(locals())
+
+    def work(cmd: Command) -> Outcome:
+        why = inputs.reason(reason)
+        c = cmd.versioned(FgCount, count_id, expected_version, field="count_id")
+        if c.created_by_id != cmd.by:
+            refuse(R9.STATE_NOT_ALLOWED, field="count_id", detail="only who started the count cancels it")
+        edge(COUNT, c.state, "CANCELLED")
+        if FgCountLine.objects.filter(count=c).exists():
+            refuse(R9.STATE_NOT_ALLOWED, field="count_id", detail="the count has lines, submit it")
+        before = c.state
+        cmd.step(COUNT, c, "CANCELLED", cancelled_by_id=cmd.by, cancelled_at=Now(), cancel_reason=why)
+        cmd.record(c, "cancel", "cancelled", before=before, reason=why)
+        return Outcome.of(c)
+
+    return run("cancelFgCount", arguments, work)
 
 
 def _decider(cmd: Command, count_id: Any, expected_version: int | None, target: str) -> FgCount:

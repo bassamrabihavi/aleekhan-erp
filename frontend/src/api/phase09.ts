@@ -277,12 +277,16 @@ export interface FgCountGoods {
 export interface FgCount {
   count_id: string;
   count_no: string;
-  state: "OPEN" | "SUBMITTED" | "APPROVED" | "REJECTED";
+  state: "OPEN" | "SUBMITTED" | "APPROVED" | "REJECTED" | "CANCELLED";
   location_id: string;
   lines: FgCountLine[];
   uncounted_release_ids: string[] | null;
+  started_by: string;
   counted_by: string[];
   decided_by: string | null;
+  cancelled_by: string | null;
+  cancelled_at: string | null;
+  cancel_reason: string | null;
   row_version: number;
 }
 
@@ -307,7 +311,7 @@ const countLine = shape<FgCountLine>("line_id", "serial_id", "serial_number", "q
 const countGoods = shape<FgCountGoods>("serial_id", "serial_number", "qc_release_id", "actual_grade");
 /** `expected_qty` and `uncounted_release_ids` have to be in the answer: missing is not the same as «not shown». */
 const count = (v: unknown): v is FgCount =>
-  shape<FgCount>("count_id", "count_no", "state", "location_id", "lines", "uncounted_release_ids", "counted_by", "row_version")(v) && Array.isArray(v.lines) && v.lines.every(countLine) && texts(v.counted_by);
+  shape<FgCount>("count_id", "count_no", "state", "location_id", "lines", "uncounted_release_ids", "started_by", "counted_by", "cancelled_by", "cancelled_at", "cancel_reason", "row_version")(v) && Array.isArray(v.lines) && v.lines.every(countLine) && texts(v.counted_by);
 const document = (v: unknown): v is SalesDocument =>
   shape<SalesDocument>("sales_document_id", "fiscal_year", "document_no", "document_no_raw", "similar_document_ids", "customer_id", "state", "lines", "entered_by", "row_version")(v) && Array.isArray(v.lines);
 const location = shape<FgLocation>("location_id", "code", "name_fa", "kind", "status", "row_version");

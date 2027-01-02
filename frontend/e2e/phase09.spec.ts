@@ -881,6 +881,31 @@ test("09.7b: who opened a count reads «پنهان» on both pages until the sub
   await store(wo);
   await expect(mine).toBeVisible();
   await expect(wo.getByTestId("qty-hidden")).toHaveCount(0);
+  // 09.7d: a count that was started by mistake is cancelled by its starter, and the numbers are back at once
+  await store(wo, "counts");
+  await wo.getByTestId("count-new").click();
+  await choose(wo.getByTestId("count-place"), A);
+  await wo.getByTestId("count-start").click();
+  await expect(d.getByTestId("count-empty")).toBeVisible();
+  const wrong = /FC-\S+/.exec(await d.getByRole("heading").first().innerText())?.[0] ?? "";
+  expect(wrong).not.toBe("");
+  await store(wm, "counts");
+  await wm.getByTestId("count-row").filter({ hasText: wrong }).getByTestId("count-open").click();
+  await expect(wm.getByTestId("count-dialog").getByTestId("count-empty")).toBeVisible();
+  await expect(wm.getByTestId("count-cancel")).toHaveCount(0); // not his count
+  await d.getByTestId("count-cancel").click();
+  await expect(d.getByTestId("count-cancel-submit")).toBeDisabled();
+  await d.getByTestId("count-cancel-reason").fill("محل اشتباه انتخاب شد (ساختگی)");
+  await expectNoAxeViolations(wo);
+  await shots9(wo, "count-cancel", async () => { await expect(d.getByTestId("count-cancel-submit")).toBeEnabled(); }, true);
+  await d.getByTestId("count-cancel-submit").click();
+  await expect(d.getByTestId("count-state")).toContainText("لغو شد");
+  await expect(d.getByTestId("count-cancelled")).toContainText("محل اشتباه انتخاب شد");
+  await expectNoAxeViolations(wo);
+  await shots9(wo, "count-cancelled", async () => { await expect(d.getByTestId("count-cancelled")).toBeVisible(); }, true);
+  await store(wo);
+  await expect(mine).toBeVisible();
+  await expect(wo.getByTestId("qty-hidden")).toHaveCount(0);
 });
 
 test("a plan for more than the store can give says so", async ({ browser }) => {

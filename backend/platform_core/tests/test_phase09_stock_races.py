@@ -15,7 +15,13 @@ from platform_core.devtools import phase08_product_factories as p
 from platform_core.devtools import phase09_factories as f
 from platform_core.devtools.phase01_factories import user
 from platform_core.dispatch.models import FgLocation
-from platform_core.dispatch.stock_models import FgCount, FgReceipt, FgStockBalance, FgStockLedgerEntry
+from platform_core.dispatch.stock_models import (
+    FgCount,
+    FgCountLine,
+    FgReceipt,
+    FgStockBalance,
+    FgStockLedgerEntry,
+)
 from platform_core.engine.errors import AleekhanError
 from platform_core.production.models import FgReceiptMirror
 from platform_core.production.refusals import reason_of
@@ -66,7 +72,7 @@ def test_sums_are_refused_outside_read_committed(level: str) -> None:
     g, rec, loc = _world(5)
     c = f.count(loc)
     f.count_line(c, rec, 5)
-    submitted = f.counted(loc, rec, 5)
+    submitted, empty = f.counted(loc, rec, 5), f.count(loc)
     other, by = f.location(), user()
     rid = uuid.uuid4()
     final = f.receive(g, rec, 1, location=loc, final_count=True)
@@ -74,6 +80,7 @@ def test_sums_are_refused_outside_read_committed(level: str) -> None:
         lambda: f.receipt_row(rec, rid, 5, location=loc),
         lambda: f.move(rec, 1, loc, other),
         lambda: f.submit_count(c, by),
+        lambda: f.cancel_count(empty),
         lambda: f.decide_count(submitted, by=by),
         lambda: f.discrepancy(rec, final.counted_by),
         lambda: f.step(other, by, "RETIRED"),
@@ -193,3 +200,20 @@ def test_a_count_is_judged_after_the_posting_it_waited_for() -> None:
         lambda: f.count_line(other, line_of, 1, by=late), lambda: f.submit_count(other, by)
     )
     _refused(result, "ck_fg_count_line_open_only")
+
+
+def test_a_first_line_and_the_cancel_of_its_count_wait_for_each_other() -> None:
+    """0911: whoever comes first wins, in both orders; a cancelled count never has a line."""
+    _g, rec, a = _world(5)
+    c, by = f.count(a), user()
+    result = _second_session_waits_for_first(
+        lambda: f.cancel_count(c), lambda: f.count_line(c, rec, 5, by=by)
+    )
+    _refused(result, "ck_fg_count_cancel_without_lines")
+    assert FgCount.objects.get(pk=c.pk).state == "OPEN" and FgCountLine.objects.filter(count=c).count() == 1
+    d = f.count(a)
+    result = _second_session_waits_for_first(
+        lambda: f.count_line(d, rec, 5, by=by), lambda: f.cancel_count(d)
+    )
+    _refused(result, "ck_fg_count_line_open_only")
+    assert FgCount.objects.get(pk=d.pk).state == "CANCELLED" and not FgCountLine.objects.filter(count=d)

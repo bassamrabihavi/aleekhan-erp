@@ -108,6 +108,7 @@ STOCK_PERMISSION: Final[Mapping[str, str]] = {
     "listFgCountGoods": "fg.count.manage",
     "recordFgCountLine": "fg.count.manage",
     "submitFgCount": "fg.count.manage",
+    "cancelFgCount": "fg.count.manage",
     "getFgCount": "fg.stock.read",
     "listFgCounts": "fg.stock.read",
     "approveFgCount": "fg.count.approve",
@@ -193,7 +194,7 @@ COUNT: Final = StateMachine(
     "fg.count",
     frozenset(_C.values),
     {
-        _C.OPEN: frozenset({_C.SUBMITTED}),
+        _C.OPEN: frozenset({_C.SUBMITTED, _C.CANCELLED}),
         _C.SUBMITTED: frozenset({_C.APPROVED, _C.REJECTED}),
     },
 )

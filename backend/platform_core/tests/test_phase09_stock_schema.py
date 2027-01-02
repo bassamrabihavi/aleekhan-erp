@@ -761,7 +761,7 @@ def test_a_count_is_blind_until_the_submit(goods: p.Goods, rec: QualityReleaseRe
 
 def test_steps_of_a_count(goods: p.Goods, rec: QualityReleaseRecord) -> None:
     loc, by = f.location(), user()
-    for start in ("SUBMITTED", "APPROVED", "REJECTED"):
+    for start in ("SUBMITTED", "APPROVED", "REJECTED", "CANCELLED"):
         with refused("ck_fg_count_lifecycle"):
             f.count(loc, state=start)
     c = f.count(loc)
@@ -792,6 +792,47 @@ def test_steps_of_a_count(goods: p.Goods, rec: QualityReleaseRecord) -> None:
     f.decide_count(c, decision_reason=None)  # no difference, no reason needed
     with refused("terminal_immutable"):
         _set(c, by, decision_reason=f.REASON)
+
+
+def test_a_count_without_lines_is_cancelled_by_its_starter_only(
+    goods: p.Goods, rec: QualityReleaseRecord
+) -> None:
+    """0911 (F-2): who, when and why are written by the step and never change."""
+    c, other = f.count(f.location()), user()
+    starter = c.created_by
+    with refused("ck_fg_count_cancelled_by_starter"):
+        f.cancel_count(c, other)
+    with refused("ck_fg_count_step_by_actor"):  # not in the name of the starter
+        f.cancel_count(c, other, cancelled_by=starter)
+    for missing in ("cancelled_at", "cancel_reason"):
+        with refused("ck_fg_count_cancelled"):
+            f.cancel_count(c, **{missing: None})
+    for reason in ("", "xx", " ساختگی"):
+        with refused("ck_fg_count_cancel_reason"):
+            f.cancel_count(c, cancel_reason=reason)
+    for column, value in (("cancel_reason", f.REASON), ("cancelled_at", Now()), ("cancelled_by", starter)):
+        with refused("ck_fg_count_step_columns"):
+            _set(c, starter, **{column: value})
+    with refused("ck_fg_count_submitted"):
+        _triggers_off("fg_count")
+        f.cancel_count(c, submitted_by=starter, submitted_at=Now())
+    with undone():
+        f.count_line(c, rec, 0)
+        with refused("ck_fg_count_cancel_without_lines"):
+            f.cancel_count(c)
+        f.submit_count(c)
+        with refused("ck_fg_count_lifecycle"):
+            f.cancel_count(c)
+    f.cancel_count(c)
+    assert (c.state, c.cancelled_by_id, c.cancel_reason) == ("CANCELLED", starter.pk, f.REASON)
+    with refused("terminal_immutable"):
+        _set(c, starter, cancel_reason="متن دیگر ساختگی")
+    with refused("terminal_immutable"):
+        _set(c, starter, state="OPEN")
+    with refused("ck_fg_count_line_open_only"):
+        f.count_line(c, rec, 1)
+    assert not FgStockLedgerEntry.objects.exists()
+    f.count(c.location)  # the place is free
 
 
 @pytest.mark.parametrize("state", ["APPROVED", "REJECTED"])

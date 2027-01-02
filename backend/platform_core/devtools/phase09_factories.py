@@ -327,6 +327,13 @@ def submit_count(c: FgCount, by: User | None = None) -> FgCount:
     return step(c, by, "SUBMITTED", submitted_by=by, submitted_at=Now())  # type: ignore[no-any-return]
 
 
+def cancel_count(c: FgCount, by: User | None = None, **over: Any) -> FgCount:
+    """By the person who started it, unless told otherwise."""
+    by = by or c.created_by
+    cols = {"cancelled_by": by, "cancelled_at": Now(), "cancel_reason": REASON, **over}
+    return step(c, by, "CANCELLED", **cols)  # type: ignore[no-any-return]
+
+
 def decide_count(c: FgCount, state: str = "APPROVED", by: User | None = None, **over: Any) -> FgCount:
     """Only the decision; :func:`approve_count` also posts."""
     by = by or user()

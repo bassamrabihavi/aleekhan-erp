@@ -147,25 +147,26 @@ seed without the warehouse consumer (`DRILL_WAREHOUSE_CONSUMER=0`, a system on w
 is 0059, scenario I stops at 0050 and compares with a fresh 0050. Pytest twins: `test_phase06_migrations.py`,
 `test_phase06_matrix.py`.
 
-## 3g. PHASE_09 migrations 0900-0910 (09.7 rehearsal)
+## 3g. PHASE_09 migrations 0900-0911 (09.7 rehearsal)
 
 | Migration | Reverse | Data note |
 |---|---|---|
+| 0911 cancelled counts (09.7d) | yes, the 0904 texts as they were; **refused while a cancelled count exists** | the earlier tables have no place for who, when and why |
 | 0910 planned work of a machine that is out of use (REV-1951) | yes, never refused: two guard texts of 0047 as they were | stored rows stay; while it is reversed, no new run is stored if a retired machine has planned work |
 | 0909 delivery states of serials and orders | yes, every function text as it was; **refused while a serial or an order is in a delivery state** | forward brings older departures along |
 | 0906-0908 picks, departures, proofs, returns, closing rows | **the 0908 reverse is refused while a delivery row exists** | goods that have left cannot be forgotten |
 | 0903-0905 receipts, stock ledger, counts | **the 0905 reverse is refused while a stock row exists** | - |
 | 0900-0902 locations, sales documents, shipments | **the 0902 reverse is refused while a row exists** | - |
 
-All four refusals say `PHASE09_ROLLBACK_REFUSED` and name the tables. On a running system that uses PHASE_09 the way back
+All five refusals say `PHASE09_ROLLBACK_REFUSED` and name the tables. On a running system that uses PHASE_09 the way back
 is a restore from backup (section 3 step 4) or a code-only rollback. No permission is seeded by these migrations.
 
 Rehearsal: `ops/backup/rollback_rehearsal.sh` scenarios M and N. M (everything, with deliveries): `migrate platform_core
-0809` reverses 0910 and is refused at 0909, the DB stays there, every row is kept, forward is clean and
-`ops/backup/drill_verify_phase09.py` passes. N (documents and stock, nothing picked or gone): 0910-0906 are reversed and
+0809` reverses 0911 and 0910 and is refused at 0909, the DB stays there, every row is kept, forward is clean and
+`ops/backup/drill_verify_phase09.py` passes. N (documents and stock, nothing picked or gone): 0911-0906 are reversed and
 0905 refuses; the schema equals a fresh 0905; forward to head has an empty schema diff and the stock invariants pass.
-Scenarios A-L seed no PHASE_09 rows and pass through 0910-0900 on their way down. Pytest twin:
-`test_phase09_migrations.py`.
+Scenarios A-L seed no PHASE_09 rows and pass through 0911-0900 on their way down. No scenario has a cancelled count:
+it stops the way back at 0911 already, which the pytest twin shows. Pytest twin: `test_phase09_migrations.py`.
 
 ## 4. Frontend rollback
 

@@ -1,0 +1,38 @@
+# command: python -m pytest -p no:cacheprovider -q --tb=short --show-capture=no --create-db platform_core/tests/test_phase09_stock_engine.py platform_core/tests/test_phase09_stock_races.py platform_core/tests/test_phase09_stock_engine_races.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_p09_mc2
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2027-01-02T14:30:37Z
+# ---- output
+......................................F................F................ [ 64%]
+.......................................                                  [100%]
+=================================== FAILURES ===================================
+_____ test_who_started_a_count_by_mistake_cancels_it_before_the_first_line _____
+platform_core/tests/test_phase09_stock_engine.py:416: in test_who_started_a_count_by_mistake_cancels_it_before_the_first_line
+    refused(lambda r=reason: w.call(counts.cancel_count, w.wo, c, reason=r), code)  # type: ignore[misc]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+platform_core/tests/phase09_world.py:162: in refused
+    assert codes(exc.value) == [r.value for r in expected]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError
+_________ test_reads_have_the_shape_of_the_contract_and_keep_the_scope _________
+platform_core/tests/test_phase09_stock_engine.py:723: in test_reads_have_the_shape_of_the_contract_and_keep_the_scope
+    assert set(view) == set(SCHEMAS[SCHEMA_OF[name]]["required"]), name
+E   AssertionError: listReceivableReleases
+E   assert {'actual_grad...e_state', ...} == {'actual_grad...ved_qty', ...}
+E     
+E     Extra items in the right set:
+E     'hidden_by_count'
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase09_stock_engine.py::test_who_started_a_count_by_mistake_cancels_it_before_the_first_line
+FAILED platform_core/tests/test_phase09_stock_engine.py::test_reads_have_the_shape_of_the_contract_and_keep_the_scope
+2 failed, 109 passed in 520.19s (0:08:40)
+# exit code: 1
+# finished (UTC): 2027-01-02T14:39:20Z

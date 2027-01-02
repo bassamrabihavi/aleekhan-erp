@@ -1,0 +1,10 @@
+{
+  "phase": "PHASE_09",
+  "step": "09.7d",
+  "status": "IN_REVIEW (advisory)",
+  "formal": false,
+  "base_sha": "f0f48e49",
+  "commit_sha": null,
+  "report": "reports/phase-09/step-7d/REPORT.md",
+  "review": null
+}

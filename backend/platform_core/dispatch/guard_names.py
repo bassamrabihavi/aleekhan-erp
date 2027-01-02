@@ -37,6 +37,8 @@ STOCK: Final[Mapping[str, R9]] = {
     # count
     "ck_fg_count_location": R9.STATE_NOT_ALLOWED,
     "ck_fg_count_has_lines": R9.COUNT_EMPTY,
+    "ck_fg_count_cancel_without_lines": R9.STATE_NOT_ALLOWED,
+    "ck_fg_count_cancelled_by_starter": R9.STATE_NOT_ALLOWED,
     "ck_fg_count_stale": R9.COUNT_STALE,
     "ck_fg_count_decided_by_outsider": R9.APPROVER_IS_MAKER,
     "ck_fg_count_decided_by_other": R9.APPROVER_IS_MAKER,

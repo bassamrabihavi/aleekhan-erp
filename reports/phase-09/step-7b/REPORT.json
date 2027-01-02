@@ -1,9 +1,10 @@
 {
   "phase": "PHASE_09",
   "step": "09.7b",
-  "status": "IN_REVIEW",
+  "status": "PASS (advisory)",
   "formal": false,
   "base_sha": "4eaac57c",
-  "decision": "DEC-188 PROVISIONAL",
-  "report": "reports/phase-09/step-7b/REPORT.md"
+  "commit_sha": "cef90330",
+  "report": "reports/phase-09/step-7b/REPORT.md",
+  "review": "reports/phase-09/step-7b/REVIEW.md"
 }

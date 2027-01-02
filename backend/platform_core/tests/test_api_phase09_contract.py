@@ -72,7 +72,7 @@ def test_every_operation_is_routed_or_named_with_a_reason() -> None:
         if path.startswith(("/fg", "/dispatch")) or view.__module__.startswith("platform_core.api.phase09"):
             served |= {(path, m): view for m in HTTP if hasattr(view, m)}
     assert set(by_id()) == set(ACTION) | set(NOT_SERVED) and all(NOT_SERVED.values())
-    assert set(served) == {WHERE[o] for o in by_id() if o not in NOT_SERVED} and len(served) == 51
+    assert set(served) == {WHERE[o] for o in by_id() if o not in NOT_SERVED} and len(served) == 52
     for operation, action in ACTION.items():
         op, view = by_id()[operation], served[WHERE[operation]]
         write = WHERE[operation][1] != "get"
@@ -143,7 +143,8 @@ def test_in_the_product_every_operation_is_403() -> None:
 def test_an_operation_is_open_to_its_planned_roles_only(name: str) -> None:
     """A holder gets the real answer with the declared status, anybody else 403 and nothing written."""
     w = depot()
-    c, given = cl(getattr(w, name)), everything(w)
+    who = getattr(w, name)
+    c, given = cl(who), everything(w, who if name in MAY["cancelFgCount"] else None)
     assert set(given) == set(ACTION) == set(MAY)
     for operation, (record, data) in given.items():
         if name in MAY[operation]:

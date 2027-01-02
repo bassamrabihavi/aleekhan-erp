@@ -195,6 +195,39 @@ def test_a_manager_who_counted_is_a_counter(w: Shop) -> None:
     assert _expected(ok(call(c, "getFgCount", count), "getFgCount")) == [None]
 
 
+def test_a_count_started_by_mistake_is_cancelled_and_stays_readable(w: Shop) -> None:
+    """09.7d: by its starter, before the first line, with a reason; one key cancels once."""
+    w.receive(10)
+    wo, name = cl(w.wo), "cancelFgCount"
+    c = ok(call(wo, "startFgCount", None, {"location_id": w.a.pk}), "startFgCount", 201)
+    assert (c["started_by"], c["cancelled_by"], c["cancelled_at"], c["cancel_reason"]) == (
+        str(w.wo.pk),
+        None,
+        None,
+        None,
+    )
+    count = FgCount.objects.get()
+    refused(call(wo, name, count, {}), name, 400, BAD, "REQUIRED")
+    refused(call(cl(w.co), name, count, {"reason": NOTE}), name, 403, "ACCESS_DENIED")
+    for who in (w.wo2, w.all):
+        r = call(cl(who), name, count, {"reason": NOTE})
+        refused(r, name, 409, CONFLICT, "STATE_NOT_ALLOWED")
+    done = ok(call(wo, name, count, {"reason": NOTE}), name)
+    assert (done["state"], done["cancelled_by"], done["cancel_reason"]) == ("CANCELLED", str(w.wo.pk), NOTE)
+    assert done["cancelled_at"] and done["lines"] == [] and done["uncounted_release_ids"] is None
+    for who in (w.wm, w.co):  # everybody who reads counts
+        assert ok(call(cl(who), "getFgCount", count), "getFgCount") == done
+        assert items(cl(who), "listFgCounts") == [done]
+    assert ok(call(wo, "listFgCounts", None, {"state": "CANCELLED"}), "listFgCounts")["items"] == [done]
+    for step, data in (("recordFgCountLine", w.line(9)), ("submitFgCount", None), (name, {"reason": NOTE})):
+        refused(call(wo, step, count, data), step, 409, CONFLICT, "STATE_NOT_ALLOWED")
+    refused(call(wo, "listFgCountGoods", count), "listFgCountGoods", 409, CONFLICT, "STATE_NOT_ALLOWED")
+    again = ok(call(wo, "startFgCount", None, {"location_id": w.a.pk}), "startFgCount", 201)
+    count = FgCount.objects.get(pk=again["count_id"])
+    ok(call(wo, "recordFgCountLine", count, w.line(9)), "recordFgCountLine")
+    refused(call(wo, name, count, {"reason": NOTE}), name, 409, CONFLICT, "STATE_NOT_ALLOWED")
+
+
 def test_an_open_count_hides_what_an_older_count_of_the_place_knew(w: Shop) -> None:
     """REV-1914: two counts of one location. Who counts it now must not read the books in the other count."""
     w.receive(10)

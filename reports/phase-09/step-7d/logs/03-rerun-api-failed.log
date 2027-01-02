@@ -1,0 +1,16 @@
+# command: python -m pytest -p no:cacheprovider -q --tb=short --show-capture=no --reuse-db platform_core/tests/test_api_phase09_contract.py platform_core/tests/test_phase09_step7_privacy.py::test_no_answer_is_kept_by_a_browser_or_a_proxy
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_p09_mc3
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2027-01-02T14:46:38Z
+# ---- output
+.................                                                        [100%]
+17 passed in 413.71s (0:06:53)
+# exit code: 0
+# finished (UTC): 2027-01-02T14:53:35Z

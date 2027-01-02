@@ -38,6 +38,7 @@ STOCK_GUARDS = import_module(f"platform_core.migrations.{names.STOCK_GUARDS}")
 DELIVERY_SEED = import_module(f"platform_core.migrations.{names.DELIVERY_ROLLBACK_GUARD}")
 STATUS = import_module(f"platform_core.migrations.{names.DELIVERY_STATUS}")
 REPEATS = import_module(f"platform_core.migrations.{names.FROZEN_ALLOCATIONS}")
+CANCEL = import_module(f"platform_core.migrations.{names.COUNT_CANCEL}")
 PART_A = (names.CORE, names.GUARDS, names.ROLLBACK_GUARD)
 PART_B1 = (names.STOCK, names.STOCK_GUARDS, names.STOCK_ROLLBACK_GUARD)
 P08_HEAD = (names.APP, names.BEFORE)
@@ -133,7 +134,7 @@ def _views() -> list[tuple[Any, ...]]:
 def test_the_delivery_states_replace_named_things_only_and_return_them_word_for_word() -> None:
     """0909: eight functions, one view, one CHECK; three new triggers and four new functions."""
     head = _snapshot()
-    _migrate((names.APP, names.DELIVERY_STATUS))  # 0910 has its own test below
+    _migrate((names.APP, names.DELIVERY_STATUS))  # 0911 and 0910 have their own tests below
     whole, views = _snapshot(), _views()
     try:
         _migrate((names.APP, names.DELIVERY_ROLLBACK_GUARD))
@@ -175,6 +176,8 @@ def test_the_delivery_states_replace_named_things_only_and_return_them_word_for_
 
 def test_the_repetition_of_planned_work_replaces_two_guards_and_returns_them_word_for_word() -> None:
     """0910 (REV-1951): two functions of 0047 replaced, two new ones; nothing else."""
+    whole = _snapshot()
+    _migrate((names.APP, names.FROZEN_ALLOCATIONS))
     head = _snapshot()
 
     def texts() -> dict[str, str]:
@@ -200,7 +203,71 @@ def test_the_repetition_of_planned_work_replaces_two_guards_and_returns_them_wor
         assert not any(changed.values())
     finally:
         _migrate(_leaf())
+    assert _snapshot() == whole
+
+
+def test_the_cancel_of_a_count_changes_its_table_only_and_goes_back_word_for_word() -> None:
+    """0911: three columns, one key, one index, five CHECKs, three trigger lists, one function."""
+    head = _snapshot()
+    guard = "SELECT prosrc FROM pg_proc WHERE proname = 'phase09_count_guard'"
+    assert _rows(guard) == [(CANCEL.GUARD_SQL.split("$fn$")[1],)]
+    try:
+        _migrate((names.APP, names.FROZEN_ALLOCATIONS))
+        assert _rows(guard) == [(_frozen(STOCK_GUARDS)["phase09_count_guard"],)]
+        old = _snapshot()
+        changed = {part: {r[:2] for r in set(head[part]) ^ set(old[part])} for part in head}
+        assert {n for n, _hash in changed.pop("functions")} == {"phase09_count_guard"}
+        own = {part: {n for t, n in rows if t == "fg_count"} for part, rows in changed.items()}
+        assert sum(map(len, own.values())) == sum(map(len, changed.values()))  # no other table
+        assert own == {
+            "columns": {"cancelled_by_id", "cancelled_at", "cancel_reason"},
+            "indexes": {"ix_fgcnt_cancelled_by"},
+            "constraints": {
+                "ck_fg_count_state",
+                "ck_fg_count_submitted",
+                "ck_fg_count_cancelled",
+                "ck_fg_count_cancelled_by_starter",
+                "ck_fg_count_cancel_reason",
+                "fk_fg_count__cancelled_by_id",
+            },
+            "triggers": {f"trg_fg_count_{n}" for n in ("a_terminal", "c_lifecycle", "d_step_columns")},
+        }
+    finally:
+        _migrate(_leaf())
     assert _snapshot() == head
+
+
+def test_the_reverse_is_refused_while_a_cancelled_count_exists() -> None:
+    """Who, when and why would be lost. Other counts do not stop it and keep their rows."""
+    assert_throwaway_test_db(connection.settings_dict, settings.ALEEKHAN_ENV)
+    still, gone = (f.count(f.location()) for _ in range(2))
+    f.cancel_count(gone)
+    stored = "SELECT id, state, row_version FROM fg_count ORDER BY state"
+    before = _rows(stored)
+    target = (names.APP, names.FROZEN_ALLOCATIONS)
+    try:
+        with pytest.raises(RuntimeError, match=r"PHASE09_ROLLBACK_REFUSED: cancelled counts .*fg_count"):
+            _migrate(target)
+        assert names.COUNT_CANCEL in _applied() and _rows(stored) == before
+        assert _rows("SELECT cancel_reason FROM fg_count WHERE state = 'CANCELLED'") == [(f.REASON,)]
+        _without_guards("fg_count", gone.pk)
+        _migrate(target)
+        assert names.COUNT_CANCEL not in _applied()
+        assert _rows(stored) == [(still.pk, "OPEN", 1)]
+    finally:
+        _migrate(_leaf())
+    still.refresh_from_db()
+    assert f.cancel_count(still).state == "CANCELLED"
+    for table in ("fg_count", "fg_location"):
+        _without_guards(table)
+
+
+def _without_guards(table: str, pk: Any = None) -> None:
+    """TEST-ONLY: the owner of the test DB removes synthetic rows (no-delete triggers by design)."""
+    with connection.cursor() as cur:
+        cur.execute(f"ALTER TABLE {table} DISABLE TRIGGER USER")
+        cur.execute(f"DELETE FROM {table} WHERE %s IS NULL OR id = %s", [pk, pk])  # noqa: S608 - fixed table names
+        cur.execute(f"ALTER TABLE {table} ENABLE TRIGGER USER")
 
 
 def test_the_replaced_texts_are_the_newest_ones() -> None:
@@ -245,7 +312,9 @@ def test_the_delivery_states_do_not_lose_a_state_on_the_way_back() -> None:
         try:
             with pytest.raises(RuntimeError, match=rf"PHASE09_ROLLBACK_REFUSED: .*{table}"):
                 _migrate((names.APP, names.DELIVERY_ROLLBACK_GUARD))
-            assert names.DELIVERY_STATUS in _applied()  # only 0910, which keeps no state, went back
+            assert (
+                names.DELIVERY_STATUS in _applied()
+            )  # only 0911 and 0910, which keep no state here, went back
         finally:
             _raw_status(table, pk, str(was))
     try:
@@ -369,8 +438,9 @@ def test_reverse_is_refused_while_a_delivery_row_exists() -> None:
     try:
         with pytest.raises(RuntimeError, match=r"PHASE09_ROLLBACK_REFUSED: .*dispatch_serial_closeout"):
             _migrate((names.APP, names.STOCK_ROLLBACK_GUARD))
-        # 0910 and 0909 went first: this row stands alone, no state of the delivery exists
-        assert set(names.MIGRATIONS) - {names.DELIVERY_STATUS, names.FROZEN_ALLOCATIONS} <= _applied()
+        # 0911 to 0909 went first: this row stands alone, no delivery state and no cancelled count exists
+        went = {names.DELIVERY_STATUS, names.FROZEN_ALLOCATIONS, names.COUNT_CANCEL}
+        assert set(names.MIGRATIONS) - went <= _applied()
     finally:
         with connection.cursor() as cur:
             cur.execute("SET session_replication_role = replica")

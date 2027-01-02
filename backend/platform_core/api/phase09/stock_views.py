@@ -296,6 +296,13 @@ class SubmitCountView(Phase09View):
         return _count(self, counts.submit_count, count_id, schema=NO_BODY)
 
 
+class CancelCountView(Phase09View):
+    required_action = ACTION["cancelFgCount"]
+
+    def post(self, request: Request, count_id: uuid.UUID) -> Response:
+        return _count(self, counts.cancel_count, count_id, schema="FgReasonRequest")
+
+
 class ApproveCountView(Phase09View):
     required_action = ACTION["approveFgCount"]
 

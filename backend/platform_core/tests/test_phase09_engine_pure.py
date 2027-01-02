@@ -218,6 +218,7 @@ def test_events_say_nothing_but_ids_and_states() -> None:
         "fg.count.submitted",
         "fg.count.approved",
         "fg.count.rejected",
+        "fg.count.cancelled",
         "dispatch.shipment.picked",
         "dispatch.shipment.dispatched",
         "dispatch.shipment.delivery_recorded",

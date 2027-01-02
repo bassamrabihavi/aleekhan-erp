@@ -1235,6 +1235,68 @@ paths:
           $ref: '#/components/responses/PreconditionRequired'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /fg/counts/{count_id}/cancel:
+    x-aleekhan-status: routed
+    x-aleekhan-step: '09.4'
+    parameters:
+    - name: count_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - fg-stock
+      operationId: cancelFgCount
+      summary: Cancel a count that was started by mistake
+      description: 'Requires permission `fg.count.manage` (planned roles: warehouse_officer; no role holds it before
+        the matrix is seeded). A record outside the caller''s scope answers 404. Only the person who started the count,
+        only while it is OPEN and has no line; otherwise 409 STATE_NOT_ALLOWED. Nothing is posted and no approval
+        is needed.'
+      x-aleekhan-permission: fg.count.manage
+      x-aleekhan-planned-roles:
+      - warehouse_officer
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FgReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FgCount'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /fg/counts/{count_id}/approve:
     x-aleekhan-status: routed
     x-aleekhan-step: '09.4'
@@ -3193,8 +3255,12 @@ components:
       - location_id
       - lines
       - uncounted_release_ids
+      - started_by
       - counted_by
       - decided_by
+      - cancelled_by
+      - cancelled_at
+      - cancel_reason
       - row_version
       properties:
         count_id:
@@ -3223,6 +3289,10 @@ components:
           items:
             type: string
             format: uuid
+        started_by:
+          type: string
+          format: uuid
+          description: Only this person may cancel the count.
         counted_by:
           type: array
           maxItems: 500
@@ -3234,6 +3304,21 @@ components:
           - string
           - 'null'
           format: uuid
+        cancelled_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        cancelled_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        cancel_reason:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
         row_version:
           type: integer
           minimum: 1
@@ -3373,6 +3458,7 @@ components:
       - SUBMITTED
       - APPROVED
       - REJECTED
+      - CANCELLED
     FgDiscrepancy:
       type: object
       additionalProperties: false

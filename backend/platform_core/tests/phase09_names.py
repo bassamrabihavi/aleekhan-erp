@@ -27,6 +27,8 @@ DELIVERY_ROLLBACK_GUARD: Final = "0908_phase09_delivery_rollback_guard"
 DELIVERY_STATUS: Final = "0909_phase09_delivery_status"
 # 09.6d: the planned work of a machine that is out of use (replaces two functions of 05)
 FROZEN_ALLOCATIONS: Final = "0910_phase09_frozen_allocations"
+# 09.7d: a count that was started by mistake is cancelled (replaces one function and three triggers of 0904)
+COUNT_CANCEL: Final = "0911_phase09_count_cancel"
 MIGRATIONS: Final = (
     CORE,
     GUARDS,
@@ -39,8 +41,9 @@ MIGRATIONS: Final = (
     DELIVERY_ROLLBACK_GUARD,
     DELIVERY_STATUS,
     FROZEN_ALLOCATIONS,
+    COUNT_CANCEL,
 )
-HEAD: Final = (APP, FROZEN_ALLOCATIONS)
+HEAD: Final = (APP, COUNT_CANCEL)
 CORE_TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{GUARDS}").PHASE09_TABLES
 STOCK_TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{STOCK_GUARDS}").STOCK_TABLES
 DELIVERY_TABLES: Final[tuple[str, ...]] = import_module(f"{APP}.migrations.{DELIVERY_GUARDS}").DELIVERY_TABLES

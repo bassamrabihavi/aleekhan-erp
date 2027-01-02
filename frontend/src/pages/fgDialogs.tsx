@@ -239,10 +239,11 @@ function CountEntry({ count, command }: { count: FgCount; command: Command9 }) {
 }
 
 export function CountDialog({ id, command, onClose }: { id: string; command: Command9; onClose: () => void }) {
-  const { can } = useAuth();
+  const { can, me } = useAuth();
   const q = useQuery({ queryKey: [...K9.store, "count", id], queryFn: async ({ signal }) => (await get9(`/fg/counts/${id}`, g9.count, undefined, signal)).data });
   const [reason, setReason] = useState("");
-  const act = (c: FgCount, what: "submit" | "approve" | "reject", body: unknown) => { void command.send({ method: "POST", path: `/fg/counts/${id}/${what}`, body }, g9.count, c.row_version).then((x) => { if (x) setReason(""); }); };
+  const [cancelling, setCancelling] = useState(false);
+  const act = (c: FgCount, what: "submit" | "cancel" | "approve" | "reject", body: unknown) => { void command.send({ method: "POST", path: `/fg/counts/${id}/${what}`, body }, g9.count, c.row_version).then((x) => { if (x) setReason(""); }); };
   return (
     <Dialog title={q.data ? `شمارش ${q.data.count_no}` : "شمارش"} onClose={onClose} testId="count-dialog">
       <div className="p9wide">
@@ -254,11 +255,13 @@ export function CountDialog({ id, command, onClose }: { id: string; command: Com
             const shown = c.lines.every((l) => l.expected_qty !== null);
             const differs = c.lines.some((l) => l.expected_qty !== null && l.expected_qty !== l.counted_qty);
             const why = reason.trim();
+            // only who started it, and only before the first line; then the submit and another person's decision
+            const mistaken = open && c.lines.length === 0 && c.started_by === me?.user.user_id;
             return (
               <>
                 <p><StatusChip {...COUNT_STATE[c.state]} testId="count-state" /> محل <PlaceRef id={c.location_id} /></p>
                 <HiddenNote rows={c.lines} />
-                {c.lines.length === 0 ? <p className="field__hint" data-testid="count-empty">هنوز کالایی ثبت نشده است.</p> : (
+                {c.state === "CANCELLED" && c.cancelled_at ? <p className="notice notice--info" data-testid="count-cancelled">این شمارش را شروع‌کننده آن (<ShortId id={c.cancelled_by} />) در {formatJalaliDateTime(c.cancelled_at)} لغو کرد و چیزی در موجودی ثبت نشد. دلیل: {c.cancel_reason}</p> : c.lines.length === 0 ? <p className="field__hint" data-testid="count-empty">هنوز کالایی ثبت نشده است.</p> : (
                   <TableWrap>
                     <table className="p3table p9cards" data-testid="count-lines">
                       <thead><tr><th scope="col">سریال</th><th scope="col">آزادسازی</th><th scope="col">شمرده‌شده</th>{open ? null : <><th scope="col">مقدار دفتری</th><th scope="col">اختلاف</th></>}</tr></thead>
@@ -285,7 +288,16 @@ export function CountDialog({ id, command, onClose }: { id: string; command: Com
                   <>
                     <CountEntry count={c} command={command} />
                     <Failure error={command.error} />
-                    <div className="form__actions"><button type="button" className="btn btn--primary" disabled={command.pending || c.lines.length === 0} onClick={() => { act(c, "submit", {}); }} data-testid="count-submit">پایان شمارش و ارسال برای تأیید</button></div>
+                    <div className="form__actions"><button type="button" className="btn btn--primary" disabled={command.pending || c.lines.length === 0} onClick={() => { act(c, "submit", {}); }} data-testid="count-submit">پایان شمارش و ارسال برای تأیید</button>{mistaken && !cancelling ? <button type="button" className="btn btn--danger-outline" disabled={command.pending} onClick={() => { command.reset(); setCancelling(true); }} data-testid="count-cancel">لغو شمارش</button> : null}</div>
+                    {mistaken && cancelling ? (
+                      <div className="form" data-testid="count-cancel-form">
+                        <Field label="دلیل لغو" hint="شمارش لغوشده باز نمی‌شود و با نام شما، زمان و دلیل در فهرست می‌ماند. برای این محل می‌توان شمارش تازه شروع کرد.">{(f, hint) => <textarea id={f} aria-describedby={hint} className="input" rows={2} maxLength={500} value={reason} onChange={(e) => { setReason(e.target.value); }} data-testid="count-cancel-reason" />}</Field>
+                        <div className="form__actions">
+                          <button type="button" className="btn btn--danger" disabled={command.pending || why.length < 3} onClick={() => { act(c, "cancel", { reason: why }); }} data-testid="count-cancel-submit">شمارش لغو شود</button>
+                          <button type="button" className="btn btn--secondary" onClick={() => { setCancelling(false); setReason(""); }}>ادامه شمارش</button>
+                        </div>
+                      </div>
+                    ) : null}
                   </>
                 ) : <DisabledAction label="ثبت شمارش" reason="شمارش مجوز شمارش انبار می‌خواهد." />) : null}
                 {waits ? (can(PERM9.countApprove) ? (

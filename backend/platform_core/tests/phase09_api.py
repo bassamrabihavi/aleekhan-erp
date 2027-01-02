@@ -56,6 +56,7 @@ MAY: Final[dict[str, set[str]]] = {
     "startFgCount": _STORE,
     "recordFgCountLine": _STORE,
     "submitFgCount": _STORE,
+    "cancelFgCount": _STORE,
     "approveFgCount": {"wm"},
     "rejectFgCount": {"wm"},
     "pickShipment": _STORE,
@@ -206,8 +207,10 @@ def delivered(w: Depot, dl: Any) -> DispatchShipment:
     return sh
 
 
-def store_requests(w: Depot) -> Requests:
-    """All other operations, in the same form. Every one has a record of its own, so their order is free."""
+def store_requests(w: Depot, starter: Who | None = None) -> Requests:
+    """All other operations, in the same form. Every one has a record of its own, so their order is free.
+    ``starter`` started the count that is cancelled: nobody else may cancel it."""
+    begun = w.call(counts.start_count, starter or doer(w, "cancelFgCount"), location_id=f9.location().pk)
     dl = w.document(w.ln, 10)
     receipt = FgReceipt.objects.get()
     wrong, graded, blocked, short, fresh = (w.release(n) for n in (1, 1, 1, 2, 1))
@@ -258,6 +261,7 @@ def store_requests(w: Depot) -> Requests:
         "listFgCountGoods": (w.count(f9.location()), None),
         "recordFgCountLine": (w.count(f9.location()), empty),
         "submitFgCount": (counted(submit=False), None),
+        "cancelFgCount": (FgCount.objects.get(pk=begun.id), {"reason": NOTE}),
         "approveFgCount": (counted(submit=True), {"reason": NOTE}),
         "rejectFgCount": (counted(submit=True), {"reason": NOTE}),
         "returnFgReceipt": (FgReceipt.objects.get(qc_release=wrong), {"reason": NOTE}),
@@ -274,7 +278,7 @@ def store_requests(w: Depot) -> Requests:
     }
 
 
-def everything(w: Depot) -> Requests:
+def everything(w: Depot, starter: Who | None = None) -> Requests:
     """One request of every operation of the contract."""
     (ln,) = f9.order_lines()
-    return {**requests(w, ln), **store_requests(w)}
+    return {**requests(w, ln), **store_requests(w, starter)}

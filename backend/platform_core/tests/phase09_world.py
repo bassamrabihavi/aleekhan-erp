@@ -13,7 +13,7 @@ from __future__ import annotations
 import inspect
 import re
 import uuid
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any, Final
 
 import pytest
@@ -163,6 +163,11 @@ def refused(fn: Callable[[], Any], *reasons: R9 | str, code: str | None = None) 
     assert (exc.value.detail == GUARD) == (GUARD in reasons), exc.value.detail
     assert rows() == before
     return exc.value
+
+
+def engine_fields(schema: Mapping[str, Any]) -> set[str]:
+    """What a view of the engine has to have. ``hidden_by_count`` is added by the API (``blind.py``)."""
+    return set(schema["required"]) - {"hidden_by_count"}
 
 
 def updates_name_their_person(queries: Iterable[dict[str, str]]) -> int:

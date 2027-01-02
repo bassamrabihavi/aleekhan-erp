@@ -1,0 +1,40 @@
+# command: python -m pytest -p no:cacheprovider -q --tb=short --show-capture=no --create-db platform_core/tests/test_api_phase09_store_flows.py platform_core/tests/test_phase09_step7b_blind.py platform_core/tests/test_api_phase09_contract.py platform_core/tests/test_phase09_step7_privacy.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_p09_mc3
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2027-01-02T14:30:37Z
+# ---- output
+........................................F...F.......F.....               [100%]
+=================================== FAILURES ===================================
+__________ test_an_operation_is_open_to_its_planned_roles_only[both] ___________
+platform_core/tests/test_api_phase09_contract.py:150: in test_an_operation_is_open_to_its_planned_roles_only
+    ok(call(c, operation, record, data), operation, 201 if operation in CREATED else 200)
+platform_core/tests/phase09_api.py:116: in ok
+    assert r.status_code == status, (operation, r.status_code, r.content[:800])
+           ^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: ('cancelFgCount', 409, b'{"type":"https://errors.aleekhan.invalid/STATE_TRANSITION_NOT_ALLOWED","title":"State transition not allowed","status":409,"code":"STATE_TRANSITION_NOT_ALLOWED","message_fa":"\xd8\xa7\xdb\x8c\xd9\x86 \xd8\xaa\xd8\xba\xdb\x8c\xdb\x8c\xd8\xb1 \xd9\x88\xd8\xb6\xd8\xb9\xdb\x8c\xd8\xaa \xd8\xa7\xd8\xb2 \xd9\x88\xd8\xb6\xd8\xb9\xdb\x8c\xd8\xaa \xd9\x81\xd8\xb9\xd9\x84\xdb\x8c \xd9\x85\xd8\xac\xd8\xa7\xd8\xb2 \xd9\x86\xdb\x8c\xd8\xb3\xd8\xaa.","request_id":"045b4cf3-885f-4198-8b9a-5d52d84e685f","detail":"only who started the count cancels it","errors":[{"field":"count_id","code":"STATE_NOT_ALLOWED"}]}')
+___________ test_the_deciding_operations_need_a_fresh_second_factor ____________
+platform_core/tests/test_api_phase09_contract.py:212: in test_the_deciding_operations_need_a_fresh_second_factor
+    ok(r, operation, 201 if operation in CREATED else 200)
+platform_core/tests/phase09_api.py:116: in ok
+    assert r.status_code == status, (operation, r.status_code, r.content[:800])
+           ^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: ('cancelFgCount', 409, b'{"type":"https://errors.aleekhan.invalid/STATE_TRANSITION_NOT_ALLOWED","title":"State transition not allowed","status":409,"code":"STATE_TRANSITION_NOT_ALLOWED","message_fa":"\xd8\xa7\xdb\x8c\xd9\x86 \xd8\xaa\xd8\xba\xdb\x8c\xdb\x8c\xd8\xb1 \xd9\x88\xd8\xb6\xd8\xb9\xdb\x8c\xd8\xaa \xd8\xa7\xd8\xb2 \xd9\x88\xd8\xb6\xd8\xb9\xdb\x8c\xd8\xaa \xd9\x81\xd8\xb9\xd9\x84\xdb\x8c \xd9\x85\xd8\xac\xd8\xa7\xd8\xb2 \xd9\x86\xdb\x8c\xd8\xb3\xd8\xaa.","request_id":"7ce16b9b-9e7b-4895-a6d4-c99e6cf1c61f","detail":"only who started the count cancels it","errors":[{"field":"count_id","code":"STATE_NOT_ALLOWED"}]}')
+________________ test_no_answer_is_kept_by_a_browser_or_a_proxy ________________
+platform_core/tests/test_phase09_step7_privacy.py:245: in test_no_answer_is_kept_by_a_browser_or_a_proxy
+    assert [r.status_code for r in answers] in ([403, 200, 200], [403, 201, 201]), operation
+E   AssertionError: cancelFgCount
+E   assert [403, 409, 409] in ([403, 200, 200], [403, 201, 201])
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase09_contract.py::test_an_operation_is_open_to_its_planned_roles_only[both]
+FAILED platform_core/tests/test_api_phase09_contract.py::test_the_deciding_operations_need_a_fresh_second_factor
+FAILED platform_core/tests/test_phase09_step7_privacy.py::test_no_answer_is_kept_by_a_browser_or_a_proxy
+3 failed, 55 passed in 931.83s (0:15:31)
+# exit code: 1
+# finished (UTC): 2027-01-02T14:46:12Z

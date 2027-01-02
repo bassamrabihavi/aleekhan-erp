@@ -1,0 +1,16 @@
+# command: python -m pytest -p no:cacheprovider -q --tb=short --show-capture=no --reuse-db platform_core/tests/test_phase09_migrations.py::test_the_cancel_of_a_count_changes_its_table_only_and_goes_back_word_for_word platform_core/tests/test_phase09_step7_privacy.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_p09_mc3
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2027-01-02T15:01:02Z
+# ---- output
+..........                                                               [100%]
+10 passed in 261.57s (0:04:21)
+# exit code: 0
+# finished (UTC): 2027-01-02T15:05:26Z

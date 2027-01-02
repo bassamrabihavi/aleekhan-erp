@@ -463,7 +463,7 @@ describe("locations", () => {
 const row = (more: Partial<FgStockRow> = {}): FgStockRow => ({ serial_id: uid("5e", 1), serial_number: "900001", qc_release_id: uid("4e", 1), return_id: null, actual_grade: "A", location_id: uid("10", 1), on_hand_qty: 10, picked_qty: 0, dispatchable_qty: 2, blocked_reasons: [], hidden_by_count: null, ...more });
 const receipt = (i: number, more: Partial<FgReceipt> = {}): FgReceipt => ({ receipt_id: uid("7e", i), receipt_no: `FG-1300-${String(i)}`, qc_release_id: uid("4e", 1), batch_id: uid("ba", 1), serial_id: uid("5e", 1), serial_number: "900001", actual_grade: "A", released_qty: 10, counted_qty: 10, location_id: uid("10", 1), erp_document_ref: null, state: "RECEIVED", counted_by: OTHER, counted_at: NOW, erp_matched_by: null, row_version: 1, hidden_by_count: null, ...more });
 const back = (more: Partial<DispatchReturn> = {}): DispatchReturn => ({ return_id: uid("9e", 1), return_no: "RT-1300-1", shipment_line_id: uid("52", 1), receipt_id: null, graded_release_id: null, serial_id: uid("5e", 1), serial_number: "900001", origin: "REFUSED", qty: 3, counted_qty: null, reason: "REFUSED_BY_CUSTOMER", state: "AUTHORIZED", authorized_by: ME, received_by: null, decided_parts: [], outcomes: [], row_version: 1, hidden_by_count: null, ...more });
-const count = (more: Partial<FgCount> = {}): FgCount => ({ count_id: uid("c0", 1), count_no: "FC-1300-1", state: "OPEN", location_id: uid("10", 1), lines: [], uncounted_release_ids: null, counted_by: [OTHER], decided_by: null, row_version: 1, ...more });
+const count = (more: Partial<FgCount> = {}): FgCount => ({ count_id: uid("c0", 1), count_no: "FC-1300-1", state: "OPEN", location_id: uid("10", 1), lines: [], uncounted_release_ids: null, started_by: OTHER, counted_by: [OTHER], decided_by: null, cancelled_by: null, cancelled_at: null, cancel_reason: null, row_version: 1, ...more });
 const PLACES = { "GET /fg/locations": () => page([place(1), place(2), place(3, { kind: "QUARANTINE" }), place(4, { status: "RETIRED" })]) };
 const goods = (i = 1) => ({ serial_id: uid("5e", i), serial_number: String(900000 + i), qc_release_id: uid("4e", i), actual_grade: "A" });
 /** The goods that a counter found. */
@@ -760,6 +760,49 @@ describe("page 26, the store", () => {
     await waitFor(() => { expect(within(d).getByTestId("count-diff")).toHaveTextContent("۱ کسری"); });
     expect(within(d).getByTestId("count-approve")).toBeDisabled(); // a difference needs a reason
     expect(writes(calls)[0]?.body).toEqual({ serial_id: uid("5e", 1), qc_release_id: uid("4e", 1), counted_qty: 4 });
+  });
+  it("09.7d: only who started a count cancels it, only before the first line and with a reason; it stays readable", async () => {
+    const line = { line_id: uid("cc", 1), serial_id: uid("5e", 1), serial_number: "900001", qc_release_id: uid("4e", 1), location_id: uid("10", 1), counted_qty: 4, expected_qty: null, hidden_by_count: null };
+    const c = { now: count({ counted_by: [] }) };
+    const base = `/fg/counts/${c.now.count_id}`;
+    let turn = 0;
+    const calls = serve(ALL, {
+      ...PLACES,
+      "GET /fg/counts": (x) => page(x.query.get("state") === null || x.query.get("state") === c.now.state ? [c.now] : []),
+      [`GET ${base}`]: () => json(c.now),
+      [`GET ${base}/goods`]: () => page([goods()]),
+      [`POST ${base}/cancel`]: () => {
+        turn += 1;
+        if (turn === 1) return refusal(409, "STATE_TRANSITION_NOT_ALLOWED", "STATE_NOT_ALLOWED", "count_id");
+        c.now = count({ state: "CANCELLED", started_by: ME, counted_by: [], cancelled_by: ME, cancelled_at: NOW, cancel_reason: "محل اشتباه بود", row_version: 2 });
+        return json(c.now);
+      },
+    });
+    open("#/fg/store");
+    await userEvent.click(await screen.findByTestId("tab-counts"));
+    await userEvent.click(await screen.findByTestId("count-open"));
+    const d = await screen.findByTestId("count-dialog");
+    await within(d).findByTestId("count-empty");
+    expect(within(d).queryByTestId("count-cancel")).toBeNull(); // somebody else started it
+    c.now = count({ started_by: ME, lines: [line] });
+    refresh();
+    await within(d).findByTestId("count-line");
+    expect(within(d).queryByTestId("count-cancel")).toBeNull(); // it has a line
+    c.now = count({ started_by: ME, counted_by: [] });
+    refresh();
+    await userEvent.click(await within(d).findByTestId("count-cancel"));
+    expect(within(d).getByTestId("count-cancel-submit")).toBeDisabled();
+    await type(within(d).getByTestId("count-cancel-reason"), "محل اشتباه بود");
+    await userEvent.click(within(d).getByTestId("count-cancel-submit"));
+    await within(d).findByTestId("action-error"); // what he wrote is kept
+    await userEvent.click(within(d).getByTestId("count-cancel-submit"));
+    expect(await within(d).findByTestId("count-cancelled")).toHaveTextContent("محل اشتباه بود");
+    expect(within(d).getByTestId("count-state")).toHaveTextContent("لغو شد");
+    for (const id of ["count-cancel", "count-submit", "count-waits", "count-decide", "count-empty"]) expect(within(d).queryByTestId(id)).toBeNull();
+    expect(writes(calls).map((x) => [x.path, x.body, x.ifMatch])).toEqual([1, 2].map(() => [`${base}/cancel`, { reason: "محل اشتباه بود" }, '"1"']));
+    await userEvent.click(within(d).getByTestId("count-close"));
+    expect(screen.getByTestId("count-row")).toHaveTextContent("لغو شد");
+    expect(screen.queryByTestId("alert-count")).toBeNull(); // nobody has to decide it
   });
   it("09.7b page 26: while he counts the place its quantities are «پنهان», with the reason, and never 0 or an empty cell", async () => {
     const of = { hidden_by_count: "FC-1300-7" };

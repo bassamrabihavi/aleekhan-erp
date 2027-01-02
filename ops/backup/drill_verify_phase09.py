@@ -115,6 +115,12 @@ CHECKS: dict[str, str] = {
                             WHERE c.decided_by_id IN (c.created_by_id, c.submitted_by_id)
                                OR EXISTS (SELECT 1 FROM fg_count_line l
                                            WHERE l.count_id = c.id AND l.counted_by_id = c.decided_by_id))""",
+    "cancelled_counts_by_their_starter_and_without_a_line": """
+        SELECT NOT EXISTS (SELECT 1 FROM fg_count c
+                            WHERE c.state = 'CANCELLED'
+                              AND (c.cancelled_by_id IS DISTINCT FROM c.created_by_id
+                                   OR c.cancel_reason IS NULL
+                                   OR EXISTS (SELECT 1 FROM fg_count_line l WHERE l.count_id = c.id)))""",
     "the_receiver_is_stored_masked_only": r"""
         SELECT NOT EXISTS (SELECT 1 FROM dispatch_delivery_proof
                             WHERE receiver_name_masked !~ '^\S\*{3}( \S\*{3})*$')""",

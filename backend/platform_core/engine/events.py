@@ -43,7 +43,7 @@ from .errors import EngineContractError
 SOURCE_SYSTEM: Final = "aleekhan-erp"
 # Newest platform_core migration this code was written for (provenance of every outbox row). Pinned to the
 # leaf of the migration graph by test_integration_events.py::test_schema_migration_head_is_the_graph_leaf.
-SCHEMA_MIGRATION_HEAD: Final = "platform_core.0910_phase09_frozen_allocations"
+SCHEMA_MIGRATION_HEAD: Final = "platform_core.0911_phase09_count_cancel"
 SYNTHETIC_TEST_PREFIX: Final = "platform.synthetic."
 
 _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -2028,7 +2028,7 @@ _PHASE09: tuple[EventSpec, ...] = (
             f"count of a location: {v.replace('_', ' ')}",
             {"id": U, "location_id": U, "state": CODE},
         )
-        for v in ("started", "line_recorded", "submitted", "approved", "rejected")
+        for v in ("started", "line_recorded", "submitted", "approved", "rejected", "cancelled")
     ),
     # 09.3 part B, the delivery side. No receiver, no quantity: a consumer reads the record with its own right
     *(

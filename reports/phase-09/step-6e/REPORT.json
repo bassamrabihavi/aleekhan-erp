@@ -1,0 +1,10 @@
+{
+  "phase": "PHASE_09",
+  "step": "09.6e",
+  "status": "PASS (advisory)",
+  "formal": false,
+  "base_sha": "b183b816",
+  "commit_sha": "4eaac57c",
+  "report": "reports/phase-09/step-6e/REPORT.md",
+  "review": "reports/phase-09/step-6e/REVIEW.md"
+}

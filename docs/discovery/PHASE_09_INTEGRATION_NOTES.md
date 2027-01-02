@@ -319,7 +319,7 @@ ERD text:
 > fg_receipt (receipt_no UNIQUE; id = receipt id of Production; -> quality_release_record, identity_serial, production_work_batch,
 >     fg_location; never changes, the Rahkaran number is added once)
 > fg_receipt_discrepancy -> quality_release_record (one OPEN per release; OPEN -> RESOLVED)
-> fg_count (count_no UNIQUE; -> fg_location; OPEN -> SUBMITTED -> APPROVED | REJECTED)
+> fg_count (count_no UNIQUE; -> fg_location; OPEN -> SUBMITTED -> APPROVED | REJECTED; since 0911 OPEN -> CANCELLED, §43)
 >     1-N fg_count_line -> quality_release_record (UNIQUE per count), -> identity_serial
 > fg_stock_ledger (append-only; -> quality_release_record NULL, from / to fg_location, fg_receipt, fg_count_line,
 >     dispatch_shipment_line, quality_blocked_goods_disposition)
@@ -359,7 +359,7 @@ changes `phase08_receivable`, `phase09_receipt_guard` changes with it.** The sec
 | Only the counter corrects his count line, so every counter stays visible | `phase09_count_line_guard` |
 | Who started or submitted a count does not decide it either; this holds for a rejection too | `ck_fg_count_decided_by_other` |
 | A count is refused as stale when the stock of one of its lines changed since the submit (as PHASE_06) | `phase09_count_guard` |
-| Every count is blind (DEC-131); there is no CANCELLED state, because the contract has none: submit and reject | `fg_count` |
+| Every count is blind (DEC-131); there was no CANCELLED state until 09.7d (§43), which has one for a count without lines; with lines: submit and reject | `fg_count` |
 
 **For the engine of B1.**
 - Lock order: work order, batch, QC release, deviation permit, `fg_location`, balance. A command over several releases locks them all first, in id order.
@@ -505,6 +505,7 @@ No permission is seeded: the product answers 403 for all of them. `STOCK_PERMISS
 | `moveFgStock` | release, both locations in id order → MOVE entry | `fg.stock.moved` |
 | `issueBlockedStock` | work order, batches, release, location → ISSUE_* entry → `quality.blocked.goods_issued` with the **total** of our ledger → Production opens the batch | `fg.stock.issued_blocked` |
 | `startFgCount`, `recordFgCountLine`, `submitFgCount` | count; the submit locks all releases in id order, the database writes the expected quantities | `fg.count.started`, `…line_recorded`, `…submitted` |
+| `cancelFgCount` (09.7d, §43) | count; its starter, OPEN, no line; nothing posted | `fg.count.cancelled` |
 | `approveFgCount`, `rejectFgCount` | count, all releases → decision → one COUNT_IN / COUNT_OUT entry per difference | `fg.count.approved` and, with a difference, one `fg.stock.adjusted`; `fg.count.rejected` |
 
 Events carry ids and states only. Discovery §7.5 names quantity and unit for some of them; that was not built, because no event of this module carries a quantity. A consumer reads the ledger.
@@ -858,7 +859,7 @@ Goods of a return are not in it: they have no release and cannot be counted. The
 - `docs/api/openapi-draft.yaml`, `CustomerOrderLine.properties` (not required): `shipped_qty: {type: integer, minimum: 1, readOnly: true, description: Pieces of the serial that have left the factory and are not owed again; the quantity cannot be lowered below it (QTY_BELOW_SHIPPED). Absent while it is 0.}` It stands under `x-aleekhan-fragment.extends` of our fragment until then; that block goes away at the merge. **Until then a strict client of the shared contract would not expect it.**
 - The same file, `withdrawChangeRequest`: also from APPROVED while the order is FULFILLED. `decideChangeRequest`, `decidePlanningChangeRequest`, `applyChangeRequest`: `STATE_NOT_ALLOWED` at `order` when every piece has left.
 - `docs/discovery/STATE_TRANSITIONS.md`, change request (two tables, rows `withdrawChangeRequest` and `withdraw_change_request`): "APPROVED → WITHDRAWN, by the requester, only while the order is FULFILLED (0909)"; "SUBMITTED → APPROVED is refused on a FULFILLED order".
-- `docs/api/API_RUNTIME.md` (§31): 51 operations.
+- `docs/api/API_RUNTIME.md` (§31): 52 operations (since §43).
 
 ## 38. After the second review of 09.6 (REV-1947 – 1949) (2027-01-02)
 Files of PHASE_05 changed: `planning/programs.py`, `snapshot.py`, `apply.py`, `solver.py`, `read_models.py`, `test_phase05_engine_pure.py` and `test_api_phase05_flows.py`. No migration, no change of the contract.
@@ -930,7 +931,7 @@ New migration `0910_phase09_frozen_allocations` (temporary number, depends on 09
 1. **The open work of a serial in progress is planned on its line also after the line was closed** (INACTIVE), without a warning (tried). It is no stop of the plan, so it is not changed here. To decide: leave it out with a reason (`NO_ELIGIBLE_LINE`) until a planner acts, or let it go on another line of the same product type. The first one invents no rule and is recommended.
 2. Closed by REV-1957, see below.
 3. Work of a retired machine still counts in the list of bottlenecks (`run_impact`), without available minutes and so at the top. It goes when past work may leave the plan (§37, question 3). **Nothing here depends on that answer.**
-4. Order of the migrations now: … 0900 – 0910; section 40 and the log evidence in the security checklist name 0909 as the last one. `drill.sh` expects 11 rows.
+4. Order of the migrations now: … 0900 – 0911 (§43); section 40 and the log evidence in the security checklist name 0909 as the last one. `drill.sh` expects 12 rows.
 
 **After the review of 09.6d (REV-1956, REV-1957).** Files of PHASE_05 changed: `planning/solver.py`, `scenarios.py`, a comment in `snapshot.py`, `test_phase05_engine_pure.py`, `test_api_phase05_flows.py`. No migration; the snapshot and its hash are the same.
 
@@ -977,7 +978,7 @@ No quantity of the store, so unchanged: eligibility (reasons), dispatch summary,
 - The store is not stopped. Receiving, Rahkaran numbers, moves, picks and departures work in the place as before, also for the counter; he only gets no number back and types the quantity without a proposal. Pick, move and receive dialogs work without the limit on the screen; the server still checks it.
 - In the summary cards he sees "پنهان" for two figures, for the whole store and not only for the place.
 - Nobody can hide anything from somebody else by starting a count: only starting or counting oneself hides. Recording a line is an own act with `fg.count.manage`.
-- **An open count has no end of its own.** There is no cancel and no expiry. Anyone with `fg.count.manage` can submit it, and then it is rejected; but the submit needs at least one line. In a place without goods of a release (empty, or returned goods only) the counter has to enter a serial number and 0. Until then the numbers stay hidden from him. Before this step a forgotten count did no harm.
+- **An open count does not end by itself**; there is no expiry. Since 09.7d its starter cancels it while it has no line (§43). With a line anyone with `fg.count.manage` submits it, and then it is decided. Until then the numbers stay hidden from who started it or counted in it. Before this step a forgotten count did no harm.
 
 **Open rest, to be closed before permissions are seeded** (REV-1961). `GET /production/batches` and `/production/batches/{id}` (PHASE_07, `production.batch.read`, which both warehouse roles have) give `fg_received_qty` and `receivable_qty` of a batch. While all of a batch lies in one place and nothing has left, that is the book quantity of the place. No page shows it, only the API. The field belongs to PHASE_07; asked there, not changed here.
 
@@ -985,8 +986,36 @@ No quantity of the store, so unchanged: eligibility (reasons), dispatch summary,
 
 **Open questions.**
 1. §37, question 1 itself. Answer (a): set the switch to False. Answer (c), stopping moves and picks, would be a new rule in `dispatch/`.
-2. Should a count that was started by mistake have a cancel? Proposed: yes, by its starter while it has no line. Not built.
+2. Should a count that was started by mistake have a cancel? Proposed: yes, by its starter while it has no line. **Built so in 09.7d (§43)**; the card of the employer is open.
 
-**Contract** (`docs/api/planned/phase-09.yaml`): nullable quantities and the required field `hidden_by_count` (`HiddenByCount`) in `FgStockRow`, `FgReceipt`, `FgDiscrepancy`, `ReceivableRelease`, `FgLedgerEntry`, `FgCountLine`, `FgSummary`, `OpenCommitment`, `DispatchReturn`; new answer schemas `ShownPick` and `ShownOutcome`, so that the requests keep `ShipmentPick` and `ReturnOutcome` with a number. `decided_parts` is never null. Still 51 operations and 44 paths. A client has to treat null as "not shown" and never as 0.
+**Contract** (`docs/api/planned/phase-09.yaml`): nullable quantities and the required field `hidden_by_count` (`HiddenByCount`) in `FgStockRow`, `FgReceipt`, `FgDiscrepancy`, `ReceivableRelease`, `FgLedgerEntry`, `FgCountLine`, `FgSummary`, `OpenCommitment`, `DispatchReturn`; new answer schemas `ShownPick` and `ShownOutcome`, so that the requests keep `ShipmentPick` and `ReturnOutcome` with a number. `decided_parts` is never null. Still 51 operations and 44 paths (52 and 45 since §43). A client has to treat null as "not shown" and never as 0.
 
 **Pages 26 and 27.** "پنهان" in place of the number, and once above the table or in the dialog: "در حال شمارش؛ موجودی تا پایان شمارش پنهان است (شمارش FC-…)". What cannot be closed by the system (paper, a colleague, memory, trial) is in the security checklist, F-2.
+
+## 43. A count that was started by mistake is cancelled: 09.7d (2027-01-02)
+Recommended answer to §42, question 2. The card of the employer is open; another answer wins. New migration `0911_phase09_count_cancel` (temporary number, depends on 0910, one leaf). No new permission and nothing seeded.
+
+**Rule.** Who **started** a count cancels it while it is OPEN and has **no line**, with a reason (3 to 500 characters). Last state CANCELLED; nothing is posted and nobody has to agree. With a line, also one that says 0, the cancel is refused and the normal way applies: submit, and another person decides. Nobody else can cancel, also not the warehouse manager.
+
+| Where | What |
+|---|---|
+| Database (0911) | `cancelled_by`, `cancelled_at`, `cancel_reason`, all three exactly in CANCELLED (`ck_fg_count_cancelled`); by the starter (`ck_fg_count_cancelled_by_starter`), who takes the step himself (`ck_fg_count_step_by_actor`); no line (`ck_fg_count_cancel_without_lines`); edge OPEN → CANCELLED only, last state, and the columns are written by the step only. Replaced from 0903 / 0904: two CHECKs, three trigger lists, `phase09_count_guard` |
+| Command | `cancelFgCount`, `fg.count.manage`, key and version as the submit. Audit `fg.count.cancel` with the reason, event `fg.count.cancelled` with ids and state. Another person, another state or a line: `STATE_NOT_ALLOWED` at `count_id`; the page offers the button only where it works, so no new code was needed |
+| API | `POST /fg/counts/{count_id}/cancel`, body `FgReasonRequest`. `FgCount` has four new required fields: `started_by`, `cancelled_by`, `cancelled_at`, `cancel_reason`. 52 operations and 45 paths |
+| Page 26 | "لغو شمارش" in the dialog, for the starter and without lines; the reason is asked in the same dialog. State "لغو شد"; afterwards the dialog says who, when and why. Alerts ask for SUBMITTED only, so a cancelled count waits for nobody |
+
+**A line and the cancel at the same time.** A line locks its count before it is written (0904), the cancel locks the same row. A cancel that waited for the line sees it and is refused; a line that waited for the cancel finds the count CANCELLED and is refused. Through the API the later one gets `VERSION_CONFLICT` already, because every line raises the version. Tested in both orders, in the database and through the engine.
+
+**After it.** The place is free for a new count (it always was: several counts of one place may be open). The numbers are back for him at once, unless he has another open count there.
+
+**What it does not prevent.** He may look at the stock after a cancel and start again. He could look before he started, too: see "what he read before the count" in F-2. Every start and every cancel is in the audit and in the list.
+
+**Not covered.** A count with a line whose starter is away, and a count without lines whose starter is away: the second one can only be ended by counting something and the normal way. It hides numbers from nobody but him.
+
+**Reverse of 0911.** Refused (`PHASE09_ROLLBACK_REFUSED`) while a cancelled count exists: the earlier tables have no place for who, when and why. Without one it restores every text of 0903 / 0904 word for word; other counts keep their rows. A system that uses the cancel goes back with a backup or with the code only.
+
+**Found on the way.** Two engine tests that compare a view with the contract (`test_reads_have_the_shape_of_the_contract_…`, stock and delivery) had been failing since 09.7b: `hidden_by_count` is added by the API and not by the engine. They were not among the tests run for 09.7b and 09.7c. Only the tests are corrected.
+
+**Not run with 0911:** `drill.sh` and `rollback_rehearsal.sh`; their expected numbers and texts are adapted (12 rows; scenario M goes back over 0911 and 0910).
+
+**For the registers at the integration.** `docs/api/API_RUNTIME.md`: 52 operations. `STATE_TRANSITIONS.md`, count of finished goods: "OPEN → CANCELLED, by its starter, no line, reason (0911)". The permission text of `fg.count.manage` in the matrix: "start, count, submit, and cancel one's own count before the first line".

@@ -154,6 +154,7 @@ export const COUNT_STATE: Readonly<Record<FgCount["state"], ToneLabel>> = {
   SUBMITTED: { label: "در انتظار تأیید", tone: "warning" },
   APPROVED: { label: "تأیید شد", tone: "success" },
   REJECTED: { label: "رد شد", tone: "danger" },
+  CANCELLED: { label: "لغو شد", tone: "neutral" },
 };
 export const LEDGER_KIND9: Readonly<Record<string, string>> = {
   RECEIPT: "رسید از تولید",
