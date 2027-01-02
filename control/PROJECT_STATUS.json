@@ -3433,9 +3433,9 @@
       "owner": "کارفرما",
       "phase": "PHASE_11",
       "source": "PHASE_11 thread 2026-12-23",
-      "resolution": "partial 2026-12-24 11:33 UTC card: new form layout approved by the settings approver or the owner, never its own author; other rows open",
-      "decided_by": "Bassam (employer)",
-      "decided_at": "2026-12-24T12:53:11+00:00"
+      "resolution": "PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhBFpQ7viMeXVBTw7h4vSuuG 2027-01-02 07:20 UTC: management_viewer sees only the summary at the top of page 36, no job list, no buttons; other rows open",
+      "decided_by": "Bassam (employer), partial",
+      "decided_at": "2027-01-02T07:23:49+00:00"
     },
     {
       "id": "DEC-135",
@@ -8568,7 +8568,15 @@
       "status": "APPROVED",
       "by": "Bassam (employer)",
       "note": "PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhVhnzibL13MSXCMec3cDfA5 2027-01-02 04:32:18 UTC: option (a), store scrap, order stays complete"
+    },
+    {
+      "at": "2027-01-02T07:23:49+00:00",
+      "kind": "decision",
+      "id": "DEC-134",
+      "status": "OPEN",
+      "by": "Bassam (employer), partial",
+      "note": "PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhBFpQ7viMeXVBTw7h4vSuuG 2027-01-02 07:20 UTC: management_viewer sees only the summary at the top of page 36, no job list, no buttons; other rows open"
     }
   ],
-  "updated_at": "2027-01-02T06:45:21+00:00"
+  "updated_at": "2027-01-02T07:23:49+00:00"
 }

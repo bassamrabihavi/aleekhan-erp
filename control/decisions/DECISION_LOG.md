@@ -611,3 +611,4 @@ Not covered (no default was ever applied, still OPEN): DEC-014 FastTrack limit a
 - 2027-01-02 04:32 UTC: DEC-167 APPROVED (employer card in the PHASE_06 thread): all 10 DEC-011 interpretations confirmed as recommended (list: reports/phase-04/dec011/RULE6_REPORT.md section 7 and the PHASE_04 DEC-011 report; no code change).
 - 2027-01-02 04:32 UTC: DEC-168 APPROVED (a) (employer card, PHASE_07): goods received as good by the store that later become scrap there count as store scrap with a reason, not as a production-order shortage (today's behaviour).
 - 2027-01-02: PHASE_07 step 07.1 recorded PASS (review reports/phase-07/step-1/REVIEW.md, commit 42cdc72, work-ahead review of 2026-12-22 accepted after formal start).
+- 2027-01-02 07:20 UTC: DEC-134 partial answer (employer card, PHASE_11): management_viewer keeps seeing only the summary at the top of page 36, without the job list and without the buttons. DEC-134 stays OPEN for its remaining rows.

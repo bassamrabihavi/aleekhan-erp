@@ -117,6 +117,7 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2027-01-02T07:23:49+00:00` decision id=DEC-134 status=OPEN by=Bassam (employer), partial note=PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhBFpQ7viMeXVBTw7h4vSuuG 2027-01-02 07:20 UTC: management_viewer sees only the summary at the top of page 36, no job list, no buttons; other rows open
 - `2027-01-02T06:45:21+00:00` decision id=DEC-168 status=APPROVED by=Bassam (employer) note=PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhVhnzibL13MSXCMec3cDfA5 2027-01-02 04:32:18 UTC: option (a), store scrap, order stays complete
 - `2027-01-02T06:45:21+00:00` decision_added id=DEC-168 status=OPEN
 - `2027-01-02T06:45:10+00:00` step phase=PHASE_07 step=07.1 state=PASS
@@ -131,4 +132,3 @@ flowchart LR
 - `2027-01-02T04:27:11+00:00` decision id=DEC-138 status=APPROVED by=Bassam (employer) note=PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh1bjQ6sCRuSwRBXPKHSdx3w 2026-12-30 16:14:29 UTC: option (a), an assistant suggestion is only a note with a link to the page; the person acts there with their own rights
 - `2026-12-30T14:12:35+00:00` phase_started phase=PHASE_07 by=Bassam (employer), PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhTdYcUFvaEfnfDmtQGEA46M 2026-12-30 13:45:04 UTC
 - `2026-12-30T14:12:17+00:00` decision id=DEC-165 status=APPROVED by=Bassam (employer) note=PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhWzDADNYEJuU5NX6tMrmety 2026-12-30 13:48:34 UTC: option (b), against the recommendation: all stop reasons except quality problem are outside the operator's control; extends DEC-119
-- `2026-12-30T14:12:17+00:00` decision id=DEC-164 status=APPROVED by=Bassam (employer) note=PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh2pRG1Fpcscau5BZUVFAn6h 2026-12-30 13:17:54 UTC: option (a)
