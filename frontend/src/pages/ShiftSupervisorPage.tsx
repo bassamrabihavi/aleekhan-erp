@@ -37,7 +37,7 @@ import type { Intent } from "../lib/useIntent";
 import { useSaver, type Save } from "../lib/useSaver";
 import { moved, others, useSeen } from "../lib/useSeen";
 import { Denied, InfoButtons, SearchField, StatusFilter } from "./engTemplate";
-import { LateEntriesDialog, VoidDialog } from "./supervisorLate";
+import { LateEntriesDialog, NoMinutes, VoidDialog } from "./supervisorLate";
 import { StandinDialog } from "./supervisorStandin";
 import { ResumeForDialog, StartForDialog } from "./supervisorStart";
 import { AlertsPanel, Answer, Bar7, BatchNo, CyclePanel, DataTime, EventsPanel, FactLines, GoneDialog, Kpi7, LookButton, Name, NoSwu, OfflineStrip, PiecesField, ReasonChoices, RefreshButton, RulesPanel, SavedStrip, SaveState, ScrollBox, StepDialog, T7Page, Table7, WhyField, WhyLine, type Alert7, type CycleStep, type Event7 } from "./phase07Shared";
@@ -175,6 +175,7 @@ function Supervisor() {
             <DataView query={board} loading="در حال دریافت خط‌ها…" errorTitle="خط‌ها دریافت نشد">
               {() => (
                 <>
+                  <ScrollBox className="p7side" label="وضع شیفت و هدف" what="مورد" items=".p7bars__row, .p7facts__row" testId="oversight-facts">
                   <ul className="p7bars">
                     <Bar7 label="حضور" value={here === undefined || !presence.data?.recorded_at ? null : share(here, total ?? 0)} none={manage ? "ثبت نشده" : "—"} />
                     <Bar7 label="نفرات مشغول" value={total ? share(working, total) : null} none="—" tone="info" />
@@ -198,6 +199,7 @@ function Supervisor() {
                       { label: "شیفت بعد", value: shift?.status === "HANDOVER_PENDING" ? "منتظر تأیید سرپرست روز بعد" : "روز کاری بعد؛ نیازمند صورت‌جلسه", testId: "fact-next" },
                     ]}
                   />
+                  </ScrollBox>
                   <div className="p7tools">
                     {manage && shifts.isSuccess && !shift && lineId ? <button type="button" className="btn btn--primary btn--compact" disabled={off !== null} title={off ?? undefined} onClick={() => { show("open"); }} data-testid="shift-open">باز کردن شیفت امروز</button> : null}
                     {can(PERM7.targetManage) && shift ? <button type="button" className="btn btn--outline btn--compact" disabled={off !== null || shift.status !== "OPEN"} title={off ?? undefined} onClick={() => { show("target"); }} data-testid="target-open">{first ? "اصلاح هدف" : "ثبت هدف"}</button> : null}
@@ -429,6 +431,8 @@ function People({ query, at, rows, empty, truncated, onPerson, tools, why }: { q
       <WhyLine why={why} testId="tools-why" />
       <DataView<unknown> query={query} loading="در حال دریافت نفرات…" errorTitle="نفرات شیفت دریافت نشد">
         {() => (
+          <>
+          {truncated ? <p className="field__hint p7cut" data-testid="people-cut">همه ردیف‌ها نشان داده نشده‌اند.</p> : null}
           <ScrollBox className="p3tablewrap" label="جدول اپراتورهای شیفت" what="ردیف" items="tbody tr" table>
             <table className="p3table p7table" data-testid="people-table">
               <thead><tr><th scope="col">اپراتور</th><th scope="col">ایستگاه</th><th scope="col">سریال</th><th scope="col">هدف اولیه</th><th scope="col">هدف اصلاح‌شده</th><th scope="col">SWU واقعی</th><th scope="col">وضعیت</th></tr></thead>
@@ -447,8 +451,8 @@ function People({ query, at, rows, empty, truncated, onPerson, tools, why }: { q
                 {shown.length === 0 ? <tr><td colSpan={7} className="table__empty" data-testid="people-empty">{rows.length > 0 ? "نفری با این جستجو نیست." : empty}</td></tr> : null}
               </tbody>
             </table>
-            {truncated ? <p className="field__hint">همه ردیف‌ها نشان داده نشده‌اند.</p> : null}
           </ScrollBox>
+          </>
         )}
       </DataView>
     </Table7>
@@ -780,7 +784,7 @@ function LateStopDialog({ lineId, stations, today, stops, names, intent, save, o
           <>
             <h3 className="field__label">ثبت‌های دیرهنگام تازه‌تر این خط</h3>
             <ul className="p7presence" data-testid="late-list">
-              {stops.slice(0, 5).map((s) => <li key={s.production_downtime_id} className="p7presence__row"><span>{names?.get(s.reason_code_id)?.title_fa ?? "توقف"} — {formatJalaliDateTime(s.started_at)} تا {s.ended_at ? formatJalaliDateTime(s.ended_at) : "اکنون"}. دلیل: {s.late_reason}</span></li>)}
+              {stops.slice(0, 5).map((s) => <li key={s.production_downtime_id} className="p7presence__row"><span>{names?.get(s.reason_code_id)?.title_fa ?? "توقف"} — {formatJalaliDateTime(s.started_at)} تا {s.ended_at ? formatJalaliDateTime(s.ended_at) : "اکنون"}. دلیل: {s.late_reason}<NoMinutes stop={s} /></span></li>)}
             </ul>
           </>
         ) : null}
@@ -817,7 +821,7 @@ function StopsDialog({ stops, reasons, onEnd, onClose }: { stops: readonly Produ
       <ul className="p7presence">
         {stops.map((s) => (
           <li key={s.production_downtime_id} className="p7presence__row" data-testid="open-stop">
-            <span>{reasons?.get(s.reason_code_id)?.title_fa ?? "توقف"} — از {formatJalaliDateTime(s.started_at)}{s.recorded_late ? " · ثبت دیرهنگام" : ""}</span>
+            <span>{reasons?.get(s.reason_code_id)?.title_fa ?? "توقف"} — از {formatJalaliDateTime(s.started_at)}{s.recorded_late ? " · ثبت دیرهنگام" : ""}<NoMinutes stop={s} /></span>
             <button type="button" className="btn btn--outline" onClick={() => { onEnd(s); }} data-testid="stop-end">پایان یا لغو</button>
           </li>
         ))}

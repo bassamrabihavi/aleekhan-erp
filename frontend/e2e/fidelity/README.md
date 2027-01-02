@@ -49,6 +49,12 @@ Options:
   `FIDELITY_FLOOR_OPEN_STOP=1` (an open stop of the line), `FIDELITY_FLOOR_MORE_ENTRIES=12` (output entries; those beyond the
   free pieces are taken back), `FIDELITY_FLOOR_MORE_LINES=6`. Page 51 is seeded earlier and follows them with its own data:
   long names, that many more machines, orders and instruments, one more machine that is down; people and lines do not appear there.
+- Other states of the shop floor (REV-2121), same rules: `FIDELITY_FLOOR_NO_WORK=1` (all open work is closed),
+  `FIDELITY_FLOOR_NO_SHIFT=1` (no work and no shift today; the last shift waits to be handed over),
+  `FIDELITY_FLOOR_TWO_WORKS=running|paused` (a second open work of the same operator, started after the first; with `paused` the
+  first one is paused), `FIDELITY_FLOOR_MACHINES_DOWN=2` (machines down, names of about 60 characters),
+  `FIDELITY_FLOOR_HANDOVERS=4` (that many earlier days wait to be handed over), `FIDELITY_FLOOR_LONGEST=1` (names of 200
+  characters, 64 for a person: the most the system takes). `_TWO_WORKS` contradicts the first two and stops the run with a message.
 - `FIDELITY_ENFORCE=1` makes the run fail unless every page reaches the threshold at every width. Use it as the
   gate after the restyle (REV-0295).
 - Mockup-only run (no backend, no database), to extract or verify the specs:

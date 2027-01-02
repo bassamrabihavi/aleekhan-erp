@@ -79,6 +79,7 @@ function Lines() {
   const { machines, down, capacity } = useResources(today);
 
   const active = lines.filter((l) => l.shift);
+  const operations = rows.filter((r) => r.batch_operation_id !== null);
   const openStops = (stops.data?.items ?? []).filter((s) => s.status === "OPEN");
   const stopped = new Set(openStops.flatMap((s) => (s.station_id ? [s.station_id] : [])));
   const whole = openStops.filter((s) => !s.station_id).length;
@@ -91,7 +92,7 @@ function Lines() {
       testId="lines-page"
       eyebrow="صفحه ۲۲ · ماژول مالک: تولید"
       title={TITLE}
-      lead="نمای زنده خط‌ها: کار جاری، ایستگاه‌ها و منابع مشترک، بدون ایجاد ظرفیت مصنوعی."
+      lead="نمای زنده کار، ایستگاه‌ها و منابع مشترک هر خط."
       actions={
         <>
           <InfoButtons owner={OWNER} rules={RULES} />
@@ -114,7 +115,7 @@ function Lines() {
             <div className="p3panel__head"><div><h2 id="resources-title">بار منابع مشترک</h2><p className="p7sub" data-testid="resources-sub">{lines.length > 3 ? `ایستگاه‌های مشغول؛ ۳ خط از ${toFaDigits(lines.length)} خط، بقیه در جدول` : "ایستگاه‌های مشغول هر خط در این لحظه"}</p></div></div>
             <DataView query={board} loading="در حال دریافت خط‌ها…" errorTitle="خط‌ها دریافت نشد">
               {() => (
-                <>
+                <ScrollBox className="p7side" label="مشغولی خط‌ها و وضع ماشین‌ها" what="مورد" items=".p7bars__row, .p7facts__row" testId="resource-facts">
                   <ul className="p7bars" aria-label="ایستگاه‌های مشغول هر خط و ماشین‌های آماده">
                     {[...lines].sort((a, b) => Number(b.shift) - Number(a.shift)).slice(0, 3).map((l, i) => {
                       const mine = (stations.data ?? []).filter((s) => s.line_id === l.id && s.status === "ACTIVE");
@@ -122,6 +123,10 @@ function Lines() {
                       return <Bar7 key={l.id} label={l.title} value={stations.data && acts.data && mine.length > 0 ? mine.filter((s) => busy.has(s.station_id)).length / mine.length : null} none={stations.data && acts.data ? "بی‌ایستگاه" : "—"} tone={TONES[i] ?? "good"} />;
                     })}
                     <Bar7 label="ماشین آماده" value={machines.data && machines.data.length > 0 ? machines.data.filter((m) => m.status === "IN_SERVICE").length / machines.data.length : null} none={machines.data ? "ثبت نشده" : "—"} tone="gold" />
+                    {/* a hall with fewer lines: the free places of the four bars say more about the same lines */}
+                    {lines.length < 3 ? <Bar7 label="شیفت باز" value={lines.length > 0 ? active.length / lines.length : null} none="بی‌خط" tone="info" /> : null}
+                    {lines.length < 2 ? <Bar7 label="عملیات در کار" value={operations.length > 0 && acts.data ? operations.filter((r) => acts.data?.some((a) => a.batch_operation_id === r.batch_operation_id && a.state === "RUNNING")).length / operations.length : null} none={acts.data ? "بدون عملیات" : "—"} /> : null}
+                    {lines.length < 1 ? <Bar7 label="ایستگاه مشغول" value={null} none="بی‌خط" /> : null}
                   </ul>
                   <FactLines
                     rows={[
@@ -131,7 +136,7 @@ function Lines() {
                       { label: "درصد بار زمانی", value: <NoSwu testId="fact-load" /> },
                     ]}
                   />
-                </>
+                </ScrollBox>
               )}
             </DataView>
           </section>
@@ -188,9 +193,10 @@ function tableOf(rows: readonly LineRow[], acts: readonly Activity[], stations: 
   return out.sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || a.line.localeCompare(b.line, "fa"));
 }
 
+/** One machine by its name; of several only how many: each has its own line in the alerts. */
 function downNames(machines: readonly Machine[]): string {
   const d = machines.filter((m) => m.status === "DOWN");
-  return d.length === 0 ? "ندارد" : `${d.slice(0, 2).map((m) => m.title_fa).join("، ")}${d.length > 2 ? ` و ${toFaDigits(d.length - 2)} دیگر` : ""}`;
+  return d.length === 0 ? "ندارد" : d.length === 1 ? d[0]?.title_fa ?? "" : `${toFaDigits(d.length)} ماشین؛ نام‌ها در هشدارها`;
 }
 
 /** An unknown day (no approved calendar) is not zero: then there is no figure. */

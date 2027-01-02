@@ -217,35 +217,51 @@ export function Choices({ legend, options, value, onChange, testId, empty }: { l
 
 // ------------------------------------------------------------------------------------------- scrolling inside a panel
 /** How many entries of a scrolling list are not whole in view, above and below. */
-interface Hidden { above: number; below: number }
-const NOTHING: Hidden = { above: 0, below: 0 };
-function hiddenIn(box: HTMLElement, items: string, line: HTMLElement | null): Hidden {
+interface Hidden { above: number; below: number; urgentAbove: number; urgentBelow: number }
+const NOTHING: Hidden = { above: 0, below: 0, urgentAbove: 0, urgentBelow: 0 };
+const same = (a: Hidden, b: Hidden) => a.above === b.above && a.below === b.below && a.urgentAbove === b.urgentAbove && a.urgentBelow === b.urgentBelow;
+function hiddenIn(box: HTMLElement, items: string, urgent: string | undefined, line: HTMLElement | null): Hidden {
   // the line itself takes room: when everything fits without it, it goes
   const room = box.clientHeight + (line ? line.offsetTop + line.offsetHeight - box.offsetTop - box.offsetHeight : 0);
   if (box.scrollHeight <= Math.max(room, box.clientHeight + 1)) return NOTHING;
   const top = box.getBoundingClientRect().top + box.clientTop;
   const head = box.querySelector("thead")?.getBoundingClientRect().height ?? 0; // it stays in view and covers the rows behind it
-  const out = { above: 0, below: 0 };
+  const out = { ...NOTHING };
   for (const e of box.querySelectorAll(items)) {
     const r = e.getBoundingClientRect();
-    if (r.top < top + head - 2) out.above += 1;
-    if (r.bottom > top + box.clientHeight + 2) out.below += 1;
+    const hot = urgent !== undefined && e.matches(urgent) ? 1 : 0;
+    if (r.top < top + head - 2) { out.above += 1; out.urgentAbove += hot; }
+    if (r.bottom > top + box.clientHeight + 2) { out.below += 1; out.urgentBelow += hot; }
   }
   return out;
 }
 
 /** A list that keeps to the room of its panel and scrolls inside (REV-1961). As long as an entry is cut or out of view, a line
  * under the list says how many there are above and below; the list can then be reached and moved with the keyboard. A panel
- * without a limited height shows everything and no line. `items`: selector of the entries; `what`: their name. */
-export function ScrollBox({ label, what, items, className = "", table = false, testId = "scroll-box", children }: { label: string; what: string; items: string; className?: string; table?: boolean; testId?: string; children: ReactNode }) {
+ * without a limited height shows everything and no line. `items`: selector of the entries; `what`: their name; `urgent`:
+ * selector of those the line names apart (REV-2122).
+ * The list may shrink while somebody is in it (REV-2123): it stays focusable as long as it has the focus, and when the entry
+ * with the focus is gone, the focus goes to the list and not to the page. */
+export function ScrollBox({ label, what, items, urgent, className = "", table = false, testId = "scroll-box", children }: { label: string; what: string; items: string; urgent?: string; className?: string; table?: boolean; testId?: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const lineRef = useRef<HTMLParagraphElement>(null);
   const [hidden, setHidden] = useState<Hidden>(NOTHING);
+  const [held, setHeld] = useState(false);
+  const inside = useRef<Element | null>(null); // the element of the list that has the focus
+  useEffect(() => {
+    const box = ref.current;
+    if (!box || !inside.current || inside.current.isConnected) return;
+    if (document.activeElement?.closest('[role="dialog"]')) return; // his dialog is still open
+    inside.current = null;
+    if (document.activeElement !== null && document.activeElement !== document.body) return;
+    box.tabIndex = 0; // React sets the same value below, once the list is held
+    box.focus({ preventScroll: true });
+  });
   // after every render: the entries may have changed; an observer reports once when it starts, and then on every new size
   useEffect(() => {
     const box = ref.current;
     if (!box || typeof ResizeObserver === "undefined") return undefined;
-    const look = () => { const h = hiddenIn(box, items, lineRef.current); setHidden((was) => (was.above === h.above && was.below === h.below ? was : h)); };
+    const look = () => { const h = hiddenIn(box, items, urgent, lineRef.current); setHidden((was) => (same(was, h) ? was : h)); };
     const sizes = new ResizeObserver(look);
     sizes.observe(box);
     for (const e of box.children) sizes.observe(e);
@@ -255,14 +271,16 @@ export function ScrollBox({ label, what, items, className = "", table = false, t
   const more = hidden.above > 0 || hidden.below > 0;
   return (
     <>
-      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be reachable by keyboard */}
-      <div ref={ref} className={`p7scroll ${className}`.trim()} role="region" aria-label={label} tabIndex={table || more ? 0 : undefined} data-testid={testId}>
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex, jsx-a11y/no-noninteractive-element-interactions -- a scrollable region must be reachable by keyboard; the handlers only watch where the focus is */}
+      <div ref={ref} className={`p7scroll ${className}`.trim()} role="region" aria-label={label} tabIndex={table || more || held ? 0 : undefined} data-testid={testId}
+        onFocus={(e) => { inside.current = e.target === e.currentTarget ? null : e.target; setHeld(e.target === e.currentTarget); }}
+        onBlur={(e) => { if (e.target.isConnected && !e.relatedTarget?.closest('[role="dialog"]')) inside.current = null; setHeld(false); }}>
         {children}
       </div>
       {more ? (
         <p ref={lineRef} className="p7scroll__more" data-testid="scroll-more">
-          {hidden.above > 0 ? <span><span aria-hidden="true">↑ </span>{toFaDigits(hidden.above)} {what} بالاتر</span> : null}
-          {hidden.below > 0 ? <span><span aria-hidden="true">↓ </span>{toFaDigits(hidden.below)} {what} پایین‌تر</span> : null}
+          {hidden.above > 0 ? <span><span aria-hidden="true">↑ </span>{toFaDigits(hidden.above)} {what} بالاتر{hidden.urgentAbove > 0 ? `، ${toFaDigits(hidden.urgentAbove)} فوری` : ""}</span> : null}
+          {hidden.below > 0 ? <span><span aria-hidden="true">↓ </span>{toFaDigits(hidden.below)} {what} پایین‌تر{hidden.urgentBelow > 0 ? `، ${toFaDigits(hidden.urgentBelow)} فوری` : ""}</span> : null}
         </p>
       ) : null}
     </>
@@ -307,6 +325,9 @@ export interface Alert7 {
   text: ReactNode;
   action?: ReactNode;
 }
+/** What is urgent comes first: red, then decisions, then information; within one kind the order of the page stays (REV-2122). */
+const URGENCY: Record<Alert7["tone"], number> = { danger: 0, decision: 1, info: 2 };
+const byUrgency = (items: readonly Alert7[]): Alert7[] => [...items].sort((a, b) => URGENCY[a.tone] - URGENCY[b.tone]);
 export function AlertsPanel({ items, loading = false }: { items: Alert7[]; loading?: boolean }) {
   return (
     <section className="panel p3panel" aria-labelledby="p7-alerts" data-fid="alerts" data-testid="alerts">
@@ -314,11 +335,11 @@ export function AlertsPanel({ items, loading = false }: { items: Alert7[]; loadi
         <h2 id="p7-alerts">هشدارها و تصمیم‌های لازم</h2>
         <span className="p3pill" data-testid="alerts-count">{loading ? "…" : `${toFaDigits(items.length)} مورد`}</span>
       </div>
-      <ScrollBox label="فهرست هشدارها" what="هشدار" items=".p6alerts__item">
+      <ScrollBox label="فهرست هشدارها" what="هشدار" items=".p6alerts__item" urgent="[data-urgent]">
         <ul className="p6alerts p7alerts">
           {items.length === 0 && !loading ? <li className="p6alerts__item p6alerts__item--info"><Icon name="check" size={16} /><span>هشداری نیست.</span></li> : null}
-          {items.map((a) => (
-            <li key={a.key} className={a.tone === "danger" ? "p6alerts__item" : `p6alerts__item p6alerts__item--${a.tone}`} data-testid="alert">
+          {byUrgency(items).map((a) => (
+            <li key={a.key} data-urgent={a.tone === "danger" ? "" : undefined} className={a.tone === "danger" ? "p6alerts__item" : `p6alerts__item p6alerts__item--${a.tone}`} data-testid="alert">
               <Icon name={a.tone === "info" ? "check" : "alert"} size={16} />
               <span>{a.text}</span>
               {a.action}
@@ -336,7 +357,8 @@ export interface Event7 {
   at: ReactNode;
   tone?: "ok" | "warn";
 }
-/** The last events; «مشاهده همه» opens the rest (the mockup's «مشاهده تاریخچه»). */
+/** The last three events in the room of the picture, one line each; a text that does not fit ends with «…». «مشاهده تاریخچه»
+ * opens all events with their whole text, so it is there as soon as there is an event (REV-2121). */
 export function EventsPanel({ items, empty, loading = false }: { items: Event7[]; empty: string; loading?: boolean }) {
   const [all, setAll] = useState(false);
   const shown = all ? items : items.slice(0, 3);
@@ -344,21 +366,19 @@ export function EventsPanel({ items, empty, loading = false }: { items: Event7[]
     <section className="panel p3panel" aria-labelledby="p7-events" data-fid="tasks" data-testid="events">
       <div className="p3panel__head">
         <h2 id="p7-events">تسک‌ها و رویدادهای اخیر</h2>
-        {items.length > 3 ? <button type="button" className="btn btn--link btn--small" aria-expanded={all} onClick={() => { setAll((x) => !x); }} data-testid="events-all">{all ? "کمتر" : "مشاهده تاریخچه"}</button> : null}
+        {items.length > 0 ? <button type="button" className="btn btn--link btn--small" aria-expanded={all} onClick={() => { setAll((x) => !x); }} data-testid="events-all">{all ? "کمتر" : "مشاهده تاریخچه"}</button> : null}
       </div>
-      <ScrollBox className={all ? "p7scroll--whole" : ""} label="فهرست رویدادها" what="رویداد" items=".p3tasks__item">
-        <ul className="p3tasks p7tasks">
-          {loading ? <li className="p3tasks__item">در حال دریافت…</li> : null}
-          {!loading && items.length === 0 ? <li className="p3tasks__item"><span className="p3tasks__dot p3tasks__dot--ok" aria-hidden="true" />{empty}</li> : null}
-          {shown.map((e) => (
-            <li key={e.key} className="p3tasks__item" data-testid="event">
-              <span className={e.tone === "ok" ? "p3tasks__dot p3tasks__dot--ok" : "p3tasks__dot"} aria-hidden="true" />
-              <span className="p7tasks__text">{e.text}</span>
-              <span className="muted">{e.at}</span>
-            </li>
-          ))}
-        </ul>
-      </ScrollBox>
+      <ul className={all ? "p3tasks p7tasks p7tasks--all" : "p3tasks p7tasks p7tasks--short"}>
+        {loading ? <li className="p3tasks__item">در حال دریافت…</li> : null}
+        {!loading && items.length === 0 ? <li className="p3tasks__item"><span className="p3tasks__dot p3tasks__dot--ok" aria-hidden="true" />{empty}</li> : null}
+        {shown.map((e) => (
+          <li key={e.key} className="p3tasks__item" data-testid="event">
+            <span className={e.tone === "ok" ? "p3tasks__dot p3tasks__dot--ok" : "p3tasks__dot"} aria-hidden="true" />
+            <span className="p7tasks__text">{e.text}</span>
+            <span className="muted">{e.at}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -366,7 +386,7 @@ export function EventsPanel({ items, empty, loading = false }: { items: Event7[]
 export function RulesPanel({ items }: { items: string[] }) {
   return (
     <section className="panel p3panel" aria-labelledby="p7-rules" data-fid="rules" data-testid="rules">
-      <div className="p3panel__head"><h2 id="p7-rules">قواعد تخصصی این صفحه</h2></div>
+      <div className="p3panel__head"><h2 id="p7-rules">قواعد تخصصی این صفحه</h2><span className="muted">همیشه برقرار</span></div>
       <ul className="p3tasks p7tasks">
         {items.map((t) => (
           <li key={t} className="p3tasks__item"><span className="p3tasks__dot p3tasks__dot--ok" aria-hidden="true" /><span className="p7tasks__text">{t}</span></li>

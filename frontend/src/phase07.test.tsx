@@ -371,6 +371,24 @@ describe("page 23, operator terminal", () => {
     expect(screen.getByTestId("data-time")).toHaveAttribute("data-stale", "yes");
   });
 
+  it("two open works: the other one is chosen among the facts, and the panel follows (REV-2121)", async () => {
+    stub(OPERATOR, terminal({}, { items: [item(), item({ batch_operation_id: OP2, serial_number: "63002", done_qty: 7, running_activity_id: id(61) })] }));
+    const user = userEvent.setup();
+    renderAt("#/production/terminal");
+    const pick = within(await screen.findByTestId("work-facts")).getByLabelText("کارهای باز من");
+    expect(within(pick).getAllByRole("option")).toHaveLength(2);
+    await user.selectOptions(pick, OP2);
+    expect(screen.getByTestId("tile-done")).toHaveTextContent("۷");
+  });
+
+  it("the note of a cut list stands outside the part that scrolls (REV-2127)", async () => {
+    stub(OPERATOR, terminal({}, { recent_truncated: true }));
+    renderAt("#/production/terminal");
+    const note = await screen.findByTestId("recent-cut");
+    expect(note).toHaveTextContent("فقط ۱۰۰ ثبت آخر");
+    expect(note.closest(".p7scroll")).toBeNull();
+  });
+
   it("work that cannot start is listed with its reason and cannot be chosen", async () => {
     stub(OPERATOR, terminal({}, { items: [item({ running_activity_id: null, start_blockers: ["MATERIAL_NOT_ACCEPTED"] })] }, "NONE"));
     const user = userEvent.setup();
@@ -578,6 +596,25 @@ describe("page 28, line supervisor", () => {
     await waitFor(() => { expect(screen.getByTestId("supervisor-page")).not.toHaveTextContent("فهرست‌ها تازه می‌شود"); });
     noAlarm();
     expect(posts(calls)).toHaveLength(1);
+  });
+
+  it("four waiting days and an open stop: the stop is the first alert (REV-2122)", async () => {
+    const days = [1, 2, 3, 4].map((n) => waitingDay({ shift_instance_id: id(70 + n), business_date: ago(n), handover_id: id(80 + n) }));
+    stub(SUPERVISOR, supervisor({
+      "GET /production/shifts": shiftList([shiftOf(), ...days]),
+      "GET /production/downtimes": () => page([{ production_downtime_id: id(60), line_id: LINE, station_id: null, activity_id: null, reason_code_id: REASON, machine_downtime_id: null, started_at: NOW, ended_at: null, status: "OPEN", row_version: 1 }]),
+    }));
+    renderAt(PAGE28);
+    await waitFor(() => { expect(screen.getAllByTestId("alert").filter((a) => a.textContent.includes("منتظر تأیید"))).toHaveLength(4); });
+    await waitFor(() => { expect(screen.getAllByTestId("alert")[0]).toHaveTextContent("توقف باز"); });
+  });
+
+  it("the note of a cut list of people stands outside the part that scrolls (REV-2127)", async () => {
+    stub(SUPERVISOR, supervisor({ [`GET /production/shifts/${SHIFT}/operator-performance`]: () => json({ shift_instance_id: SHIFT, rows: [perfRow(0)], as_of: NOW, truncated: true }) }));
+    renderAt(PAGE28);
+    const note = await screen.findByTestId("people-cut");
+    expect(note).toHaveTextContent("همه ردیف‌ها نشان داده نشده‌اند");
+    expect(note.closest(".p7scroll")).toBeNull();
   });
 
   it("who is not the supervisor of today's shift is not asked to receive", async () => {
@@ -809,6 +846,7 @@ describe("page 22, production lines", () => {
     await waitFor(() => { expect(screen.getAllByTestId("alert")).toHaveLength(9); }); // and the line without a shift
     expect(screen.getByTestId("alerts-count")).toHaveTextContent("۹ مورد");
     expect(screen.getByTestId("alerts")).toHaveTextContent("ماشین خراب 3 متوقف است");
+    expect(screen.getByTestId("fact-down")).toHaveTextContent("۳ ماشین؛ نام‌ها در هشدارها"); // the names would push the panel out of its room
   });
 
   it("a day without an approved calendar is said, not counted as zero", async () => {
@@ -914,6 +952,12 @@ describe("page 48, hall board", () => {
     expect(await at({}, FULL)).toEqual([false, false, false, 9]); // a phone
     expect(await at(DISPLAY, ROOM, WALL_ROOM)).toEqual([true, true, true, 3]);
     expect(await at(DISPLAY, ROOM)).toEqual([false, true, false, 9]); // a tablet
+  });
+
+  it("a stop and a broken machine come before a batch on quality hold, otherwise the order of the board (REV-2122)", async () => {
+    stub(BOARD, hall([hallLine(1, { alert_codes: ["BATCH_ON_QUALITY_HOLD"] }), hallLine(2, { alert_codes: ["MACHINE_DOWN"] }), hallLine(3, { alert_codes: ["BATCH_ON_QUALITY_HOLD"] }), hallLine(4, { state: "STOPPED", alert_codes: ["STOP_OPEN"] })]));
+    renderAt(HALL);
+    expect((await screen.findAllByTestId("hall-alert")).map((x) => x.querySelector("strong")?.textContent)).toEqual([2, 4, 1, 3].map((n) => `خط ساختگی ${String(n)}`));
   });
 
   it("many lines are turned one page at a time; all alerts are in the list, their number in the head", async () => {

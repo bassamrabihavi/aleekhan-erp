@@ -120,19 +120,53 @@ export async function go7(page: Page, hash: string, testId: string): Promise<voi
   await expect(page.locator(".state--loading")).toHaveCount(0, { timeout: 30_000 });
 }
 
+/** Waits until the page has come to rest (REV-2126): no loading text, the fonts are there, no transition or animation with an
+ * end is still running, and every control and panel keeps its place for three samples in a row. */
+export async function atRest(page: Page): Promise<void> {
+  await expect(page.locator(".state--loading")).toHaveCount(0, { timeout: 30_000 });
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForFunction(() => {
+    const w = window as unknown as { rest7?: { at: string; n: number } };
+    const moving = document.getAnimations().some((a) => a.playState === "running" && Number.isFinite(Number(a.effect?.getComputedTiming().endTime ?? 0)));
+    const at = JSON.stringify([innerWidth, ...[...document.querySelectorAll("header, main, main button, main select, main input, main [data-fid], main tr")].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((x) => Math.round(x * 10)); })]);
+    w.rest7 = !moving && w.rest7?.at === at ? { at, n: w.rest7.n + 1 } : { at, n: 0 };
+    if (w.rest7.n < 3) return false;
+    delete w.rest7;
+    return true;
+  }, undefined, { polling: 80, timeout: 15_000 });
+}
+
+/** Every button, button-like link, list and field under `root` that is not really hit 21 px above, below, left and right of its middle: 44 px to
+ * press, and nothing of a neighbour lies over them. */
+export async function missed44(page: Page, root: string): Promise<string[]> {
+  return page.evaluate((sel) => {
+    const out: string[] = [];
+    for (const b of document.querySelectorAll<HTMLElement>(`${sel} button, ${sel} a.btn, ${sel} select, ${sel} input`)) {
+      if (b.matches(":disabled") || b.getClientRects().length === 0) continue;
+      b.scrollIntoView({ block: "center", inline: "center" });
+      const r = b.getBoundingClientRect();
+      const miss: string[] = [];
+      for (const [dx, dy] of [[0, 0], [0, -21], [0, 21], [-21, 0], [21, 0]] as const) {
+        const e = document.elementFromPoint(r.left + r.width / 2 + dx, r.top + r.height / 2 + dy);
+        if (e === null || !b.contains(e)) miss.push(`${String(dx)}/${String(dy)}:${e?.className.toString() ?? "-"}`);
+      }
+      if (miss.length > 0) out.push(`${b.dataset.testid ?? b.textContent}: ${String(Math.round(r.width))}x${String(Math.round(r.height))} ${miss.join()}`);
+    }
+    return out;
+  }, root);
+}
+
 /** Full-page screenshots at the four widths (phase07-<name>-<size>.png); the page never scrolls sideways. */
 export async function shots7(page: Page, name: string): Promise<void> {
   for (const vp of VIEWPORTS) {
     await page.setViewportSize({ width: vp.width, height: vp.height });
-    await expect(page.locator(".state--loading")).toHaveCount(0);
-    await page.evaluate(() => document.fonts.ready);
-    await page.waitForTimeout(400); // the side menu slides when the width changes
+    await atRest(page); // the side menu slides when the width changes
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `phase07-${name} at ${String(vp.width)}`).toBeLessThanOrEqual(vp.width);
     await page.evaluate(() => { window.scrollTo(0, 0); });
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, `phase07-${name}-${vp.name}.png`), fullPage: true });
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.waitForTimeout(400); // and slides back: its labels fade, which an axe check would read as low contrast
+  await atRest(page); // and slides back: its labels fade, which an axe check would read as low contrast
 }
 
 /** Every POST of the page, with its key. */

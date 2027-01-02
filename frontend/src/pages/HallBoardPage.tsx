@@ -259,7 +259,10 @@ function Line({ line }: { line: HallLine }) {
 }
 
 const alertsText = (l: HallLine) => l.alert_codes.map((a) => HALL_ALERT[a] ?? a).join("، ");
-const alarmed = (b: HallBoard) => b.lines.filter((l) => l.alert_codes.length > 0);
+/** A stop or a broken machine is urgent, as on pages 22 and 28; a batch on quality hold waits for a decision. */
+const urgent = (l: HallLine) => l.alert_codes.some((a) => a === "STOP_OPEN" || a === "MACHINE_DOWN");
+/** The urgent ones first, otherwise in the order of the board (REV-2122). */
+const alarmed = (b: HallBoard) => b.lines.filter((l) => l.alert_codes.length > 0).sort((x, y) => Number(urgent(y)) - Number(urgent(x)));
 
 function Alerts({ board, wall }: { board: HallBoard; wall: boolean }) {
   const hot = alarmed(board);
@@ -267,7 +270,7 @@ function Alerts({ board, wall }: { board: HallBoard; wall: boolean }) {
   if (hot.length === 0) return <ul className="p7hall__notes"><li data-testid="hall-no-alert"><strong>هشداری نیست</strong><span>توقف باز، خرابی ماشین یا توقف کیفی ثبت نشده است.</span></li></ul>;
   const list = (rows: readonly HallLine[]): ReactNode => (
     <ul className="p7hall__notes">
-      {rows.map((l) => <li key={l.line_code} data-testid="hall-alert"><strong>{l.line_title_fa}</strong><span>{alertsText(l)}</span></li>)}
+      {rows.map((l) => <li key={l.line_code} data-testid="hall-alert" data-urgent={urgent(l) ? "" : undefined}><strong>{l.line_title_fa}</strong><span>{alertsText(l)}</span></li>)}
     </ul>
   );
   if (wall) {
@@ -279,6 +282,6 @@ function Alerts({ board, wall }: { board: HallBoard; wall: boolean }) {
     );
   }
   return (
-    <ScrollBox className="p7hall__scroll" label="فهرست هشدارهای سالن" what="هشدار" items="li" testId="hall-alerts-list">{list(hot)}</ScrollBox>
+    <ScrollBox className="p7hall__scroll" label="فهرست هشدارهای سالن" what="هشدار" items="li" urgent="[data-urgent]" testId="hall-alerts-list">{list(hot)}</ScrollBox>
   );
 }
