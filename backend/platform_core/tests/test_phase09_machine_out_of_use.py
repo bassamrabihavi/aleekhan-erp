@@ -17,7 +17,7 @@ from platform_core.devtools import phase05_factories as f5
 from platform_core.devtools.phase01_factories import user
 from platform_core.maintenance.models import Machine
 from platform_core.planning import apply as apply_mod
-from platform_core.planning import runs, snapshot
+from platform_core.planning import runs, scenarios, snapshot
 from platform_core.planning.models import (
     CommittedAllocation,
     OperationInstance,
@@ -34,6 +34,7 @@ from .test_phase05_engine_services import p as p  # pytest fixture
 from .test_phase05_schema import _approve_slots
 
 pytestmark = pytest.mark.django_db
+HALF = dt.timedelta(seconds=30)
 FIELDS = ("resource_kind", "resource_id", "slot_no", "start_at", "end_at", "person_min", "machine_min")
 
 
@@ -194,3 +195,53 @@ def test_every_other_use_of_a_retired_machine_is_refused(
     _refused(lambda: commit(a.start_at + hour, a.end_at + hour))
     _refused(lambda: commit(a.start_at, a.end_at, slot=2))
     commit(a.start_at, a.end_at)
+
+
+def _with_seconds(w: World, monkeypatch: pytest.MonkeyPatch) -> ScheduleVersion:
+    """TEST-ONLY: a version as it could be made before horizons had to be on a whole minute (REV-1957)."""
+    with monkeypatch.context() as m:
+        m.setattr(scenarios, "_horizon", lambda s, e: (s + HALF, e + HALF))
+        v = _applied(w, _approved_commit_run(w))
+    assert all(x[4].second == 30 and x[5].second == 30 for x in _uses(v))
+    return v
+
+
+@pytest.mark.parametrize("cause", ["retired", None])
+def test_rev1959_a_version_with_seconds_is_planned_again(
+    p: dict[str, Any], monkeypatch: pytest.MonkeyPatch, cause: str | None
+) -> None:
+    """Before: a horizon on a whole minute shifted the frozen work by half a minute; IntegrityError when the
+    machine was retired meanwhile. One serial after the other, so uses of one person touch each other."""
+    w = _two_op_world(p)
+    v1 = _with_seconds(w, monkeypatch)
+    _freeze(monkeypatch)
+    if cause:
+        _out_of_use(w, cause)
+    for _ in range(2):
+        v = _applied(w, _approved_commit_run(w))
+        assert v.horizon_from.second == 0 and _uses(v) == _uses(v1)
+        mine, old = (
+            sorted(OperationInstance.objects.filter(schedule_version=x).values_list("start_at", "end_at"))
+            for x in (v, v1)
+        )
+        assert mine == old
+
+
+def test_rev1959_open_work_starts_after_frozen_work_with_seconds(
+    p: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Half of the plan is frozen. The open half is planned on whole minutes and never before its
+    predecessor ends; the database refuses a shared resource anyway."""
+    w = _two_op_world(p)
+    v1 = _with_seconds(w, monkeypatch)
+    first = OperationInstance.objects.filter(schedule_version=v1, opc_operation__seq_label="10")
+    last = max(first.values_list("start_at", flat=True))
+    _freeze(monkeypatch, int((last - dt.datetime.now(dt.UTC)).total_seconds() // 60) + 1)
+    v2 = _applied(w, _approved_commit_run(w))
+    rows = OperationInstance.objects.filter(schedule_version=v2)
+    frozen = {i.serial_id: i for i in rows.filter(opc_operation__seq_label="10")}
+    opened = list(rows.filter(opc_operation__seq_label="20", frozen=False))
+    assert opened and all(i.frozen and i.end_at.second == 30 for i in frozen.values())
+    for i in opened:
+        gap = i.start_at - frozen[i.serial_id].end_at
+        assert i.start_at.second == 0 and gap > dt.timedelta(0)

@@ -153,7 +153,7 @@ export interface DispatchReturn {
   authorized_by: string;
   received_by: string | null;
   /** What QC decided and the store has not posted yet; the close repeats it. */
-  decided_parts: Shown<DecidedPart>[];
+  decided_parts: DecidedPart[];
   outcomes: Shown<ReturnOutcome>[];
   row_version: number;
   hidden_by_count: HiddenByCount;

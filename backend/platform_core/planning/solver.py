@@ -149,6 +149,27 @@ def _weights(levels: list[int]) -> list[int]:
     return weights
 
 
+def frozen_uses(snap: dict[str, Any]) -> dict[tuple[str, ...], list[tuple[int, int]]]:
+    """When each person and machine slot is taken by frozen work. Two frozen uses never overlap in the
+    committed version (EXCLUDE of 0047), but their minutes may share one when that version has seconds
+    (REV-1959): such uses are one block here, and nothing else gets into the shared minute."""
+    found: dict[tuple[str, ...], list[tuple[int, int]]] = defaultdict(list)
+    for f in snap["frozen"]:
+        for kind, rid, slot in f["resources"]:
+            res = ("PERSON", rid) if kind == "PERSON" else ("MACHINE", rid, str(slot))
+            found[res].append((int(f["start"]), int(f["end"])))
+    out: dict[tuple[str, ...], list[tuple[int, int]]] = {}
+    for key, uses in found.items():
+        blocks: list[tuple[int, int]] = []
+        for a, b in sorted(uses):
+            if blocks and a < blocks[-1][1]:
+                blocks[-1] = (blocks[-1][0], max(b, blocks[-1][1]))
+            else:
+                blocks.append((a, b))
+        out[key] = blocks
+    return out
+
+
 class _Model:
     def __init__(self, snap: dict[str, Any]) -> None:
         self.snap = snap
@@ -232,15 +253,10 @@ class _Model:
             self._vars(key, o)
         for key, o in self.ops.items():  # pass 2: precedence, windows, resources
             self._op(key, o)
-        for f in self.snap[
-            "frozen"
-        ]:  # resources of frozen operations are fixed (even if the serial dropped out)
-            for kind, rid, slot in f["resources"]:
-                iv = m.new_fixed_size_interval_var(
-                    int(f["start"]), int(f["end"]) - int(f["start"]), f"frz_{rid}"
-                )
-                res = ("PERSON", rid) if kind == "PERSON" else ("MACHINE", rid, str(slot))
-                self.res_intervals[res].append(iv)
+        # resources of frozen operations are fixed (even if the serial dropped out)
+        for res, uses in frozen_uses(self.snap).items():
+            for a, b in uses:
+                self.res_intervals[res].append(m.new_fixed_size_interval_var(a, b - a, f"frz_{res[1]}"))
         for ivs in self.res_intervals.values():  # Gate (a): one resource, one interval at a time
             m.add_no_overlap(ivs)
         if only_count:
@@ -572,10 +588,8 @@ def check_plan(snap: dict[str, Any], res: SolveResult) -> list[str]:
     machines = {m["id"]: m for m in snap["machines"]}
     lines = {ln["id"]: ln["windows"] for ln in snap["lines"]}
     busy: dict[tuple[str, ...], list[tuple[int, int, str]]] = defaultdict(list)
-    for f in snap["frozen"]:
-        for kind, rid, slot in f["resources"]:
-            res_key: tuple[str, ...] = ("PERSON", rid) if kind == "PERSON" else ("MACHINE", rid, str(slot))
-            busy[res_key].append((int(f["start"]), int(f["end"]), f"frozen:{f['instance_id']}"))
+    for res_key, uses in frozen_uses(snap).items():
+        busy[res_key] += [(a, b, f"frozen:{a}") for a, b in uses]
     for key, r in res.ops.items():
         o = ops[key]
         s = serials[o["serial_id"]]

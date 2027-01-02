@@ -2936,6 +2936,8 @@ components:
           maxLength: 500
     DispatchReturn:
       type: object
+      description: The quantities are null only for a closed return whose good part went to a place that the caller counts;
+        returned goods themselves cannot be counted and are shown.
       additionalProperties: false
       required:
       - return_id
@@ -3037,9 +3039,7 @@ components:
                 - REWORK
                 - SCRAP
               qty:
-                type:
-                - integer
-                - 'null'
+                type: integer
                 minimum: 1
               new_qc_release_id:
                 type:

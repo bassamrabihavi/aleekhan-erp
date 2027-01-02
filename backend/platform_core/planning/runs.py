@@ -62,7 +62,7 @@ from .models import (
 )
 from .p5common import authorize, check_version, edge5, lock, reason5, record5, text5
 from .refusals import R5, VIOLATION_FA, VIOLATION_OWNER, Violation, refuse
-from .snapshot import build_snapshot, current_rule_set, snapshot_hash
+from .snapshot import build_snapshot, current_rule_set, frozen_times, snapshot_hash
 
 logger = logging.getLogger(__name__)
 SC_MANAGE: Final = "planning.scenario.manage"
@@ -521,8 +521,12 @@ def _write_result(
         ops = {o["key"]: o for o in snap["operations"]}
         serials = {s["serial_id"]: s for s in snap["serials"]}
         rows: list[ResourceAllocation] = []
+        exact = frozen_times(snap)
         for key, res in sorted(result.ops.items()):
             o = ops[key]
+            start_at, end_at = (
+                exact[key] if res.fixed else (_instant(snap, res.start), _instant(snap, res.end))
+            )
             s = serials[o["serial_id"]]
             common = {
                 "run": r,
@@ -530,8 +534,8 @@ def _write_result(
                 "serial_id": o["serial_id"],
                 "opc_operation_id": o["opc_operation_id"],
                 "line_id": res.line,
-                "start_at": _instant(snap, res.start),
-                "end_at": _instant(snap, res.end),
+                "start_at": start_at,
+                "end_at": end_at,
                 "time_source": o["time_source"],
                 "fast_track": bool(s["fast_track"]),
             }

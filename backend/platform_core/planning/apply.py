@@ -68,7 +68,7 @@ from .models import (
 )
 from .p5common import authorize, check_version, lock, record5
 from .refusals import R5, Violation, refuse
-from .snapshot import build_snapshot, demand_rows, snapshot_hash
+from .snapshot import build_snapshot, demand_rows, frozen_times, snapshot_hash, to_min, to_min_up
 
 APPLY: Final = "planning.schedule.apply"
 SV_RES: Final = "planning.schedule_version"
@@ -86,14 +86,11 @@ def _standards_firm(ids: set[str]) -> bool:
     ).count() == len(ids)
 
 
-def _min_of(snap: dict[str, Any], t: dt.datetime) -> int:
-    return int((t - dt.datetime.fromisoformat(snap["horizon_from"])).total_seconds() // 60)
-
-
 def _plan_from_run(r: ScenarioRun, snap: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """Operation key -> start / end (minutes), line, resources; WAIT operations derived from predecessors.
     Of a serial without open work in the plan (:func:`without_open_work`) only the fixed work is in it."""
     plan: dict[str, dict[str, Any]] = {}
+    h0 = dt.datetime.fromisoformat(snap["horizon_from"])
     for a in ResourceAllocation.objects.filter(run=r).order_by(
         "serial_id", "opc_operation_id", "resource_kind"
     ):
@@ -101,8 +98,8 @@ def _plan_from_run(r: ScenarioRun, snap: dict[str, Any]) -> dict[str, dict[str, 
         p = plan.setdefault(
             key,
             {
-                "start": _min_of(snap, a.start_at),
-                "end": _min_of(snap, a.end_at),
+                "start": to_min(a.start_at, h0),
+                "end": to_min_up(a.end_at, h0),
                 "line": str(a.line_id) if a.line_id else None,
                 "resources": [],
             },
@@ -274,11 +271,15 @@ def apply_scenario_run(
             committed_by_id=caller.user_id,
         )
         h0 = dt.datetime.fromisoformat(snap["horizon_from"])
-        frozen_keys = {f"{f['serial_id']}:{f['opc_operation_id']}" for f in snap["frozen"]}
+        exact = frozen_times(snap)
         n_ops = 0
         for key in sorted(plan):
             o, p = ops[key], plan[key]
             s = serials[o["serial_id"]]
+            start_at, end_at = exact.get(key) or (
+                h0 + dt.timedelta(minutes=int(p["start"])),
+                h0 + dt.timedelta(minutes=int(p["end"])),
+            )
             inst = OperationInstance.objects.create(
                 schedule_version=v,
                 order_line_id=s["order_line_id"],
@@ -288,9 +289,9 @@ def apply_scenario_run(
                 uom_id=s["uom"],
                 time_standard_id=o["time_standard_id"],
                 line_id=p["line"],
-                start_at=h0 + dt.timedelta(minutes=int(p["start"])),
-                end_at=h0 + dt.timedelta(minutes=int(p["end"])),
-                frozen=key in frozen_keys,
+                start_at=start_at,
+                end_at=end_at,
+                frozen=key in exact,
                 priority_mode=PriorityMode.FAST_TRACK if s["fast_track"] else PriorityMode.NORMAL,
             )
             n_ops += 1

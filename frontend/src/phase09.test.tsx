@@ -802,6 +802,11 @@ describe("page 26, the store", () => {
     const r = await screen.findByTestId("receive-dialog");
     await waitFor(() => { expect(r).toHaveTextContent(text); });
     await type(within(r).getByTestId("receive-qty"), "3");
+    expect(within(r).queryByTestId("receive-short-hidden")).toBeNull();
+    await userEvent.click(within(r).getByTestId("receive-final"));
+    expect(within(r).getByTestId("receive-short-hidden")).toHaveTextContent("یک مغایرت باز می‌شود"); // REV-1963
+    expect(within(r).getByTestId("receive-short-hidden").textContent).not.toMatch(/[\d۰-۹]/);
+    await userEvent.click(within(r).getByTestId("receive-final"));
     expect(within(r).queryByTestId("receive-short")).toBeNull();
     expect(within(r).queryByTestId("receive-over")).toBeNull();
     await userEvent.selectOptions(within(r).getByTestId("receive-place"), uid("10", 1));
@@ -811,10 +816,10 @@ describe("page 26, the store", () => {
     expect(within(await screen.findByTestId("discrepancy-row")).getAllByTestId("qty-hidden")).toHaveLength(3);
     expect(writes(calls).map((c) => (c.body as { qty?: number; counted_qty?: number }).qty ?? (c.body as { counted_qty: number }).counted_qty)).toEqual([2, 3]);
   });
-  it("09.7b page 27: a pick without the free quantity is typed by hand; a return of the counted place waits", async () => {
+  it("09.7b page 27: a pick without the free quantity is typed by hand; a closed return whose good part lies there is «پنهان»", async () => {
     const of = { hidden_by_count: "FC-1300-7" };
     const s = ship(1, { state: "DOCUMENT_MATCHED" });
-    const r = back({ state: "REINSPECTED", qty: null, counted_qty: null, decided_parts: [{ disposition: "SCRAP", qty: null, new_qc_release_id: null }], ...of });
+    const r = back({ state: "CLOSED", qty: null, counted_qty: null, outcomes: [{ disposition: "RELEASED", qty: null, new_qc_release_id: uid("4e", 7), to_location_id: uid("10", 1) }], ...of });
     const calls = serve(ALL, {
       ...PLACES,
       "GET /dispatch/shipments": () => page([s]),
@@ -831,8 +836,8 @@ describe("page 26, the store", () => {
     expect(within(line).getAllByTestId("qty-hidden")).toHaveLength(2);
     await userEvent.click(within(line).getByTestId("return-open"));
     const d = await screen.findByTestId("return-dialog");
-    expect(await within(d).findByTestId("return-close-hidden")).toBeInTheDocument();
-    expect(within(d).queryByTestId("return-close")).toBeNull();
+    expect(within(await within(d).findByTestId("return-outcomes")).getByTestId("qty-hidden")).toBeInTheDocument();
+    expect(within(d).getByTestId("hidden-by-count")).toHaveTextContent("FC-1300-7");
     await userEvent.click(within(d).getByTestId("return-dialog-close"));
     await userEvent.click((await screen.findAllByTestId("shipment-open"))[0] as HTMLElement);
     await userEvent.click(await screen.findByTestId("shipment-pick"));

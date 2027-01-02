@@ -22,7 +22,13 @@ from django.db.models import Exists, OuterRef, Q
 
 from platform_core.authz.policy import Caller
 from platform_core.dispatch.delivery_models import DispatchReturnOutcome
-from platform_core.dispatch.stock_models import FgCount, FgCountLine, FgCountState, FgStockBalance
+from platform_core.dispatch.stock_models import (
+    FgCount,
+    FgCountLine,
+    FgCountState,
+    FgLedgerKind,
+    FgStockBalance,
+)
 
 FLAG: Final = "hidden_by_count"
 View = dict[str, Any]
@@ -49,32 +55,35 @@ class Counting:
 
     @cached_property
     def _goods(self) -> list[tuple[Any, ...]]:
+        """What a count of the places can count: goods of a release, and not the goods of a return, which
+        have none (REV-1962)."""
         if not self.places:
             return []
-        rows = FgStockBalance.objects.filter(location__in=self.places, on_hand_qty__gt=0)
-        return list(rows.values_list("location_id", "qc_release_id", "goods_return_id", "serial_id"))
+        rows = FgStockBalance.objects.filter(
+            location__in=self.places, on_hand_qty__gt=0, qc_release__isnull=False
+        )
+        return list(rows.values_list("location_id", "qc_release_id", "serial_id"))
 
     @cached_property
     def releases(self) -> dict[uuid.UUID, str]:
         """Releases with goods in a counted place: a total of one minus its other places tells the number."""
-        return {release: self.places[place] for place, release, _r, _s in self._goods if release}
+        return {release: self.places[place] for place, release, _serial in self._goods}
 
     @cached_property
     def serials(self) -> dict[uuid.UUID, str]:
-        return {serial: self.places[place] for place, release, _r, serial in self._goods if release}
+        return {serial: self.places[place] for place, _release, serial in self._goods}
 
     @cached_property
     def returns(self) -> dict[uuid.UUID, str]:
-        """Returned goods that lie there, and returns whose good part went there."""
-        out = {back: self.places[place] for place, _q, back, _s in self._goods if back}
+        """Returns whose good part went there under a new release. Returned goods themselves are shown."""
+        out: dict[uuid.UUID, str] = {}
         if not self.places:
             return out
         went = DispatchReturnOutcome.objects.filter(
             Q(to_location__in=self.places) | Q(new_qc_release__in=self.releases)
         )
-        for back, place, release in went.values_list(
-            "goods_return_id", "to_location_id", "new_qc_release_id"
-        ):
+        names = ("goods_return_id", "to_location_id", "new_qc_release_id")
+        for back, place, release in went.values_list(*names):
             out.setdefault(back, self.places.get(place) or self.releases[release])
         return out
 
@@ -125,7 +134,7 @@ def stock(caller: Caller, rows: list[View]) -> list[View]:
     c = Counting(caller) if switched_on() else None
     out = []
     for r in rows:
-        here = c.places.get(r["location_id"]) if c else None
+        here = c.places.get(r["location_id"]) if c and r["qc_release_id"] else None  # not of a return
         shared = c.releases.get(r["qc_release_id"]) if c else None
         out.append(
             _row(r, here or shared, "dispatchable_qty", *(("on_hand_qty", "picked_qty") if here else ()))
@@ -134,8 +143,12 @@ def stock(caller: Caller, rows: list[View]) -> list[View]:
 
 
 def _entry(c: Counting, r: View) -> str | None:
-    """The whole history of a release that lies here: receipts less departures is what is left."""
-    place = c.places.get(r["from_location_id"]) or c.places.get(r["to_location_id"])
+    """The whole history of a release that lies here: receipts less departures is what is left. Goods of a
+    return have no release, and RETURN_RELEASED takes them out of a place where they had none."""
+    if r["qc_release_id"] is None:
+        return c.returns.get(r["return_id"])
+    left = None if r["kind"] == FgLedgerKind.RETURN_RELEASED else c.places.get(r["from_location_id"])
+    place = left or c.places.get(r["to_location_id"])
     return place or c.releases.get(r["qc_release_id"]) or c.returns.get(r["return_id"])
 
 
@@ -186,9 +199,9 @@ def commitments(caller: Caller, rows: list[View]) -> list[View]:
 
 
 def returns(caller: Caller, rows: list[View]) -> list[View]:
-    """Without the parts too: their sum is what was counted."""
+    """Only a closed return whose good part went to the place, then without its parts too: their sum is what
+    was counted. An open one is shown, so that it can be closed; ``decided_parts`` is empty after that."""
     out = []
     for r in _hide(caller, rows, lambda c, r: c.returns.get(r["return_id"]), "qty", "counted_qty"):
-        parts = {k: [{**part, "qty": None} for part in r[k]] for k in ("decided_parts", "outcomes")}
-        out.append({**r, **parts} if r[FLAG] else r)
+        out.append({**r, "outcomes": [{**part, "qty": None} for part in r["outcomes"]]} if r[FLAG] else r)
     return out

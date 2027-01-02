@@ -829,6 +829,60 @@ test("blind count: no book quantity for the counters, not even after the submit;
   await shots9(wm, "store-ledger", async () => { await expect(wm.getByTestId("ledger-row").first()).toBeVisible(); });
 });
 
+test("09.7b: who opened a count reads «پنهان» on both pages until the submit; somebody else reads the numbers", async ({ browser }) => {
+  const HIDDEN = "در حال شمارش؛ موجودی تا پایان شمارش پنهان است";
+  const wo = await who("wo", browser);
+  await store(wo, "counts");
+  await wo.getByTestId("count-new").click();
+  await choose(wo.getByTestId("count-place"), A); // here lie goods of the short release
+  await wo.getByTestId("count-start").click();
+  const d = wo.getByTestId("count-dialog");
+  await expect(d.getByTestId("count-empty")).toBeVisible();
+  const no = /FC-\S+/.exec(await d.getByRole("heading").first().innerText())?.[0] ?? "";
+  expect(no).not.toBe("");
+  // page 26
+  await store(wo);
+  const mine = wo.getByTestId("stock-row").filter({ hasText: seed.short }).filter({ hasText: A });
+  await expect(mine.getByTestId("qty-hidden")).toHaveCount(3);
+  const note = wo.getByTestId("store-panel").getByTestId("hidden-by-count");
+  await expect(note).toContainText(HIDDEN);
+  await expect(note).toContainText(no);
+  for (const k of ["receivable_qty", "dispatchable_qty"]) await expect(wo.getByTestId(`kpi-${k}`)).toContainText("پنهان");
+  await expect(wo.getByTestId("receipts-panel").getByTestId("hidden-by-count")).toContainText(HIDDEN);
+  await expectNoAxeViolations(wo);
+  await shots9(wo, "store-hidden", async () => { await expect(mine.getByTestId("qty-hidden").first()).toBeVisible(); });
+  await mine.getByTestId("stock-move").click();
+  const m = wo.getByTestId("move-dialog");
+  await expect(m.getByTestId("hidden-by-count")).toContainText(HIDDEN);
+  await expectNoAxeViolations(wo);
+  await shots9(wo, "store-move-hidden", async () => { await expect(m.getByTestId("hidden-by-count")).toBeVisible(); }, true);
+  await wo.keyboard.press("Escape");
+  // page 27
+  await go(wo);
+  const owed = wo.getByTestId("open-commitment").filter({ hasText: seed.short });
+  await expect(owed.getByTestId("qty-hidden")).toHaveCount(1);
+  await expect(wo.getByTestId("commitments-panel").getByTestId("hidden-by-count")).toContainText(HIDDEN);
+  await expectNoAxeViolations(wo);
+  await shots9(wo, "dispatch-hidden", async () => { await expect(owed.getByTestId("qty-hidden")).toBeVisible(); });
+  // somebody who has no hand in the count
+  const wm = await who("wm", browser);
+  await store(wm);
+  await expect(wm.getByTestId("stock-row").filter({ hasText: seed.short }).first()).toBeVisible();
+  await expect(wm.getByTestId("qty-hidden")).toHaveCount(0);
+  // after the submit the counter reads them again
+  await store(wo, "counts");
+  await wo.getByTestId("count-row").filter({ hasText: no }).getByTestId("count-open").click();
+  await choose(d.getByTestId("count-goods"), seed.short);
+  await d.getByTestId("count-qty").fill("5");
+  await d.getByTestId("count-add").click();
+  await expect(d.getByTestId("count-line")).toHaveCount(1);
+  await d.getByTestId("count-submit").click();
+  await expect(d.getByTestId("count-waits")).toBeVisible();
+  await store(wo);
+  await expect(mine).toBeVisible();
+  await expect(wo.getByTestId("qty-hidden")).toHaveCount(0);
+});
+
 test("a plan for more than the store can give says so", async ({ browser }) => {
   const co = await who("co", browser);
   await go(co);

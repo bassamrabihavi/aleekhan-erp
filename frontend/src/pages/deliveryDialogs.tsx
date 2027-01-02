@@ -2,7 +2,7 @@
 // correction, returns (request, count into quarantine, close with the parts that QC decided) and the history of a serial.
 import { useId, useState, type SyntheticEvent } from "react";
 
-import { g9, isPlan, onTheWay, outcomeUnknown, PERM9, type DecidedPart, type DispatchReturn, type FgStockRow, type ReturnOutcome, type Shipment, type ShipmentLine, type Shown } from "../api/phase09";
+import { g9, isPlan, onTheWay, outcomeUnknown, PERM9, type DispatchReturn, type FgStockRow, type ReturnOutcome, type Shipment, type ShipmentLine } from "../api/phase09";
 import { useAuth } from "../auth/context";
 import { DataView } from "../components/DataView";
 import { Dialog } from "../components/Dialog";
@@ -235,6 +235,8 @@ export function CustomerReceiptDialog({ shipment, correcting, command, onClose }
 // ------------------------------------------------------------------------------------------- returns
 export function ReturnTable({ rows, onOpen, withSerial = true }: { rows: DispatchReturn[]; onOpen: (id: string) => void; withSerial?: boolean }) {
   return (
+    <>
+    <HiddenNote rows={rows} />
     <TableWrap>
       <table className="p3table p9cards" data-testid="returns">
         <thead><tr><th scope="col">برگشت</th>{withSerial ? <th scope="col">سریال</th> : null}<th scope="col">نوع</th><th scope="col">مقدار</th><th scope="col">شمرده‌شده</th><th scope="col">وضعیت</th></tr></thead>
@@ -252,6 +254,7 @@ export function ReturnTable({ rows, onOpen, withSerial = true }: { rows: Dispatc
         </tbody>
       </table>
     </TableWrap>
+    </>
   );
 }
 
@@ -323,13 +326,10 @@ function ReceiveReturn({ back, command }: { back: DispatchReturn; command: Comma
   );
 }
 
-/** The parts of a return whose quantities are not hidden. */
-const known = (parts: readonly Shown<DecidedPart>[]): DecidedPart[] => parts.flatMap((p) => (p.qty === null ? [] : [{ ...p, qty: p.qty }]));
-
 /** One row per part that QC decided. Good goods need a storage and may be split over several; nothing else can be changed. */
-function CloseReturn({ back, decided, command }: { back: DispatchReturn; decided: readonly DecidedPart[]; command: Command9 }) {
-  const [rows, setRows] = useState(() => decided.map((p, part) => ({ key: String(part), part, qty: String(p.qty), place: "" })));
-  const parts = decided.map((p, i) => {
+function CloseReturn({ back, command }: { back: DispatchReturn; command: Command9 }) {
+  const [rows, setRows] = useState(() => back.decided_parts.map((p, part) => ({ key: String(part), part, qty: String(p.qty), place: "" })));
+  const parts = back.decided_parts.map((p, i) => {
     const mine = rows.filter((r) => r.part === i);
     return { p, i, mine, ok: p.disposition !== "RELEASED" || (mine.every((r) => wholeNumber(r.qty) !== null && r.place !== "") && sum(mine.map((r) => wholeNumber(r.qty))) === p.qty) };
   });
@@ -389,7 +389,7 @@ export function ReturnDialog({ id, command, onClose }: { id: string; command: Co
                   ? <button type="button" className="btn btn--danger-outline" onClick={() => { command.reset(); setCancel(true); }} data-testid="return-cancel">مشتری کالا را پس نفرستاد (لغو برگشت)</button>
                   : <DisabledAction label="لغو برگشت" reason="لغو برگشت مجوز ثبت برگشت (بازرگانی) می‌خواهد." />) : null}
                 {(r.state === "RECEIVED_IN_QUARANTINE" || r.state === "REINSPECTED") && r.decided_parts.length === 0 ? <p className="notice notice--info" data-testid="return-waits-qc">کالا در قرنطینه است و QC هنوز درباره آن تصمیم نگرفته است. بعد از تصمیم، بخش‌ها همین‌جا دیده می‌شود.</p> : null}
-                {(r.state === "RECEIVED_IN_QUARANTINE" || r.state === "REINSPECTED") && r.decided_parts.length > 0 ? (r.hidden_by_count ? <p className="notice notice--warning" data-testid="return-close-hidden">QC تصمیم گرفته است، ولی تعداد هر بخش تا پایان شمارش برای شما پنهان است. اول شمارش را تمام کنید، یا همکاری که در شمارش نیست برگشت را ببندد.</p> : may ? <CloseReturn key={`${String(r.row_version)}:${JSON.stringify(r.decided_parts)}`} back={r} decided={known(r.decided_parts)} command={command} /> : <DisabledAction label="بستن برگشت" reason="بستن برگشت مجوز دریافت برگشت (انبار) می‌خواهد." testId="return-close-denied" />) : null}
+                {(r.state === "RECEIVED_IN_QUARANTINE" || r.state === "REINSPECTED") && r.decided_parts.length > 0 ? (may ? <CloseReturn key={`${String(r.row_version)}:${JSON.stringify(r.decided_parts)}`} back={r} command={command} /> : <DisabledAction label="بستن برگشت" reason="بستن برگشت مجوز دریافت برگشت (انبار) می‌خواهد." testId="return-close-denied" />) : null}
                 {r.outcomes.length > 0 ? <ul className="plain-list" data-testid="return-outcomes">{r.outcomes.map((o, i) => <li key={String(i)}>{DISPOSITION[o.disposition]}: <Qty value={o.qty} />{o.to_location_id ? <> · محل <PlaceRef id={o.to_location_id} /></> : null}</li>)}</ul> : null}
               </>
             )}

@@ -1,0 +1,13 @@
+# the three new planning tests against planning/{apply,runs,snapshot,solver}.py of dd004922, in a temporary copy (deleted). The output is cut: last 12 lines only.
+      
+      At index 0 diff: (UUID('2fe9a3c3-9d83-4f06-a668-c8bdba2c180c'), 'MACHINE', UUID('8a1f8210-7a1f-4b5b-89d2-4f2e3c7d857a'), 1, datetime.datetime(2030, 3, 4, 5, 30, tzinfo=datetime.timezone.utc), datetime.datetime(2030, 3, 4, 6, 0, tzinfo=datetime.
+      Use -v to get more diff)
+<old code>/backend/platform_core/tests/test_phase09_machine_out_of_use.py:222: AssertionError: assert (0 == 0 and [(UUID('2fe9a...ne.utc), ...)] == [(UUID('2fe9a...ne.utc), ...)]
+E   assert ([<OperationInstance: ve3f23ba3-58b7-4a13-abe5-be812e9b85bf 4679c63b-ca27-40fd-ad79-ca644529b582 fd582762-4b97-444a-a42...ance: ve3f23ba3-58b7-4a13-abe5-be812e9b85bf 81e9cb02-a04b-48ed-bcdb-d53446fdb938 fd582762-4b97-444a-a429-b43287d44e6d
+     +  where False = all(<generator object test_rev1959_open_work_starts_after_frozen_work_with_seconds.<locals>.<genexpr> at 0x7f35f5b9fb90>)
+<old code>/backend/platform_core/tests/test_phase09_machine_out_of_use.py:244: assert ([<OperationInstance: ve3f23ba3-58b7-4a13-abe5-be812e9b85bf 4679c63b-ca27-40fd-ad79-ca644529b582 fd582762-4b97-444a-a42...ance: ve3f23ba3-58b7-4a13-abe5-be812e9b
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase09_machine_out_of_use.py::test_rev1959_a_version_with_seconds_is_planned_again[retired]
+FAILED platform_core/tests/test_phase09_machine_out_of_use.py::test_rev1959_a_version_with_seconds_is_planned_again[None]
+FAILED platform_core/tests/test_phase09_machine_out_of_use.py::test_rev1959_open_work_starts_after_frozen_work_with_seconds
+3 failed, 6 deselected in 9.36s

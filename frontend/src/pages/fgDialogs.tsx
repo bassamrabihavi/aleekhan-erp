@@ -56,6 +56,7 @@ export function ReceiveDialog({ command, release: first = "", onClose }: { comma
         </div>
         <label className="p9check"><input type="checkbox" checked={last} onChange={(e) => { setLast(e.target.checked); }} data-testid="receive-final" /> این شمارش نهایی است و کالای دیگری از این آزادسازی نمی‌رسد</label>
         {short > 0 ? <p className={last ? "notice notice--warning" : "field__hint"} role="status" data-testid="receive-short">{last ? `${toFaDigits(short)} عدد کمتر از مقدار قابل دریافت است؛ با این ثبت یک مغایرت باز می‌شود.` : `${toFaDigits(short)} عدد برای دریافت بعدی می‌ماند.`}</p> : null}
+        {last && r?.receivable_qty === null ? <p className="notice notice--warning" role="status" data-testid="receive-short-hidden">مقدار قابل دریافت تا پایان شمارش پنهان است. اگر تعداد شما کمتر از آن باشد، با این ثبت یک مغایرت باز می‌شود.</p> : null}
         {short < 0 ? <p className="notice notice--warning" role="status" data-testid="receive-over">تعداد از مقدار قابل دریافت بیشتر است؛ سرور آن را نمی‌پذیرد. دوباره بشمارید و اگر درست است به QC خبر دهید.</p> : null}
         <Failure error={command.error} />
         <Buttons submit="ثبت رسید" disabled={release === "" || n === null || place === ""} pending={command.pending} onClose={onClose} testId="receive-submit" />

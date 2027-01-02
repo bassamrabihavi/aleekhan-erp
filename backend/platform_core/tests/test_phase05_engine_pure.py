@@ -516,6 +516,21 @@ def test_frozen_operations_keep_their_resources_busy() -> None:
     assert res.ops["S1:a"].start >= 200  # P1 is the only skilled person and is frozen until 200
 
 
+def test_rev1959_frozen_uses_that_share_a_minute_are_one_block() -> None:
+    """A version with seconds under a horizon without: the minutes are rounded outwards."""
+    use = {"resources": [["PERSON", "P1", 1]], "opc_operation_id": "x", "line_id": "L1", "serial_id": "X"}
+    snap = _syn_snapshot()
+    snap["frozen"] = [
+        {**use, "instance_id": f"I{n}", "start": a, "end": b} for n, (a, b) in enumerate([(60, 121), (0, 61)])
+    ]
+    assert solver.frozen_uses(snap) == {("PERSON", "P1"): [(0, 121)]}
+    res = solver.solve(snap, solver.SolveParams(time_limit_s=10))
+    assert res.cp_status == "OPTIMAL" and solver.check_plan(snap, res) == []
+    assert res.ops["S1:a"].start >= 121
+    snap["frozen"][0]["start"] = 61  # whole minutes that touch: as they are
+    assert solver.frozen_uses(snap) == {("PERSON", "P1"): [(0, 61), (61, 121)]}
+
+
 def _fixed(snap: dict[str, Any], sid: str, start: int, end: int, lines: list[str]) -> None:
     """A serial that is there only with one frozen operation of P1."""
     f = {"instance_id": f"I-{sid}", "serial_id": sid, "opc_operation_id": "x", "line_id": "L1",

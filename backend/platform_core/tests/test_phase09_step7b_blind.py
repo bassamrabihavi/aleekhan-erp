@@ -16,7 +16,7 @@ from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 
 from platform_core.dispatch.models import FgLocation
-from platform_core.dispatch.services import counts
+from platform_core.dispatch.services import counts, stock
 from platform_core.dispatch.stock_models import FgCount, FgReceipt, FgReceiptDiscrepancy
 
 from .phase09_api import READS, call, check, cl, ok, refused
@@ -115,7 +115,7 @@ def test_every_read_hides_the_place_from_its_counters_and_from_nobody_else(w: De
             )  # null, never another number
             # every row with a null says why
             assert {p[:-1] for p, *_ in values} <= {p[:-1] for p, *_ in flags} | {
-                (*p[:-1], k, i) for p, *_ in flags for k in ("outcomes", "decided_parts") for i in range(9)
+                (*p[:-1], k, i) for p, *_ in flags for k in ("outcomes",) for i in range(9)
             }
             assert seen  # valid against the contract
     w.call(counts.submit_count, w.wo2, count)
@@ -199,23 +199,55 @@ def test_writes_answer_without_the_number_and_are_not_blocked(w: Depot) -> None:
     )
 
 
-def test_returned_goods_in_a_counted_quarantine(w: Depot) -> None:
+def test_returned_goods_in_a_counted_quarantine_are_shown(w: Depot) -> None:
+    """REV-1962: they have no release, so no count can count them, and the return can be closed. Goods of a
+    release in the same place stay hidden."""
+    w.move(2, w.a, w.q)
     sent = w.gone(3)
     w.deliver(sent, 3)
     r = w.count_in(w.back(sent, 3), 3)
-    w.judged(r, ("SCRAP", 2, w.rec), ("REWORK", 1, w.rec))
+    w.judged(r, ("RELEASED", 2, w.rec), ("SCRAP", 1, w.rec))
     start(w, w.q, line=False)
-    shown, seen = (ok(call(cl(x), "getReturn", r), "getReturn") for x in (w.wm, w.wo))
-    assert [p["qty"] for p in shown["decided_parts"]] == [2, 1] or [
-        p["qty"] for p in shown["decided_parts"]
-    ] == [1, 2]
-    assert [p["qty"] for p in seen["decided_parts"]] == [None, None]
-    assert (seen["qty"], seen["counted_qty"]) == (None, None) and seen[FLAG] and shown["counted_qty"] == 3
-    rows = ok(call(cl(w.wo), "listFgStock", None, {"location_id": w.q.pk}), "listFgStock")["items"]
-    assert [x["on_hand_qty"] for x in rows] == [None] and rows[0]["return_id"] == str(r.pk)
-    # the close works as before for who knows the parts
-    done = ok(call(cl(w.wo), "closeReturn", r, {"outcomes": w.outcomes(r)}), "closeReturn")
-    assert done["state"] == "CLOSED"
+    manager, c = cl(w.wm), cl(w.wo)
+    query = {"location_id": w.q.pk}
+    assert ok(call(c, "getReturn", r), "getReturn") == ok(call(manager, "getReturn", r), "getReturn")
+    rows = {x["return_id"]: x for x in ok(call(c, "listFgStock", None, query), "listFgStock")["items"]}
+    assert (rows[str(r.pk)]["on_hand_qty"], rows[str(r.pk)][FLAG]) == (3, None)
+    assert rows[None]["on_hand_qty"] is None and rows[None]["qc_release_id"] == str(w.rec.pk)
+    goods = ok(call(c, "listFgCountGoods", FgCount.objects.get(state="OPEN")), "listFgCountGoods")["items"]
+    assert [g["qc_release_id"] for g in goods] == [str(w.rec.pk)]  # what the count can count
+    parts = ok(call(c, "getReturn", r), "getReturn")["decided_parts"]
+    places = {"RELEASED": str(w.b.pk)}
+    given = [{**x, "to_location_id": places.get(x["disposition"])} for x in parts]
+    done = ok(call(c, "closeReturn", r, {"outcomes": given}), "closeReturn")
+    assert done["state"] == "CLOSED" and done[FLAG] is None and sum(x["qty"] for x in done["outcomes"]) == 3
+    entries = ok(call(c, "listFgLedger"), "listFgLedger")["items"]
+    of = {e["kind"]: e for e in entries if e["return_id"] == str(r.pk)}
+    assert {k: e["qty"] for k, e in of.items()} == {"RETURN_IN": 3, "RETURN_RELEASED": 2, "RETURN_SCRAP": 1}
+    assert all(e["qty"] is None for e in entries if e["qc_release_id"] == str(w.rec.pk))
+
+
+def test_the_good_part_of_a_return_is_hidden_where_it_lies(w: Depot) -> None:
+    """Closed into ``a`` by the counter of ``a`` himself, and moved there later from another place."""
+    sent = w.gone(4)
+    w.deliver(sent, 4)
+    one, two = (w.count_in(w.back(sent, 2), 2) for _ in range(2))
+    for r in (one, two):
+        w.judged(r, ("RELEASED", 2, w.rec))
+    w.close(two, outcomes=w.outcomes(two, w.b))
+    start(w)
+    c = cl(w.wo)
+    assert ok(call(c, "getReturn", two), "getReturn")["qty"] == 2
+    done = ok(call(c, "closeReturn", one, {"outcomes": w.outcomes(one)}), "closeReturn")
+    new = w.new_release(two)
+    w.call(stock.move_stock, w.both, **w.moving(1, w.b, w.a, qc_release_id=new.pk))
+    for seen in (done, ok(call(c, "getReturn", two), "getReturn")):
+        assert (seen["qty"], seen["counted_qty"]) == (None, None)
+        assert [x["qty"] for x in seen["outcomes"]] == [None]
+        assert seen[FLAG]
+    entries = ok(call(c, "listFgLedger"), "listFgLedger")["items"]
+    mine = [e for e in entries if e["return_id"] in (str(one.pk), str(two.pk))]
+    assert len(mine) == 4 and all(e["qty"] is None and e[FLAG] for e in mine)
 
 
 def test_another_count_of_the_place_is_hidden_and_his_own_is_not(w: Depot) -> None:

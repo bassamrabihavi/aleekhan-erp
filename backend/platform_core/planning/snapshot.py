@@ -149,6 +149,23 @@ def to_min(t: dt.datetime, h0: dt.datetime) -> int:
     return math.floor((t - h0).total_seconds() / 60)
 
 
+def to_min_up(t: dt.datetime, h0: dt.datetime) -> int:
+    return math.ceil((t - h0).total_seconds() / 60)
+
+
+def frozen_times(snap: dict[str, Any]) -> dict[str, tuple[dt.datetime, dt.datetime]]:
+    """Operation key -> the exact start and end of a frozen operation. Its minutes in the snapshot are rounded
+    outwards when its version and this horizon differ by seconds (a version older than the whole-minute rule,
+    REV-1959), so the minutes are for the search only and what is written is this."""
+    return {
+        f"{f['serial_id']}:{f['opc_operation_id']}": (
+            dt.datetime.fromisoformat(f["start_at"]),
+            dt.datetime.fromisoformat(f["end_at"]),
+        )
+        for f in snap["frozen"]
+    }
+
+
 def _win_min(ws: Iterable[cw.Window], h0: dt.datetime) -> list[list[int]]:
     """Windows as whole minutes: start rounded up, end rounded down (capacity is never added)."""
     out = []
@@ -367,7 +384,7 @@ class _Builder:
                     "start_at": i.start_at.astimezone(dt.UTC).isoformat(),
                     "end_at": i.end_at.astimezone(dt.UTC).isoformat(),
                     "start": to_min(i.start_at, self.h0),
-                    "end": to_min(i.end_at, self.h0),
+                    "end": to_min_up(i.end_at, self.h0),
                     "time_standard_id": str(i.time_standard_id) if i.time_standard_id else None,
                     "person_minutes": self._planned_minutes(a.person_min for a in allocs.get(i.pk, [])),
                     "machine_minutes": self._planned_minutes(a.machine_min for a in allocs.get(i.pk, [])),

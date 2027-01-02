@@ -941,9 +941,10 @@ New migration `0910_phase09_frozen_allocations` (temporary number, depends on 09
 
 - **Why a step and not a weight.** One more dominating weight multiplies the objective by the number of started serials, and plans that fit today would be refused with `MODEL_TOO_LARGE`. The step has its own small model (the started serials and the frozen work) and leaves the weights alone.
 - **Time and gap.** The first step gets at most half of the time limit, the second one the rest. OPTIMAL is reported only when both are proven; otherwise the run is FEASIBLE / TIME_LIMIT and its gap is at least the one of the first step. In that case a started serial that fits may be left out; the run names it.
-- **For the employer** (asked in the review): work in progress before orders that have not started. Built: yes, as it always was. Another answer changes one step of the solver.
+- **What "started" and "work in progress" mean in this section** (REV-1960): the serial has at least one **frozen operation in the committed plan**, that is one marked as frozen or planned to start before now. It is **not** read from what the shop floor has recorded. A serial that was begun early, without such an operation, has no precedence; one whose planned start has passed has it although nobody has begun. So since 05.3.
+- **For the employer** (asked in the review): serials that have started in this sense before orders that have not. Built: yes, as it always was. Another answer changes one step of the solver.
 - **For `docs/api/openapi-draft.yaml`** at the integration, `horizon_from` and `horizon_to` of the scenario and of the repair: "On a whole minute (seconds 0), otherwise VALIDATION_FAILED / INVALID." No new code. The page sends whole minutes.
-- A schedule version whose horizon has seconds (possible through the API until now) is repaired with a horizon given in the request.
+- **A schedule version whose horizon has seconds** (possible through the API until REV-1957; REV-1959) is planned again from a horizon on a whole minute, also when its machine is out of use. Frozen work keeps its exact times: run and version are written with the start and end of the base version, no longer with its minutes counted from the new horizon. For the search its minutes are rounded outwards, so open work starts after it, and frozen uses of one person or machine that touch inside a minute are one block (`snapshot.frozen_times`, `solver.frozen_uses`). Stored data are not changed. For versions on whole minutes the snapshot, its hash and the plan are the same as before; for one with seconds the hash differs, so a run that was calculated and not applied has to be made again (`INPUT_SNAPSHOT_STALE`). A repair that gives no horizon takes the one of the version and is refused (400 at the field) when that has seconds. Proof: `test_rev1959_…` (retired and not, twice in a row; open work behind frozen work; the block), all failing or impossible on the old code.
 
 ## 42. The counter does not read the stock of his place: 09.7b, F-2 (2027-01-02)
 Option (b) of §37, question 1. DEC-188, PROVISIONAL by the two-hour rule since 2027-01-02, 12:39 UTC (card of 10:10 UTC still open). No migration, no permission, no change in `dispatch/` or in any rule of a command.
@@ -961,8 +962,10 @@ Option (b) of §37, question 1. DEC-188, PROVISIONAL by the two-hour rule since 
 | `getFgSummary` | `receivable_qty` and `dispatchable_qty` of the whole store, as soon as one release lies in the place |
 | `listOpenCommitments` | `dispatchable_qty` of a serial with goods there |
 | shipments (reads and answers of writes) | the quantity of picks from the place. The quantity of the line stays: it is what the customer gets |
-| returns (reads and answers of writes) | quantity, counted quantity and the parts, when the goods lie there or the good part went there |
+| returns (reads and answers of writes) | quantity, counted quantity and outcomes of a **closed** return whose good part went there under its new release, and its ledger entries |
 | other counts of the same place | counted and expected quantity. His own open count is not cut |
+
+**Returned goods are shown** (REV-1962, 09.7c): they have no release until QC decides, no count can count them, and a return can be closed by the person who counts its quarantine. This holds for the stock row, the return and its ledger entries. As soon as the good part lies somewhere under a new release it is a countable good like any other and is covered: stock, whole history, receipts, commitments and the return that it came from. Goods of a normal release in the same quarantine are hidden.
 
 No quantity of the store, so unchanged: eligibility (reasons), dispatch summary, locations, sales documents, closeout, goods list of a count. Refusals never had a number.
 
@@ -970,15 +973,18 @@ No quantity of the store, so unchanged: eligibility (reasons), dispatch summary,
 
 **What the counter loses, and what goes on.**
 - The store is not stopped. Receiving, Rahkaran numbers, moves, picks and departures work in the place as before, also for the counter; he only gets no number back and types the quantity without a proposal. Pick, move and receive dialogs work without the limit on the screen; the server still checks it.
-- He cannot **close a return** from the page while its goods lie in the quarantine he counts: the close repeats the parts that QC decided, and he does not see them. The operation itself is not blocked; a colleague can close, or he submits first.
 - In the summary cards he sees "پنهان" for two figures, for the whole store and not only for the place.
 - Nobody can hide anything from somebody else by starting a count: only starting or counting oneself hides. Recording a line is an own act with `fg.count.manage`.
 - **An open count has no end of its own.** There is no cancel and no expiry. Anyone with `fg.count.manage` can submit it, and then it is rejected; but the submit needs at least one line. In a place without goods of a release (empty, or returned goods only) the counter has to enter a serial number and 0. Until then the numbers stay hidden from him. Before this step a forgotten count did no harm.
+
+**Open rest, to be closed before permissions are seeded** (REV-1961). `GET /production/batches` and `/production/batches/{id}` (PHASE_07, `production.batch.read`, which both warehouse roles have) give `fg_received_qty` and `receivable_qty` of a batch. While all of a batch lies in one place and nothing has left, that is the book quantity of the place. No page shows it, only the API. The field belongs to PHASE_07; asked there, not changed here.
+
+**Final count in the receive dialog** (REV-1963). While the quantity is hidden and "final count" is ticked, the dialog says without a number that a discrepancy opens if fewer pieces are entered than could be received.
 
 **Open questions.**
 1. §37, question 1 itself. Answer (a): set the switch to False. Answer (c), stopping moves and picks, would be a new rule in `dispatch/`.
 2. Should a count that was started by mistake have a cancel? Proposed: yes, by its starter while it has no line. Not built.
 
-**Contract** (`docs/api/planned/phase-09.yaml`): nullable quantities and the required field `hidden_by_count` (`HiddenByCount`) in `FgStockRow`, `FgReceipt`, `FgDiscrepancy`, `ReceivableRelease`, `FgLedgerEntry`, `FgCountLine`, `FgSummary`, `OpenCommitment`, `DispatchReturn`; new answer schemas `ShownPick` and `ShownOutcome`, so that the requests keep `ShipmentPick` and `ReturnOutcome` with a number. Still 51 operations and 44 paths. A client has to treat null as "not shown" and never as 0.
+**Contract** (`docs/api/planned/phase-09.yaml`): nullable quantities and the required field `hidden_by_count` (`HiddenByCount`) in `FgStockRow`, `FgReceipt`, `FgDiscrepancy`, `ReceivableRelease`, `FgLedgerEntry`, `FgCountLine`, `FgSummary`, `OpenCommitment`, `DispatchReturn`; new answer schemas `ShownPick` and `ShownOutcome`, so that the requests keep `ShipmentPick` and `ReturnOutcome` with a number. `decided_parts` is never null. Still 51 operations and 44 paths. A client has to treat null as "not shown" and never as 0.
 
 **Pages 26 and 27.** "پنهان" in place of the number, and once above the table or in the dialog: "در حال شمارش؛ موجودی تا پایان شمارش پنهان است (شمارش FC-…)". What cannot be closed by the system (paper, a colleague, memory, trial) is in the security checklist, F-2.
