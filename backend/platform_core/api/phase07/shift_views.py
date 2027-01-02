@@ -21,7 +21,7 @@ from platform_core.engine.idempotency import StoredResponse
 from platform_core.engine.uow import UnitOfWork
 from platform_core.params.values import effective_int
 from platform_core.planning.calendar_windows import local_day
-from platform_core.production import boards, downtimes, lists, maintenance, performance, shifts
+from platform_core.production import boards, downtimes, lists, maintenance, performance, shifts, standin
 from platform_core.production import models as m
 from platform_core.production.calibration import CalibrationState
 from platform_core.production.closed_keys import close_command
@@ -129,6 +129,28 @@ class WithdrawShiftView(Phase07View):
     def post(self, request: Request, shift_instance_id: uuid.UUID) -> Response:
         return command(
             self, shifts.withdraw_shift, shift_instance_id, show=_shift, body="ReasonRequest", versioned=True
+        )
+
+
+class ShiftSupervisorView(Phase07View):
+    """An absent supervisor and the handover that waits for him: who may take over, and naming him. The
+    production manager only (the service checks it: the right alone is also that of a supervisor)."""
+
+    required_action = shifts.MANAGE
+
+    def get(self, request: Request, shift_instance_id: uuid.UUID) -> Response:
+        with one_moment():
+            choice = standin.supervisor_choice(self.caller(), shift_instance_id)
+            return etag_response(S.supervisor_choice(choice), choice.shift.row_version)
+
+    def post(self, request: Request, shift_instance_id: uuid.UUID) -> Response:
+        return command(
+            self,
+            standin.replace_supervisor,
+            shift_instance_id,
+            show=_shift,
+            body="ReplaceShiftSupervisorRequest",
+            versioned=True,
         )
 
 

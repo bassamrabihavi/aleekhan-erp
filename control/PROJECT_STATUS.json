@@ -3758,6 +3758,34 @@
       "resolution": "PHASE_09 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhRPp2Q7Jy6SBWZ5W5bHpVAY asked 16:57 UTC, no answer: option (a) from 18:57 UTC; card open",
       "decided_by": "DEC-068 default",
       "decided_at": "2026-12-24T20:49:23+00:00"
+    },
+    {
+      "id": "DEC-158",
+      "priority": "P1",
+      "gate": "G07",
+      "domain": "production",
+      "issue": "Transfer confirmed by both lines with a wrong count: receiver sends it back with a reason; sender recounts and confirms again; only for units not yet used",
+      "status": "PROVISIONAL",
+      "owner": "Employer",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread card 2026-12-24 15:38 UTC",
+      "resolution": "PHASE_07 card asked 15:38 UTC, unanswered: option (a) from 19:03 UTC; card open",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-25T00:14:51+00:00"
+    },
+    {
+      "id": "DEC-159",
+      "priority": "P1",
+      "gate": "G07",
+      "domain": "production",
+      "issue": "Unrecorded line stop of an earlier day: recorded later by the production manager only, with a written reason, marked as recorded late",
+      "status": "PROVISIONAL",
+      "owner": "Employer",
+      "phase": "PHASE_07",
+      "source": "PHASE_07 thread card 2026-12-24 19:04 UTC",
+      "resolution": "PHASE_07 card asked 19:04 UTC, unanswered: option (a) from 21:19 UTC; card open",
+      "decided_by": "DEC-068 default",
+      "decided_at": "2026-12-25T00:14:51+00:00"
     }
   ],
   "ready_for_test": [
@@ -8131,7 +8159,35 @@
       "status": "PROVISIONAL",
       "by": "DEC-068 default",
       "note": "PHASE_09 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhRPp2Q7Jy6SBWZ5W5bHpVAY asked 16:57 UTC, no answer: option (a) from 18:57 UTC; card open"
+    },
+    {
+      "at": "2026-12-25T00:14:51+00:00",
+      "kind": "decision_added",
+      "id": "DEC-158",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-25T00:14:51+00:00",
+      "kind": "decision_added",
+      "id": "DEC-159",
+      "status": "OPEN"
+    },
+    {
+      "at": "2026-12-25T00:14:51+00:00",
+      "kind": "decision",
+      "id": "DEC-158",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_07 card asked 15:38 UTC, unanswered: option (a) from 19:03 UTC; card open"
+    },
+    {
+      "at": "2026-12-25T00:14:51+00:00",
+      "kind": "decision",
+      "id": "DEC-159",
+      "status": "PROVISIONAL",
+      "by": "DEC-068 default",
+      "note": "PHASE_07 card asked 19:04 UTC, unanswered: option (a) from 21:19 UTC; card open"
     }
   ],
-  "updated_at": "2026-12-24T20:49:23+00:00"
+  "updated_at": "2026-12-25T00:14:51+00:00"
 }

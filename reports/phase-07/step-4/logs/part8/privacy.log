@@ -1,0 +1,7 @@
+$ pytest platform_core/tests/test_phase01_step7_privacy.py platform_core/tests/test_phase02_step7_privacy.py platform_core/tests/test_phase03_step7_privacy.py platform_core/tests/test_phase04_privacy_grid.py platform_core/tests/test_phase04_step7_pii.py platform_core/tests/test_phase04_step7_privacy.py platform_core/tests/test_phase05_step7_pii.py platform_core/tests/test_phase05_step7_privacy.py platform_core/tests/test_phase06_step7_privacy.py
+Fri Dec 25 01:36:07 UTC 2026
+........................................................................ [ 38%]
+........................................................................ [ 76%]
+............................................                             [100%]
+188 passed in 411.83s (0:06:51)
+exit 0

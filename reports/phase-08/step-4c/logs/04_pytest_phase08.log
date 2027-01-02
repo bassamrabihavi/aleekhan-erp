@@ -1,0 +1,26 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08_{count_raises_lot,engine_pure,engine_services,lot_inspection,ncr_required,product_engine,product_engine_returns,product_engine_review,product_engine_review2,product_rework,schema,product_schema}.py
+tree: 08.4c working tree on the merge of 612dd5e9; database test_imp_c
+..............................................................F......... [ 18%]
+........................................................................ [ 36%]
+........................................................................ [ 54%]
+........................................................................ [ 73%]
+........................................................................ [ 91%]
+..................................                                       [100%]
+=================================== FAILURES ===================================
+_________________________ test_reads_scope_and_paging __________________________
+platform_core/tests/test_phase08_engine_services.py:1252: in test_reads_scope_and_paging
+    reads.list_records(w.a.caller, kind)
+platform_core/quality/services/reads.py:143: in list_records
+    return list(rows.order_by("-created_at", "-pk")[start : start + size])
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../venv/lib/python3.13/site-packages/django/db/models/query.py:1727: in order_by
+    obj.query.add_ordering(*field_names)
+../../venv/lib/python3.13/site-packages/django/db/models/sql/query.py:2312: in add_ordering
+    self.names_to_path(item.split(LOOKUP_SEP), self.model._meta)
+../../venv/lib/python3.13/site-packages/django/db/models/sql/query.py:1813: in names_to_path
+    raise FieldError(
+E   django.core.exceptions.FieldError: Cannot resolve keyword 'created_at' into field. Choices are: decided_at, decided_by, decided_by_id, id, inspection, inspection_id, note, qc_submission, qc_submission_id, sequence_no
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase08_engine_services.py::test_reads_scope_and_paging
+1 failed, 393 passed in 519.87s (0:08:39)
+EXIT 1

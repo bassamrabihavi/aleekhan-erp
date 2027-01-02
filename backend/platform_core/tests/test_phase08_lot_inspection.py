@@ -226,7 +226,7 @@ def test_the_standard_is_the_one_of_the_material_and_is_never_chosen(w: World, l
         lf.draft(lf.quarantined(material=lt.material)[0], standard=False)
 
 
-# ------------------------------------------------------------------------------- DEC-156 (PROVISIONAL)
+# ------------------------------------------------------------------------------- DEC-156
 def bare(w: World, lt: MaterialLot, by: Who | None = None) -> QualityLotInspection:
     """An inspection of a material that has no approved standard."""
     out = w.call(lots.start_incoming_inspection, by or w.m, material_lot_id=lt.pk)

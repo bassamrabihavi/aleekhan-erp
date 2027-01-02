@@ -43,6 +43,7 @@ from platform_core.production.refusals import (
     R7,
     REASON_CODE,
     SEND_BACK,
+    SUPERVISOR,
     refuse,
 )
 from platform_core.production.route import (
@@ -188,13 +189,18 @@ def test_nothing_is_decided_by_default_and_unbuilt_options_are_refused() -> None
     assert dict(APPROVED.options) == dict.fromkeys(
         [f"DEC-{n}" for n in ("113", "114", "115", "116", "117", "119", "121", "124", "018")], "a"
     ) | {"DEC-120": "c"}
-    # three rules are PROVISIONAL, and have no DEC number yet
-    new = {SEND_BACK: "a", LATE_STOP: "a", OWN_LINE: "a"}
+    # four rules are PROVISIONAL; two of them have no DEC number yet and name DEC-068, the two-hour rule
+    assert (SEND_BACK, LATE_STOP) == ("DEC-158", "DEC-159")
+    new = {SEND_BACK: "a", LATE_STOP: "a", OWN_LINE: "a", SUPERVISOR: "a"}
     assert dict(IN_FORCE.options) == dict(APPROVED.options) | new
-    refused(partial(APPROVED.require, OWN_LINE), R7.OWN_LINE_RULE_NOT_APPROVED)
-    refused(partial(APPROVED.require, LATE_STOP), R7.LATE_STOP_RULE_NOT_APPROVED)
-    exc = refused(partial(APPROVED.require, SEND_BACK), R7.SEND_BACK_RULE_NOT_APPROVED)
-    assert (exc.code, exc.decision_id) == (ErrorCode.RULE_NOT_APPROVED, "DEC-068")
+    for item, why, number in (
+        (OWN_LINE, R7.OWN_LINE_RULE_NOT_APPROVED, "DEC-068"),
+        (SUPERVISOR, R7.SUPERVISOR_RULE_NOT_APPROVED, "DEC-068"),
+        (SEND_BACK, R7.SEND_BACK_RULE_NOT_APPROVED, "DEC-158"),
+        (LATE_STOP, R7.LATE_STOP_RULE_NOT_APPROVED, "DEC-159"),
+    ):
+        exc = refused(partial(APPROVED.require, item), why)
+        assert (exc.code, exc.decision_id) == (ErrorCode.RULE_NOT_APPROVED, number)
     assert dict(RECOMMENDED.options) == dict(IN_FORCE.options)  # REV-0983: equal to the register
     g = Floor(CHAIN, policy=APPROVED)
     g.undo(g.out("cut", 2))  # DEC-117 (a): the engine reverses; who and until when is checked by the service

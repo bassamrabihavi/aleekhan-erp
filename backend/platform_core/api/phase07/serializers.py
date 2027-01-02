@@ -18,6 +18,7 @@ from django.db.models import Max, Sum
 from platform_core.authz import policy as P
 from platform_core.authz.policy import Caller
 from platform_core.engine.context import db_now
+from platform_core.identity.models import User
 from platform_core.production import figures as fig
 from platform_core.production import models as m
 from platform_core.production.boards import CuttingRow, LineRow, OwnDay, PublicLine, WorkItem
@@ -31,6 +32,7 @@ from platform_core.production.refusals import R7
 from platform_core.production.routereport import Named, RouteReport, route_warnings
 from platform_core.production.shiftread import turn_of, turns_of
 from platform_core.production.shifts import PlannedShift, next_shift, presence_list
+from platform_core.production.standin import SupervisorChoice
 from platform_core.resources.models import LineInstance
 from platform_core.warehouse.pure import text6
 
@@ -625,7 +627,7 @@ def shifts(rows: Sequence[m.ShiftInstance]) -> list[Row]:
         m.ShiftHandover.objects.filter(shift_instance_id__in=pks).values_list("shift_instance_id", "pk")
     )
     # DEC-118 (a): the supervisor of the next opened day receives, nobody else (REV-1054)
-    receiver = {s.pk: following.supervisor_id for s in rows
+    receiver = {s.pk: following for s in rows
                 if s.status == "HANDOVER_PENDING" and (following := next_shift(s))}  # fmt: skip
     now = db_now()
     return [
@@ -639,6 +641,8 @@ def shifts(rows: Sequence[m.ShiftInstance]) -> list[Row]:
             "planned_end_at": utc_req(s.planned_end_at),
             "status": s.status,
             "supervisor_user_id": str(s.supervisor_id),
+            "opened_by": sid(s.created_by_id),
+            "supervisor_replaced_at": utc(s.supervisor_replaced_at),
             "targets": [
                 {
                     "revision_no": t.revision_no,
@@ -651,13 +655,43 @@ def shifts(rows: Sequence[m.ShiftInstance]) -> list[Row]:
                 for t in reversed(targets[s.pk][:50])  # the latest ones, oldest first
             ],
             "handover_id": sid(handed.get(s.pk)),
-            "receiver_user_id": sid(receiver.get(s.pk)),
+            "receiver_user_id": sid(receiver[s.pk].supervisor_id if s.pk in receiver else None),
+            "receiver_shift_instance_id": sid(receiver[s.pk].pk if s.pk in receiver else None),
             "corrected_by": turn_of(s, now).value,
             "line_corrects_until": utc_req(line_corrects_until(s.business_date, s.planned_end_at)),
             "row_version": s.row_version,
         }
         for s in rows
     ]
+
+
+def supervisor_choice(c: SupervisorChoice) -> Row:
+    """For the production manager alone; the reason of the last change may speak of a person."""
+    s = c.shift
+
+    def named(u: User) -> Row:
+        return {"user_id": str(u.pk), "display_name": u.display_name}
+
+    return {
+        "shift_instance_id": str(s.pk),
+        "supervisor": named(c.supervisor),
+        "replaced_user_id": sid(s.replaced_supervisor_id),
+        "replaced_by": sid(s.supervisor_replaced_by_id),
+        "replaced_at": utc(s.supervisor_replaced_at),
+        "replace_reason": s.supervisor_replace_reason or None,
+        "waiting_handovers": [
+            {
+                "handover_id": str(h.pk),
+                "shift_instance_id": str(h.shift_instance_id),
+                "business_date": h.shift_instance.business_date.isoformat(),
+                "given_by": str(h.given_by_id),
+                "submitted_at": utc_req(h.submitted_at),
+            }
+            for h in c.handovers[:50]
+        ],
+        "candidates": [named(u) for u in c.candidates[:200]],
+        "row_version": s.row_version,
+    }
 
 
 def shift_plan(line: LineInstance, day: dt.date, planned: list[PlannedShift] | None) -> Row:

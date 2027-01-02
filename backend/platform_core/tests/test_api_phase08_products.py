@@ -22,16 +22,19 @@ from django.db import connection, transaction
 from platform_core.devtools import phase08_factories as f8
 from platform_core.devtools import phase08_lot_factories as lf
 from platform_core.devtools.phase02_engine import holder
+from platform_core.documents import scanner
+from platform_core.documents import service as documents
 from platform_core.identity.models import RolePermission
 from platform_core.models import OutboxEvent
 from platform_core.quality import product_models as q
 from platform_core.quality.services import blocked, permit_use
-from platform_core.warehouse.models import MaterialLot, StockLedgerEntry
+from platform_core.warehouse.models import LotBalance, MaterialLot, QualityHold, StockLedgerEntry
 
 from . import openapi_contract as oc
-from .phase01_api import body, code, get, idem, if_match, post
+from .phase01_api import body, code, get, idem, if_match, post, session_client, with_roles
 from .phase08_product_world import Plant, file_for, receive, with_store
 from .phase08_world import NOTE, catalogue, world
+from .test_api_phase01_flows import PDF, _upload
 from .test_api_phase08_contract import OPS
 from .test_api_phase08_flows import BAD, CONFLICT, GONE, MISSING, SELF, Api, _written
 
@@ -219,7 +222,7 @@ def test_nobody_decides_on_the_lot_that_he_inspected(d: Desk) -> None:
 
 @proves()
 def test_a_lot_without_a_standard_needs_the_written_result_and_the_reason(d: Desk) -> None:
-    """DEC-156, PROVISIONAL (2-hour default of DEC-068), no decision of the employer."""
+    """DEC-156 (b), employer 2026-12-30."""
     lt, h = lf.quarantined()
     pk = d.qai.do("/quality/incoming-inspections", {"material_lot_id": str(lt.pk)})["inspection_id"]
     done = {"inspected_quantity_text": "1", **note}
@@ -238,7 +241,21 @@ def test_the_product_inspector_stays_with_products(d: Desk) -> None:
     lt, _h = _lot(d)
     ask = {"material_lot_id": str(lt.pk)}
     d.qci.no("/quality/incoming-inspections", ask, FORBIDDEN)
-    assert d.qai.do("/quality/incoming-inspections", ask)["status"] == "DRAFT"
+    pk = d.qai.do("/quality/incoming-inspections", ask)["inspection_id"]
+    # REV-1370: he writes nothing into the inspection of his colleague either
+    value = {"characteristic_no": 1, "sample_no": 1, "visual_result": "CONFORMING"}
+    flaw = f8.defect(severity="CRITICAL", applies_to="MATERIAL")
+    found = {"defect_id": str(flaw.pk), "quantity_text": "0.5", **note}
+    file = {"evidence_document_revision_ids": [str(file_for(d.products_by)[0])]}
+    done = {"inspected_quantity_text": "1", **note}
+    d.qci.no(f"{INS}/measurements", value, FORBIDDEN, pk)
+    d.qci.no(f"{INS}/defects", found, FORBIDDEN, pk)
+    d.qci.no(f"{INS}/attach-evidence", file, FORBIDDEN, pk, 1)
+    d.qci.no(f"{INS}/submit", done, FORBIDDEN, pk, 1)
+    d.qci.no(f"{INS}/cancel", reason, FORBIDDEN, pk, 1)
+    seen = d.qai.get(INS, pk)
+    assert (seen["row_version"], seen["evidence_document_revision_ids"]) == (1, [])
+    assert d.qai.do(f"{INS}/cancel", reason, pk, 1)["status"] == "CANCELLED"  # no foreign finding stops him
 
 
 @proves()
@@ -307,7 +324,7 @@ def test_pieces_are_inspected_graded_decided_and_the_decision_is_taken_back(d: D
     sub = plant.g.submission(10)
     waiting = d.qci.get("/quality/qc-submissions", open_only="true")["items"]
     assert [(s["qc_submission_id"], s["undecided_quantity"]) for s in waiting] == [(str(sub.pk), 10)]
-    ask = {"qc_submission_id": str(sub.pk)}
+    ask = {"qc_submission_id": str(sub.pk), "spec_revision_id": _standard(plant)}
     made, at = d.prove(d.qci, "/quality/product-inspections", ask, other={**ask, **note})
     first = made["inspection_id"]
     assert (made["kind"], made["serial_id"]) == ("PRODUCT", str(plant.g.serial.pk))
@@ -398,6 +415,238 @@ def test_a_release_is_held_freed_withdrawn_and_corrected(d: Desk) -> None:
     active = d.qci.get("/quality/release-records", state="ACTIVE", serial_id=serial)["items"]
     assert {r["release_record_id"] for r in active} == {r["release_record_id"] for r in out["replacements"]}
     assert d.qm.get("/quality/release-records", awaiting_correction="true")["items"] == []
+
+
+@proves()
+def test_the_files_of_a_record_a_hold_and_a_reversal(d: Desk, settings: Any, tmp_path: Any) -> None:
+    """Who may read the record opens its files, attached or declared; never a file of another record."""
+    settings.ALEEKHAN_DOCUMENT_STORAGE_ROOT = str(tmp_path)
+    plant = Plant(d.w)
+    first, second, third = (plant.released(3) for _ in range(3))
+    holds = [d.qm.do("/quality/product-holds", {"release_record_id": str(r.pk), **reason})["product_hold_id"]
+             for r in (first, second)]  # fmt: skip
+    attached, declared, foreign = {}, {}, {}
+
+    def made(kind: str, owner: str | None = None, pk: Any = None) -> str:
+        by = d.manager2 if "hold" in kind else d.manager  # who attaches it can open it
+        over = {"owner_entity_type": owner, "owner_entity_id": pk} if owner else {}
+        return str(f8.clean_file(by.user, data=f"{kind} {owner}".encode(), **over).pk)
+
+    for kind, pk, other, owner in (
+        ("product-holds/{product_hold_id}", holds[0], holds[1], "quality_product_hold"),
+        ("release-records/{release_record_id}", str(first.pk), str(second.pk), "quality_release_record"),
+        ("dispositions/{qc_disposition_id}", str(third.disposition_id), str(first.disposition_id),
+         "quality_disposition"),
+    ):  # fmt: skip
+        attached[kind], declared[kind] = made(kind), made(kind, owner, uuid.UUID(pk))
+        foreign[kind] = (pk, other)
+
+    def why(kind: str) -> dict[str, Any]:
+        return {"evidence_document_revision_ids": [attached[kind]]}
+
+    k_hold, k_rec, k_dis = attached
+    at = q.QualityProductHold.objects.get(pk=holds[0]).row_version
+    d.qm2.do(f"{HOLD}/release", {**note, **why(k_hold)}, holds[0], at)
+    first.refresh_from_db()
+    d.qm.do(f"{REC}/withdraw", {**reason, **why(k_rec)}, first.pk, first.row_version)
+    assert third.disposition is not None
+    i = third.disposition.inspection
+    back = "/quality/dispositions/{qc_disposition_id}/reverse"
+    r = d.qm.send(back, third.disposition_id, {**reason, **why(k_dis)}, i.row_version, "post")
+    assert r.status_code == 200, r.content
+
+    for kind, (pk, other) in foreign.items():
+        tpl = f"/quality/{kind}/files/{{document_revision_id}}/content"
+        name = kind[kind.index("{") : kind.index("}") + 1]
+
+        def content(who: Api, pk: str, file: str, tpl: str = tpl, name: str = name) -> Any:
+            r = get(who.c, tpl.replace(name, pk).replace("{document_revision_id}", file))
+            oc.validate_response(tpl, "get", r)
+            return r
+
+        listed = d.qm.get(f"/quality/{kind}/files", pk)["items"]
+        assert {f["document_revision_id"] for f in listed} == {attached[kind], declared[kind]}, kind
+        assert d.qm.get(f"/quality/{kind}/files", other)["items"] == []
+        for file in (attached[kind], declared[kind]):
+            assert content(d.qm, pk, file).status_code == 200
+        r = content(d.qm, pk, attached[kind])
+        assert r.content == f"{kind} None".encode()
+        assert r["Content-Disposition"].startswith("attachment;")
+        elsewhere = next(f for k, f in attached.items() if k != kind)
+        for a, b in ((other, attached[kind]), (pk, elsewhere), (str(uuid.uuid4()), attached[kind])):
+            r = content(d.qm, a, b)
+            assert (r.status_code, code(r)) == (404, "NOT_FOUND"), kind
+        d.nobody.get(f"/quality/{kind}/files", pk, want=403)
+        assert content(d.nobody, pk, attached[kind]).status_code == 403
+
+
+def _registered(owner: str, record: str) -> str:
+    """What a document controller does today for the file of a quality record: he registers the document for
+    this record and uploads the file, both over HTTP; the scanner passes it. Its revision."""
+    c = session_client(with_roles("document_controller"))
+    about = {"document_type": "syn_doc", "title_fa": "مدرک ساختگی", "sensitivity": "S2",
+             "owner_entity": {"entity_type": owner, "entity_id": record}}  # fmt: skip
+    made = post(c, "/documents", about, **idem())
+    assert made.status_code == 201, made.content
+    sent = _upload(c, body(made)["document_id"], "syn.pdf", PDF)
+    assert sent.status_code == 202, sent.content
+    rev = str(body(sent)["revision_id"])
+    documents.scan_revision(uuid.UUID(rev), scanner.FakeScannerForTests())
+    return rev
+
+
+@proves()
+def test_a_document_controller_registers_the_file_of_a_reversal_and_a_correction(
+    d: Desk, settings: Any, tmp_path: Any
+) -> None:
+    """REV-1371: both need a file, and no quality role may upload one (question to the employer)."""
+    settings.ALEEKHAN_DOCUMENT_STORAGE_ROOT = str(tmp_path)
+    about = {"document_type": "syn_doc", "title_fa": "مدرک ساختگی", "sensitivity": "S2"}
+    for who in (d.qm, d.qci, d.qai):
+        assert post(who.c, "/documents", about, **idem()).status_code == 403
+    plant = Plant(d.w)
+    one, two = plant.released(3), plant.released(4)
+    assert one.disposition is not None
+    back, pk = "/quality/dispositions/{qc_disposition_id}/reverse", str(one.disposition_id)
+    at, field = one.disposition.inspection.row_version, "evidence_document_revision_ids"
+    d.qm.no(back, {**reason, field: []}, (*BAD, None), pk, at)
+    file, other = _registered("quality_disposition", pk), _registered("quality_release_record", str(two.pk))
+    d.qm.no(back, {**reason, field: [other]}, (*MISSING[:2], None), pk, at)  # a file of another record
+    r = d.qm.send(back, pk, {**reason, field: [file]}, at, "post")
+    assert r.status_code == 200, r.content
+    grade = str(plant.g.grades["A+"].pk)
+    new = {"replacements": [{"grade_id": grade, "quantity": 4}], **reason, field: [other]}
+    r = d.qm.send(f"{REC}/correct", two.pk, new, two.row_version, "post")
+    assert r.status_code == 200, r.content
+    for tpl, record, f in (("/quality/dispositions/{qc_disposition_id}/files", pk, file),
+                           (f"{REC}/files", str(two.pk), other)):  # fmt: skip
+        assert [x["document_revision_id"] for x in d.qm.get(tpl, record)["items"]] == [f]
+
+
+@proves()
+def test_an_inspection_names_the_standard_that_is_in_force(d: Desk) -> None:
+    plant = Plant(d.w)
+    ask = {"qc_submission_id": str(plant.g.submission(2).pk)}
+    d.qci.no("/quality/product-inspections", ask, (*BAD, "REQUIRED"))
+    assert not q.QualityInspection.objects.filter(qc_submission_id=ask["qc_submission_id"]).exists()
+    out = d.qci.do("/quality/product-inspections", {**ask, "spec_revision_id": _standard(plant)})
+    assert out["spec_revision_id"] == _standard(plant)
+
+
+@proves()
+def test_a_count_that_adds_to_a_released_lot_holds_it_over_http(d: Desk) -> None:
+    """DEC-162 (REV-1382). The hold follows from the approved count, so it is recorded also when the approver
+    lacks the right to apply one (the matrix gives it to the warehouse manager; taken away here)."""
+    lt, _h = lf.quarantined("5")
+    with transaction.atomic():
+        lf.cleared(lt)
+        for h in QualityHold.objects.filter(lot=lt, status="ACTIVE"):
+            lf.lift(h, d.manager.user)
+        lf.lot_status(lt, d.manager.user)
+    place = LotBalance.objects.get(lot=lt).location_id
+    store, boss = d.store, Api(holder("warehouse_manager"))
+    counts, one = "/warehouse/cycle-counts", "/warehouse/cycle-counts/{cycle_count_id}"
+    r = store.send(counts, None, {"kind": "AD_HOC", "blind": True}, None, "post")
+    pk = body(r)["cycle_count_id"]
+    line = {"material_id": str(lt.material_id), "material_lot_id": str(lt.pk), "location_id": str(place),
+            "counted_qty": "7", "uom": lt.uom_id}  # fmt: skip
+    r = store.send(f"{one}/lines", pk, line, None, "post")
+    assert r.status_code == 201, r.content
+    r = store.send(f"{one}/submit", pk, None, body(r)["row_version"], "post")
+    assert r.status_code == 200, r.content
+    with _without("warehouse_manager", "qa.material_hold.apply"):
+        boss.no("/qa/material-holds", {"material_lot_id": str(lt.pk), "reason": NOTE}, FORBIDDEN)
+        r = boss.send(f"{one}/approve", pk, {"note": NOTE}, body(r)["row_version"], "post")
+    assert r.status_code == 200, r.content  # send() has compared the body with the contract
+    assert (body(r)["status"], body(r)["lines"][0]["variance_qty"]) == ("APPROVED", "2")
+    lt.refresh_from_db()
+    (held,) = QualityHold.objects.filter(lot=lt, status="ACTIVE")
+    assert (lt.quality_status, held.kind) == ("ON_HOLD", "QUALITY_HOLD")
+
+
+# ------------------------------------------------------------- rules of this layer alone (REV-1372)
+@proves()
+@pytest.mark.parametrize("of_lot", [True, False])
+def test_the_decider_sees_that_a_critical_entry_was_replaced(d: Desk, of_lot: bool) -> None:
+    """REV-1344: with his decision he confirms the replacement, so he has to see it."""
+    if of_lot:
+        lt, _h = _lot(d)
+        who, start, ask = d.qai, "/quality/incoming-inspections", {"material_lot_id": str(lt.pk)}
+        amount: dict[str, Any] = {"quantity_text": "1"}
+    else:
+        plant = Plant(d.w)
+        who, start = d.qci, "/quality/product-inspections"
+        ask = {"qc_submission_id": str(plant.g.submission(3).pk), "spec_revision_id": _standard(plant)}
+        amount = {"quantity": 1}
+    kind = "MATERIAL" if of_lot else "PRODUCT"
+    worst, small = (f8.defect(severity=x, applies_to=kind) for x in ("CRITICAL", "MINOR"))
+    pk = who.do(start, ask)["inspection_id"]
+
+    def found(defect: Any, **kw: Any) -> str:
+        r = who.send(
+            f"{INS}/defects", pk, {"defect_id": str(defect.pk), **amount, **note, **kw}, None, "post"
+        )
+        assert r.status_code == 201, r.content
+        return str(body(r)["inspection_defect_id"])
+
+    first = found(worst)
+    assert d.qm.get(INS, pk)["replaced_critical_defect_ids"] == []
+    second = found(small, supersedes_inspection_defect_id=first)
+    found(small, supersedes_inspection_defect_id=second)  # not critical: not in the list
+    assert d.qm.get(INS, pk)["replaced_critical_defect_ids"] == [first]
+    listed = {i["inspection_id"]: i for i in d.qm.get("/quality/inspections")["items"]}
+    assert listed[pk]["replaced_critical_defect_ids"] == [first]
+
+
+@proves()
+def test_a_submission_of_which_only_held_pieces_are_left_is_still_open(d: Desk) -> None:
+    plant = Plant(d.w)
+    sub, done = plant.g.submission(4), plant.g.submission(2)
+    plant.decide(plant.inspect(sub), ("HOLD", "UNDECIDED", 4, None))
+    plant.decide(plant.inspect(done), ("RELEASED", "UNDECIDED", 2, "A+"))
+    rows = d.qci.get("/quality/qc-submissions", open_only="true")["items"]
+    assert [(r["qc_submission_id"], r["undecided_quantity"], r["held_quantity"]) for r in rows] == [
+        (str(sub.pk), 0, 4)
+    ]
+
+
+@proves()
+def test_a_cancelled_inspection_of_a_return_is_not_decided(d: Desk) -> None:
+    plant = Plant(d.w)
+    with with_store() as store:
+        seen, at, version = _came_back(d, plant, store, 3, d.doubled)
+        old = q.QualityInspection.objects.get(
+            return_reinspection_id=seen["return_reinspection_id"], status="CANCELLED"
+        )
+        say = {"inspection_row_version": at, "parts": _parts(plant, seen, ("RELEASED", 3)), **note}
+        tpl = f"{INS}/decide-return"
+        d.qm.no(tpl, say, (*CONFLICT, "INSPECTION_NOT_SUBMITTED"), old.pk, version)
+        assert d.qm.send(tpl, seen["inspection_id"], say, version, "post").status_code == 200
+
+
+@proves()
+def test_a_written_result_of_products_is_refused_not_dropped(d: Desk) -> None:
+    plant = Plant(d.w)
+    ask = {"qc_submission_id": str(plant.g.submission(2).pk), "spec_revision_id": _standard(plant)}
+    pk = d.qci.do("/quality/product-inspections", ask)["inspection_id"]
+    at = _answered(d.qci, pk)
+    say = {"inspected_quantity": 2, "written_result": NOTE, **note}
+    out = d.qci.no(f"{INS}/submit", say, (*BAD, "INVALID"), pk, at)
+    assert [e["field"] for e in out["errors"]] == ["written_result"]
+
+
+@proves()
+def test_the_last_full_page_of_both_kinds_has_no_cursor(d: Desk) -> None:
+    lt, _h = _lot(d)
+    d.qai.do("/quality/incoming-inspections", {"material_lot_id": str(lt.pk)})
+    plant = Plant(d.w)
+    ask = {"qc_submission_id": str(plant.g.submission(2).pk), "spec_revision_id": _standard(plant)}
+    d.qci.do("/quality/product-inspections", ask)
+    whole = d.qm.get("/quality/inspections", page_size=2)
+    assert (len(whole["items"]), whole["page"]["next_cursor"]) == (2, None)
+    one = d.qm.get("/quality/inspections", page_size=1)
+    two = d.qm.get("/quality/inspections", page_size=1, cursor=one["page"]["next_cursor"])
+    assert one["items"] + two["items"] == whole["items"] and two["page"]["next_cursor"] is None
 
 
 # ------------------------------------------------------------------------------------------- returned goods

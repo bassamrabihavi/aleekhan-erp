@@ -71,7 +71,7 @@ from platform_core.engineering.opc_models import (
     OperationKind,
     ResourceClass,
 )
-from platform_core.engineering.time_models import StandardStatus, TimeStandard
+from platform_core.engineering.time_models import StandardBasis, StandardStatus, TimeStandard
 from platform_core.engineering.time_standards import find_published
 from platform_core.maintenance.models import Machine, MachineStatus
 from platform_core.product_identity.models import Product, Style
@@ -476,9 +476,15 @@ class _Builder:
 
     @staticmethod
     def _standards_published(mine: list[dict[str, Any]]) -> bool:
-        """DEC-085 (a): FIRM needs a PUBLISHED standard for every operation, the frozen ones too."""
+        """DEC-085 (a): FIRM needs a PUBLISHED standard for every operation, the frozen ones too,
+        and a measured one that is not flagged for re-study (DEC-011 items 7 / 8)."""
         used = {f["time_standard_id"] for f in mine}
-        found = TimeStandard.objects.filter(pk__in=used - {None}, status=StandardStatus.PUBLISHED).count()
+        found = TimeStandard.objects.filter(
+            pk__in=used - {None},
+            status=StandardStatus.PUBLISHED,
+            basis=StandardBasis.MEASURED,
+            revalidation_required=False,
+        ).count()
         return None not in used and found == len(used)
 
     def _requirements(
@@ -603,6 +609,18 @@ class _Builder:
             values: tuple[Decimal | None, ...]
             if std is not None:
                 std_id = str(std.pk)
+                # DEC-011 items 7 / 8: an estimate «تخمین» or a standard flagged for re-study is used,
+                # labelled, but never makes the serial's commitment FIRM
+                if std.basis == StandardBasis.ESTIMATE:
+                    firm_ok = False
+                    self.violate(
+                        Violation.TIME_STANDARD_IS_ESTIMATE, Severity.WARNING, "time_standard", std_id
+                    )
+                if std.revalidation_required:
+                    firm_ok = False
+                    self.violate(
+                        Violation.TIME_STANDARD_RESTUDY_REQUIRED, Severity.WARNING, "time_standard", std_id
+                    )
                 values = (
                     std.std_person_min_per_unit,
                     std.std_machine_min_per_unit,

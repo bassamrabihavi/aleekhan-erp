@@ -1,4 +1,4 @@
-"""A stop of an earlier day that nobody recorded (packet part 4, question 10 (a), PROVISIONAL): the production
+"""A stop of an earlier day that nobody recorded (DEC-159 (a), PROVISIONAL): the production
 manager records it with a reason, it is marked, and the figures of that day follow (synthetic data)."""
 
 from __future__ import annotations
@@ -154,6 +154,58 @@ def test_the_stop_of_a_machine_is_named_too(plant: Plant, day: m.ShiftInstance) 
     )
     d = late(plant, at, reason_code_id=needs.pk, machine_downtime_id=broken.pk)
     assert d.machine_downtime_id == broken.pk
+
+
+def test_the_stop_of_a_machine_it_names_ran_at_the_same_time(plant: Plant, day: m.ShiftInstance) -> None:
+    """REV-1217: the minutes are those of the machine, so another day would change."""
+    at = day.planned_start_at + 60 * MINUTE
+    needs = f7.reason("LINE_STOP", needs_machine=True)
+    machine = f5.machine(user(), home_line=plant.line)
+
+    def broken(start: int, end: int | None) -> Downtime:
+        """From ``start`` to ``end`` minutes after the late stop begins; None: it still stands."""
+        over: dict[str, Any] = {}
+        if end is not None:
+            over = {"status": "RELEASED", "actual_recovery_at": at + end * MINUTE, "released_by": user()}
+        with as_owner():
+            return Downtime.objects.create(
+                machine=machine,
+                kind="BREAKDOWN",
+                reason_text=WHY,
+                start_at=at + start * MINUTE,
+                recorded_by=user(),
+                **over,
+            )
+
+    def stop(d: Downtime, minutes: int | None = 10) -> m.ProductionDowntime:
+        return late(plant, at, minutes, reason_code_id=needs.pk, machine_downtime_id=d.pk)
+
+    before = m.ProductionDowntime.objects.count()
+    for start, end in ((-30, -10), (-30, 0), (10, 20), (10, None), (24 * 60, None)):  # touching is not enough
+        d = broken(start, end)
+        with refuses(R7.INVALID, field="machine_downtime_id"):
+            stop(d)
+        with pytest.raises(DatabaseError, match="ck_production_downtime_late_machine"), transaction.atomic():
+            m.ProductionDowntime.objects.create(
+                line=plant.line,
+                reason_code=needs,
+                started_at=at,
+                late_reason=WHY,
+                machine_downtime=d,
+                recorded_by=user(),
+            )
+            rows = m.ProductionDowntime.objects.filter(machine_downtime=d)
+            rows.update(status="RESOLVED", ended_at=at + 10 * MINUTE)
+            settle()
+    assert m.ProductionDowntime.objects.count() == before
+    for start, end in ((-30, 1), (9, 30), (2, 5), (-5, None)):
+        with transaction.atomic():
+            assert stop(broken(start, end)).status == "RESOLVED"
+            settle()
+            transaction.set_rollback(True)
+    with refuses(R7.INVALID):  # over before the stop began
+        stop(broken(-30, -10), None)
+    assert stop(broken(30, None), None).status == "OPEN"  # the stop still runs, so it reaches every later one
 
 
 def test_one_line_of_the_policy_switches_it_off(

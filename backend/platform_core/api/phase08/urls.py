@@ -1,4 +1,4 @@
-"""PHASE_08 routes (``docs/api/planned/phase-08.yaml``, step 08.4, WORK-AHEAD): the 101 operations that have a
+"""PHASE_08 routes (``docs/api/planned/phase-08.yaml``, step 08.4, WORK-AHEAD): the 107 operations that have a
 service in the engine. Their paths carry ``x-aleekhan-status: implemented-work-ahead``; every
 other path of that file stays planned and is not routed."""
 
@@ -86,9 +86,16 @@ urlpatterns: list[URLPattern] = [
     path(f"quality/inspections/{INSPECTION}/decide-disposition", R.DecideDispositionView.as_view()),
     path(f"quality/inspections/{INSPECTION}/decide-return", R.DecideReturnView.as_view()),
     path(f"quality/dispositions/{U('qc_disposition_id')}/reverse", R.ReverseDispositionView.as_view()),
+    path(f"quality/dispositions/{U('qc_disposition_id')}/files", R.DispositionFilesView.as_view()),
+    path(
+        f"quality/dispositions/{U('qc_disposition_id')}/files/{FILE}/content",
+        R.DispositionFileContentView.as_view(),
+    ),
     path("quality/qc-submissions", R.SubmissionsView.as_view()),
     path("quality/release-records", R.ReleaseRecordsView.as_view()),
     path(f"quality/release-records/{RECORD}", R.ReleaseRecordView.as_view()),
+    path(f"quality/release-records/{RECORD}/files", R.ReleaseRecordFilesView.as_view()),
+    path(f"quality/release-records/{RECORD}/files/{FILE}/content", R.ReleaseRecordFileContentView.as_view()),
     path(f"quality/release-records/{RECORD}/withdraw", R.WithdrawReleaseRecordView.as_view()),
     path(f"quality/release-records/{RECORD}/correct", R.CorrectReleaseRecordView.as_view()),
     path(f"quality/release-records/{RECORD}/blocked-goods-dispositions", R.RecordBlockedGoodsView.as_view()),
@@ -96,6 +103,8 @@ urlpatterns: list[URLPattern] = [
     path("quality/grade-allowance", R.GradeAllowanceView.as_view()),
     path("quality/product-holds", R.ProductHoldsView.as_view()),
     path(f"quality/product-holds/{HOLD}", R.ProductHoldView.as_view()),
+    path(f"quality/product-holds/{HOLD}/files", R.ProductHoldFilesView.as_view()),
+    path(f"quality/product-holds/{HOLD}/files/{FILE}/content", R.ProductHoldFileContentView.as_view()),
     path(f"quality/product-holds/{HOLD}/release", R.ReleaseProductHoldView.as_view()),
     path("quality/return-reinspections", R.ReturnReinspectionsView.as_view()),
     path(f"quality/return-reinspections/{U('return_reinspection_id')}", R.ReturnReinspectionView.as_view()),

@@ -35,8 +35,8 @@
 # or logged. Privilege checks use the current role exactly as for a login of that role.
 #
 # Usage: ops/db/roles_check.sh <output-dir>      (writes roles_check.json; human log on stdout)
-# Env:   PG_BIN, PYTHON (default: repo .venv python), ROLES_DB (default test_aleekhan_roles_check; the
-#        PHASE_08 builders of the runtime part refuse a name without test_)
+# Env:   PG_BIN, PYTHON (default: repo .venv python), ROLES_DB (default test_aleekhan_roles_check; another
+#        name must start with it, because the script drops this database, REV-1953)
 set -uo pipefail
 
 OUT="${1:?usage: roles_check.sh <output-dir>}"
@@ -46,6 +46,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PSQL="${PG_BIN:+$PG_BIN/}psql"
 DB="${ROLES_DB:-test_aleekhan_roles_check}"
 case "$DB" in *[!a-z0-9_]*|"") echo "ROLES_DB must match [a-z0-9_]+" >&2; exit 2 ;; esac
+case "$DB" in test_aleekhan_roles_check*) ;; *) echo "ROLES_DB must start with test_aleekhan_roles_check (it is dropped)" >&2; exit 2 ;; esac
 if [ -z "${PYTHON:-}" ]; then
   if [ -x "$ROOT/.venv/Scripts/python.exe" ]; then PYTHON="$ROOT/.venv/Scripts/python.exe"; else PYTHON="$ROOT/.venv/bin/python"; fi
 fi
@@ -311,6 +312,11 @@ echo "== app role: PHASE_04 objects of 0042-0045 (04.7)"
 # column-map triggers are owned by the schema owner and cannot be replaced, disabled or dropped at runtime
 expect_refused "app: grant the v4.0 publish to planning_officer (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'engineering.time_standard.publish', 'GLOBAL', '' FROM platform_role r WHERE r.code = 'planning_officer'" ck_role_permission_draft_only
 expect_denied "app: UPDATE permission MFA flag (v4.0 publish)" "$APP" "UPDATE platform_permission SET mfa_step_up = false WHERE action = 'engineering.time_standard.publish'"
+# 0062 matrix v6.3 (DEC-011 item 5): planning publishes - the publish is held by planning_manager only and the app
+# role cannot give it back to production_manager (ACTIVE role: new matrix version only)
+expect_refused "app: grant the v6.3 publish back to production_manager (ACTIVE role: new matrix version only)" "$APP" "INSERT INTO platform_role_permission (role_id, permission_action, grant_mode, max_sensitivity) SELECT r.id, 'engineering.time_standard.publish', 'SCOPE', '' FROM platform_role r WHERE r.code = 'production_manager'" ck_role_permission_draft_only
+hp63="$(admin -d "$DB" -c "SELECT coalesce(string_agg(r.code, ',' ORDER BY r.code), '') FROM platform_role_permission rp JOIN platform_role r ON r.id = rp.role_id WHERE rp.permission_action = 'engineering.time_standard.publish'")"
+if [ "$hp63" = "planning_manager" ]; then record "0062 matrix v6.3: engineering.time_standard.publish held by planning_manager only" PASS; else record "0062 matrix v6.3 publish holder" FAIL "holders $hp63"; fi
 expect_denied "app: replace the 0044 package guard function" "$APP" "CREATE OR REPLACE FUNCTION engineering_package_guard() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
 expect_denied "app: replace the 0044 production sheet guard function" "$APP" "CREATE OR REPLACE FUNCTION phase04_production_sheet_guard() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'"
 expect_denied "app: DISABLE package guard (0043 / 0044 release pins)" "$APP" "ALTER TABLE engineering_technical_package DISABLE TRIGGER trg_engineering_technical_package_guard"

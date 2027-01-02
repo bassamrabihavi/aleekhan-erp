@@ -366,6 +366,7 @@ Field kinds: `uuid` (canonical lower-case), `ref` (id of another resource, `[A-Z
 | `production.shift.handover_submitted` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `handover_id`:uuid, `status`:code, `same_person`:bool | end of a shift: handover submitted |
 | `production.shift.opened` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `line_id`:uuid | shift of a line: opened |
 | `production.shift.presence_recorded` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `line_id`:uuid | shift of a line: presence recorded |
+| `production.shift.supervisor_replaced` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `line_id`:uuid | shift of a line: supervisor replaced |
 | `production.shift.target_revised` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `line_id`:uuid | shift of a line: target revised |
 | `production.shift.withdrawn` | 1 | `platform_core.production` | `production.shift` | `shift_instance_id`:uuid, `line_id`:uuid | shift of a line: withdrawn |
 | `production.station.created` | 1 | `platform_core.production` | `production.station` | `station_id`:uuid, `line_id`:uuid | station of a line: created |

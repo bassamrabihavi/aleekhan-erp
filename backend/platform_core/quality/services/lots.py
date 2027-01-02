@@ -3,7 +3,7 @@ quarantine without a recorded inspection).
 
 * The criteria are those of the one factory standard of the material that is in force when the inspection
   starts (employer, 2026-12-23 04:32 UTC). The system names it; a caller may only confirm it.
-* DEC-156, PROVISIONAL (b) by the 2-hour rule DEC-068, not answered by the employer: a material without an
+* DEC-156 APPROVED (b) by the employer, 2026-12-30: a material without an
   approved standard may be released as well. The inspector writes the result down, the quality manager gives a
   reason, and the lot is marked "without standard" (:func:`without_standard`) until its standard is in force.
 * The inspected quantity is recorded. There is no sample size: DEC-145 speaks of products only (INTERIM).
@@ -17,8 +17,9 @@ quarantine without a recorded inspection).
   hold page refuses and points to it: only :func:`decide_incoming_inspection` shows what is decided on.
 * A grade is not recorded: the list of material grades is open (DEC-019 Q2).
 
-Lock order: hold, lot, inspection. Whoever starts, ends or decides an inspection also needs the right to
-see the holds of a lot (``qa.material_hold.read``), because the warehouse checks it itself."""
+Lock order: hold, lot, inspection. Every command here, also a single measurement, defect or file, needs the
+right to see the holds of a lot (``qa.material_hold.read``): it keeps the inspector of products out of the
+material (REV-1370)."""
 
 from __future__ import annotations
 
@@ -26,10 +27,11 @@ import uuid
 from collections.abc import Iterable
 from typing import Any, Final
 
+from django.db import connection
 from django.db.models import Max
 from django.db.models.functions import Now
 
-from platform_core.authz.policy import Caller
+from platform_core.authz.policy import Caller, require_permission
 from platform_core.warehouse import holds as warehouse_holds
 from platform_core.warehouse import ports as warehouse_ports
 from platform_core.warehouse import reads as warehouse
@@ -53,6 +55,9 @@ RES: Final = "quality.lot_inspection"
 OPEN: Final = inspections.OPEN
 # What ``phase08_lot_release_refusal`` (0807) and :class:`HoldGuard` can answer: the reason of the decision
 # and the text. Only a rule that the employer decided carries its number; the others are INTERIM choices.
+RAISED_BY_COUNT: Final = (
+    "شمارش تأییدشده موجودی این لات آزادشده را بیشتر کرد؛ آزادسازی فقط پس از بازرسی تازه و تصمیم کنترل کیفیت"
+)
 _WHY: Final[dict[str, tuple[R8, str]]] = {
     "INSPECTION_MISSING": (
         R8.INSPECTION_NOT_SUBMITTED,
@@ -138,7 +143,7 @@ def _critical_seen(lot_id: uuid.UUID) -> bool:
 
 
 def without_standard(material_lot_ids: Iterable[uuid.UUID]) -> frozenset[uuid.UUID]:
-    """Which of these lots carry the mark "without standard" (DEC-156, PROVISIONAL). A remnant has the mark of
+    """Which of these lots carry the mark "without standard" (DEC-156). A remnant has the mark of
     its parent. No permission: the caller shows it beside a lot he may read."""
     ids = list(material_lot_ids)
     row = goods.sql(
@@ -208,6 +213,7 @@ def record_lot_measurement(
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
+        require_permission(caller, warehouse.HOLD_READ)
         i = _draft(c, inspection_id, versioned=False)
         if i.spec_revision_id is None:
             refuse(R8.NO_APPROVED_SPEC, detail="the material had no approved standard at the start")
@@ -245,6 +251,7 @@ def record_lot_defect(
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
+        require_permission(caller, warehouse.HOLD_READ)
         i = _draft(c, inspection_id, versioned=False)
         d = _material_defect(defect_id)
         files = inputs.files_of(caller, evidence_document_revision_ids, required=False, owner=_owner(i))
@@ -278,6 +285,7 @@ def attach_lot_evidence(
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
+        require_permission(caller, warehouse.HOLD_READ)
         memo = inputs.optional_text(note, "note", 500) or ""
         i = _draft(c, inspection_id, expected_version, versioned=True)
         files = inputs.files_of(caller, evidence_document_revision_ids, required=True, owner=_owner(i))
@@ -332,7 +340,7 @@ def submit_lot_inspection(
 ) -> Outcome:
     """The content is frozen. ``inspected_quantity``: how much was looked at, as decimal text in the unit of
     the lot. The database writes which holds the inspection covers and how much lay in the lot.
-    ``written_result``: what was found, compulsory without a standard and only then (DEC-156, PROVISIONAL)."""
+    ``written_result``: what was found, compulsory without a standard and only then (DEC-156)."""
     arguments = dict(locals())
 
     def work(c: Command) -> Outcome:
@@ -533,6 +541,13 @@ class HoldGuard:
             return None
         reason, text = _WHY[why]
         return warehouse_ports.Refusal(f"{text} ({why})", own_work=reason == R8.APPROVER_IS_MAKER)
+
+    def raised_by_count(self, cycle_count_id: uuid.UUID) -> dict[uuid.UUID, str]:
+        """DEC-162, PROVISIONAL (option a) by DEC-068, no employer decision. The rule stands in 0809; a
+        remnant follows the lot that it was cut from. To undo it, answer nothing here and reverse 0809."""
+        with connection.cursor() as cur:
+            cur.execute("SELECT public.phase08_lots_raised_by_count(%s)", [cycle_count_id])
+            return dict.fromkeys((pk for (pk,) in cur.fetchall()), RAISED_BY_COUNT)
 
 
 def _empty(material_lot_id: uuid.UUID) -> bool:

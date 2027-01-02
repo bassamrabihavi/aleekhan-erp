@@ -3310,7 +3310,7 @@ paths:
       operationId: sendBackBatchTransfer
       summary: Send an accepted count back because it was wrong
       description: 'Requires permission `production.ledger.reverse` (docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a)
-        APPROVED) on the receiving line. PROVISIONAL (packet part 4, question 9 (a), two-hour rule). Both sides had confirmed
+        APPROVED) on the receiving line. DEC-158 (a), PROVISIONAL by the two-hour rule. Both sides had confirmed
         a wrong count. Every complete set the receiving line did not use yet goes back (sent_back_qty, set by the server
         under the lock of the order); the sender counts again with proposeBatchTransfer and the receiver counts anew with
         receiveBatchTransfer. Both first figures stay. Only a person who did not hand over himself; whose turn it is says corrected_by (REVERSAL_WINDOW_CLOSED).
@@ -3702,6 +3702,100 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/Idempotent-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftInstance'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /production/shifts/{shift_instance_id}/supervisor:
+    x-aleekhan-status: planned
+    x-aleekhan-served: work-ahead
+    x-aleekhan-step: '07.4'
+    parameters:
+    - $ref: '#/components/parameters/ShiftInstanceId'
+    get:
+      tags:
+      - production-shift
+      operationId: getShiftSupervisorChoice
+      summary: Who may take over from an absent supervisor (production manager)
+      description: 'Requires permission `production.shift.manage` (docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED)
+        as production manager; a supervisor gets 403. PROVISIONAL (supervisor_rule). The present supervisor, the handovers
+        that wait for him and the people who may be named instead; the ETag goes to replaceShiftSupervisor.'
+      x-aleekhan-permission: production.shift.manage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftSupervisorChoice'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+      - production-shift
+      operationId: replaceShiftSupervisor
+      summary: Name another supervisor for a shift (production manager)
+      description: 'Requires permission `production.shift.manage` (docs/discovery/PHASE_07_DISCOVERY.md section 9, DEC-112 (a) APPROVED)
+        as production manager; a supervisor gets 403. PROVISIONAL (packet part 4, question 6 (a), two-hour rule; supervisor_rule). The
+        supervisor of this shift is absent and the handover of an earlier one waits for him. The new one accepts or disputes it;
+        candidates of getShiftSupervisorChoice. NO_HANDOVER_WAITS, SUPERVISOR_NOT_OF_LINE, SUPERVISOR_HANDED_OVER,
+        SUPERVISOR_IS_MANAGER. If-Match = the row version (ETag) of the shift.'
+      x-aleekhan-permission: production.shift.manage
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplaceShiftSupervisorRequest'
       responses:
         '200':
           description: Success
@@ -6215,7 +6309,8 @@ components:
           oneOf:
           - $ref: '#/components/schemas/PieceCount'
           - type: 'null'
-          description: Complete sets that do not count any more. proposed_qty and received_qty stay the first figures.
+          description: Complete sets that do not count any more, set by the server; it may be more than received_qty
+            (send_back_rule). proposed_qty and received_qty stay the first figures.
         sent_back_by:
           type:
           - string
@@ -9288,9 +9383,12 @@ components:
       - planned_end_at
       - status
       - supervisor_user_id
+      - opened_by
+      - supervisor_replaced_at
       - targets
       - handover_id
       - receiver_user_id
+      - receiver_shift_instance_id
       - corrected_by
       - line_corrects_until
       - row_version
@@ -9317,8 +9415,21 @@ components:
         status:
           $ref: '#/components/schemas/ShiftInstanceStatus'
         supervisor_user_id:
+          description: Who decides the handover of the shift before. The person who opened this one, or whom the production manager
+            named instead of him (supervisor_rule).
           type: string
           format: uuid
+        opened_by:
+          description: Who opened the shift; it never changes.
+          type:
+          - string
+          - 'null'
+          format: uuid
+        supervisor_replaced_at:
+          description: When the production manager named another supervisor for this shift; null = never.
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
         targets:
           type: array
           maxItems: 50
@@ -9332,6 +9443,12 @@ components:
         receiver_user_id:
           description: While HANDOVER_PENDING the supervisor of the next opened day, who alone decides the handover
             (DEC-118 (a)); null until that day is opened and in every other status.
+          type:
+          - string
+          - 'null'
+          format: uuid
+        receiver_shift_instance_id:
+          description: The shift of receiver_user_id, for getShiftSupervisorChoice; null whenever he is.
           type:
           - string
           - 'null'
@@ -9509,6 +9626,113 @@ components:
           maxItems: 200
           items:
             $ref: '#/components/schemas/ShiftPresenceEntry'
+    ShiftSupervisorChoice:
+      type: object
+      additionalProperties: false
+      description: For the production manager alone (supervisor_rule). candidates is empty while no handover waits; it holds
+        exactly the people replaceShiftSupervisor accepts now. row_version is that of the shift.
+      required:
+      - shift_instance_id
+      - supervisor
+      - replaced_user_id
+      - replaced_by
+      - replaced_at
+      - replace_reason
+      - waiting_handovers
+      - candidates
+      - row_version
+      properties:
+        shift_instance_id:
+          type: string
+          format: uuid
+        supervisor:
+          $ref: '#/components/schemas/ShiftSupervisorPerson'
+        replaced_user_id:
+          description: Whom the last change replaced; null = nobody was replaced. Every change stands in the audit.
+          type:
+          - string
+          - 'null'
+          format: uuid
+        replaced_by:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        replaced_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        replace_reason:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+        waiting_handovers:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/WaitingHandover'
+        candidates:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/ShiftSupervisorPerson'
+        row_version:
+          type: integer
+          minimum: 1
+    ShiftSupervisorPerson:
+      type: object
+      additionalProperties: false
+      required:
+      - user_id
+      - display_name
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+          maxLength: 200
+    WaitingHandover:
+      type: object
+      additionalProperties: false
+      description: A handover that waits for the supervisor of the shift.
+      required:
+      - handover_id
+      - shift_instance_id
+      - business_date
+      - given_by
+      - submitted_at
+      properties:
+        handover_id:
+          type: string
+          format: uuid
+        shift_instance_id:
+          description: The shift that was handed over.
+          type: string
+          format: uuid
+        business_date:
+          type: string
+          format: date
+        given_by:
+          type: string
+          format: uuid
+        submitted_at:
+          $ref: '#/components/schemas/UtcTimestamp'
+    ReplaceShiftSupervisorRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - supervisor_user_id
+      - reason
+      properties:
+        supervisor_user_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
     ShiftTargetRequest:
       type: object
       additionalProperties: false
@@ -10572,27 +10796,36 @@ x-aleekhan-conventions:
       ahead nor afterwards (SHIFT_NOT_TODAY). The supervisor closes the day of his line - open pieces, running work,
       stops and a note, one handover per line and shift, not before the shift has begun. The supervisor of the next working day, that is of the
       first shift opened on the line for a later day, accepts or disputes it, nobody else, so never on the same day; both close the shift.
-      A handover that waits does not stop the opening of that next shift, which names him. Nobody replaces an absent supervisor
-      until the employer decides how. A shift opened by mistake is withdrawn by the same person (withdrawShift). If giver and receiver are the same person the server sets
+      A handover that waits does not stop the opening of that next shift, which names him. An absent supervisor - supervisor_rule. A shift opened by mistake is withdrawn by the same person (withdrawShift). If giver and receiver are the same person the server sets
       same_person and the production manager sees it (production.shift.read). It is never entered by a caller.'
+    supervisor_rule: 'PROVISIONAL (packet part 4, question 6 (a), two-hour rule; one line in production/policy.py switches it
+      off, then SUPERVISOR_RULE_NOT_APPROVED). The supervisor who opened the next shift is absent and the handover waits for him: only
+      the production manager names another supervisor of that shift, with a written reason (replaceShiftSupervisor), and only
+      while a handover waits for the present one (NO_HANDOVER_WAITS), also when the shift itself is closed already. The new one is a
+      line supervisor of that line now (SUPERVISOR_NOT_OF_LINE), did not hand over (SUPERVISOR_HANDED_OVER) and is no production
+      manager, above all not the one who names him (SUPERVISOR_IS_MANAGER). He then accepts or disputes as in handover_rule; the
+      replaced one neither decides nor withdraws the shift any more. Whatever anybody recorded, and who opened the shift
+      (opened_by), stays as it was. If the new one is absent too, another one is named the same way.'
     transfer_rule: 'A receiver accepts only units that are still there and still go to his line - checked again when he
       counts (COMPLETE_SETS_EXCEEDED; the sender withdraws). What another line counted and accepted is neither taken back
       nor scrapped by the sending line, nor is its release taken back by Quality (UNITS_HANDED_OVER). While a handover is open the lines of
       the batch do not change and it is not merged. A hold of Quality on the batch or one of its material lots stops
       handover and submission; a hold of the work order alone stops neither, the pieces exist.'
-    send_back_rule: 'PROVISIONAL (packet part 4, question 9 (a), two-hour rule; one line in production/policy.py switches it
+    send_back_rule: 'DEC-158 (a), PROVISIONAL (two-hour rule; one line in production/policy.py switches it
       off, then SEND_BACK_RULE_NOT_APPROVED). A count both sides confirmed and that was wrong: the receiving line sends back,
       with a written reason (no closed list exists), every complete set it did not use yet; none left - TRANSFER_UNITS_USED. The used
       sets stay counted. The row becomes SENT_BACK and keeps both first figures; the sender counts and hands over again in a
-      row of its own (recount_of), the receiver counts anew. One accepted count is sent back once and counted again once. Whose turn
+      row of its own (recount_of), the receiver counts anew. One accepted count is sent back once and counted again once. A set that stayed because it was used, and
+      whose entry the receiving line took back afterwards, goes with the next count that is sent back between the two lines, so
+      sent_back_qty may be more than received_qty of that row; whoever takes his wrong entry back first sends everything back at once. Whose turn
       it is follows reversal_rule with the shift of the receiving line in which the count was accepted: the supervisor of
       that line, then the production manager. A hold of Quality does not stop it, a closed work order does.'
-    late_stop_rule: 'PROVISIONAL (packet part 4, question 10 (a), two-hour rule; one line in production/policy.py switches it
+    late_stop_rule: 'DEC-159 (a), PROVISIONAL (two-hour rule; one line in production/policy.py switches it
       off, then LATE_STOP_RULE_NOT_APPROVED for late_reason). A line stop of a day that has ended (the day of the shift that holds
       its start, else its own calendar day) and that nobody recorded: only the production manager records it
       (REVERSAL_WINDOW_CLOSED), with late_reason, and it carries recorded_late for good. It begins on or after the day of the
       first shift of the line, lies in the past and over no recorded, not cancelled stop of the same line, whatever station
-      (STOP_OVERLAPS). The figures of that day are read from it like from any other stop.'
+      (STOP_OVERLAPS). A machine stop it names overlaps its own time (INVALID on machine_downtime_id). The figures of that day are read from it like from any other stop.'
     replacement_rule: allowance(o) = approved(o) + the largest of ceil(allowance(s) x units_per_output(o) / units_per_output(s))
       + approved_withdrawn(o, s) over the operations s that directly follow o; computed backwards from the cumulative
       totals of the batch, also after a merge; approved(o) <= scrap(o) at all times. A scrap entry may be used by several
@@ -10727,6 +10960,8 @@ x-aleekhan-conventions:
       SHIFT_CLOSED: STATE_TRANSITION_NOT_ALLOWED
       SHIFT_NOT_TODAY: STATE_TRANSITION_NOT_ALLOWED
       HANDOVER_PENDING: STATE_TRANSITION_NOT_ALLOWED
+      NO_HANDOVER_WAITS: STATE_TRANSITION_NOT_ALLOWED
+      SUPERVISOR_NOT_OF_LINE: STATE_TRANSITION_NOT_ALLOWED
       REASON_CODE_NOT_ACTIVE: STATE_TRANSITION_NOT_ALLOWED
       MACHINE_DOWNTIME_REQUIRED: STATE_TRANSITION_NOT_ALLOWED
       STOP_OVERLAPS: STATE_TRANSITION_NOT_ALLOWED
@@ -10758,6 +10993,8 @@ x-aleekhan-conventions:
       TOO_MANY_PERSONS: VALIDATION_FAILED
       APPROVER_IS_REQUESTER: SELF_APPROVAL_FORBIDDEN
       RECEIVER_IS_SENDER: SELF_APPROVAL_FORBIDDEN
+      SUPERVISOR_HANDED_OVER: SELF_APPROVAL_FORBIDDEN
+      SUPERVISOR_IS_MANAGER: SELF_APPROVAL_FORBIDDEN
       RESOLVER_IS_AUTHOR: SELF_APPROVAL_FORBIDDEN
       CANCELLER_IS_RELEASER: SELF_APPROVAL_FORBIDDEN
       OFFLINE_ACTOR_MISMATCH: ACCESS_DENIED

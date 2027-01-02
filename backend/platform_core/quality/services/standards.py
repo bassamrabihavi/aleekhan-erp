@@ -22,7 +22,7 @@ from platform_core.authz.policy import Caller
 from platform_core.engine.context import db_now
 from platform_core.engine.errors import AleekhanError
 from platform_core.material.models import MaterialItem
-from platform_core.product_identity.models import Customer, ProductClass
+from platform_core.product_identity.models import Customer, ProductClass, Serial
 from platform_core.product_identity.usecase import authorize
 
 from .. import inputs, machines
@@ -524,6 +524,15 @@ def approved_material_standard(caller: Caller, *, material_id: Any) -> QualitySp
             R8.NO_APPROVED_SPEC, field="material_id", detail="this material has no approved standard in force"
         )
     return found
+
+
+def product_standard_in_force(serial: Serial) -> bool:
+    """Has the customer of this serial an approved product standard for it now? Which revision a running order
+    uses is DEC-019 Q5 (open), so this says only that there is one to name. No permission: for commands of
+    this package."""
+    kind = serial.style_revision.style.product.product_type_id
+    scope = Q(spec__product_class__isnull=True) | Q(spec__product_class_id=kind)
+    return _in_force(scope, spec__customer_id=serial.customer_id, spec__subject=SubjectKind.PRODUCT).exists()
 
 
 def approved_standard(

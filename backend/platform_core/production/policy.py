@@ -27,7 +27,7 @@ from typing import Final
 
 from platform_core.planning.calendar_windows import TEHRAN
 
-from .refusals import GATE_REASON, LATE_STOP, OWN_LINE, SEND_BACK, UNNUMBERED, refuse
+from .refusals import GATE_REASON, LATE_STOP, OWN_LINE, SEND_BACK, SUPERVISOR, UNNUMBERED, refuse
 
 # options with an implementation; every other option is refused like an open decision
 IMPLEMENTED: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
@@ -51,6 +51,9 @@ IMPLEMENTED: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
         LATE_STOP: frozenset({"a"}),
         # own work (``ownline``): (a) on the own lines only, (b) on every line, as before the question
         OWN_LINE: frozenset({"a", "b"}),
+        # the supervisor of a shift is absent and a handover waits for him: the production manager names
+        # another one of the line, with a reason
+        SUPERVISOR: frozenset({"a"}),
     }
 )
 
@@ -83,16 +86,19 @@ APPROVED: Final = Policy(  # by the employer, 2026-12-22 to 2026-12-24
     )
 )
 PROVISIONAL: Final[Mapping[str, str]] = MappingProxyType(  # DEC-068 default, no answer of the employer yet
-    # asked 2026-12-24 15:38 UTC, applied 19:03. Without this line nothing is sent back any more (409
+    # DEC-158, asked 2026-12-24 15:38 UTC, applied 19:03. Without this line nothing is sent back any more (409
     # RULE_NOT_APPROVED); what was sent back before stays sent back and can still be counted again
     {
         SEND_BACK: "a",
-        # asked 2026-12-24 19:04 UTC, applied 21:19. Without this line late_reason is refused (409
+        # DEC-159, asked 2026-12-24 19:04 UTC, applied 21:19. Without this line late_reason is refused (409
         # RULE_NOT_APPROVED) and an earlier day follows only DEC-154 and REV-1031 again; marks stay
         LATE_STOP: "a",
         # asked 2026-12-24 21:22 UTC, applied 23:23. "b" lets everybody start on every line again; without
         # this line a start on another line is refused as undecided. Work that runs is not touched by either
         OWN_LINE: "a",
+        # asked 2026-12-24 23:24 UTC, so not in force by the two-hour rule before 2026-12-25 01:24. Without
+        # this line nobody replaces a supervisor (409 RULE_NOT_APPROVED); who was named before stays
+        SUPERVISOR: "a",
     }
 )
 IN_FORCE: Final = Policy(MappingProxyType({**APPROVED.options, **PROVISIONAL}))

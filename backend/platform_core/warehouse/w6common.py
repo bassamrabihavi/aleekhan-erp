@@ -209,6 +209,7 @@ _DB_RULES: Final[tuple[tuple[str, R6], ...]] = (
     ("ck_warehouse_quality_hold_rejected_by_other", R6.APPROVER_IS_MAKER),
     ("ck_warehouse_material_lot_rejected_hold", R6.LOT_REJECTED),
     ("ck_warehouse_material_lot_inspected", R6.LOT_INSPECTION_REQUIRED),
+    ("ck_warehouse_stock_ledger_count_raise_held", R6.LOT_INSPECTION_REQUIRED),  # 0809 (DEC-162)
     ("ck_warehouse_material_lot_remnant_of_released", R6.LOT_INSPECTION_REQUIRED),
 )
 

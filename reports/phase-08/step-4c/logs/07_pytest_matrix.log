@@ -1,0 +1,21 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase0[678]_matrix.py platform_core/tests/test_phase01_schema.py platform_core/tests/test_phase01_step5_backend.py platform_core/tests/test_phase01_step7_dec056_v13.py platform_core/tests/test_schema.py platform_core/tests/test_phase07_schema.py platform_core/tests/test_phase07_interfaces.py
+tree: 08.4c working tree on the merge of 612dd5e9; database test_imp_d
+........................................................................ [ 46%]
+.........................................................F.............. [ 92%]
+...........                                                              [100%]
+=================================== FAILURES ===================================
+______ test_the_reverse_of_v81_restores_v80_also_with_people_in_the_roles ______
+platform_core/tests/test_phase08_matrix.py:596: in test_the_reverse_of_v81_restores_v80_also_with_people_in_the_roles
+    assert _snapshot() == schema
+E   AssertionError: assert {'columns': [...'), ...], ...} == {'columns': [...'), ...], ...}
+E     
+E     Omitting 2 identical items, use -vv to show
+E     Differing items:
+E     {'functions': [('cash_dist', '1acd79b2b4b9df652d58d90e72f05a29', ''), ('commercial_artwork_guard', '7f9f80398427dd2764...pg_temp'), ('commercial_order_committed', 'fb43105d48cc0fadf1cf776cdf89a876', 'search_path=pg_catalog, pg_temp'), ...]} != {'functions': [('cash_dist', '1acd79b2b4b9df652d58d90e72f05a29', ''), ('commercial_artwork_guard', '7f9f80398427dd2764...pg_temp'), ('commercial_order_committed', 'fb43105d48cc0fadf1cf776cdf89a876', 'search_path=pg_catalog, pg_temp'), ...]}
+E     {'triggers': [('commercial_cliche...
+E     
+E     ...Full output truncated (3 lines hidden), use '-vv' to show
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase08_matrix.py::test_the_reverse_of_v81_restores_v80_also_with_people_in_the_roles
+1 failed, 154 passed in 917.25s (0:15:17)
+EXIT 1

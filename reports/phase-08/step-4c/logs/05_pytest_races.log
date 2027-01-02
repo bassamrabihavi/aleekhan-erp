@@ -1,0 +1,6 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase08*races.py platform_core/tests/test_phase06_engine_races.py
+tree: 08.4c working tree on the merge of 612dd5e9; database test_imp_c
+........................................................................ [ 96%]
+...                                                                      [100%]
+75 passed in 411.52s (0:06:51)
+EXIT 0

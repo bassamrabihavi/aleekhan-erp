@@ -6,8 +6,10 @@ import { REASON4 } from "./labels04";
 import { REASON5 } from "./labels05";
 import { REASON6 } from "./labels06";
 import { REASON7 } from "./labels07";
+import { REASON8, REASON8_AT } from "./labels08";
 import { REASON9 } from "./labels09";
 
-export function fieldErrorLabel(code: string): string | null {
-  return FIELD_ERROR_LABELS[code] ?? REASON_LABELS[code] ?? REASON4[code] ?? REASON5[code] ?? REASON6[code] ?? REASON7[code] ?? REASON9[code] ?? null;
+// `field` is the place that the API names; one reason can need another sentence there.
+export function fieldErrorLabel(code: string, field = ""): string | null {
+  return REASON8_AT[`${field}:${code}`] ?? FIELD_ERROR_LABELS[code] ?? REASON_LABELS[code] ?? REASON4[code] ?? REASON5[code] ?? REASON6[code] ?? REASON7[code] ?? REASON8[code] ?? REASON9[code] ?? null;
 }

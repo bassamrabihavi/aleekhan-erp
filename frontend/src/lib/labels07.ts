@@ -8,7 +8,7 @@ import type { MaintenanceOrder, MeasuringInstrument } from "../api/phase07";
 
 /** Topic of the decisions the PHASE_07 rule gates name. */
 export const DECISION7: Readonly<Record<string, string>> = {
-  "DEC-068": "برگرداندن شمارش تحویل بین دو خط", // the rule has no number of its own yet
+  "DEC-068": "قاعده‌های موقت سالن: برگرداندن شمارش بین دو خط، ثبت دیرهنگام توقف و شروع کار روی خط دیگر", // rules without a number of their own; the reason below it names the one
   "DEC-018": "کار بدون شبکه، دستگاه و برچسب",
   "DEC-113": "عدد SWU و اعتبار کار",
   "DEC-114": "یک سفارش در دو خط",
@@ -98,6 +98,8 @@ export const REASON7: Readonly<Record<string, string>> = {
   COMMAND_CANCELLED: "این ثبت رها شده بود و چیزی از آن ثبت نشد. اگر لازم است از نو ثبت کنید.",
   SHIFT_NOT_TODAY: "شیفت فقط در روز خودش باز یا برگردانده می‌شود.",
   HANDOVER_PENDING: "تحویل این شیفت قبلاً ثبت شده است.",
+  NO_HANDOVER_WAITS: "هیچ تحویلی منتظر تأیید سرپرست این شیفت نیست؛ جایگزینی لازم نیست.",
+  SUPERVISOR_NOT_OF_LINE: "این فرد اکنون سرپرست این خط نیست.",
   REASON_CODE_NOT_ACTIVE: "این علت در فهرست تأییدشده نیست.",
   MACHINE_DOWNTIME_REQUIRED: "این علت، توقف ثبت‌شده ماشین در نگهداری را لازم دارد.",
   STOP_OVERLAPS: "برای این زمان، توقف دیگری روی همین خط ثبت شده است.",
@@ -127,6 +129,8 @@ export const REASON7: Readonly<Record<string, string>> = {
   SCRAP_NOT_CONFIRMED: "ضایعات شدن کالای برگشتی تأیید نشده است.",
   APPROVER_IS_REQUESTER: "تأییدکننده نباید درخواست‌کننده باشد.",
   RECEIVER_IS_SENDER: "تحویل‌گیرنده نباید تحویل‌دهنده باشد.",
+  SUPERVISOR_HANDED_OVER: "کسی که شیفت قبل را تحویل داده است نمی‌تواند همان تحویل را تأیید کند.",
+  SUPERVISOR_IS_MANAGER: "مدیر تولید نمی‌تواند خودش یا مدیر تولید دیگری را سرپرست جایگزین کند.",
   RESOLVER_IS_AUTHOR: "تعیین تکلیف با کسی جز ثبت‌کننده است.",
   DECIDER_IS_SUBMITTER: "رأی کیفیت با کسی جز تحویل‌دهنده است.",
   CANCELLER_IS_RELEASER: "لغو با کسی جز آزادکننده است.",
@@ -146,6 +150,7 @@ export const REASON7: Readonly<Record<string, string>> = {
   OWN_LINE_RULE_NOT_APPROVED: "قاعده شروع کار روی خط دیگر تصویب نشده است.",
   SEND_BACK_RULE_NOT_APPROVED: "قاعده برگرداندن شمارش تحویل بین دو خط تصویب نشده است.",
   LATE_STOP_RULE_NOT_APPROVED: "قاعده ثبت دیرهنگام توقف خط تصویب نشده است.",
+  SUPERVISOR_RULE_NOT_APPROVED: "قاعده جایگزینی سرپرست غایب تصویب نشده است.",
   IDEMPOTENCY_PAYLOAD_MISMATCH: "ثبت قبلی شما با مقدار دیگری به سرور رسیده است؛ فهرست ثبت‌ها را ببینید.",
 };
 /** The start blockers that forbid the person the line itself: they are true of a paused work too. */
@@ -229,10 +234,19 @@ export function stopMinutes(stops: readonly { started_at: string; ended_at: stri
   return Math.floor(total / 60_000);
 }
 
+/** A Latin text (a batch number) kept together inside a Persian one, where no element can stand: options, labels. */
+export const ltr = (x: string): string => `\u2066${x}\u2069`;
+
+/** «08:30» of what a person typed («۸:۳۰», "8:30"), or null. */
+export function hhmm(text: string): string | null {
+  const m = /^([01]?[0-9]|2[0-3]):([0-5][0-9])$/.exec(toLatinDigits(text.trim()));
+  return m ? `${(m[1] ?? "").padStart(2, "0")}:${m[2] ?? ""}` : null;
+}
+
 /** Start and end of a stop of an earlier day, in the time of the factory (UTC+03:30). An end that is not after the start
  * belongs to the next day; an empty end: it still runs. Null while something is missing or wrong. */
 export function lateSpan(day: string | null, start: string, end: string | null): { started_at: string; ended_at?: string; nextDay: boolean } | null {
-  const at = (t: string) => (/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(t) && day ? Date.parse(`${day}T${t}:00+03:30`) : Number.NaN);
+  const at = (t: string) => { const c = hhmm(t); return c && day ? Date.parse(`${day}T${c}:00+03:30`) : Number.NaN; };
   const a = at(start);
   if (Number.isNaN(a)) return null;
   if (end === null) return { started_at: new Date(a).toISOString(), nextDay: false };

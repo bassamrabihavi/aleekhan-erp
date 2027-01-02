@@ -3,7 +3,8 @@ counted goods of a return, recorded while it is DRAFT, submitted, and then decid
 (:mod:`.dispositions`, :mod:`.returns`).
 
 * The inspector **names** the standard; the system never chooses one, because which revision a running order
-  uses is DEC-019 Q5 (open). Without a standard the goods can be held, reworked or scrapped, never graded.
+  uses is DEC-019 Q5 (open). While the customer has one in force he must name one. Without a standard the
+  goods can be held, reworked or scrapped, never graded.
 * Every open piece is inspected unless the approved sampling table of the standard names a number (N8-3).
 * The calibration state of an instrument is recorded as the register says; its effect is N8-7 (open).
 * DEC-149: an inspection that found a critical defect is not cancelled, it is decided, also one of a return
@@ -22,6 +23,7 @@ from django.db.models import Max
 from django.db.models.functions import Now
 
 from platform_core.authz.policy import Caller
+from platform_core.product_identity.models import Serial
 from platform_core.production.models import MeasuringInstrument, QcSubmission
 
 from .. import inputs, machines
@@ -39,7 +41,7 @@ from ..product_models import (
     VisualResult,
 )
 from ..refusals import R8, refuse
-from . import goods
+from . import goods, standards
 
 RES: Final = "quality.inspection"
 RETURN: Final = "quality.return_reinspection"
@@ -98,6 +100,13 @@ def _start(
             refuse(R8.NO_APPROVED_SPEC, field="spec_revision_id")
         table = rev.sample_plan_revision
         plan = table if table is not None and table.status == "APPROVED" else None
+    elif standards.product_standard_in_force(Serial.objects.get(pk=serial_id)):
+        # the system does not choose it (DEC-019 Q5, open), but nobody starts without it by mistake
+        refuse(
+            R8.REQUIRED,
+            field="spec_revision_id",
+            detail="an approved standard of this customer is in force: name the revision to inspect by",
+        )
     want = goods.required_grade(serial_id)
     if want is None:
         refuse(R8.REQUIRED_GRADE_NOT_MAPPED, detail="the serial has no order line")

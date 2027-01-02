@@ -1,0 +1,10 @@
+$ npx tsc --noEmit; npx eslint src/lib src/components src/errorLabels.phase08.test.ts; npx vitest run src/errorLabels.phase08.test.ts
+
+ RUN  v5.0.5 ~/aleekhan-erp/frontend
+
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  15:01:46
+   Duration  539ms (setup 41%, import 28%, transform 26%, tests 2%, worker 2%)
+

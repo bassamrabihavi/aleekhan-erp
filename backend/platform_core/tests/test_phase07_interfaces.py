@@ -517,6 +517,28 @@ def test_goods_blocked_in_the_store_get_a_batch_of_their_own(case: Case) -> None
     assert counts() == before
 
 
+@pytest.mark.parametrize("first", ["STORE_BLOCKED", "RECEIPT_REVERSED"])
+def test_one_decision_has_one_limit_whatever_the_goods_are_called(case: Case, first: str) -> None:
+    """REV-1215: blocked in the store and a reversed receipt, handed over under the same decision."""
+    release = case.release(4)
+    case.receive(release, 2)
+    wrong = uid()
+    case.receive(release, 2, receipt_id=wrong)
+    case.unreceive(wrong)
+    source = case.quality_decided(uid(), ("REWORK", 2))
+    extra = {"STORE_BLOCKED": {}, "RECEIPT_REVERSED": {"source_receipt_id": wrong}}
+    second = next(k for k in extra if k != first)
+    case.back(first, "REWORK", 2, 1, source_id=source, **extra[first])
+    before = counts()
+    with refuses(R7.RETURN_EXCEEDS_RETURNED_QTY):
+        case.back(second, "REWORK", 2, 2, source_id=source, **extra[second])
+    assert counts() == before
+    case.back(second, "REWORK", 2, 1, source_id=source, **extra[second])  # both kinds, two in all
+    for kind in extra:
+        with refuses(R7.RETURN_EXCEEDS_RETURNED_QTY):
+            case.back(kind, "REWORK", 2, 1, source_id=source, **extra[kind])
+
+
 def test_scrap_of_returned_goods_needs_a_confirmation(case: Case) -> None:
     case.receive(case.release(2), 2)
     for flag in ({}, {"scrap_confirmed": False}, {"scrap_confirmed": "yes"}):

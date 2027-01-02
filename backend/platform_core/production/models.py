@@ -1315,8 +1315,9 @@ class BatchTransfer(AuditColumns):
     """A batch goes to another line. The received count is a fact of its own; a difference is corrected with
     ledger entries, never here.
 
-    An accepted count that was wrong is SENT_BACK (packet part 4, question 9 (a)): ``sent_back_qty`` sets do
-    not count any more, those the receiving line had used stay. Both first figures stay as they are. The new
+    An accepted count that was wrong is SENT_BACK (DEC-158 (a)): ``sent_back_qty`` sets do
+    not count any more, those the receiving line had used stay, until a later count sent back takes them along
+    (REV-1216; how many at most: ``phase07_transfer_guard``). Both first figures stay as they are. The new
     count of the sender is a row of its own that names this one in ``recount_of``."""
 
     id = _pk()
@@ -1362,7 +1363,6 @@ class BatchTransfer(AuditColumns):
                     status="SENT_BACK",
                     sent_back_qty__isnull=False,
                     sent_back_qty__gte=1,
-                    sent_back_qty__lte=F("received_qty"),
                     sent_back_by__isnull=False,
                     sent_back_at__isnull=False,
                 )
@@ -1419,6 +1419,12 @@ class ShiftInstance(AuditColumns):
     planned_end_at = models.DateTimeField()
     status = _state(ShiftState, default=ShiftState.OPEN)
     supervisor = _user_fk(null=False)
+    # an absent supervisor (packet part 4, question 6 (a)): whom the last change replaced, who named the
+    # new one, when and why. ``created_by`` stays who opened the shift; every change stands in the audit
+    replaced_supervisor = _user_fk()
+    supervisor_replaced_by = _user_fk()
+    supervisor_replaced_at = models.DateTimeField(null=True, blank=True)
+    supervisor_replace_reason = models.CharField(max_length=500, blank=True, db_default="")
 
     class Meta:
         db_table = "production_shift_instance"
@@ -1430,10 +1436,30 @@ class ShiftInstance(AuditColumns):
             ),
             _in("production_shift_instance", "status", ShiftState),
             _ck("production_shift_instance_interval", Q(planned_start_at__lt=F("planned_end_at"))),
+            _ck(
+                "production_shift_instance_replaced",
+                Q(
+                    replaced_supervisor__isnull=True,
+                    supervisor_replaced_by__isnull=True,
+                    supervisor_replaced_at__isnull=True,
+                    supervisor_replace_reason="",
+                )
+                | _reason("supervisor_replace_reason")
+                & Q(
+                    replaced_supervisor__isnull=False,
+                    supervisor_replaced_by__isnull=False,
+                    supervisor_replaced_at__isnull=False,
+                ),
+            ),
+            _ck(
+                "production_shift_instance_replaced_by_other",
+                _other("replaced_supervisor", "supervisor") & _other("supervisor_replaced_by", "supervisor"),
+            ),
             _row_version("production_shift_instance"),
         ]
         indexes = [
             *_ix("psi", "line", "calendar_revision", "shift", "supervisor"),
+            *_ix("psi", "replaced_supervisor", "supervisor_replaced_by"),
             *_audit_indexes("psi"),
         ]
 
@@ -1672,7 +1698,7 @@ class ProductionDowntime(AuditColumns):
     status = _state(StopState, default=StopState.OPEN)
     recorded_by = _user_fk(null=False)
     note = models.CharField(max_length=500, blank=True, db_default="")
-    # the mark and the reason of a stop recorded after its day (packet part 4, question 10)
+    # the mark and the reason of a stop recorded after its day (DEC-159)
     late_reason = models.CharField(max_length=500, blank=True, db_default="")
 
     class Meta:

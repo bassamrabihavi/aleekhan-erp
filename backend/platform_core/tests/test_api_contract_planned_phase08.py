@@ -31,10 +31,10 @@ from . import openapi_contract as oc
 
 PLANNED_PATH: Path = oc.REPO_ROOT / "docs" / "api" / "planned" / "phase-08.yaml"
 STEP = "08.4"
-OPERATION_COUNT = 104
-PATH_COUNT = 85
-ROUTED_OPERATION_COUNT = 101
-ROUTED_PATH_COUNT = 82
+OPERATION_COUNT = 110
+PATH_COUNT = 91
+ROUTED_OPERATION_COUNT = 107
+ROUTED_PATH_COUNT = 88
 # without a service to answer them
 KEPT_PLANNED = {
     "getEffectiveQualitySpec",
@@ -95,6 +95,12 @@ WAITS_PHASE_07 = {
     "correctReleaseRecord",
     "getReleaseStatus",
     "getGradeAllowance",
+    "listReleaseRecordFiles",
+    "downloadReleaseRecordFile",
+    "listProductHoldFiles",
+    "downloadProductHoldFile",
+    "listQcDispositionFiles",
+    "downloadQcDispositionFile",
 }
 WAITS_PHASE_09 = {
     "listReturnReinspections",
@@ -387,10 +393,7 @@ def test_a_product_is_counted_and_a_lot_is_measured() -> None:
     assert {"inspected_quantity", "inspected_quantity_text", "written_result", "note"} == set(submit)
     entry = _schemas()["InspectionDefect"]["properties"]
     assert entry["quantity"]["type"] == ["integer", "null"] and "quantity_text" in entry
-    for name in ("submitInspection", "decideIncomingInspection"):
-        assert "PROVISIONAL" in yaml.safe_dump(_ops()[name]) + yaml.safe_dump(
-            _schemas()["InspectionSubmitRequest"]
-        ), name  # DEC-156 is a default of DEC-068, no decision of the employer
+    assert "(DEC-156)" in submit["written_result"]["description"]
 
 
 def test_scrap_is_confirmed_where_no_line_kind_says_it() -> None:
@@ -687,10 +690,20 @@ def test_the_production_interface_is_the_one_of_phase_07() -> None:
 
 
 def test_a_release_without_a_standard_gives_its_reason() -> None:
-    """DEC-156 is a default of the 2-hour rule and is never shown as an answer of the employer."""
+    """DEC-156, answered by the employer on 2026-12-30."""
     assert "without_standard_reason" in _schemas()["IncomingInspectionDecisionRequest"]["properties"]
     rule = _conv()["material_without_standard_rule"]
-    assert "PROVISIONAL" in rule and "not answered by the employer" in rule and "APPROVED" not in rule
+    assert rule.startswith("DEC-156, APPROVED by the employer (2026-12-30), option (b)")
+    assert "PROVISIONAL" not in rule
+
+
+def test_who_may_write_into_the_inspection_of_a_lot_and_who_registers_a_file() -> None:
+    for name in ("recordInspectionMeasurement", "recordInspectionDefect", "attachInspectionEvidence"):
+        assert "of a lot also needs qa.material_hold.read" in " ".join(_ops()[name]["description"].split())
+    for name, owner in (("reverseQcDisposition", "quality_disposition"),
+                        ("correctReleaseRecord", "quality_release_record")):  # fmt: skip
+        text = " ".join(_ops()[name]["description"].split())
+        assert "document_controller" in text and f"owner entity {owner}" in text
 
 
 def test_customer_returns_are_inspected_again_into_a_new_marked_release() -> None:

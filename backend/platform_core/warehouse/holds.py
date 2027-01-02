@@ -102,36 +102,50 @@ def apply_quality_hold(
             refuse(
                 R6.STATE_NOT_ALLOWED, field="lot_id", detail="the lot already has an active hold of this kind"
             )
-        h = QualityHold.objects.create(
-            lot=lt,
-            kind=kind,
-            reason=why,
-            applied_by_id=caller.user_id,
-            created_by_id=caller.user_id,
-            updated_by_id=caller.user_id,
-        )
-        h.refresh_from_db()
-        record6(
-            uow, resource=HOLD_RES, verb="apply", event="applied", obj=h, payload=hold_payload(h), reason=why
-        )
-        if lt.quality_status == LotQualityStatus.RELEASED:
-            for r in MaterialReservation.objects.select_for_update().filter(
-                lot=lt, state__in=ACTIVE_RESERVATION_STATES, suspended_at__isnull=True
-            ):
-                MaterialReservation.objects.filter(pk=r.pk).update(
-                    suspended_at=Now(), suspended_by_hold=h, updated_by_id=caller.user_id, updated_at=Now()
-                )
-                r.refresh_from_db()
-                record6(
-                    uow,
-                    resource=RES_RES,
-                    verb="suspend",
-                    event="suspended",
-                    obj=r,
-                    payload=reservation_payload(r),
-                )
-            _lot_status(uow, caller, lt, LotQualityStatus.ON_HOLD)
+        return _apply(uow, caller, lt, kind, why)
+
+
+def _apply(uow: UnitOfWork, caller: Caller, lt: MaterialLot, kind: str, why: str) -> QualityHold:
+    """The caller holds the lock of the lot."""
+    h = QualityHold.objects.create(
+        lot=lt,
+        kind=kind,
+        reason=why,
+        applied_by_id=caller.user_id,
+        created_by_id=caller.user_id,
+        updated_by_id=caller.user_id,
+    )
+    h.refresh_from_db()
+    record6(uow, resource=HOLD_RES, verb="apply", event="applied", obj=h, payload=hold_payload(h), reason=why)
+    if lt.quality_status == LotQualityStatus.RELEASED:
+        for r in MaterialReservation.objects.select_for_update().filter(
+            lot=lt, state__in=ACTIVE_RESERVATION_STATES, suspended_at__isnull=True
+        ):
+            MaterialReservation.objects.filter(pk=r.pk).update(
+                suspended_at=Now(), suspended_by_hold=h, updated_by_id=caller.user_id, updated_at=Now()
+            )
+            r.refresh_from_db()
+            record6(
+                uow,
+                resource=RES_RES,
+                verb="suspend",
+                event="suspended",
+                obj=r,
+                payload=reservation_payload(r),
+            )
+        _lot_status(uow, caller, lt, LotQualityStatus.ON_HOLD)
     return h
+
+
+def hold_raised_lots(uow: UnitOfWork, caller: Caller, cycle_count_id: uuid.UUID) -> None:
+    """After the entries of an approved count, in its transaction: Quality names the released lots that
+    it made larger, and each is put on hold (DEC-162, PROVISIONAL by DEC-068). It follows from the count, so
+    nobody is asked for the right to apply a hold; the approver of the count applied it and cannot lift it."""
+    port = ports.inspection()
+    if port is None:
+        refuse(R6.LOT_INSPECTION_REQUIRED, field="count", detail="Quality is not connected")
+    for lot_id, why in sorted(port.raised_by_count(cycle_count_id).items()):
+        _apply(uow, caller, lock(MaterialLot, lot_id), QualityHoldKind.QUALITY_HOLD, why)
 
 
 def release_quality_hold(

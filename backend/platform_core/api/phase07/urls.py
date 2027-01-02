@@ -96,6 +96,7 @@ urlpatterns: list[URLPattern] = [
     path(SHIFT, T.ShiftView.as_view()),
     path(f"{SHIFT}/targets", T.ShiftTargetsView.as_view()),
     path(f"{SHIFT}/withdraw", T.WithdrawShiftView.as_view()),
+    path(f"{SHIFT}/supervisor", T.ShiftSupervisorView.as_view()),
     path(f"{SHIFT}/presence", T.PresenceView.as_view()),
     path(f"{SHIFT}/handover", T.SubmitHandoverView.as_view()),
     path(f"{SHIFT}/operator-performance", T.PerformanceView.as_view()),

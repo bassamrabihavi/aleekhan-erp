@@ -18,7 +18,9 @@ INV-04-11 append-only observations, DEC-031 (a) dry run only, DEC-074 (a) matrix
   are numbered 1..n per observation without a gap;
 * the legacy BOM source has no APPLIED batch (apply closed); every column map belongs to a VALIDATED import
   whose batch is VALIDATED, and every VALIDATED import has a SUCCEEDED ``bom_import_dry_run`` job run;
-* matrix v4.0: 25 PHASE_04 permissions, the publish of a time standard held by ``production_manager`` only;
+* matrix v4.0: 25 PHASE_04 permissions, the publish of a time standard held by ``production_manager`` only
+  before matrix v6.3 (0062, DEC-011 signed sheet item 5: planning publishes) and by ``planning_manager`` only
+  once 0062 is applied;
 * the ``bom_import_dry_run`` job type exists.
 
 ``VERIFY_EXPECT_MAP=0`` (the rollback rehearsal seed without a dry run) does not require a column map.
@@ -116,11 +118,14 @@ CHECKS: dict[str, str] = {
                                   SELECT 1 FROM platform_job_run j
                                    WHERE j.job_type = 'bom_import_dry_run' AND j.state = 'SUCCEEDED'
                                      AND j.task_key LIKE 'bom_import_dry_run:' || i.id::text || ':%'))""",
-    "matrix_v40_publish_by_production_manager_only": """
+    "matrix_v40_publish_by_one_role_only": """
         SELECT (SELECT count(*) FROM platform_permission WHERE matrix_version = '4.0') = 25
            AND (SELECT string_agg(r.code, ',' ORDER BY r.code) FROM platform_role_permission rp
                   JOIN platform_role r ON r.id = rp.role_id
-                 WHERE rp.permission_action = 'engineering.time_standard.publish') = 'production_manager'""",
+                 WHERE rp.permission_action = 'engineering.time_standard.publish')
+               = CASE WHEN EXISTS (SELECT 1 FROM django_migrations
+                                    WHERE app = 'platform_core' AND name = '0062_dec011_matrix_v63')
+                      THEN 'planning_manager' ELSE 'production_manager' END""",
     "bom_dry_run_job_type_seeded": """
         SELECT EXISTS (SELECT 1 FROM platform_job_definition WHERE job_type = 'bom_import_dry_run')""",
 }

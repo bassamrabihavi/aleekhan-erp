@@ -178,7 +178,13 @@ def test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned() -> None:
     rows = Permission.objects.filter(action__startswith="quality.")
     seeded = {p.action: (p.description_fa, p.mfa_step_up, p.business_approval, p.maker_checker) for p in rows}
     assert seeded == names.PERMISSIONS
-    assert {(p.module, p.decision_id) for p in rows} == {("quality", "DEC-143")}
+    assert {p.module for p in rows} == {"quality"}
+    # REV-1373: DEC-143 stands only on what it settles, the proposals do not claim a decision on the cell
+    settled = {"quality.inspection.record", "quality.incoming_inspection.decide"}
+    settled |= {"quality.qc_disposition.decide", "quality.qc_disposition.reverse"}
+    decided = {p.action for p in rows if p.decision_id == "DEC-143" and p.matrix_version == "8.1"}
+    assert decided == settled == set(M81.SETTLED)
+    assert {p.decision_id for p in rows if p.action in set(M81.PERMISSIONS) - settled} == {M81.PROPOSAL}
     assert {p.action for p in rows if p.matrix_version == "8.1"} == set(M81.PERMISSIONS)
     assert {p.action for p in rows if p.matrix_version == "8.0"} == set(M.PERMISSIONS)
     grants = RolePermission.objects.filter(permission__action__startswith="quality.")
@@ -588,16 +594,15 @@ def _cells() -> set[tuple[Any, ...]]:
 def test_the_reverse_of_v81_restores_v80_also_with_people_in_the_roles() -> None:
     whole, catalogue, before = _snapshot(), _catalogue(), _cells()
     try:
-        _migrate(names.HEAD)  # the empty tables of PHASE_09 on top go first
-        schema = _snapshot()
-        assert _cells() == before
+        _migrate((names.APP, names.MATRIX_V81))  # what came later is not the subject here
+        rows_only = _snapshot()
         _migrate((names.APP, names.INCOMING))
         assert names.MATRIX_V81 not in _applied() and names.MATRIX in _applied()
         assert _versions() == {OWNER: "8.0", QAI: "8.0", CM: "8.0", QCI: "8.0", QM: "8.0"} | dict.fromkeys(
             STORE, "7.0"
         )
         assert _cells() == {c for c in before if c[1] not in M81.PERMISSIONS}
-        assert _snapshot() == schema
+        assert _snapshot() == rows_only
         assert not _rows("SELECT tgname FROM pg_trigger WHERE tgname LIKE 'trg_role%%' AND tgenabled = 'D'")
     finally:
         _migrate(_leaf())

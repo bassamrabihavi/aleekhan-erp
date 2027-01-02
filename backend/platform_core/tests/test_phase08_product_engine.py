@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 from django.db import connection
 
+from platform_core.devtools import phase02_factories as f2
 from platform_core.devtools import phase08_factories as f8
 from platform_core.devtools import phase08_product_factories as p
 from platform_core.devtools.engine_fixtures import with_role
@@ -51,6 +52,7 @@ from platform_core.quality.services import (
     reads,
     records,
     returns,
+    standards,
 )
 
 from .phase07_floor import new_line, supervisor
@@ -455,6 +457,11 @@ def test_no_grade_without_all_values_or_without_a_standard(w: World, plant: Plan
     i = plant.inspect(sub, answered=False)
     refused(lambda: plant.decide(i, ("RELEASED", "UNDECIDED", 3, "A+")), R8.MEASUREMENTS_INCOMPLETE)
     plant.decide(i, ("HOLD", "UNDECIDED", 3, None))
+    # nobody starts without it by mistake while the customer has one in force (the system chooses none,
+    # DEC-019 Q5 is open)
+    refused(partial(plant.start, sub, spec_revision_id=None), R8.REQUIRED, at="spec_revision_id")
+    assert plant.g.spec is not None
+    f8.end_revision(plant.g.spec, "RETIRED")
     plain = plant.start(sub, spec_revision_id=None)
     refused(
         lambda: w.call(
@@ -467,6 +474,26 @@ def test_no_grade_without_all_values_or_without_a_standard(w: World, plant: Plan
     at = "lines[0].grade_id"
     refused(lambda: plant.decide(plain, ("RELEASED", "HELD", 3, "A+")), R8.NO_APPROVED_SPEC, at=at)
     plant.decide(plain, ("REWORK", "HELD", 3, None))  # needs no standard
+
+
+def test_a_standard_of_others_makes_no_standard_compulsory(w: World) -> None:
+    """REV-1381: one of another customer or of another kind of product cannot be named here, so it must not be
+    asked for; the inspection would never start."""
+    plant = Plant(w, standard=False)
+    sub, serial = plant.g.submission(3), plant.g.serial
+    own_kind = serial.style_revision.style.product.product_type
+
+    def in_force(**scope: Any) -> None:
+        f8.approve_revision(f8.submit(f8.spec_revision(f8.spec(**scope))))
+
+    in_force()  # another customer, all his products
+    in_force(product_class=own_kind)
+    in_force(customer=serial.customer, product_class=f2.product_type())
+    assert not standards.product_standard_in_force(serial)
+    i = plant.start(sub, spec_revision_id=None)
+    assert i.spec_revision_id is None
+    in_force(customer=serial.customer, product_class=own_kind)
+    assert standards.product_standard_in_force(serial)
 
 
 def test_a_grade_that_the_standard_does_not_name_is_not_given(w: World) -> None:

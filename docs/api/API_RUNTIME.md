@@ -690,6 +690,11 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   `approveFastTrackRequest` still answers 409 `RULE_NOT_APPROVED` (FASTTRACK_RULE_NOT_APPROVED) because the DEC-014
   FastTrack limit and freeze period are still open; DEC-088 parameter values stay open (TECHNICAL_DEFAULT rule set);
   DEC-034 overtime is not counted until its rule is given (`implemented_phase05.open_parts`).
+- PHASE_04 engine, DEC-011 signed method sheet (`CONTRACT_VERSION` = `0.22.0-draft`): time policy approval and
+  standard approval / publication are open (DEC-011 in the reviewed rule registry); new `submitTimePolicy`; matrix
+  v6.3 (migration 0062) moves `engineering.time_standard.publish` to planning_manager; observations carry the
+  study-local `operator_no`; a standard draft names `allowance_class` (and `basis` MEASURED / ESTIMATE «تخمین»); a
+  re-study flag names its cause (MATERIAL refused). PHASE_05 never makes an ESTIMATE or a flagged standard FIRM.
 - Rahkaran stays import only: `createImportBatch` reads a CLEAN xlsx document revision (sha256 must match) from the
   encrypted store; raw cells are an offset page (`offset` >= 0, 1 <= `limit` <= 100, `next_offset`); the snapshot
   list and the availability carry the stale banner (`as_of`, `freshness`, `threshold_hours`, `threshold_basis`

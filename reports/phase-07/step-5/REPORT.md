@@ -6,7 +6,7 @@ PHASE: PHASE_07 (work ahead of the formal start, authorised by the project owner
 STEP: 07.5, part 1 of 2 (pages 21 and 51 are not part of it)
 COMMIT SHA: round 1 = 9ab49b2; rework 1 = 6c0582fa (unfinished part saved as a179d62f)
 BRANCH/PR: claude/project-thread-w4pp16
-STATUS: review round 3 REWORK; rework 3, pages (section 53), not reviewed yet
+STATUS: review round 4 REWORK; rework 4, pages (section 54), not reviewed yet
 TIME OF REPORT (UTC): 2026-12-24
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
 MACHINE: cloud VM — ALEEKHAN_PRIVATE_DIR not set; every value in seeds, tests and screenshots is synthetic and labelled
@@ -18,6 +18,44 @@ answered. The pages follow them as shown.
 **Section 51 (page 51) is an own part, built on `3d03c126` and not reviewed yet.**
 
 **Sections 00 and 0 are the current state, 00 is the newer one. Sections 1 to 7 describe round 1; where they differ, the newer section applies.**
+
+## 54. Rework 4, pages: REV-1221 to REV-1225, and page 28 starts work for others (2026-12-25)
+Commit: not committed yet (built on 546f6521). Not reviewed. No change in the backend, the API or the fidelity harness.
+
+**REV-1221.** Page 48 has the wall layout (lines and alerts turn, menu and bars off) with the button, with full screen of the
+browser (F11, kiosk) and for the account of the hall screen without any touch, also right after a sign-in. An ordinary window of
+another person keeps the ordinary page. Phones and tablets get the ordinary page; for the hall account its lines turn there too.
+The account signs out with a button on the wall, because the menu is hidden. Its ordinary window needs 1280 x 560 (or
+1080 x 1400 upright); below that the page stays ordinary.
+**REV-1222.** The batch number is Latin as printed and kept apart from the Persian text (pages 23 and 28, lists and plain texts).
+**REV-1223.** Refusals of a line stop name the field in Persian and say what to do; "9:00" and Persian digits are accepted; the
+topic shown for a switched-off rule names the three provisional rules of the hall. **REV-1224.** After "look" the focus stays in the dialog.
+**REV-1225.** (a) Only the oldest count sent back has the recount button. (b) State and figure no longer overlap at 390 (measured
+with "۱۰۰٪" and "شیفت باز نشده"; 360 was not measured).
+
+**Page 28, "شروع یا ادامه کار".** The supervisor chooses ready work or open rework of his line, then one to 20 people; or he
+resumes paused work. Blocked work gives its reason and cannot be chosen. Busy, absent, no line and "no approved skill" are notes
+and not blocks, because the server does not refuse the first three and only the server knows which skill the operation asks for.
+
+**Missing reads (said on the page):** people of other lines who have no assignment to this line today; skill, machine class
+and the largest number of people of an operation. So a helper of another line can be chosen only after he is assigned
+(or if he already worked in this shift, or the supervisor has that line too).
+
+| Page | 1440 | 1180 | 768 | 390 |
+|---|---|---|---|---|
+| 22 | 96.8 | 96.1 | 96.9 | 95.2 |
+| 23 | 96.7 | 96.5 | 96.6 | 95.2 |
+| 28 | 96.5 | 95.7 | 96.7 | 95.3 |
+| 48 | 97.6 | 98.1 | 98.4 | 98.4 |
+| 48, long names and six more lines | 97.4 | 98.0 | 98.4 | 98.4 |
+| 51 | 97.0 | 97.9 | 97.9 | 98.2 |
+
+Logs (`logs/rework4_*`): E2E of PHASE_07 76 passed plus 1 server-down (`e2e_phase07`; `e2e_a_*` are the earlier runs, with
+failures of new cases); unit 343 passed (`unit`); `fidelity_enforced`, `fidelity_48_long_names` (measured with page 3, because
+the harness adds names and lines only there); `lint`, `typecheck`, `build`, `css`, `secret_scan`: exit 0.
+`browser_full_screen`: a headed Chromium with `--kiosk` and `--start-fullscreen` reports the full screen the page asks for.
+In the E2E case for F11 this answer is simulated; the F11 key itself was not pressed.
+Chromium 1243 stood in for 1248, as in earlier rounds. Screenshots of pages 28 and 48 and `23-start-choice` were refreshed on purpose.
 
 ## 53. Rework 3, pages: REV-1161, 1162, 1164, 1165, 1166, 1167 (2026-12-24)
 Commit: not committed yet (built on 7c6fbcf0). Not reviewed. REV-1163 and the server side of REV-1165 are not part of it.

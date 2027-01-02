@@ -1,0 +1,83 @@
+{
+ "phase": "PHASE_08",
+ "step": "08.4",
+ "commit_sha": "PENDING",
+ "status": "PARTIAL",
+ "scope": [
+  "WORK-AHEAD: PHASE_08 not formally started",
+  "08.4e: REV-1380 to 1383 of the review of 08.4c",
+  "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+ ],
+ "changes": [
+  "backend/platform_core/quality/services/lots.py (docstring)",
+  "frontend/src/lib/errorLabels.ts, lib/labels08.ts, components/ActionError.tsx: Persian text of a refusal by field and code",
+  "tests: test_phase08_count_raises_lot.py, test_phase08_product_engine.py, test_api_phase08_products.py, src/errorLabels.phase08.test.ts",
+  "docs/discovery/PHASE_08_INTEGRATION_NOTES.md sections 34, 47, 53, 54"
+ ],
+ "migrations": [
+  "No new one; 0807 (function phase08_lot_under_inspection) and 0809 changed in place: create every database anew"
+ ],
+ "test_evidence": [
+  {
+   "command": "ruff, format, mypy, makemigrations --check, secret scan: clean",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4e/logs/01_static.log"
+  },
+  {
+   "command": "tsc, eslint, label test: 4 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4e/logs/02_frontend.log"
+  },
+  {
+   "command": "API of PHASE_06 and 08, contract, lot races: 233 passed, 1 failed (wrong assumption of the new test)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-08/step-4e/logs/03_pytest_api.log"
+  },
+  {
+   "command": "product API and engine after the fix: 66 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4e/logs/03b_pytest_api_count.log"
+  },
+  {
+   "command": "engine, schema, services: 265 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4e/logs/04_pytest_engine.log"
+  },
+  {
+   "command": "migrations and matrix: 33 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4e/logs/05_pytest_migrations.log"
+  },
+  {
+   "command": "round trip to 0703 and 0057: 0 lines of difference",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4e/logs/06_migrate_roundtrip.log"
+  },
+  {
+   "command": "ops/db/roles_check.sh: 437 passed, 0 failed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4e/logs/07_roles_check.log"
+  },
+  {
+   "command": "mutation: 7 weakened rules, all detected",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-4e/logs/08_mutation.log"
+  }
+ ],
+ "security_evidence": [
+  "No new grant",
+  "Synthetic fixtures only; logs redacted"
+ ],
+ "decisions": [
+  "DEC-162 stays PROVISIONAL and now includes remnants of inspected lots"
+ ],
+ "risks": [
+  "A database that applied 0807 or 0809 before keeps the old rule",
+  "A hold for another reason on such a remnant needs an inspection too"
+ ],
+ "evidence_paths": [
+  "reports/phase-08/step-4e/logs/"
+ ],
+ "rollback": "revert the commit; create the database anew",
+ "review_request": "PASS"
+}

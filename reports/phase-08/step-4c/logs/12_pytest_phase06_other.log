@@ -1,0 +1,5 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase06_reads.py platform_core/tests/test_phase06_integration.py platform_core/tests/test_phase06_step7_ops.py platform_core/tests/test_phase06_step7_privacy.py platform_core/tests/test_phase06_outer_transaction_guard.py platform_core/tests/test_phase06_db_races.py
+tree: 08.4c working tree on the merge commit 7c5baf5e; database test_imp_d
+......................................................................   [100%]
+70 passed in 317.01s (0:05:17)
+EXIT 0

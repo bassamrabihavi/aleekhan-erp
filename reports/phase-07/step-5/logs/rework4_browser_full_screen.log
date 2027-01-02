@@ -1,0 +1,6 @@
+# real browser window (Chromium 1243, headed) on a virtual screen (xvfb 1920x1080): [display-mode fullscreen, width, height, no fullscreenElement]
+ordinary window [ false, 945, 973, true ]
+--start-fullscreen [ true, 945, 1060, true ]
+--kiosk [ true, 945, 1060, true ]
+# F11 itself was not pressed (no window manager); --start-fullscreen opens the same browser full screen
+# exit code: 0

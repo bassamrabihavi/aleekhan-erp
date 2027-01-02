@@ -1,4 +1,4 @@
-"""A count that two lines confirmed and that was wrong (packet part 4, question 9 (a), PROVISIONAL): the
+"""A count that two lines confirmed and that was wrong (DEC-158 (a), PROVISIONAL): the
 receiver sends back what he did not use, the sender counts again, the receiver counts anew. Synthetic data."""
 
 from __future__ import annotations
@@ -97,6 +97,52 @@ def test_only_what_was_not_used_goes_back(two: Two) -> None:
     assert rows() == before
     undo(p, used, caller=two.taker)  # taken back by the receiving line: unused again, of the new count
     assert back(two, n).sent_back_qty == 2
+
+
+def left_behind(two: Two) -> tuple[m.BatchTransfer, Any]:
+    """5 accepted, 2 used, 3 sent back; then the receiving line takes its entry of 2 back."""
+    p, t = two.p, accepted(two, 5)
+    stamp = begin(p, "stamp", caller=two.worker)
+    used = count(p, stamp, 2, caller=two.worker)
+    assert back(two, t).sent_back_qty == 3
+    undo(p, used, caller=two.taker)
+    return t, stamp
+
+
+def test_sent_back_first_and_undone_later_goes_with_the_next_count(two: Two) -> None:
+    """REV-1216: nothing stays on the receiving line for good, and every quantity stays right."""
+    p, (t, stamp) = two.p, left_behind(two)
+    n = two.take(two.give(3), 3)
+    assert n.recount_of_id == t.pk
+    count(p, stamp, 1, caller=two.worker)  # one of the five is used after all
+    done = back(two, n)
+    assert (done.received_qty, done.sent_back_qty) == (3, 4)  # its own three, less the used one, and the two
+    with refuses(R7.TRANSFER_NOT_RECEIVED):
+        count(p, stamp, 1, caller=two.worker)
+    with refuses(R7.COMPLETE_SETS_EXCEEDED):  # 5 made, 1 of them stays
+        two.give(5)
+    again = two.take(two.give(4), 4)
+    assert again.recount_of_id == n.pk
+    count(p, stamp, 4, caller=two.worker)
+    with refuses(R7.TRANSFER_UNITS_USED):
+        back(two, again)
+
+
+def test_what_was_left_behind_may_also_be_used(two: Two) -> None:
+    p, (_t, stamp) = two.p, left_behind(two)
+    count(p, stamp, 2, caller=two.worker)
+    with refuses(R7.TRANSFER_NOT_RECEIVED):
+        count(p, stamp, 1, caller=two.worker)
+    n = two.take(two.give(3), 3)
+    assert back(two, n).sent_back_qty == 3  # the rest is used: only the new count goes back
+
+
+def test_undone_first_everything_goes_back_at_once(two: Two) -> None:
+    p, t = two.p, accepted(two, 5)
+    used = count(p, begin(p, "stamp", caller=two.worker), 2, caller=two.worker)
+    undo(p, used, caller=two.taker)
+    assert back(two, t).sent_back_qty == 5
+    assert two.give(5).recount_of_id == t.pk
 
 
 def test_a_dispute_or_a_withdrawal_leaves_the_new_count_open(two: Two) -> None:
@@ -264,3 +310,15 @@ def test_the_database_keeps_the_first_figures_and_one_new_count(two: Two) -> Non
     assert n.status == "ACCEPTED"
     with pytest.raises(DatabaseError, match="uq_production_batch_transfer_recount"):
         again()
+
+
+def test_the_database_knows_how_much_was_left_behind(two: Two) -> None:
+    """REV-1216: at most the count itself and what the counts sent back before left there."""
+    left_behind(two)
+    n = two.take(two.give(3), 3)
+    by = {"sent_back_by_id": two.taker.user_id, "sent_back_at": Now(), "send_back_reason": WHY}
+    rows_ = m.BatchTransfer.objects.filter(pk=n.pk)
+    name = "ck_production_batch_transfer_sent_back"
+    with pytest.raises(DatabaseError, match=name), transaction.atomic():
+        rows_.update(status="SENT_BACK", sent_back_qty=6, **by)
+    rows_.update(status="SENT_BACK", sent_back_qty=5, **by)

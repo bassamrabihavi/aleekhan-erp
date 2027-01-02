@@ -1,0 +1,8 @@
+# command: npx eslint --max-warnings=0 .
+# cwd: ~/aleekhan-erp/frontend
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-24T21:45:46Z
+# ---- output
+# exit code: 0
+# finished (UTC): 2026-12-24T21:46:47Z

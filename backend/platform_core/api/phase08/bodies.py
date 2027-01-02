@@ -240,7 +240,7 @@ PHASE08_BODIES: Final[dict[str, dict[str, F]]] = {
     "InspectionSubmitRequest": {
         "inspected_quantity": F("int", nullable=True, minimum=1),  # products
         "inspected_quantity_text": QTY_NULL,  # a lot
-        "written_result": F("str", nullable=True, min_len=3, max_len=2000),  # DEC-156, PROVISIONAL
+        "written_result": F("str", nullable=True, min_len=3, max_len=2000),  # DEC-156
         "note": NOTE,
     },
     "IncomingInspectionDecisionRequest": {
@@ -248,7 +248,7 @@ PHASE08_BODIES: Final[dict[str, dict[str, F]]] = {
         "quality_hold_id": ID,
         "quality_hold_row_version": _req("int", minimum=1),
         "ncr_id": ID_NULL,
-        "without_standard_reason": F("str", nullable=True, min_len=3, max_len=500),  # DEC-156, PROVISIONAL
+        "without_standard_reason": F("str", nullable=True, min_len=3, max_len=500),  # DEC-156
         "actual_grade_text": F("str", nullable=True, min_len=1, max_len=64),  # refused: DEC-019 Q2
         "note": NOTE,
     },

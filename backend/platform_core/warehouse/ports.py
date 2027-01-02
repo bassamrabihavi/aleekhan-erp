@@ -2,12 +2,15 @@
 a lot is ended (DEC-151 APPROVED: no release without a recorded inspection).
 
 Quality connects itself at start-up (``PlatformCoreConfig.ready``); the warehouse never imports it. Not
-connected = no release, the safe side. The database refuses the same for every other writer (0807)."""
+connected = no release, the safe side. The database refuses the same for every other writer (0807, 0809).
+
+Second question, PROVISIONAL by DEC-068: which released lots a count made larger, so that they are put on hold
+(DEC-162)."""
 
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Protocol
@@ -23,6 +26,11 @@ class InspectionPort(Protocol):
     def refusal(
         self, *, material_lot_id: uuid.UUID, quality_hold_id: uuid.UUID, disposition: str, person: uuid.UUID
     ) -> Refusal | None: ...
+
+    def raised_by_count(self, cycle_count_id: uuid.UUID) -> Mapping[uuid.UUID, str]:
+        """Released lots that the posted count made larger and that need a new inspection, each with the
+        reason of its hold (DEC-162, PROVISIONAL by DEC-068)."""
+        ...
 
 
 _inspection: InspectionPort | None = None

@@ -25,7 +25,7 @@ import type { Intent } from "../lib/useIntent";
 import { useSaver, type Save } from "../lib/useSaver";
 import { moved, useSeen } from "../lib/useSeen";
 import { Denied, InfoButtons, SearchField, StatusFilter } from "./engTemplate";
-import { AlertsPanel, Choices, CyclePanel, DataTime, EventsPanel, FactLines, GoneDialog, Kpi7, NoSwu, OfflineStrip, PiecesField, ReasonChoices, RefreshButton, RulesPanel, SavedStrip, SaveState, StepDialog, T7Page, Table7, WhyField, WhyLine, type Alert7, type CycleStep } from "./phase07Shared";
+import { AlertsPanel, BatchNo, Choices, CyclePanel, DataTime, EventsPanel, FactLines, GoneDialog, Kpi7, NoSwu, OfflineStrip, PiecesField, ReasonChoices, RefreshButton, RulesPanel, SavedStrip, SaveState, StepDialog, T7Page, Table7, WhyField, WhyLine, type Alert7, type CycleStep } from "./phase07Shared";
 
 const TITLE = "ترمینال اپراتور — ثبت سریع عملیات";
 const OWNER = "مالک: تولید. منبع: کارهای خط شما، دفتر تعداد تولید و شیفت باز خط. فقط کار خودتان نشان داده می‌شود.";
@@ -353,7 +353,7 @@ function StartDialog({ act, current, ready, stations, intent, save, onClose }: {
           id: x.batch_operation_id,
           label: <>سریال <bdi dir="ltr">{toFaDigits(x.serial_number)}</bdi> · {x.operation_title_fa}</>,
           disabled: x.start_blockers.length > 0,
-          note: x.start_blockers.length > 0 ? `قابل شروع نیست: ${x.start_blockers.map(reason7).join(" ")}` : `مانده ${toFaDigits(x.remaining_qty)} عدد · دسته ${toFaDigits(x.batch_no)}`,
+          note: x.start_blockers.length > 0 ? `قابل شروع نیست: ${x.start_blockers.map(reason7).join(" ")}` : <>مانده {toFaDigits(x.remaining_qty)} عدد · دسته <BatchNo no={x.batch_no} /></>,
         }))}
       />
     </StepDialog>

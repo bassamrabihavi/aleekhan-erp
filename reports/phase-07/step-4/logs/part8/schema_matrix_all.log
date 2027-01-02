@@ -1,0 +1,8 @@
+$ pytest platform_core/tests/test_phase01_schema.py platform_core/tests/test_phase02_schema.py platform_core/tests/test_phase03_schema.py platform_core/tests/test_phase04_schema.py platform_core/tests/test_phase05_schema.py platform_core/tests/test_phase06_matrix.py platform_core/tests/test_phase06_schema.py platform_core/tests/test_schema.py
+Fri Dec 25 02:15:49 UTC 2026
+........................................................................ [ 31%]
+........................................................................ [ 62%]
+........................................................................ [ 93%]
+...............                                                          [100%]
+231 passed in 180.18s (0:03:00)
+exit 0

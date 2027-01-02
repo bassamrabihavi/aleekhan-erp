@@ -7,10 +7,12 @@
 * TIME-02: person-, machine-, setup- and wait-minutes stay separate fields (never summed).
 * Observations are append-only (the raw row never changes; corrections are numbered rows); the HTTP
   ``Idempotency-Key`` is the engine's observation / correction key; no operator identity (DEC-080).
-* DEC-011 (a) APPROVED: studies are recorded now; standard approval / publication and the time policy
-  approval stay
-  closed until the employer signs the method sheet (409 RULE_NOT_APPROVED TIME_METHOD_NOT_APPROVED, after the
-  permission, record and If-Match checks). The evaluation's ``candidate`` is the DEC-011 marker until then.
+* DEC-011 (a) APPROVED + the method sheet signed (2026-12-24): DEC-011 is in the reviewed rule registry, so
+  the time policy approval and standard approval / publication are open (the policy must equal the signed
+  sheet; removing the registry line closes them again: 409 RULE_NOT_APPROVED TIME_METHOD_NOT_APPROVED after
+  the permission, record and If-Match checks, and the evaluation's ``candidate`` becomes the DEC-011 marker).
+  Observations carry the study-local ``operator_no`` (item 1, never an identity); a draft names its
+  ``allowance_class`` and ``basis`` (MEASURED / ESTIMATE «تخمین»); a re-study flag names its cause (item 8).
 """
 
 from __future__ import annotations
@@ -79,6 +81,7 @@ OBSERVATION_FIELDS: Final = (
     "condition_note",
     "skill_status",
     "source_hash",
+    "operator_no",
 )
 
 
@@ -357,6 +360,8 @@ class TimeStandardsView(Phase04View):
                 caller,
                 study_id=data["time_study_id"],
                 method_key=data["method_key"],
+                allowance_class=data["allowance_class"],
+                basis=data.get("basis") or "MEASURED",
                 change_reason=data["change_reason"],
                 request_id=rid,
             )
@@ -379,7 +384,7 @@ def _standard_action(verb: str) -> type[Phase04View]:
         "approve": "TimeStandardApproveRequest",
         "reject": "ReasonRequest",
         "publish": "TimeStandardPublishRequest",
-        "revalidation": "ReasonRequest",
+        "revalidation": "TimeStandardRevalidationRequest",
     }[verb]
     action = {
         "submit": STD_MANAGE,
@@ -424,7 +429,12 @@ def _standard_action(verb: str) -> type[Phase04View]:
                     )
                 else:
                     time_standards.flag_revalidation(
-                        caller, pk, reason=data["reason"], expected_version=expected, request_id=rid
+                        caller,
+                        pk,
+                        reason=data["reason"],
+                        cause=data["cause"],
+                        expected_version=expected,
+                        request_id=rid,
                     )
                 return _std_out(pk)
 
@@ -464,6 +474,7 @@ class TimeStandardResolutionView(Phase04View):
             "time_standard_id": None,
             "durations": None,
             "revalidation_required": None,
+            "basis": None,
         }
         try:
             got = time_standards.resolve_time_standard(
@@ -484,6 +495,7 @@ class TimeStandardResolutionView(Phase04View):
                 "time_standard_id": str(s.pk),
                 "durations": S.durations(s),
                 "revalidation_required": s.revalidation_required,
+                "basis": s.basis,
             }
         )
         return Response(body, headers=NO_STORE)
@@ -523,8 +535,29 @@ class TimePoliciesView(Phase04View):
         return write(self, run)
 
 
+class SubmitTimePolicyView(Phase04View):
+    """DRAFT -> SUBMITTED (engineering); the policy must equal the signed DEC-011 method sheet."""
+
+    required_action = POLICY_MANAGE
+
+    def post(self, request: Request, time_policy_id: uuid.UUID) -> Response:
+        expected = if_match(self)
+        body_of(request, "EmptyRequest")
+
+        def run(caller: Caller, rid: uuid.UUID, uow: UnitOfWork) -> StoredResponse:
+            object_or_404(self, TimePolicy.objects.all(), time_policy_id)
+            p = time_standards.submit_time_policy(
+                caller, time_policy_id, expected_version=expected, request_id=rid
+            )
+            p.refresh_from_db()
+            return stored(200, S.time_policy(p), p.row_version)
+
+        return write(self, run)
+
+
 class ApproveTimePolicyView(Phase04View):
-    """DEC-011 (a): closed until the method sheet is signed (409 TIME_METHOD_NOT_APPROVED)."""
+    """DEC-011: open while the signed sheet is in the reviewed rule registry; only a policy equal to the
+    sheet."""
 
     required_action = POLICY_APPROVE
 

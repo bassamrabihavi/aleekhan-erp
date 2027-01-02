@@ -120,7 +120,7 @@ def submit_inspection(
     written_result: Any = None,
     **values: Any,
 ) -> Outcome:
-    """``written_result``: only for a lot whose material has no approved standard (DEC-156, PROVISIONAL)."""
+    """``written_result``: only for a lot whose material has no approved standard (DEC-156)."""
     lot = _is_lot(caller, inspection_id, "submitInspection")
     looked = _quantity(lot, inspected_quantity, inspected_quantity_text, "inspected_quantity")
     if lot:

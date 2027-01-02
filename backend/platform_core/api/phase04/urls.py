@@ -113,6 +113,7 @@ urlpatterns: list[URLPattern] = [
     ),
     path(f"{ENG}/time-standard-resolution", T.TimeStandardResolutionView.as_view()),
     path(f"{ENG}/time-policies", T.TimePoliciesView.as_view()),
+    path(f"{ENG}/time-policies/{U('time_policy_id')}/submit", T.SubmitTimePolicyView.as_view()),
     path(f"{ENG}/time-policies/{U('time_policy_id')}/approve", T.ApproveTimePolicyView.as_view()),
     # production sheets (DEC-079 (a))
     path(f"{ENG}/production-sheets", P.ProductionSheetsView.as_view()),

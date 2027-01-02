@@ -15,12 +15,12 @@ Source: `backend/platform_core/production/models.py` and the four migrations. Sp
 | `0703_phase07_matrix_v70` | matrix v7.0 (DEC-112): 44 permissions, 39 of them granted, eleven roles to 7.0; new TECHNICAL role `hall_display` with one right (DEC-121) | removes them; roles back to their version; **refused** (`PHASE07_MATRIX_ROLLBACK_REFUSED`) while an account of a hall screen exists or anybody ever held its role |
 
 **The numbers are temporary.** To renumber: rename the four files, change the one dependency name in each, the first
-dependency (now `0061`), `SCHEMA_MIGRATION_HEAD` in `engine/events.py`, the head in `event_catalogue.golden.json`, `BEFORE` in
-`devtools/phase07_factories.py` and the `0061` step in `backend/scripts/db_roundtrip.sh`. Tests find the files by the part of the
+dependency (now `0063`), `SCHEMA_MIGRATION_HEAD` in `engine/events.py`, the head in `event_catalogue.golden.json`, `BEFORE` in
+`devtools/phase07_factories.py` and the `0063` step in `backend/scripts/db_roundtrip.sh`. Tests find the files by the part of the
 name after the number.
 
 **Databases that already applied 0700 to 0703** (REV-0971). Until the release these files are edited in place, and renumbering changes
-applied names. Such a database is recreated, or taken back to 0061 *with the old files* before the new ones are used. Today only
+applied names. Such a database is recreated, or taken back to 0063 *with the old files* before the new ones are used. Today only
 scratch and test databases have them; none holds data to keep.
 
 ## 2. Diagram (main lines)
@@ -125,9 +125,10 @@ Errors: SQLSTATE 23514 for a broken rule, 23001 for a change of history. Text: `
 | scrap on a branch names the place on the others | `..._ledger_withdrawn` |
 | a shift is opened on its own calendar day (Asia/Tehran), once per line, day and shift; a WITHDRAWN one does not count (partial unique) | `ck_..._shift_instance_today`, `uq_production_shift_instance` |
 | no order is released and no work on a STANDARD batch starts while the serial is CANCELLED (REV-1016) | `phase07_work_order_guard` (`ck_production_work_order_serial`), `phase07_activity_guard` (`ck_production_activity_serial`) |
-| an accepted count between lines changes only by being sent back, its first figures never; a new count names one that was sent back, of the same order and lines (packet part 4, question 9); how much is unused is a rule of the services | `phase07_transfer_guard` |
-| a stop recorded after its day (packet part 4, question 10) carries its reason for good, lies in the past and over no recorded stop of its line; judged at the commit; who may, and which day has ended, are rules of the services | `phase07_late_downtime` |
+| an accepted count between lines changes only by being sent back, its first figures never; a new count names one that was sent back, of the same order and lines (DEC-158); at most the count and what earlier ones sent back left there goes back (REV-1216); how much is unused is a rule of the services | `phase07_transfer_guard` |
+| a stop recorded after its day (DEC-159) carries its reason for good, lies in the past and over no recorded stop of its line, and a machine stop it names ran in its time (REV-1217); judged at the commit; who may, and which day has ended, are rules of the services | `phase07_late_downtime` |
 | a shift is withdrawn on its day, by who opened it, while no target, presence or handover hangs on it and no handover of the line was decided since (REV-1001) | `phase07_shift_withdraw_guard` |
+| the supervisor of a shift changes only while a handover waits for him, with whom, who, when and why, never to who handed over, and nothing else changes with him; this alone still changes a CLOSED shift (packet part 4, question 6) | `phase07_supervisor_guard`, `ck_..._shift_instance_replaced`, `..._replaced_by_other`; `TERMINAL_WHEN` |
 | one handover per line and shift; decided by the supervisor of the first shift opened on the line for a **later day**, never on the day of the shift itself; same person only with the marker | `uq_..._shift_handover_one`, `..._shift_handover_receiver`, `..._shift_handover_same_person` |
 | no maintenance order for a RETIRED machine or a cancelled stop, none ends before it was opened, no part need on an ended one (DEC-124) | `phase07_maintenance_order_guard`, `ck_maintenance_order_closed_after_opened`, `..._spare_part_need_open_only` |
 | no calibration ahead of time (Asia/Tehran) or for a RETIRED instrument; the key of a command names the row it added | `phase07_calibration_guard`, `..._calibration_record_open_only`, `phase07_maintenance_posting_guard` |

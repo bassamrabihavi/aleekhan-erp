@@ -38,7 +38,7 @@ from platform_core.engine.uow import UnitOfWork, unit_of_work
 from platform_core.material.models import MaterialItem, MaterialStatus
 from platform_core.material.units import Unit, approved_factors, find_factor
 
-from . import gates
+from . import gates, holds
 from .machines import COUNT, LOCATION
 from .models import (
     CycleCount,
@@ -1209,7 +1209,8 @@ def approve_count(
     request_id: uuid.UUID | None = None,
 ) -> tuple[CycleCount, PostingResult | None]:
     """DEC-102 (a): variances become COUNT_ADJUSTMENT entries only by this approval (never automatic). An
-    OPENING count posts nothing here (``post_opening_balance``)."""
+    OPENING count posts nothing here (``post_opening_balance``). A released lot that got more is put on hold
+    until a new inspection (DEC-162, PROVISIONAL by DEC-068; ``holds.hold_raised_lots``)."""
     authorize(caller, COUNT_APPROVE)
     gates.require_operation("approveCountAdjustment")
     memo = text(note, field="note", max_len=500)
@@ -1266,6 +1267,7 @@ def approve_count(
                 kind_code="COUNT_ADJUSTMENT",
             )
             result = PostingResult(tx, entries, [])
+            holds.hold_raised_lots(uow, caller, c.pk)
         record6(
             uow,
             resource=CNT_RES,
@@ -1564,6 +1566,7 @@ def _post_physical_opening(
             event="opening_posted",
             kind_code="OPENING",
         )
+        holds.hold_raised_lots(uow, caller, c.pk)
         out_lots = list(
             MaterialLot.objects.filter(pk__in={r["lot_id"] for r in rows}).order_by("lot_no", "id")
         )

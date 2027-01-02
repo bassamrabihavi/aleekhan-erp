@@ -1,0 +1,19 @@
+$ python <tmp>/s4d/reports/phase-08/step-4c/logs/mutation.py <tmp>/s4m
+tree: 08.4c working tree on the merge commit 7c5baf5e; database test_imp_c
+DETECTED places are not added up: test_the_places_of_a_lot_are_added_up | 1 failed, 12 passed in 95.34s (0:01:35)
+DETECTED a lowering count holds too: test_a_count_that_confirms_or_lowers_changes_nothing[9], test_a_count_that_confirms_or_lowers_changes_nothing[0], test_only_the_lot_that_got_more | 3 failed, 10 passed in 87.76s (0:01:27)
+DETECTED quarantine of the past forgotten: test_a_lot_released_from_quarantine_before_the_inspection_rule | 1 failed, 12 passed in 89.34s (0:01:29)
+DETECTED interim rule 7 ignored: test_a_lot_that_never_was_in_quarantine_nor_inspected_stays_free | 1 failed, 12 passed in 87.71s (0:01:27)
+DETECTED inspections of the past forgotten: test_a_lot_that_never_was_in_quarantine_nor_inspected_stays_free | 1 failed, 12 passed in 87.64s (0:01:27)
+DETECTED database trigger silent: test_the_database_refuses_a_surplus_without_a_hold | 1 failed, 12 passed in 87.65s (0:01:27)
+DETECTED count approval forgets the hold: test_a_released_lot_that_got_more_waits_for_a_new_inspection, test_who_approved_the_count_does_not_free_the_lot, test_the_places_of_a_lot_are_added_up | 7 failed, 6 passed, 1 error in 87.32s (0:01:27)
+DETECTED opening count forgets the hold: test_the_opening_count_of_a_material_follows_the_rule | 1 failed, 12 passed in 90.52s (0:01:30)
+DETECTED Quality not connected is ignored: test_without_quality_nothing_is_added | 1 failed, 12 passed, 1 error in 90.88s (0:01:30)
+DETECTED reservations stay active: test_a_released_lot_that_got_more_waits_for_a_new_inspection | 1 failed, 12 passed in 96.41s (0:01:36)
+DETECTED inspection without the standard in force: test_no_grade_without_all_values_or_without_a_standard | 1 failed, 37 passed in 141.44s (0:02:21)
+DETECTED the same for a return: test_a_critical_defect_in_a_return_releases_nothing | 1 failed, 20 passed in 140.34s (0:02:20)
+DETECTED an ended standard still counts: test_no_grade_without_all_values_or_without_a_standard | 1 failed, 37 passed in 137.25s (0:02:17)
+DETECTED files of a reversal without their decision: test_the_files_of_a_record_a_hold_and_a_reversal | 1 failed, 18 passed in 192.80s (0:03:12)
+DETECTED files of another kind of record: test_the_files_of_a_record_a_hold_and_a_reversal | 1 failed, 18 passed in 200.55s (0:03:20)
+15 mutations, 0 not detected or broken
+EXIT 0

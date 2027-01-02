@@ -19,7 +19,7 @@ const page = (items: unknown[]) => json({ items, page: { page_size: 100, next_cu
 const ACTIONS = ["production.batch.read", "production.shift.read", "production.downtime.read", "production.downtime.record", "production.reason_code.read"];
 const row = (over: object = {}) => ({ production_downtime_id: STOP, line_id: LINE, station_id: null, activity_id: null, reason_code_id: REASON, machine_downtime_id: null, started_at: `${DAY}T05:00:00Z`, ended_at: `${DAY}T05:20:00Z`, status: "RESOLVED", recorded_by: ME, recorded_at: NOW, recorded_late: true, late_reason: "دلیل ساختگی", row_version: 2, ...over });
 
-function show(role: string, stops: () => object[] = () => []): { method: string; path: string; body: unknown }[] {
+function show(role: string, stops: () => object[] = () => [], answer: () => Response = () => json(row(), 201)): { method: string; path: string; body: unknown }[] {
   const calls: { method: string; path: string; body: unknown }[] = [];
   const routes: Record<string, () => Response> = {
     "GET /version": () => json({ api_version: "v1", contract_version: "0.19.0-draft", build_commit: "abcdef1234567", environment: "dev" }),
@@ -29,7 +29,7 @@ function show(role: string, stops: () => object[] = () => []): { method: string;
     "GET /production/line-board": () => json({ items: [{ line_id: LINE, line_code: "SYN-L", line_title_fa: "خط ساختگی یک", shift_instance_id: null, work_batch_id: null, batch_no: null, serial_number: null, batch_operation_id: null, opc_operation_id: null, operation_title_fa: null, wip_ready_qty: 0, out_qty: 0, earned_standard_person_min: null, standard_state: "NO_STANDARD", open_downtime_count: 0 }], as_of: NOW, truncated: false }),
     "GET /production/reason-codes": () => page([{ reason_code_id: REASON, kind: "LINE_STOP", code: "SYN", title_fa: "علت ساختگی", outside_operator_control: true, needs_machine: false, status: "ACTIVE", row_version: 1 }]),
     "GET /production/downtimes": () => page(stops()),
-    "POST /production/downtimes": () => json(row(), 201),
+    "POST /production/downtimes": answer,
   };
   vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -88,8 +88,51 @@ describe("page 28, a stop of an earlier day", () => {
   });
 });
 
+describe("page 28, refusals of a stop say what to do (REV-1223)", () => {
+  const refusal = (field: string, code: string, extra: object = {}) => new Response(JSON.stringify({ type: "about:blank", title: "x", status: 409, code: "VALIDATION_FAILED", message_fa: "خطای ساختگی", request_id: id(99), errors: [{ field, code, message_fa: "" }], ...extra }), { status: 409, headers: { "Content-Type": "application/problem+json", "X-Request-ID": id(99) } });
+
+  it("a stop of today that began on an ended day; one before the last shift; one the supervisor may not record", async () => {
+    const answers = [refusal("late_reason", "REQUIRED"), refusal("started_at", "INVALID"), refusal("", "REVERSAL_WINDOW_CLOSED")];
+    show("production_manager", undefined, () => answers.shift() ?? json(row(), 201));
+    const user = await openStop();
+    await user.click(await screen.findByTestId("reason-choice-option"));
+    await user.click(screen.getByTestId("step-go"));
+    for (const text of [/با «توقف روزهای قبل که ثبت نشده است» ثبت کنید/, /پیش از آخرین شیفت این خط/, /فقط مدیر تولید ثبت می‌کند/]) {
+      await user.click(screen.getByTestId("step-go"));
+      expect(await screen.findByText(text)).toBeInTheDocument();
+      expect(screen.getByTestId("stop-dialog")).not.toHaveTextContent(/started_at|late_reason/);
+      await waitFor(() => { expect(screen.getByTestId("step-go")).toBeEnabled(); });
+    }
+  });
+
+  it("the late stop: a wrong hour is explained while typing, «9:00» is one; the refusals and the rule that is off", async () => {
+    const answers = [refusal("ended_at", "INVALID"), refusal("started_at", "INVALID"), refusal("late_reason", "LATE_STOP_RULE_NOT_APPROVED", { code: "RULE_NOT_APPROVED", decision_id: "DEC-068" })];
+    show("production_manager", undefined, () => answers.shift() ?? json(row(), 201));
+    const user = await openStop();
+    await user.click(screen.getByTestId("late-open"));
+    await user.click(await screen.findByTestId("reason-choice-option"));
+    await user.click(screen.getByTestId("step-go"));
+    await user.type(screen.getByTestId("late-day"), isoToJalaliInput(DAY));
+    await user.type(screen.getByTestId("late-start"), "9.00");
+    expect(screen.getByTestId("late-bad-time")).toHaveTextContent("مثل ۸:۳۰");
+    await user.clear(screen.getByTestId("late-start"));
+    await user.type(screen.getByTestId("late-start"), "9:00");
+    expect(screen.queryByTestId("late-bad-time")).toBeNull();
+    await user.type(screen.getByTestId("late-end"), "9:20");
+    await user.type(screen.getByTestId("reason-input"), "دلیل ساختگی");
+    for (const text of [/پایان این توقف هنوز نرسیده است/, /پیش از اولین شیفت ثبت‌شده این خط/, /ثبت دیرهنگام توقف خط تصویب نشده/]) {
+      await user.click(screen.getByTestId("step-go"));
+      expect(await screen.findByText(text)).toBeInTheDocument();
+      expect(screen.getByTestId("late-dialog")).not.toHaveTextContent(/started_at|ended_at/);
+      await waitFor(() => { expect(screen.getByTestId("step-go")).toBeEnabled(); });
+    }
+    expect(screen.getByTestId("rule-blocked-topic")).toHaveTextContent("ثبت دیرهنگام توقف");
+  });
+});
+
 it("a stop of an earlier day: times of the factory, over midnight, still running", () => {
   expect(lateSpan("2026-12-20", "23:50", "00:10")).toEqual({ started_at: "2026-12-20T20:20:00.000Z", ended_at: "2026-12-20T20:40:00.000Z", nextDay: true });
   expect(lateSpan("2026-12-20", "08:00", null)).toEqual({ started_at: "2026-12-20T04:30:00.000Z", nextDay: false });
-  for (const bad of [[null, "08:00", "09:00"], ["2026-12-20", "8:00", "09:00"], ["2026-12-20", "08:00", "24:00"], ["2026-12-20", "08:00", "08:00"], ["2026-12-20", "08:00", ""]] as [string | null, string, string][]) expect(lateSpan(...bad)).toBeNull();
+  expect(lateSpan("2026-12-20", "۸:۰۰", "9:05")).toEqual({ started_at: "2026-12-20T04:30:00.000Z", ended_at: "2026-12-20T05:35:00.000Z", nextDay: false }); // REV-1223
+  for (const bad of [[null, "08:00", "09:00"], ["2026-12-20", "8.00", "09:00"], ["2026-12-20", "08:00", "24:00"], ["2026-12-20", "08:00", "08:00"], ["2026-12-20", "08:00", ""]] as [string | null, string, string][]) expect(lateSpan(...bad)).toBeNull();
 });

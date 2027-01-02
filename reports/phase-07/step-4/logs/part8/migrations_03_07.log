@@ -1,0 +1,5 @@
+$ pytest platform_core/tests/test_phase03_migrations.py platform_core/tests/test_phase04_migrations.py platform_core/tests/test_phase05_migrations.py platform_core/tests/test_phase06_migrations.py platform_core/tests/test_phase07_migrations.py
+Fri Dec 25 01:37:54 UTC 2026
+...............................                                          [100%]
+31 passed in 2273.05s (0:37:53)
+exit 0

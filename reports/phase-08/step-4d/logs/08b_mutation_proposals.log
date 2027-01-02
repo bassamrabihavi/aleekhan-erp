@@ -1,0 +1,5 @@
+$ python <tmp>/s4e/reports/phase-08/step-4d/logs/mutation.py <tmp>/s4e proposals
+tree: 08.4d working tree on aa222187, factory corrected; database test_imp_a
+DETECTED proposals carry the decision: test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned | 1 failed, 27 passed in 383.13s (0:06:23)
+10 mutations, 0 not detected or broken
+EXIT 0

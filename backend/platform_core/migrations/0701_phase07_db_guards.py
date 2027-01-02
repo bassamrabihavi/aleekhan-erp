@@ -151,6 +151,11 @@ TERMINAL = {
     "maintenance_order": ("status", "DONE", "CANCELLED"),
     "maintenance_instrument": ("status", "RETIRED"),
 }
+# A closed shift never changes, but its supervisor may still be replaced: the handover of the shift before can wait
+# longer than the shift itself. ``phase07_supervisor_guard`` lets nothing else change with him.
+TERMINAL_WHEN = {
+    "production_shift_instance": "OLD.status <> 'CLOSED' OR NEW.supervisor_id IS NOT DISTINCT FROM OLD.supervisor_id"
+}
 _BATCH_ACTIVE = ("WORK_IN_PROGRESS", "QC_PENDING", "QC_RELEASED", "REWORK", "HOLD", "FG_RECEIVED", "SCRAPPED")
 _BATCH_EARLY = ("PLANNED", "MATERIAL_READY", "CUTTING")
 _BATCH_NEVER = ("FG_RECEIVED>SCRAPPED", "SCRAPPED>FG_RECEIVED", "MATERIAL_READY>PLANNED")
@@ -336,7 +341,19 @@ FROZEN: dict[str, tuple[str, str, tuple[str, ...]]] = {
             *_KEPT,
         ),
     ),
-    "production_shift_instance": ("-", "", ("status", "supervisor_id", *_KEPT)),
+    "production_shift_instance": (
+        "-",
+        "",
+        (
+            "status",
+            "supervisor_id",
+            "replaced_supervisor_id",
+            "supervisor_replaced_by_id",
+            "supervisor_replaced_at",
+            "supervisor_replace_reason",
+            *_KEPT,
+        ),
+    ),
     "production_shift_presence": ("-", "", ("present", *_KEPT)),
     "production_shift_handover": (
         "-",
@@ -588,9 +605,10 @@ def _composite_sql() -> tuple[str, str]:
 def _generic_sql() -> tuple[str, str]:
     fwd, rev = [], []
 
-    def add(name: str, table: str, when: str, call: str) -> None:
+    def add(name: str, table: str, when: str, call: str, only: str = "") -> None:
         assert len(name) <= 63, name
-        fwd.append(f"CREATE TRIGGER {name} {when} ON public.{table} FOR EACH ROW EXECUTE FUNCTION {call};")
+        each = f"FOR EACH ROW WHEN ({only})" if only else "FOR EACH ROW"
+        fwd.append(f"CREATE TRIGGER {name} {when} ON public.{table} {each} EXECUTE FUNCTION {call};")
         rev.append(f"DROP TRIGGER {name} ON public.{table};")
 
     for t in TOUCH:
@@ -608,7 +626,8 @@ def _generic_sql() -> tuple[str, str]:
         add(f"trg_{t}_append_only", t, "BEFORE UPDATE OR DELETE", f"platform_close_once_only({args})")
     for t, (col, *states) in TERMINAL.items():
         args = ", ".join(f"'{a}'" for a in (col, *states))
-        add(f"trg_{t}_a_terminal", t, "BEFORE UPDATE", f"platform_reject_terminal_update({args})")
+        call = f"platform_reject_terminal_update({args})"
+        add(f"trg_{t}_a_terminal", t, "BEFORE UPDATE", call, TERMINAL_WHEN.get(t, ""))
     for (t, col), edges in LIFECYCLES.items():
         args = ", ".join(f"'{a}'" for a in (col, *edges))
         add(f"trg_{t}_c_lifecycle", t, "BEFORE INSERT OR UPDATE", f"phase03_state_guard({args})")
@@ -2272,6 +2291,9 @@ BEGIN
     IF NEW.business_date <> (statement_timestamp() AT TIME ZONE 'Asia/Tehran')::date THEN
         PERFORM public.phase07_refuse('ck_production_shift_instance_today', 'SHIFT_NOT_TODAY', 'a shift is opened on its own day');
     END IF;
+    IF NEW.replaced_supervisor_id IS NOT NULL THEN
+        PERFORM public.phase07_refuse('ck_production_shift_instance_supervisor', 'STATE_NOT_ALLOWED', 'a new shift has replaced nobody');
+    END IF;
     RETURN NEW;
 END;
 $fn$;
@@ -2283,6 +2305,7 @@ CREATE FUNCTION phase07_shift_withdraw_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 BEGIN
     IF NEW.updated_by_id IS DISTINCT FROM NEW.supervisor_id
+       OR NEW.replaced_supervisor_id IS NOT NULL
        OR NEW.business_date <> (statement_timestamp() AT TIME ZONE 'Asia/Tehran')::date
        OR EXISTS (SELECT 1 FROM public.production_shift_target_revision WHERE shift_instance_id = NEW.id)
        OR EXISTS (SELECT 1 FROM public.production_shift_presence WHERE shift_instance_id = NEW.id)
@@ -2297,6 +2320,43 @@ END;
 $fn$;
 CREATE TRIGGER trg_production_shift_instance_withdraw BEFORE UPDATE ON public.production_shift_instance
     FOR EACH ROW WHEN (OLD.status = 'OPEN' AND NEW.status = 'WITHDRAWN') EXECUTE FUNCTION phase07_shift_withdraw_guard();
+
+-- The supervisor of a shift is absent and the handover of an earlier one waits for him (packet part 4, question 6 (a)): the
+-- production manager names another one, never himself and never who handed over; the row keeps whom, who, when and why, and
+-- nothing else changes with it. Who is a production manager or a supervisor of the line is a rule of the service.
+CREATE FUNCTION phase07_supervisor_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+    givers uuid[];
+BEGIN
+    IF NEW.supervisor_id = OLD.supervisor_id OR NEW.replaced_supervisor_id IS DISTINCT FROM OLD.supervisor_id
+       OR NEW.supervisor_replaced_by_id IS DISTINCT FROM NEW.updated_by_id
+       OR NEW.supervisor_replaced_at IS NOT DISTINCT FROM OLD.supervisor_replaced_at OR NEW.status <> OLD.status THEN
+        PERFORM public.phase07_refuse('ck_production_shift_instance_supervisor', 'STATE_NOT_ALLOWED',
+            'a supervisor is replaced by another person, with who, when and why, and with nothing else');
+    END IF;
+    SELECT array_agg(h.given_by_id) INTO givers
+      FROM public.production_shift_handover h JOIN public.production_shift_instance s ON s.id = h.shift_instance_id
+     WHERE h.status = 'SUBMITTED' AND s.line_id = NEW.line_id AND NEW.id = (
+           SELECT n.id FROM public.production_shift_instance n
+            WHERE n.line_id = s.line_id AND n.business_date > s.business_date AND n.status <> 'WITHDRAWN'
+            ORDER BY n.planned_start_at LIMIT 1);
+    IF givers IS NULL THEN
+        PERFORM public.phase07_refuse('ck_production_shift_instance_supervisor', 'NO_HANDOVER_WAITS',
+            'no handover waits for the supervisor of this shift');
+    END IF;
+    IF NEW.supervisor_id = ANY (givers) THEN
+        PERFORM public.phase07_refuse('ck_production_shift_instance_supervisor', 'SUPERVISOR_HANDED_OVER',
+            'who handed over does not take over');
+    END IF;
+    RETURN NEW;
+END;
+$fn$;
+CREATE TRIGGER trg_production_shift_instance_supervisor BEFORE UPDATE ON public.production_shift_instance
+    FOR EACH ROW WHEN ((OLD.supervisor_id, OLD.replaced_supervisor_id, OLD.supervisor_replaced_by_id, OLD.supervisor_replaced_at,
+                        OLD.supervisor_replace_reason)
+        IS DISTINCT FROM (NEW.supervisor_id, NEW.replaced_supervisor_id, NEW.supervisor_replaced_by_id, NEW.supervisor_replaced_at,
+                          NEW.supervisor_replace_reason)) EXECUTE FUNCTION phase07_supervisor_guard();
 
 CREATE FUNCTION phase07_handover_deferred() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
@@ -2332,8 +2392,9 @@ CREATE FUNCTION phase07_handover_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     receiver uuid;
+    replaced uuid;
 BEGIN
-    SELECT n.supervisor_id INTO receiver
+    SELECT n.supervisor_id, n.replaced_supervisor_id INTO receiver, replaced
       FROM public.production_shift_instance s
       JOIN public.production_shift_instance n ON n.line_id = s.line_id
        AND n.business_date > s.business_date AND n.status <> 'WITHDRAWN'
@@ -2342,6 +2403,10 @@ BEGIN
     IF receiver IS NULL OR NEW.received_by_id IS DISTINCT FROM receiver THEN
         PERFORM public.phase07_refuse('ck_production_shift_handover_receiver', 'STATE_NOT_ALLOWED',
             'the supervisor of the next working day of the line accepts or disputes');
+    END IF;
+    IF replaced IS NOT NULL AND receiver = NEW.given_by_id THEN  -- handed over after the change
+        PERFORM public.phase07_refuse('ck_production_shift_handover_receiver', 'SUPERVISOR_HANDED_OVER',
+            'who took the place of an absent supervisor does not take over from himself');
     END IF;
     RETURN NEW;
 END;
@@ -2363,19 +2428,29 @@ CREATE CONSTRAINT TRIGGER trg_production_shift_handover_line_z_count AFTER INSER
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION phase07_handover_line_deferred();
 
 -- --------------------------------------------------------------------------------- handover between lines
--- An accepted count changes only by being sent back, and its first figures never (packet part 4, question 9). A new
--- count names one that was sent back, of the same order and the same two lines. How many sets the receiving line has
--- used, and so how many may go back, is a rule of the service (handed.unused_sets).
+-- An accepted count changes only by being sent back, and its first figures never (DEC-158). A new
+-- count names one that was sent back, of the same order and the same two lines. At most the count itself goes back, and what
+-- the counts sent back before left with the receiving line (REV-1216). How many sets that line has used, and so how many may
+-- go back, is a rule of the service (handed.unused_sets).
 CREATE FUNCTION phase07_transfer_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
     old_count record;
+    rest bigint;
 BEGIN
     IF TG_OP = 'UPDATE' THEN
         IF NEW.status <> 'SENT_BACK' OR (NEW.received_qty, NEW.received_by_id, NEW.decided_at, NEW.note)
            IS DISTINCT FROM (OLD.received_qty, OLD.received_by_id, OLD.decided_at, OLD.note) THEN
             PERFORM public.phase07_refuse('ck_production_batch_transfer_first_count', 'STATE_NOT_ALLOWED',
                 'an accepted count is sent back, never changed');
+        END IF;
+        SELECT COALESCE(sum(t.received_qty - t.sent_back_qty), 0) INTO rest
+          FROM public.production_batch_transfer t JOIN public.production_work_batch w ON w.id = t.work_batch_id
+         WHERE t.status = 'SENT_BACK' AND (t.from_line_id, t.to_line_id) = (NEW.from_line_id, NEW.to_line_id)
+           AND w.work_order_id = (SELECT work_order_id FROM public.production_work_batch WHERE id = NEW.work_batch_id);
+        IF NEW.sent_back_qty > NEW.received_qty + rest THEN
+            PERFORM public.phase07_refuse('ck_production_batch_transfer_sent_back', 'STATE_NOT_ALLOWED',
+                'more than the receiving line still has of these counts');
         END IF;
         RETURN NEW;
     END IF;
@@ -2415,8 +2490,8 @@ END;
 $fn$;
 CREATE TRIGGER trg_production_downtime_guard BEFORE INSERT ON public.production_downtime
     FOR EACH ROW EXECUTE FUNCTION phase07_downtime_guard();
--- A stop recorded after its day (packet part 4, question 10) began and ended in the past and lies over no recorded stop
--- of its line. Judged at the commit, because it gets its end in a second step. Every write of the services holds the lock
+-- A stop recorded after its day (DEC-159) began and ended in the past and lies over no recorded stop
+-- of its line; the stop of a machine it names ran in its own time (REV-1217). Judged at the commit, because it gets its end in a second step. Every write of the services holds the lock
 -- of the audit chain, so two of them see each other. Which day has ended, and who may do this, are rules of the service.
 CREATE FUNCTION phase07_late_downtime() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
@@ -2433,6 +2508,12 @@ BEGIN
            AND tstzrange(x.started_at, x.ended_at) && tstzrange(d.started_at, d.ended_at)) THEN
         PERFORM public.phase07_refuse('ck_production_downtime_late_overlap', 'STOP_OVERLAPS',
             'a stop of this line is recorded for that time');
+    END IF;
+    IF d.machine_downtime_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM public.maintenance_downtime x WHERE x.id = d.machine_downtime_id
+           AND x.start_at < COALESCE(d.ended_at, 'infinity') AND COALESCE(x.actual_recovery_at, 'infinity') > d.started_at) THEN
+        PERFORM public.phase07_refuse('ck_production_downtime_late_machine', 'INVALID',
+            'the machine did not stand at that time');
     END IF;
     RETURN NULL;
 END;

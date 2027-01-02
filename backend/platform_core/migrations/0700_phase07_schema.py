@@ -3,7 +3,7 @@
 THE NUMBERS 0700 - 0703 ARE TEMPORARY: PHASE_07 is work ahead and is renumbered when PHASE_06 is accepted. That is a
 rename of the files plus the ``dependencies`` of each; no other file names them (tests and fixtures look a migration up by
 the part after the number, ``platform_core.devtools.phase07_factories.migration``).
-Until then the four files are also edited in place: a database that applied them is recreated, or goes back to 0061 first
+Until then the four files are also edited in place: a database that applied them is recreated, or goes back to 0063 first
 (REV-0971; today only scratch databases did).
 
 45 tables (docs/discovery/PHASE_07_DISCOVERY.md section 6, docs/db/PHASE_07_ERD.md). Not here, because they reference the
@@ -20,7 +20,7 @@ One table of PHASE_01 changes, additive: ``platform_user.account_kind`` gets DIS
 (DEC-121, employer 2026-12-24 08:28:33 UTC, the exception to one account per person of DEC-052).
 
 The 49 steps are one operation (:class:`InOneStep`): the statements and their order are those of the single operations, but
-Django builds its historical models once, not once per step. Going back to 0061 took 43 s before and takes a few now.
+Django builds its historical models once, not once per step. Going back to 0061 (then the head of PHASE_06) took 43 s before and takes a few now.
 
 Reverse: drops the tables (``phase07_rollback_guard`` refuses first while one of them has a row).
 """
@@ -66,7 +66,7 @@ class InOneStep(Operation):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("platform_core", "0061_dec017_matrix_v62"),
+        ("platform_core", "0063_dec011_time_method"),
     ]
 
     operations = [
@@ -1508,7 +1508,6 @@ class Migration(migrations.Migration):
                                 ("sent_back_by__isnull", False),
                                 ("sent_back_qty__gte", 1),
                                 ("sent_back_qty__isnull", False),
-                                ("sent_back_qty__lte", models.F("received_qty")),
                                 ("status", "SENT_BACK"),
                             ),
                             models.Q(
@@ -1639,6 +1638,30 @@ class Migration(migrations.Migration):
                         to="platform_core.user",
                     ),
                 ),
+                (
+                    "replaced_supervisor",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                (
+                    "supervisor_replaced_by",
+                    models.ForeignKey(
+                        blank=True,
+                        db_index=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="platform_core.user",
+                    ),
+                ),
+                ("supervisor_replaced_at", models.DateTimeField(blank=True, null=True)),
+                ("supervisor_replace_reason", models.CharField(blank=True, db_default="", max_length=500)),
             ],
             options={
                 "db_table": "production_shift_instance",
@@ -1647,6 +1670,8 @@ class Migration(migrations.Migration):
                     models.Index(fields=["calendar_revision"], name="ix_psi_calendar_revision"),
                     models.Index(fields=["shift"], name="ix_psi_shift"),
                     models.Index(fields=["supervisor"], name="ix_psi_supervisor"),
+                    models.Index(fields=["replaced_supervisor"], name="ix_psi_replaced_supervisor"),
+                    models.Index(fields=["supervisor_replaced_by"], name="ix_psi_supervisor_replaced_by"),
                     models.Index(fields=["created_by"], name="ix_psi_created_by"),
                     models.Index(fields=["updated_by"], name="ix_psi_updated_by"),
                 ],
@@ -1665,6 +1690,41 @@ class Migration(migrations.Migration):
                     models.CheckConstraint(
                         condition=models.Q(("planned_start_at__lt", models.F("planned_end_at"))),
                         name="ck_production_shift_instance_interval",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(
+                                ("replaced_supervisor__isnull", True),
+                                ("supervisor_replace_reason", ""),
+                                ("supervisor_replaced_at__isnull", True),
+                                ("supervisor_replaced_by__isnull", True),
+                            ),
+                            models.Q(
+                                django.db.models.lookups.GreaterThanOrEqual(
+                                    django.db.models.functions.text.Length("supervisor_replace_reason"), 3
+                                ),
+                                ("replaced_supervisor__isnull", False),
+                                ("supervisor_replaced_at__isnull", False),
+                                ("supervisor_replaced_by__isnull", False),
+                            ),
+                            _connector="OR",
+                        ),
+                        name="ck_production_shift_instance_replaced",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            models.Q(
+                                ("replaced_supervisor__isnull", True),
+                                models.Q(("replaced_supervisor", models.F("supervisor")), _negated=True),
+                                _connector="OR",
+                            ),
+                            models.Q(
+                                ("supervisor_replaced_by__isnull", True),
+                                models.Q(("supervisor_replaced_by", models.F("supervisor")), _negated=True),
+                                _connector="OR",
+                            ),
+                        ),
+                        name="ck_production_shift_instance_replaced_by_other",
                     ),
                     models.CheckConstraint(
                         condition=models.Q(("row_version__gte", 1)),

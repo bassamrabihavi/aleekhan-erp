@@ -37,6 +37,7 @@ from ..product_models import (
     InspectionStatus,
     ProductHoldStatus,
     QualityBlockedGoodsDisposition,
+    QualityDisposition,
     QualityInspection,
     QualityProductHold,
     QualityReleaseRecord,
@@ -56,6 +57,7 @@ class _Read:
     state: str = ""  # state column, "" = none
     states: Collection[str] = ()
     owner: str = ""  # column of the person who counts as owner for a grant of mode OWN
+    made: str = "created_at"
 
 
 READS: Final[dict[str, _Read]] = {
@@ -84,6 +86,7 @@ READS: Final[dict[str, _Read]] = {
     "lot_inspection": _Read(
         QualityLotInspection, "quality.inspection.read", "status", InspectionStatus.values
     ),
+    "disposition": _Read(QualityDisposition, "quality.inspection.read", made="decided_at"),
     "release_record": _Read(
         QualityReleaseRecord, "quality.release_status.read", "state", ReleaseState.values
     ),
@@ -138,4 +141,4 @@ def list_records(
         if not read.state:
             refuse(R8.INVALID, field="state", detail="these records have no state")
         rows = rows.filter(**{read.state: inputs.choice(state, "state", read.states)})
-    return list(rows.order_by("-created_at", "-pk")[start : start + size])
+    return list(rows.order_by(f"-{read.made}", "-pk")[start : start + size])

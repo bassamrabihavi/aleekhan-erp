@@ -893,3 +893,21 @@ No migration, no change of the contract, no permission seeded. Checklist with th
 **Other files of the platform changed**: default database names of `drill.sh` and `roles_check.sh` (now with `test_`, which the builders ask for; a drill prefix without it is refused), `drill_verify_phase02.py` leaves out the made-up year 1300, the perf stage of `tools/ci_local.sh`, five files in `docs/ops/`.
 
 **Open for the employer** (checklist section 7; nothing decided here): the matrix and DEC-019; stock that a counter can read during his count; the correction of one's own delivery result (REV-1904); the limits of a late departure (REV-1903); found pieces (N9-16); personal data in reasons and how long proofs are kept; old picks that nobody is told about.
+
+## 40. Sixth merge: PHASE_08 at beea2c7c (2027-01-02)
+Exactly that state (08.4c to 08.4e, reviewed: PASS). It brings `0809_phase08_count_raises_released_lot` and, through PHASE_07 612dd5e9, PHASE_06 up to 0063: matrix v6.3, contract 0.22.0-draft.
+Order of the migrations: … 0062, 0063, 0700 – 0703, 0800 – 0809, 0900 – 0909; one leaf; **0900 depends on 0809**. Earlier ones were changed in place, so **every database must be created again**.
+
+| Conflict | Kept |
+|---|---|
+| `engine/events.py`, `event_catalogue.golden.json` | Our last migration (0909) |
+| `test_phase03/04/05/06_migrations.py`, `test_phase06_matrix.py`; `test_phase04_dec011.py` (no conflict, adapted) | Their text with `phase09_names.HEAD` as the last migration |
+| `test_phase08_matrix.py` | Theirs; it goes to 0808 itself now, so our step before it is gone |
+| `planning/snapshot.py` | Both. DEC-011 items 7 and 8 (an estimate, or a standard flagged for re-study, never makes a commitment FIRM) also hold for the frozen operations of a serial: `_standards_published` |
+| `ActionError.tsx` | Both: `says` (a whole sentence of the page, theirs) goes first, then `reasons` and `title` (ours) |
+| `errorLabels.ts` | Both: `REASON8` before `REASON9` |
+
+0909 replaces no function that 0062, 0063 or 0809 define. `rollback_rehearsal.sh` goes back to 0809 now.
+
+**Not merged:** PHASE_07 fc901adc (PHASE_06 up to 0064, matrix v6.4, their 0700 – 0703 behind it). Their review of the pages (07.5) asked for rework, and the branch has moved on since. After their PASS: 0700 depends on 0064, all databases again.
+PHASE_08 after beea2c7c brings `quality/ports.py`: connect `free_in_store` and `blocked_pieces_gone` in `PlatformCoreConfig.ready`; `BLOCKED_GOODS_STILL_IN_STORE` and `GRADED_RETURN_STILL_OPEN` need an entry in our test that reads their refusals. We confirmed that an open notice without a receipt is always a wrong grade.

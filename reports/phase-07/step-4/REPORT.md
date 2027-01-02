@@ -358,7 +358,7 @@ The marker of a closed key itself expired after 24 hours in this part (REV-1183)
 Not run: the engine and database rule groups (not touched), the round trip (no migration changed), full CI.
 
 ## 16. After review round 3, a wrong count between two lines, late line stops (part 5, 2026-12-24)
-Commit: points 1 to 6 as WIP `4aa2bfc6`; late stops, the hook for PHASE_09 and the last tests: not committed yet. Tests on the merged tree `1945d56f` (page rework of
+Commit: points 1 to 6 as WIP `4aa2bfc6`; late stops, the hook for PHASE_09 and the last tests: `31f55abd`; decided quantity and posted pieces in `goods_decision`: `624015da`. Tests on the merged tree `1945d56f` (page rework of
 07.5 and PHASE_06 up to c64af738, which changes no backend file).
 
 ### 16.1 What was built
@@ -427,7 +427,7 @@ Not run: full CI (DEC-083), load, a real virus scanner.
 **Rollback:** revert the files; a database goes back to 0061 with these files, refused while a PHASE_07 table has rows.
 
 ## 17. Starting only on the own line, and a faster way back over 0700 (part 7, 2026-12-25)
-Commit: not committed yet; on `f5a75025`.
+Commit: `546f6521`, on `f5a75025`.
 
 ### 17.1 Own line (packet part 4, question 7 (a), PROVISIONAL by the two-hour rule)
 | Point | Built |
@@ -479,3 +479,71 @@ The first run of the new tests failed in three places, all in the tests (a clien
 Not run: contracts and privacy of phases 01 to 06, migrations of 03 to 05, the other E2E specs of PHASE_07, full CI (DEC-083), and the branches of PHASE_08 and PHASE_09 with this 0700.
 
 **Rollback:** revert the files; nothing in a database changes.
+
+---
+
+## 18. PHASE_06 up to 0063, review round 4, an absent supervisor (part 8, 2026-12-25)
+Commit: not committed yet; on `546f6521`. The merge of PHASE_06 (`95194758`) is a commit of its own; everything else of this section comes after it.
+
+### 18.1 Merge of PHASE_06 (matrix 6.3, time method, contract 0.22.0-draft)
+| Place | Resolved to |
+|---|---|
+| order of the migrations | 0700 depends on `0063_dec011_time_method`; the way back, the round trip and the factories of PHASE_07 end there too |
+| matrix 7.0 (0703) | starts from version 6.3 of production manager and planning manager and goes back to it. `time_standard.publish` stays with the planning manager; `test_nothing_of_v61_to_v63_is_lost` |
+| rules in force | DEC-011 of PHASE_06 and the rules of PHASE_07 side by side |
+| events | the list of PHASE_07, with everything PHASE_06 added |
+| merged without a conflict, wrong all the same | 0700, 0703, `phase07_factories.py`, `db_roundtrip.sh`, the ERD, `test_phase07_matrix.py`, `test_phase04_dec011.py` (it named 0063 as the last migration) |
+
+### 18.2 Review round 4
+| Point | Changed |
+|---|---|
+| REV-1215 | `_within` counts what a decision opened as STORE_BLOCKED and as RECEIPT_REVERSED together. `apply_fg_receipt` is untouched |
+| REV-1216 | the next count sent back between the two lines takes the rest of the earlier ones, so `sent_back_qty` may be more than `received_qty` of its row. The CHECK `sent_back_qty <= received_qty` became a rule of the trigger: at most the count and that rest. Both orders tested. **Limit:** without a next count (the right number is zero) the rest stays with the receiving line; there the wrong entry is undone first |
+| REV-1217 | a late stop names only a machine stop that overlaps its own time (`INVALID` on `machine_downtime_id`), in the service and in the database |
+| REV-1218 | sections 16 and 17 and `REPORT.json` name their commits |
+| DEC-158, DEC-159 | refusals, policy, contract, discovery, ERD and golden files. The own-line rule (question 7) and 18.3 (question 6) have no number yet; their refusals name DEC-068 |
+
+### 18.3 The supervisor of the next shift is absent (packet part 4, question 6 (a), PROVISIONAL)
+Asked 2026-12-24 23:24 UTC; by the two-hour rule not in force before 2026-12-25 01:24. One line in `policy.PROVISIONAL` switches it off (`SUPERVISOR_RULE_NOT_APPROVED`).
+
+| Point | Built |
+|---|---|
+| Service (`production/standin.py`) | the production manager names another supervisor of that shift with a written reason, only while a handover waits for the present one |
+| Refused | `NO_HANDOVER_WAITS`, `SUPERVISOR_NOT_OF_LINE` (409); `SUPERVISOR_HANDED_OVER`, `SUPERVISOR_IS_MANAGER` (403); the same person again (400) |
+| Afterwards | the new one accepts or disputes. The old one neither decides nor withdraws the shift. Who opened it, presence, targets, entries and figures stay |
+| API | `getShiftSupervisorChoice`, `replaceShiftSupervisor` on `/production/shifts/{shift_instance_id}/supervisor`; a shift also names `opened_by`, `supervisor_replaced_at` and `receiver_shift_instance_id`. Contract: 112 operations on 100 paths, 102 refusal reasons |
+| Database | four columns, two CHECKs, `phase07_supervisor_guard`: with whom, who, when and why; only while a handover waits; never who handed over |
+| Record | audit with reason, before and after; event `production.shift.supervisor_replaced`, which names nobody |
+
+**Our readings, for the employer.** (1) No other production manager can be named either, also one who is a supervisor too. (2) A closed shift gets another supervisor as well when the
+handover before it still waits. (3) The new supervisor cannot withdraw the shift, because he did not open it. (4) The replaced one keeps the ordinary rights of his role on
+the line. (5) The row keeps the last change; earlier ones are in the audit.
+
+**Gap.** No page yet (page 28).
+
+### 18.4 Tests (`logs/part8/`)
+| Check | Result | Log |
+|---|---|---|
+| services of PHASE_07 and rules state, two halves | 158 and 147 passed | `phase07_services.log`, `phase07_services_2.log` |
+| two sessions at once | 40 passed | `phase07_races.log` |
+| database rules | 62 passed | `phase07_guards.log` |
+| engine, equivalence, schema, matrix 7.0 | 535 passed | `phase07_engine_schema.log` |
+| HTTP of PHASE_07 and planned contract | 119 passed | `api07.log` |
+| contracts 01 to 06, planned contracts, route parity, BOLA, events | 6716 passed | `contracts.log` |
+| privacy 01 to 06 | 188 passed | `privacy.log` |
+| PHASE_04 time (DEC-011, services, engine, flows) | 108 passed | `phase04_time.log` |
+| services of PHASE_05 and 06, flows of PHASE_05 | 86 passed | `phase05_06_services.log` |
+| migrations 03 to 07 | 31 passed | `migrations_03_07.log` |
+| schemas 00 to 06, matrix 6.x | 231 passed | `schema_matrix_all.log` |
+| round trip | pass, schema difference empty, 47 526 lines | `roundtrip.log` |
+| roles of the database | 360 passed | `roles_check.log` |
+| ruff, format, mypy (616 files), makemigrations, secret scan (tree) | pass | `static.log` |
+| frontend typecheck, lint; unit tests | pass; 333 passed | `frontend_static.log`, `frontend_vitest.log` |
+
+The first run of the database rules had one failure (`phase07_guards_first_run.log`): an older test changed the supervisor of a shift freely to set up its case, which the new guard
+refuses. The test now asks for that refusal and sets the case up without triggers. The merge alone: `merge_matrix_migrations.log` (189 passed) and `merge_contracts.log` (919 passed;
+files of 18.2 and 18.3 were already being edited during that run, so `contracts.log` is the evidence).
+
+Not run: E2E and fidelity (no page changed; the frontend got only five texts), the other tests of phases 00 to 06, full CI (DEC-083), load, and the branches of PHASE_08 and PHASE_09 with these migrations.
+
+**Rollback:** revert the files; a database goes back to 0063 with these files, refused while a PHASE_07 table has rows. One with an earlier 0700 or 0701 is recreated.
