@@ -82,7 +82,13 @@ def test_gate_three_then_seven_of_ten(w: Depot) -> None:
 
     three = planned(3)
     line = ok(call(wo, "pickShipment", three, {"lines": w.goods_for(three)}), "pickShipment")["lines"][0]
-    assert line["picks"] == [{"qc_release_id": str(w.rec.pk), "location_id": str(w.a.pk), "qty": 3}]
+    (p,) = line["picks"]
+    assert p == {
+        "qc_release_id": str(w.rec.pk),
+        "location_id": str(w.a.pk),
+        "qty": 3,
+        "hidden_by_count": None,
+    }
     assert line["actual_grades"] == ["A+"] and _left() == 0
     seen = check(three)
     assert seen["eligible"] and seen["findings"] == [] == seen["not_checked"]

@@ -1,0 +1,17 @@
+# command: python -m pytest --reuse-db -p no:cacheprovider -q -m perf --tb=short --show-capture=no platform_core/tests/test_perf_phase09.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_p09_mc2
+# env: ALEEKHAN_PERF_OUT=../reports/phase-09/step-7b/logs/04_perf_phase09.json
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2027-01-02T12:30:45Z
+# ---- output
+.                                                                        [100%]
+1 passed in 354.29s (0:05:54)
+# exit code: 0
+# finished (UTC): 2027-01-02T12:36:41Z

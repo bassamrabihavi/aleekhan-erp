@@ -27,7 +27,7 @@ import { CloseoutDialog, ReturnDialog, ReturnTable } from "./deliveryDialogs";
 import { CreatePlanDialog, DocumentDialog, ShipmentDialog, type Commands } from "./dispatchDialogs";
 import { Denied, InfoButtons, Kpis, SearchField } from "./engTemplate";
 import { P3Head } from "./phase03Shared";
-import { CustomerRef, PhoneRows, Replayed, StaleMark, SummaryKpi } from "./p9Shared";
+import { CustomerRef, HiddenNote, PhoneRows, Qty, Replayed, StaleMark, SummaryKpi } from "./p9Shared";
 import { P6Pager, ProductionChips } from "./phase06Shared";
 
 const TITLE = "ارسال، حواله و تحویل مشتری";
@@ -437,6 +437,8 @@ function Commitments({ onHistory }: { onHistory: (serial: string) => void }) {
       <div className="p3panel__head"><h2 id="p27-commitments">تعهدهای باز</h2><span className="muted">سفارش‌هایی که هنوز کامل ارسال نشده‌اند</span></div>
       <DataView query={q} loading="در حال دریافت تعهدهای باز…" errorTitle="تعهدهای باز دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "تعهد بازی وجود ندارد." }}>
         {(d) => (
+          <>
+          <HiddenNote rows={d.items} />
           <TableWrap>
             <table className="p3table p9cards" data-testid="open-commitments">
               <thead><tr><th scope="col">سریال</th><th scope="col">مشتری</th><th scope="col">سفارش</th><th scope="col">برنامه‌شده</th><th scope="col">در راه</th><th scope="col">تحویل‌شده</th><th scope="col">مانده</th><th scope="col">آماده در انبار</th><th scope="col">موعد</th><th scope="col">سابقه</th></tr></thead>
@@ -450,7 +452,7 @@ function Commitments({ onHistory }: { onHistory: (serial: string) => void }) {
                     <td data-label="در راه">{toFaDigits(c.quantities.in_transit_qty)}</td>
                     <td data-label="تحویل‌شده">{toFaDigits(c.quantities.delivered_qty)}</td>
                     <td data-label="مانده">{toFaDigits(c.quantities.outstanding_qty)}</td>
-                    <td data-label="آماده در انبار">{toFaDigits(c.dispatchable_qty)}</td>
+                    <td data-label="آماده در انبار"><Qty value={c.dispatchable_qty} /></td>
                     <td data-label="موعد">{c.requested_due_date ? formatJalaliDate(c.requested_due_date) : "ثبت نشده"}</td>
                     <td data-label="سابقه"><button type="button" className="btn btn--outline btn--small" aria-label={`سابقه سریال ${c.serial_number}`} onClick={() => { onHistory(c.serial_id); }} data-testid="commitment-history">سابقه</button></td>
                   </tr>
@@ -458,6 +460,7 @@ function Commitments({ onHistory }: { onHistory: (serial: string) => void }) {
               </tbody>
             </table>
           </TableWrap>
+          </>
         )}
       </DataView>
       <P6Pager paging={paging} next={q.data?.page.next_cursor} label="تعهدهای باز" />

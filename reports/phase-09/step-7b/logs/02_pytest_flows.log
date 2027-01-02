@@ -1,0 +1,46 @@
+# command: python -m pytest --create-db -p no:cacheprovider -q --tb=short --show-capture=no platform_core/tests/test_api_phase09_flows.py platform_core/tests/test_api_phase09_store_flows.py platform_core/tests/test_api_phase09_delivery_flows.py
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_p09_mc3
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2027-01-02T12:23:40Z
+# ---- output
+.......F........F..................F...................                  [100%]
+=================================== FAILURES ===================================
+____________ test_a_plan_shows_that_nothing_is_picked_or_delivered _____________
+platform_core/tests/test_api_phase09_flows.py:287: in test_a_plan_shows_that_nothing_is_picked_or_delivered
+    assert row == plain(reads.list_open_commitments(w.wo.caller))[0]
+E   AssertionError: assert {'serial_id':...39603bd', ...} == {'serial_id':...39603bd', ...}
+E     
+E     Omitting 11 identical items, use -vv to show
+E     Left contains 1 more item:
+E     {'hidden_by_count': None}
+E     Use -v to get more diff
+___________________ test_a_short_receipt_and_its_discrepancy ___________________
+platform_core/tests/test_api_phase09_store_flows.py:78: in test_a_short_receipt_and_its_discrepancy
+    assert {k: v for k, v in figures.items() if k != "as_of"} == {
+E   AssertionError: assert {'receivable_...oday': 1, ...} == {'receivable_...oday': 1, ...}
+E     
+E     Omitting 6 identical items, use -vv to show
+E     Left contains 1 more item:
+E     {'hidden_by_count': None}
+E     Use -v to get more diff
+______________________ test_gate_three_then_seven_of_ten _______________________
+platform_core/tests/test_api_phase09_delivery_flows.py:85: in test_gate_three_then_seven_of_ten
+    assert line["picks"] == [{"qc_release_id": str(w.rec.pk), "location_id": str(w.a.pk), "qty": 3}]
+E   AssertionError: assert [{'qc_release...count': None}] == [{'qc_release...6', 'qty': 3}]
+E     
+E     At index 0 diff: {'qc_release_id': '557341c4-cc03-4f82-a395-ee395da385bd', 'location_id': '573bcb04-3125-435d-9690-3c24ad6fb116', 'qty': 3, 'hidden_by_count': None} != {'qc_release_id': '557341c4-cc03-4f82-a395-ee395da385bd', 'location_id': '573bcb04-3125-435d-9690-3c24ad6fb116', 'qty': 3}
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase09_flows.py::test_a_plan_shows_that_nothing_is_picked_or_delivered
+FAILED platform_core/tests/test_api_phase09_store_flows.py::test_a_short_receipt_and_its_discrepancy
+FAILED platform_core/tests/test_api_phase09_delivery_flows.py::test_gate_three_then_seven_of_ten
+3 failed, 52 passed in 405.05s (0:06:45)
+# exit code: 1
+# finished (UTC): 2027-01-02T12:30:28Z

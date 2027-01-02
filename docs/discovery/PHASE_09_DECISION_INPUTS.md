@@ -143,6 +143,10 @@ Blocks nothing any more.
 **ANSWERED by the employer (card, 2026-12-23 04:49 UTC): option (a).**
 - (a) **Same as the material count: blind, approved by another person, difference posted with a reason.** Recommended.
 Blocks nothing any more.
+**Follow-up (F-2), applied as PROVISIONAL (DEC-068 default) on 2027-01-02, 12:39 UTC:** card of 10:10 UTC, no answer after two
+hours; recommended option (a). While a count is open, the book quantity of its place is hidden from whoever started it or
+counts in it, in every answer, until the submit. Other option: (b) only the count dialog shows no number (as before). Reversible
+with `FG_COUNT_HIDES_STOCK = False`. The card stays open and a later answer wins. Logged as DEC-188 PROVISIONAL (PHASE_06 branch, 5fa42c9d).
 
 ## N9-12 = DEC-127 (P1) — goods lost on the way
 **ANSWERED by the employer (card, 2026-12-22 20:01 UTC): option (a), still owed.** In the decision log; the contract gate is lifted. The rules already count it this way (`LineFlow.lost`).

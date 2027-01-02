@@ -198,9 +198,11 @@ export function useReturnsOf(serials: readonly string[]) {
 export function useWrongEntries(s: { lines: readonly ShipmentLine[] } | undefined) {
   const q = useReturnsOf((s?.lines ?? []).filter((l) => l.refused_qty > 0).map((l) => l.serial_id));
   const { data } = current(q);
+  const wrong = (data ?? []).filter((r) => r.origin === "DISPATCH_ENTRY_ERROR" && r.state !== "CANCELLED");
+  const hidden = wrong.some((r) => r.hidden_by_count !== null);
   return {
-    unknown: q.isError,
-    of: (l: ShipmentLine): number => (data ?? []).filter((r) => r.shipment_line_id === l.shipment_line_id && r.origin === "DISPATCH_ENTRY_ERROR" && r.state !== "CANCELLED").reduce((n, r) => n + (r.counted_qty ?? 0), 0),
+    unknown: q.isError || hidden,
+    of: (l: ShipmentLine): number => wrong.filter((r) => !hidden && r.shipment_line_id === l.shipment_line_id).reduce((n, r) => n + (r.counted_qty ?? 0), 0),
   };
 }
 

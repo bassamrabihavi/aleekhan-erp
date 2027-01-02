@@ -12,12 +12,9 @@ from typing import Any, Final
 from django.db.models import (
     BigIntegerField,
     Case,
-    Exists,
     ExpressionWrapper,
     F,
     Func,
-    OuterRef,
-    Q,
     QuerySet,
     Value,
     When,
@@ -31,7 +28,6 @@ from platform_core.dispatch.commands import ACTION, Outcome
 from platform_core.dispatch.services import counts, receipts, returns, stock, stock_reads
 from platform_core.dispatch.stock_models import (
     FgCount,
-    FgCountLine,
     FgCountState,
     FgReceipt,
     FgReceiptDiscrepancy,
@@ -41,22 +37,16 @@ from platform_core.product_identity.models import SERIAL_NUMBER_PATTERN
 
 from ..phase01.common import NO_STORE, etag_response, query_choice, query_uuid
 from ..phase02.common import GLOBAL
+from . import blind
 from .bodies import NO_BODY
-from .common import Phase09View, command, listing, plain, record_of
+from .common import Answer, Phase09View, command, listing, plain, record_of
 from .delivery_views import on_return
 
 
-def _receipt_answer(_caller: Caller, out: Outcome) -> dict[str, Any]:
+def _receipt_answer(caller: Caller, out: Outcome) -> dict[str, Any]:
     # the state of a receipt is derived in the query
-    return stock_reads.receipt_views(stock_reads._with_state(FgReceipt.objects.filter(pk=out.id)))[0]
-
-
-def _counting_now(caller: Caller) -> set[uuid.UUID]:
-    """Locations with an open count that this person started or counted in."""
-    mine = Q(created_by=caller.user_id) | Exists(
-        FgCountLine.objects.filter(count=OuterRef("pk"), counted_by=caller.user_id)
-    )
-    return set(FgCount.objects.filter(mine, state="OPEN").values_list("location_id", flat=True))
+    rows = stock_reads._with_state(FgReceipt.objects.filter(pk=out.id))
+    return blind.receipts(caller, stock_reads.receipt_views(rows))[0]
 
 
 def count_views(caller: Caller, rows: Iterable[FgCount]) -> list[dict[str, Any]]:
@@ -66,16 +56,20 @@ def count_views(caller: Caller, rows: Iterable[FgCount]) -> list[dict[str, Any]]
     given = list(rows)
     decides = P.can(caller, ACTION["approveFgCount"], GLOBAL)
     out = stock_reads.count_views(given)
-    counting = _counting_now(caller) if decides else set()
+    counting = blind.Counting(caller)
     for c, view in zip(given, out, strict=True):
         makers = {c.created_by_id, c.submitted_by_id, *view["counted_by"]}
-        if not decides or caller.user_id in makers or c.location_id in counting:
+        if not decides or caller.user_id in makers or c.location_id in counting.places:
             view["lines"] = [{**line, "expected_qty": None} for line in view["lines"]]
-    return out
+    return blind.counts(counting, out)
 
 
 def _count_answer(caller: Caller, out: Outcome) -> dict[str, Any]:
     return count_views(caller, [FgCount.objects.get(pk=out.id)])[0]
+
+
+def _posting(operation: str) -> Answer:
+    return lambda caller, out: blind.posting(caller, stock_reads.get_posting(caller, operation, out.id))
 
 
 _receipt: Final = functools.partial(command, answer=_receipt_answer, resource="fg.receipt")
@@ -90,7 +84,13 @@ class ReceivableReleasesView(Phase09View):
         rows = stock_reads.query_receivable_releases(
             self.caller(), serial_id=query_uuid(request, "serial_id")
         )
-        return listing(self, rows, stock_reads.receivable_release_views, ordering=("released_at", "id"))
+        return listing(
+            self,
+            rows,
+            stock_reads.receivable_release_views,
+            cut=blind.releases,
+            ordering=("released_at", "id"),
+        )
 
 
 class ReceiptsView(Phase09View):
@@ -103,7 +103,9 @@ class ReceiptsView(Phase09View):
             serial_id=query_uuid(request, "serial_id"),
             state=query_choice(request, "state", stock_reads.RECEIPT_STATES),
         )
-        return listing(self, rows, stock_reads.receipt_views, ordering=("-counted_at", "id"))
+        return listing(
+            self, rows, stock_reads.receipt_views, cut=blind.receipts, ordering=("-counted_at", "id")
+        )
 
     def post(self, request: Request) -> Response:
         return _receipt(self, receipts.post_receipt, schema="FgReceiptCreateRequest", status=201)
@@ -113,7 +115,8 @@ class ReceiptView(Phase09View):
     required_action = ACTION["getFgReceipt"]
 
     def get(self, request: Request, receipt_id: uuid.UUID) -> Response:
-        out = plain(stock_reads.get_receipt(self.caller(), receipt_id))
+        caller = self.caller()
+        out = plain(blind.receipts(caller, [stock_reads.get_receipt(caller, receipt_id)])[0])
         return etag_response(out, out["row_version"])
 
 
@@ -161,7 +164,13 @@ class DiscrepanciesView(Phase09View):
 
     def get(self, request: Request) -> Response:
         rows = stock_reads.query_discrepancies(self.caller(), serial_id=query_uuid(request, "serial_id"))
-        return listing(self, _open_first(rows), stock_reads.discrepancy_views, ordering=("place", "id"))
+        return listing(
+            self,
+            _open_first(rows),
+            stock_reads.discrepancy_views,
+            cut=blind.discrepancies,
+            ordering=("place", "id"),
+        )
 
 
 class ResolveDiscrepancyView(Phase09View):
@@ -173,7 +182,7 @@ class ResolveDiscrepancyView(Phase09View):
             receipts.resolve_discrepancy,
             discrepancy_id,
             schema="DiscrepancyResolveRequest",
-            answer=record_of(FgReceiptDiscrepancy, stock_reads.discrepancy_views),
+            answer=record_of(FgReceiptDiscrepancy, stock_reads.discrepancy_views, blind.discrepancies),
             resource="fg.discrepancy",
         )
 
@@ -188,7 +197,7 @@ class StockView(Phase09View):
             serial_id=query_uuid(request, "serial_id"),
             location_id=query_uuid(request, "location_id"),
         ).annotate(serial_number=F("serial__serial_number"))  # the cursor reads its value from the row
-        return listing(self, rows, stock_reads.stock_views, ordering=("serial_number", "id"))
+        return listing(self, rows, stock_reads.stock_views, cut=blind.stock, ordering=("serial_number", "id"))
 
 
 class LedgerView(Phase09View):
@@ -196,7 +205,9 @@ class LedgerView(Phase09View):
 
     def get(self, request: Request) -> Response:
         rows = stock_reads.query_ledger(self.caller(), serial_id=query_uuid(request, "serial_id"))
-        return listing(self, rows, stock_reads.ledger_views, ordering=("-recorded_at", "id"))
+        return listing(
+            self, rows, stock_reads.ledger_views, cut=blind.ledger, ordering=("-recorded_at", "id")
+        )
 
 
 class StockMovesView(Phase09View):
@@ -207,7 +218,7 @@ class StockMovesView(Phase09View):
             self,
             stock.move_stock,
             schema="FgMoveRequest",
-            answer=lambda caller, out: stock_reads.get_posting(caller, "moveFgStock", out.id),
+            answer=_posting("moveFgStock"),
             resource="fg.stock",
             status=201,
         )
@@ -223,7 +234,7 @@ class BlockedStockIssuesView(Phase09View):
             self,
             stock.issue_blocked_stock,
             schema="FgBlockedIssueRequest",
-            answer=lambda caller, out: stock_reads.get_posting(caller, "issueBlockedStock", out.id),
+            answer=_posting("issueBlockedStock"),
             resource="fg.stock",
             status=201,
         )
@@ -304,4 +315,5 @@ class FgSummaryView(Phase09View):
     required_action = ACTION["getFgSummary"]
 
     def get(self, request: Request) -> Response:
-        return Response(plain(stock_reads.get_summary(self.caller())), headers=NO_STORE)
+        caller = self.caller()
+        return Response(plain(blind.summary(caller, stock_reads.get_summary(caller))), headers=NO_STORE)

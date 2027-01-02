@@ -9,7 +9,8 @@
   stored answer commit together. As everywhere in this API, a refusal of the **engine** (4xx) is also the
   stored answer of its key. A refusal before the engine (headers, scope, shape of the body) does not use the
   key. A client that sends a new key after every refusal is always right.
-* An answer is the read view of the engine. Only a count is cut (:func:`..stock_views.count_views`).
+* An answer is the read view of the engine, cut for a person who is counting (:mod:`.blind`) and, for a
+  count, for who does not decide about it (:func:`..stock_views.count_views`).
 * An answer with one versioned record has its row version as ``ETag``, for the next ``If-Match``. No answer is
   ever 304: values that are derived (what a document has given, the state of a receipt) change without a new
   version.
@@ -37,6 +38,7 @@ from platform_core.engine.uow import UnitOfWork
 from ..phase01.common import body_of, if_match, utc
 from ..phase03.common import Phase03View, audit_noop, http_key, paginate_batch, stored, write
 from . import bodies as _bodies  # noqa: F401 - registers the PHASE_09 body specs
+from .blind import Cut
 
 NEWEST: Final = ("-created_at", "id")  # the order of the engine's query_*
 Views = Callable[[Iterable[Any]], list[dict[str, Any]]]
@@ -66,9 +68,13 @@ def plain(value: Any) -> Any:
     return str(value) if isinstance(value, uuid.UUID) else value
 
 
-def record_of(model: type[Model], views: Views) -> Answer:
+def _uncut(_caller: Caller, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return rows
+
+
+def record_of(model: type[Model], views: Views, cut: Cut = _uncut) -> Answer:
     """The record that the command names, also for a caller without the permission to read."""
-    return lambda _caller, out: views([model._default_manager.get(pk=out.id)])[0]
+    return lambda caller, out: cut(caller, views([model._default_manager.get(pk=out.id)]))[0]
 
 
 def command(
@@ -104,7 +110,15 @@ def command(
 
 
 def listing[M: Model](
-    view: Phase09View, rows: QuerySet[M], views: Views, *, ordering: tuple[str, ...] = NEWEST
+    view: Phase09View,
+    rows: QuerySet[M],
+    views: Views,
+    *,
+    cut: Cut = _uncut,
+    ordering: tuple[str, ...] = NEWEST,
 ) -> Response:
-    """One cursor page of ``query_*``; the views of the page are built in one batch."""
-    return paginate_batch(view.request, view, rows, lambda page: plain(views(page)), ordering=ordering)
+    """One cursor page of ``query_*``: its views are built in one batch and ``cut`` for the caller."""
+    caller = view.caller()
+    return paginate_batch(
+        view.request, view, rows, lambda page: plain(cut(caller, views(page))), ordering=ordering
+    )

@@ -17,6 +17,7 @@ from platform_core.dispatch.rules import ShipmentState
 from platform_core.dispatch.services import documents, locations, reads, shipments
 
 from ..phase01.common import NO_STORE, etag_response, query_choice, query_uuid
+from . import blind
 from .common import Phase09View, command, listing, plain, record_of
 
 
@@ -33,7 +34,9 @@ _document: Final = functools.partial(
     resource="dispatch.sales_document",
 )
 _shipment: Final = functools.partial(
-    command, answer=record_of(DispatchShipment, reads.shipment_views), resource="dispatch.shipment"
+    command,
+    answer=record_of(DispatchShipment, reads.shipment_views, blind.shipments),
+    resource="dispatch.shipment",
 )
 
 
@@ -102,7 +105,7 @@ class ShipmentsView(Phase09View):
             customer_id=query_uuid(request, "customer_id"),
             state=query_choice(request, "state", [s.value for s in ShipmentState]),
         )
-        return listing(self, rows, reads.shipment_views)
+        return listing(self, rows, reads.shipment_views, cut=blind.shipments)
 
     def post(self, request: Request) -> Response:
         return _shipment(self, shipments.create_shipment, schema="ShipmentCreateRequest", status=201)
@@ -113,7 +116,8 @@ class ShipmentView(Phase09View):
     write_action = ACTION["updateShipment"]
 
     def get(self, request: Request, shipment_id: uuid.UUID) -> Response:
-        out = plain(reads.get_shipment(self.caller(), shipment_id))
+        caller = self.caller()
+        out = plain(blind.shipments(caller, [reads.get_shipment(caller, shipment_id)])[0])
         return etag_response(out, out["row_version"])
 
     def patch(self, request: Request, shipment_id: uuid.UUID) -> Response:
@@ -160,4 +164,4 @@ class OpenCommitmentsView(Phase09View):
             serial_id=query_uuid(request, "serial_id"),
             customer_id=query_uuid(request, "customer_id"),
         )
-        return listing(self, rows, reads.commitment_views)
+        return listing(self, rows, reads.commitment_views, cut=blind.commitments)

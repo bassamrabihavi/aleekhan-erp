@@ -167,7 +167,9 @@ def test_outside_the_scope_a_record_is_404_and_a_list_empty() -> None:
                 continue
             if operation.endswith("Summary"):
                 seen = ok(call(cl(w.both), operation), operation)
-                assert {v for k, v in ok(r, operation).items() if k != "as_of"} == {0}, operation
+                assert {v for k, v in ok(r, operation).items() if k not in ("as_of", "hidden_by_count")} == {
+                    0
+                }, operation
                 assert any(v for k, v in seen.items() if k != "as_of"), operation
                 continue
             refused(r, operation, 404, "NOT_FOUND")

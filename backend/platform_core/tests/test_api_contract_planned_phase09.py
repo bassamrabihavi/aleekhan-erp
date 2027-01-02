@@ -67,6 +67,30 @@ def test_every_path_is_routed() -> None:
     assert routed == set(ACTION)
 
 
+def test_a_hidden_quantity_is_null_in_answers_and_never_in_requests() -> None:
+    """09.7b: every schema with the flag has a nullable quantity; what the client sends stays a number."""
+    schemas = fragment()["components"]["schemas"]
+    flagged = {n for n, s in schemas.items() if "hidden_by_count" in s.get("properties", {})}
+    assert flagged == {
+        "FgStockRow",
+        "FgReceipt",
+        "FgDiscrepancy",
+        "ReceivableRelease",
+        "FgLedgerEntry",
+        "FgCountLine",
+        "FgSummary",
+        "OpenCommitment",
+        "ShownPick",
+        "DispatchReturn",
+    }
+    for name in flagged:
+        fields = schemas[name]["properties"]
+        assert any(k.endswith("qty") and "null" in v["type"] for k, v in fields.items() if "type" in v), name
+        assert "hidden_by_count" in schemas[name]["required"]
+    for name in ("ShipmentPick", "ReturnOutcome"):  # of the requests
+        assert schemas[name]["properties"]["qty"]["type"] == "integer"
+
+
 def test_the_values_of_part_b_are_required_and_a_gap_has_no_form() -> None:
     """09.4 named them in ``not_available``; since 09.3 part B everything can be answered."""
 
@@ -87,7 +111,7 @@ def test_the_values_of_part_b_are_required_and_a_gap_has_no_form() -> None:
     quantities["ordered_qty"] = 10
     for schema, record, values in (
         ("ShipmentLine", line, known),
-        ("OpenCommitment", order, {"quantities": quantities, "dispatchable_qty": 1}),
+        ("OpenCommitment", order, {"quantities": quantities, "dispatchable_qty": 1, "hidden_by_count": None}),
     ):
         assert valid(schema, {**record, **values}), schema
         for name in values:

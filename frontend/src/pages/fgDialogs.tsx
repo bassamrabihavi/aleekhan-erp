@@ -15,10 +15,10 @@ import { StatusChip } from "../components/StatusChip";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { toLatinDigits } from "../lib/jalali";
 import { toneLabel } from "../lib/labels";
-import { COUNT_STATE, LOCATION_KIND9, NOT_SHOWN, RECEIPT_STATE, RESOLUTION, wholeNumber } from "../lib/labels09";
+import { COUNT_STATE, COUNTING, LOCATION_KIND9, NOT_SHOWN, RECEIPT_STATE, RESOLUTION, wholeNumber } from "../lib/labels09";
 import { countGoods, goodsLabel } from "../lib/p9pickers";
 import { useReceivable, type Command9 } from "../lib/queries09";
-import { Buttons, Failure, PlaceRef, PlaceSelect, QtyInput, Replayed } from "./p9Shared";
+import { Buttons, Failure, HiddenNote, PlaceRef, PlaceSelect, Qty, QtyInput, Replayed } from "./p9Shared";
 
 // ------------------------------------------------------------------------------------------- receipt
 export function ReceiveDialog({ command, release: first = "", onClose }: { command: Command9; release?: string; onClose: () => void }) {
@@ -29,7 +29,7 @@ export function ReceiveDialog({ command, release: first = "", onClose }: { comma
   const [last, setLast] = useState(false);
   const r = q.data?.find((x) => x.qc_release_id === release);
   const n = wholeNumber(qty);
-  const short = r && n !== null ? r.receivable_qty - n : 0;
+  const short = r && n !== null && r.receivable_qty !== null ? r.receivable_qty - n : 0;
   const submit = (e: SyntheticEvent) => {
     e.preventDefault();
     void command.send({ method: "POST", path: "/fg/receipts", body: { qc_release_id: release, counted_qty: n, location_id: place, final_count: last } }, g9.receipt).then((x) => { if (x) onClose(); });
@@ -40,7 +40,7 @@ export function ReceiveDialog({ command, release: first = "", onClose }: { comma
         <p className="lead">کالا را بشمارید و همان تعداد شمرده‌شده را بنویسید. رسید می‌تواند بخشی از کالای آزادشده باشد. شماره رسید راهکاران بعداً ثبت می‌شود و مانع دریافت نیست.</p>
         <DataView query={q} loading="در حال دریافت کالای آزادشده…" errorTitle="فهرست کالای آزادشده دریافت نشد" isEmpty={(d) => d.length === 0} empty={{ title: "کالای آزادشده‌ای در انتظار دریافت نیست.", hint: "اول QC باید کالا را آزاد کند." }}>
           {(d) => (
-            <Field label="کالای آزادشده" hint={r ? `آزادشده ${toFaDigits(r.released_qty)} · دریافت‌شده ${toFaDigits(r.received_qty)} · قابل دریافت ${toFaDigits(r.receivable_qty)}` : "کالای در توقف کیفی دریافت نمی‌شود."}>
+            <Field label="کالای آزادشده" hint={r ? r.released_qty === null || r.received_qty === null || r.receivable_qty === null ? `${COUNTING}.` : `آزادشده ${toFaDigits(r.released_qty)} · دریافت‌شده ${toFaDigits(r.received_qty)} · قابل دریافت ${toFaDigits(r.receivable_qty)}` : "کالای در توقف کیفی دریافت نمی‌شود."}>
               {(id, hint) => (
                 <select id={id} aria-describedby={hint} className="input" value={release} onChange={(e) => { setRelease(e.target.value); }} data-testid="receive-release">
                   <option value="">— انتخاب کالا —</option>
@@ -81,12 +81,13 @@ export function ReceiptDialog({ id, match, back, onClose }: { id: string; match:
         <DataView query={q} loading="در حال دریافت رسید…" errorTitle="رسید دریافت نشد">
           {(r) => (
             <>
+              <HiddenNote rows={[r]} />
               <dl className="meta meta--rows">
                 <div><dt>وضعیت</dt><dd><StatusChip {...toneLabel(RECEIPT_STATE, r.state)} testId="receipt-state" /></dd></div>
                 <div><dt>سریال</dt><dd><Num value={r.serial_number} /></dd></div>
                 <div><dt>گرید واقعی</dt><dd><bdi dir="ltr">{r.actual_grade}</bdi></dd></div>
-                <div><dt>آزادشده QC</dt><dd>{toFaDigits(r.released_qty)}</dd></div>
-                <div><dt>شمارش انبار</dt><dd>{toFaDigits(r.counted_qty)}</dd></div>
+                <div><dt>آزادشده QC</dt><dd><Qty value={r.released_qty} /></dd></div>
+                <div><dt>شمارش انبار</dt><dd><Qty value={r.counted_qty} /></dd></div>
                 <div><dt>محل</dt><dd><PlaceRef id={r.location_id} /></dd></div>
                 <div><dt>زمان شمارش</dt><dd>{formatJalaliDateTime(r.counted_at)}</dd></div>
                 <div><dt>رسید راهکاران</dt><dd data-testid="receipt-ref">{r.erp_document_ref ? <bdi dir="ltr">{r.erp_document_ref}</bdi> : "ثبت نشده"}</dd></div>
@@ -124,7 +125,8 @@ export function ResolveDialog({ row, command, onClose }: { row: FgDiscrepancy; c
   return (
     <Dialog title="رفع مغایرت دریافت" onClose={onClose} testId="resolve-dialog">
       <form className="form" onSubmit={submit}>
-        <p className="lead">سریال <Num value={row.serial_number} />: QC {toFaDigits(row.released_qty)} عدد آزاد کرده و انبار {toFaDigits(row.counted_qty)} عدد شمرده است. اختلاف {toFaDigits(Math.abs(row.released_qty - row.counted_qty))} عدد است.</p>
+        <p className="lead">سریال <Num value={row.serial_number} />{row.released_qty === null || row.counted_qty === null ? ": مقدار آزادشده و شمرده‌شده با هم اختلاف دارد." : `: QC ${toFaDigits(row.released_qty)} عدد آزاد کرده و انبار ${toFaDigits(row.counted_qty)} عدد شمرده است. اختلاف ${toFaDigits(Math.abs(row.released_qty - row.counted_qty))} عدد است.`}</p>
+        <HiddenNote rows={[row]} />
         <Field label="نتیجه بررسی">{(id) => <select id={id} className="input" value={how} onChange={(e) => { setHow(e.target.value); }} data-testid="resolve-how"><option value="">— انتخاب نتیجه —</option>{Object.entries(RESOLUTION).filter(([k]) => k !== "RECEIPT_RETURNED").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Field>
         <Field label="توضیح">{(id) => <textarea id={id} className="input" rows={2} maxLength={500} value={reason} onChange={(e) => { setReason(e.target.value); }} data-testid="resolve-reason" />}</Field>
         <Failure error={command.error} />
@@ -146,7 +148,8 @@ export function MoveDialog({ row, command, onClose }: { row: FgStockRow; command
   return (
     <Dialog title={`جابه‌جایی سریال ${row.serial_number}`} onClose={onClose} testId="move-dialog">
       <form className="form" onSubmit={submit}>
-        <p className="lead">از محل <PlaceRef id={row.location_id} />: موجود {toFaDigits(row.on_hand_qty)}، برداشته‌شده برای ارسال {toFaDigits(row.picked_qty)}. جابه‌جایی مقدار کل را تغییر نمی‌دهد.</p>
+        <p className="lead">از محل <PlaceRef id={row.location_id} />: موجود <Qty value={row.on_hand_qty} />، برداشته‌شده برای ارسال <Qty value={row.picked_qty} />. جابه‌جایی مقدار کل را تغییر نمی‌دهد.</p>
+        <HiddenNote rows={[row]} />
         <div className="p9pair">
           <Field label="تعداد">{(id) => <QtyInput id={id} value={qty} onChange={setQty} testId="move-qty" />}</Field>
           <Field label="محل مقصد">{(id) => <PlaceSelect id={id} except={row.location_id} value={to} onChange={setTo} testId="move-to" />}</Field>
@@ -197,7 +200,7 @@ export function StartCountDialog({ command, onClose, onStarted }: { command: Com
   return (
     <Dialog title="شروع شمارش یک محل" onClose={onClose} testId="count-start-dialog">
       <form className="form" onSubmit={submit}>
-        <p className="lead">شمارش کور است: مقدار دفتری در پنجره شمارش نشان داده نمی‌شود و شخص دیگری آن را تأیید یا رد می‌کند.</p>
+        <p className="lead">شمارش کور است: مقدار دفتری در پنجره شمارش نشان داده نمی‌شود و شخص دیگری آن را تأیید یا رد می‌کند. تا پایان شمارش، موجودی این محل و جمع‌هایی که آن را نشان می‌دهد برای شما پنهان است؛ دریافت، جابه‌جایی و برداشت متوقف نمی‌شود.</p>
         <Field label="محل">{(id) => <PlaceSelect id={id} value={place} onChange={setPlace} testId="count-place" />}</Field>
         <Failure error={command.error} />
         <Buttons submit="شروع شمارش" disabled={place === ""} pending={command.pending} onClose={onClose} testId="count-start" />
@@ -253,6 +256,7 @@ export function CountDialog({ id, command, onClose }: { id: string; command: Com
             return (
               <>
                 <p><StatusChip {...COUNT_STATE[c.state]} testId="count-state" /> محل <PlaceRef id={c.location_id} /></p>
+                <HiddenNote rows={c.lines} />
                 {c.lines.length === 0 ? <p className="field__hint" data-testid="count-empty">هنوز کالایی ثبت نشده است.</p> : (
                   <TableWrap>
                     <table className="p3table p9cards" data-testid="count-lines">
@@ -262,11 +266,11 @@ export function CountDialog({ id, command, onClose }: { id: string; command: Com
                           <tr key={l.line_id} data-testid="count-line">
                             <td data-label="سریال"><Num value={l.serial_number} /></td>
                             <td data-label="آزادسازی"><ShortId id={l.qc_release_id} /></td>
-                            <td data-label="شمرده‌شده">{toFaDigits(l.counted_qty)}</td>
+                            <td data-label="شمرده‌شده"><Qty value={l.counted_qty} /></td>
                             {open ? null : (
                               <>
                                 <td data-label="مقدار دفتری" data-testid="count-expected">{l.expected_qty === null ? <span className="muted">{NOT_SHOWN}</span> : toFaDigits(l.expected_qty)}</td>
-                                <td data-label="اختلاف" data-testid="count-diff">{l.expected_qty === null ? "—" : l.counted_qty === l.expected_qty ? "بدون اختلاف" : `${toFaDigits(Math.abs(l.counted_qty - l.expected_qty))} ${l.counted_qty > l.expected_qty ? "اضافه" : "کسری"}`}</td>
+                                <td data-label="اختلاف" data-testid="count-diff">{l.expected_qty === null || l.counted_qty === null ? "—" : l.counted_qty === l.expected_qty ? "بدون اختلاف" : `${toFaDigits(Math.abs(l.counted_qty - l.expected_qty))} ${l.counted_qty > l.expected_qty ? "اضافه" : "کسری"}`}</td>
                               </>
                             )}
                           </tr>

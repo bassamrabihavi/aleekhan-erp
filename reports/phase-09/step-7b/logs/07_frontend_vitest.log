@@ -1,0 +1,26 @@
+# command: npx vitest run
+# cwd: ~/aleekhan-erp/frontend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2027-01-02T12:34:44Z
+# ---- output
+
+ RUN  v5.0.5 ~/aleekhan-erp/frontend
+
+Not implemented: navigation to another Document
+
+ Test Files  30 passed (30)
+      Tests  409 passed (409)
+   Start at  12:34:45
+   Duration  35.06s (tests 64%, environment 23%, import 7%, transform 3%, setup 3%)
+
+    Isolate  30 workers spawned · ~905ms startup each (spawn + environment, per file)
+             at least ~8.14s faster with isolate: false — reuses workers across files instead of one per file
+
+# exit code: 0
+# finished (UTC): 2027-01-02T12:35:20Z

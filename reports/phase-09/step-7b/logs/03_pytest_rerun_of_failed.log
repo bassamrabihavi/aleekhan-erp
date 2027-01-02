@@ -1,0 +1,16 @@
+# command: python -m pytest --reuse-db -p no:cacheprovider -q --tb=short --show-capture=no platform_core/tests/test_api_phase09_contract.py::test_outside_the_scope_a_record_is_404_and_a_list_empty platform_core/tests/test_api_phase09_flows.py::test_a_plan_shows_that_nothing_is_picked_or_delivered platform_core/tests/test_api_phase09_store_flows.py::test_a_short_receipt_and_its_discrepancy platform_core/tests/test_api_phase09_delivery_flows.py::test_gate_three_then_seven_of_ten
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_TEST_DB_NAME=test_p09_mc3
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2027-01-02T12:30:45Z
+# ---- output
+....                                                                     [100%]
+4 passed in 132.53s (0:02:12)
+# exit code: 0
+# finished (UTC): 2027-01-02T12:33:00Z

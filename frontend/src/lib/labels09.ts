@@ -169,6 +169,8 @@ export const LEDGER_KIND9: Readonly<Record<string, string>> = {
   COUNT_IN: "اضافه در شمارش",
   COUNT_OUT: "کسری در شمارش",
 };
+/** 09.7b: the quantities of a place for the people who are counting it. */
+export const COUNTING = "در حال شمارش؛ موجودی تا پایان شمارش پنهان است";
 export const NOT_SHOWN = "به شمارنده نشان داده نمی‌شود";
 
 export const DOCUMENT_WARNING: Readonly<Record<string, string>> = {

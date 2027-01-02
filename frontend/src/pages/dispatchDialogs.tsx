@@ -22,7 +22,7 @@ import { documentNo, hasInvalidField } from "../lib/p9pickers";
 import { usePaging } from "../lib/queries06";
 import { useDocumentsOf, useEligibility, useShipment, useWrongEntries, type Command9 } from "../lib/queries09";
 import { CustomerReceiptDialog, DepartDialog, PickDialog, ReturnDialog, ReturnRequestDialog, ReturnsOfShipment } from "./deliveryDialogs";
-import { Buttons, CustomerRef, Failure, PlaceRef, Replayed } from "./p9Shared";
+import { Buttons, CustomerRef, Failure, HiddenNote, PlaceRef, Qty, Replayed } from "./p9Shared";
 import { P6Pager } from "./phase06Shared";
 
 // ------------------------------------------------------------------------------------------- lines from commitments
@@ -86,6 +86,7 @@ function LineEditor({ lines, onLines, customer, onCustomer, numbered = false }: 
       <DataView query={q} loading="در حال دریافت تعهدهای باز…" errorTitle="تعهدهای باز دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "تعهد بازی وجود ندارد.", hint: "فقط ردیف سفارش تأییدشده‌ای که سریال آن باز است اینجا می‌آید." }}>
         {(d) => (
           <>
+            <HiddenNote rows={d.items} />
             <TableWrap>
               <table className="p3table p9cards" data-testid="commitments">
                 <thead><tr><th scope="col">سریال</th><th scope="col">مشتری</th><th scope="col">مقدار سفارش</th><th scope="col">برنامه‌شده</th><th scope="col">مانده ارسال</th><th scope="col">آماده در انبار</th><th scope="col">گرید سفارش</th><th scope="col">موعد درخواستی</th><th scope="col">عملیات</th></tr></thead>
@@ -99,7 +100,7 @@ function LineEditor({ lines, onLines, customer, onCustomer, numbered = false }: 
                         <td data-label="مقدار سفارش">{toFaDigits(c.ordered_qty)}</td>
                         <td data-label="برنامه‌شده">{toFaDigits(c.planned_qty)}</td>
                         <td data-label="مانده ارسال">{toFaDigits(c.quantities.outstanding_qty)}</td>
-                        <td data-label="آماده در انبار">{toFaDigits(c.dispatchable_qty)}</td>
+                        <td data-label="آماده در انبار"><Qty value={c.dispatchable_qty} /></td>
                         <td data-label="گرید سفارش">{c.required_grade ? <bdi dir="ltr">{c.required_grade}</bdi> : "ثبت نشده"}</td>
                         <td data-label="موعد درخواستی">{c.requested_due_date ? formatJalaliDate(c.requested_due_date) : "ثبت نشده"}</td>
                         <td data-label="عملیات"><button type="button" className="btn btn--outline btn--small" disabled={used} aria-label={`${used ? "اضافه شد" : "افزودن"}: سریال ${c.serial_number}`} onClick={() => { add(c); }} data-testid="commitment-add">{used ? "اضافه شد" : "افزودن"}</button></td>
@@ -391,6 +392,7 @@ export function ShipmentDialog({ id, commands, onClose, onHistory }: { id: strin
                     <DepartureFacts s={x} />
                   </dl>
                   {warned.map((w) => <p key={w} className="notice notice--warning" role="status" data-code={w} data-testid="departure-warning">{warningText(w)}</p>)}
+                  {isPlan(x) ? <HiddenNote rows={x.lines.flatMap((l) => l.picks)} /> : null}
                   <TableWrap>
                     <table className="p3table p9cards" data-testid="shipment-lines">
                       <thead><tr><th scope="col">ردیف</th><th scope="col">سریال</th><th scope="col">مقدار</th><th scope="col">حواله</th><th scope="col">گرید واقعی</th>{hasLeft(x) ? <><th scope="col">تحویل</th><th scope="col">پذیرفته‌نشده</th><th scope="col">گم‌شده</th></> : <th scope="col">برداشت</th>}</tr></thead>
@@ -408,7 +410,7 @@ export function ShipmentDialog({ id, commands, onClose, onHistory }: { id: strin
                                 <td data-label="پذیرفته‌نشده" data-testid="line-refused">{toFaDigits(l.refused_qty)}{wrong.of(l) > 0 ? <small> ({toFaDigits(wrong.of(l))} خروج اشتباه)</small> : wrong.unknown && l.refused_qty > 0 ? <small> (شاید با خروج اشتباه)</small> : null}</td>
                                 <td data-label="گم‌شده" data-testid="line-lost">{toFaDigits(l.lost_qty)}</td>
                               </>
-                            ) : <td data-label="برداشت" data-testid="line-picks">{l.picks.length === 0 ? "برداشت نشده" : l.picks.map((p, i) => <span key={`${p.qc_release_id}:${p.location_id}`}>{i > 0 ? "، " : ""}{toFaDigits(p.qty)} از <PlaceRef id={p.location_id} /></span>)}</td>}
+                            ) : <td data-label="برداشت" data-testid="line-picks">{l.picks.length === 0 ? "برداشت نشده" : l.picks.map((p, i) => <span key={`${p.qc_release_id}:${p.location_id}`}>{i > 0 ? "، " : ""}<Qty value={p.qty} /> از <PlaceRef id={p.location_id} /></span>)}</td>}
                           </tr>
                         ))}
                       </tbody>

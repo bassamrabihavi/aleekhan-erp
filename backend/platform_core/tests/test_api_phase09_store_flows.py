@@ -75,6 +75,7 @@ def test_a_short_receipt_and_its_discrepancy(w: Shop) -> None:
     assert matched["row_version"] > got["row_version"]
     refused(call(wo, name, receipt, {"erp_document_ref": "SYN-78"}), name, 409, CONFLICT, "STATE_NOT_ALLOWED")
     figures = ok(call(wm, "getFgSummary"), "getFgSummary")
+    assert figures.pop("hidden_by_count") is None
     assert {k: v for k, v in figures.items() if k != "as_of"} == {
         "receivable_qty": 3,
         "dispatchable_qty": 7,

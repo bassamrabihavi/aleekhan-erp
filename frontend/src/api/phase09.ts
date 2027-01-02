@@ -8,6 +8,10 @@ import { pageOf, shape } from "./phase01";
 export const SHIPMENT_STATES = ["DRAFT", "DOCUMENT_MATCHED", "PICKED", "DISPATCHED", "CUSTOMER_RECEIVED", "RETURN_PENDING", "RECONCILED", "CANCELLED"] as const;
 export type ShipmentState = (typeof SHIPMENT_STATES)[number];
 
+/** Number of the open count in which this person has a hand: until its submit the quantities of the counted place, and the sums
+ * that would tell them, are null. Null = nothing is hidden here. */
+export type HiddenByCount = string | null;
+
 export interface ShipmentLine {
   shipment_line_id: string;
   line_no: number;
@@ -29,7 +33,8 @@ export interface ShipmentLine {
 export interface Pick9 {
   qc_release_id: string;
   location_id: string;
-  qty: number;
+  qty: number | null;
+  hidden_by_count: HiddenByCount;
 }
 export interface Shipment {
   shipment_id: string;
@@ -67,7 +72,8 @@ export interface OpenCommitment {
   planned_qty: number;
   quantities: Quantities9;
   /** What the store could give now, without a sales document. */
-  dispatchable_qty: number;
+  dispatchable_qty: number | null;
+  hidden_by_count: HiddenByCount;
 }
 export interface SalesDocumentLine {
   document_line_id: string;
@@ -127,6 +133,8 @@ export interface DecidedPart {
 export interface ReturnOutcome extends DecidedPart {
   to_location_id: string | null;
 }
+/** As the server tells it: the quantity is null while `hidden_by_count` of the return is set. */
+export type Shown<T extends { qty: number }> = Omit<T, "qty"> & { qty: number | null };
 export type ReturnOrigin = "REFUSED" | "AFTER_ACCEPTANCE" | "DISPATCH_ENTRY_ERROR" | "RECEIPT_ENTRY_ERROR" | "GRADE_ERROR";
 export type ReturnState = "AUTHORIZED" | "RECEIVED_IN_QUARANTINE" | "REINSPECTED" | "CLOSED" | "CANCELLED";
 export interface DispatchReturn {
@@ -138,16 +146,17 @@ export interface DispatchReturn {
   serial_id: string;
   serial_number: string;
   origin: ReturnOrigin;
-  qty: number;
+  qty: number | null;
   counted_qty: number | null;
   reason: string;
   state: ReturnState;
   authorized_by: string;
   received_by: string | null;
   /** What QC decided and the store has not posted yet; the close repeats it. */
-  decided_parts: DecidedPart[];
-  outcomes: ReturnOutcome[];
+  decided_parts: Shown<DecidedPart>[];
+  outcomes: Shown<ReturnOutcome>[];
   row_version: number;
+  hidden_by_count: HiddenByCount;
 }
 export interface SerialCloseout {
   serial_id: string;
@@ -161,13 +170,14 @@ export interface SerialCloseout {
 
 // --- the store (page 26)
 export interface FgSummary {
-  receivable_qty: number;
-  dispatchable_qty: number;
+  receivable_qty: number | null;
+  dispatchable_qty: number | null;
   open_discrepancies: number;
   receipts_today: number;
   matched_receipts: number;
   total_receipts: number;
   as_of: string;
+  hidden_by_count: HiddenByCount;
 }
 export interface ReceivableRelease {
   qc_release_id: string;
@@ -175,10 +185,11 @@ export interface ReceivableRelease {
   serial_id: string;
   serial_number: string;
   actual_grade: string;
-  released_qty: number;
-  received_qty: number;
-  receivable_qty: number;
+  released_qty: number | null;
+  received_qty: number | null;
+  receivable_qty: number | null;
   release_state: "ACTIVE" | "ON_HOLD" | "WITHDRAWN";
+  hidden_by_count: HiddenByCount;
 }
 export const RECEIPT_STATES = ["RECEIVED", "ERP_MATCHED", "DISCREPANCY", "RETURNED"] as const;
 export type ReceiptState = (typeof RECEIPT_STATES)[number];
@@ -190,8 +201,8 @@ export interface FgReceipt {
   serial_id: string;
   serial_number: string;
   actual_grade: string;
-  released_qty: number;
-  counted_qty: number;
+  released_qty: number | null;
+  counted_qty: number | null;
   location_id: string;
   erp_document_ref: string | null;
   state: ReceiptState;
@@ -199,19 +210,21 @@ export interface FgReceipt {
   counted_at: string;
   erp_matched_by: string | null;
   row_version: number;
+  hidden_by_count: HiddenByCount;
 }
 export interface FgDiscrepancy {
   discrepancy_id: string;
   qc_release_id: string;
   serial_id: string;
   serial_number: string;
-  released_qty: number;
-  counted_qty: number;
+  released_qty: number | null;
+  counted_qty: number | null;
   state: "OPEN" | "RESOLVED";
   resolution: string | null;
   reason: string | null;
   resolved_by: string | null;
   row_version: number;
+  hidden_by_count: HiddenByCount;
 }
 export interface FgStockRow {
   serial_id: string;
@@ -220,10 +233,11 @@ export interface FgStockRow {
   return_id: string | null;
   actual_grade: string | null;
   location_id: string;
-  on_hand_qty: number;
-  picked_qty: number;
-  dispatchable_qty: number;
+  on_hand_qty: number | null;
+  picked_qty: number | null;
+  dispatchable_qty: number | null;
   blocked_reasons: string[];
+  hidden_by_count: HiddenByCount;
 }
 export interface FgLedgerEntry {
   entry_id: string;
@@ -233,13 +247,14 @@ export interface FgLedgerEntry {
   serial_number: string;
   qc_release_id: string | null;
   return_id: string | null;
-  qty: number;
+  qty: number | null;
   from_location_id: string | null;
   to_location_id: string | null;
   shipment_line_id: string | null;
   reason: string | null;
   recorded_by: string;
   recorded_at: string;
+  hidden_by_count: HiddenByCount;
 }
 export interface FgCountLine {
   line_id: string;
@@ -247,9 +262,10 @@ export interface FgCountLine {
   serial_number: string;
   qc_release_id: string;
   location_id: string;
-  counted_qty: number;
+  counted_qty: number | null;
   /** null = not shown to this person (blind count); never a zero. */
   expected_qty: number | null;
+  hidden_by_count: HiddenByCount;
 }
 /** What a counter looks for: no quantity, by contract. */
 export interface FgCountGoods {
@@ -278,16 +294,16 @@ const shipmentLine = (v: unknown): v is ShipmentLine =>
 const shipment = (v: unknown): v is Shipment =>
   shape<Shipment>("shipment_id", "shipment_no", "customer_id", "state", "planned_date", "dispatched_at", "delivery", "lines", "row_version")(v) && Array.isArray(v.lines) && v.lines.every(shipmentLine);
 const commitment = (v: unknown): v is OpenCommitment =>
-  shape<OpenCommitment>("serial_id", "serial_number", "customer_id", "ordered_qty", "planned_qty", "quantities", "dispatchable_qty")(v) && quantities(v.quantities);
+  shape<OpenCommitment>("serial_id", "serial_number", "customer_id", "ordered_qty", "planned_qty", "quantities", "dispatchable_qty", "hidden_by_count")(v) && quantities(v.quantities);
 const goodsReturn = (v: unknown): v is DispatchReturn =>
-  shape<DispatchReturn>("return_id", "return_no", "serial_id", "serial_number", "origin", "qty", "counted_qty", "state", "decided_parts", "outcomes", "row_version")(v) && Array.isArray(v.decided_parts) && Array.isArray(v.outcomes);
-const receipt = shape<FgReceipt>("receipt_id", "receipt_no", "qc_release_id", "serial_id", "serial_number", "actual_grade", "released_qty", "counted_qty", "location_id", "erp_document_ref", "state", "counted_by", "counted_at", "row_version");
-const discrepancy = shape<FgDiscrepancy>("discrepancy_id", "qc_release_id", "serial_id", "serial_number", "released_qty", "counted_qty", "state", "resolution", "row_version");
+  shape<DispatchReturn>("return_id", "return_no", "serial_id", "serial_number", "origin", "qty", "counted_qty", "state", "decided_parts", "outcomes", "hidden_by_count", "row_version")(v) && Array.isArray(v.decided_parts) && Array.isArray(v.outcomes);
+const receipt = shape<FgReceipt>("receipt_id", "receipt_no", "qc_release_id", "serial_id", "serial_number", "actual_grade", "released_qty", "counted_qty", "location_id", "erp_document_ref", "state", "counted_by", "counted_at", "hidden_by_count", "row_version");
+const discrepancy = shape<FgDiscrepancy>("discrepancy_id", "qc_release_id", "serial_id", "serial_number", "released_qty", "counted_qty", "state", "resolution", "hidden_by_count", "row_version");
 const stockRow = (v: unknown): v is FgStockRow =>
-  shape<FgStockRow>("serial_id", "serial_number", "qc_release_id", "return_id", "location_id", "on_hand_qty", "picked_qty", "dispatchable_qty", "blocked_reasons")(v) && texts(v.blocked_reasons);
-const release = shape<ReceivableRelease>("qc_release_id", "serial_id", "serial_number", "actual_grade", "released_qty", "received_qty", "receivable_qty", "release_state");
-const entry = shape<FgLedgerEntry>("entry_id", "kind", "serial_id", "serial_number", "qty", "recorded_at");
-const countLine = shape<FgCountLine>("line_id", "serial_id", "serial_number", "qc_release_id", "counted_qty", "expected_qty");
+  shape<FgStockRow>("serial_id", "serial_number", "qc_release_id", "return_id", "location_id", "on_hand_qty", "picked_qty", "dispatchable_qty", "blocked_reasons", "hidden_by_count")(v) && texts(v.blocked_reasons);
+const release = shape<ReceivableRelease>("qc_release_id", "serial_id", "serial_number", "actual_grade", "released_qty", "received_qty", "receivable_qty", "release_state", "hidden_by_count");
+const entry = shape<FgLedgerEntry>("entry_id", "kind", "serial_id", "serial_number", "qty", "recorded_at", "hidden_by_count");
+const countLine = shape<FgCountLine>("line_id", "serial_id", "serial_number", "qc_release_id", "counted_qty", "expected_qty", "hidden_by_count");
 const countGoods = shape<FgCountGoods>("serial_id", "serial_number", "qc_release_id", "actual_grade");
 /** `expected_qty` and `uncounted_release_ids` have to be in the answer: missing is not the same as «not shown». */
 const count = (v: unknown): v is FgCount =>
@@ -312,7 +328,7 @@ export const g9 = {
   returnPage: pageOf(goodsReturn),
   closeout: (v: unknown): v is SerialCloseout =>
     shape<SerialCloseout>("serial_id", "serial_number", "serial_status", "quantities", "open_returns", "open_discrepancies", "history")(v) && quantities(v.quantities) && Array.isArray(v.history),
-  fgSummary: shape<FgSummary>("receivable_qty", "dispatchable_qty", "open_discrepancies", "receipts_today", "matched_receipts", "total_receipts", "as_of"),
+  fgSummary: shape<FgSummary>("receivable_qty", "dispatchable_qty", "open_discrepancies", "receipts_today", "matched_receipts", "total_receipts", "as_of", "hidden_by_count"),
   releasePage: pageOf(release),
   receipt,
   receiptPage: pageOf(receipt),

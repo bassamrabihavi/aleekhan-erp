@@ -284,7 +284,7 @@ def test_a_plan_shows_that_nothing_is_picked_or_delivered(w: World, ln: Customer
     ]
     # the answer is the view of the engine, nothing added and nothing changed
     assert line == plain(reads.get_shipment(w.wo.caller, sh.pk))["lines"][0]
-    assert row == plain(reads.list_open_commitments(w.wo.caller))[0]
+    assert row == {**plain(reads.list_open_commitments(w.wo.caller))[0], "hidden_by_count": None}
 
 
 # ------------------------------------------------------------------------------------------- lists

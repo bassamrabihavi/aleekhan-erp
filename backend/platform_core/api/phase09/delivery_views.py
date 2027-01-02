@@ -16,15 +16,20 @@ from platform_core.dispatch.models import DispatchShipment
 from platform_core.dispatch.services import deliveries, delivery_reads, reads, returns
 
 from ..phase01.common import NO_STORE, etag_response, query_uuid
+from . import blind
 from .bodies import NO_BODY
 from .common import Phase09View, command, listing, plain, record_of
 
 # the masked name of a receiver stands only in ``getShipment`` (C9-11), so in no answer here
 _shipment: Final = functools.partial(
-    command, answer=record_of(DispatchShipment, reads.shipment_views), resource="dispatch.shipment"
+    command,
+    answer=record_of(DispatchShipment, reads.shipment_views, blind.shipments),
+    resource="dispatch.shipment",
 )
 on_return: Final = functools.partial(
-    command, answer=record_of(DispatchReturn, delivery_reads.return_views), resource="dispatch.return"
+    command,
+    answer=record_of(DispatchReturn, delivery_reads.return_views, blind.returns),
+    resource="dispatch.return",
 )
 
 
@@ -86,7 +91,7 @@ class ReturnsView(Phase09View):
 
     def get(self, request: Request) -> Response:
         rows = delivery_reads.query_returns(self.caller(), serial_id=query_uuid(request, "serial_id"))
-        return listing(self, rows, delivery_reads.return_views)
+        return listing(self, rows, delivery_reads.return_views, cut=blind.returns)
 
     def post(self, request: Request) -> Response:
         return on_return(self, returns.authorize_return, schema="ReturnAuthorizeRequest", status=201)
@@ -96,7 +101,8 @@ class ReturnView(Phase09View):
     required_action = ACTION["getReturn"]
 
     def get(self, request: Request, return_id: uuid.UUID) -> Response:
-        out = plain(delivery_reads.get_return(self.caller(), return_id))
+        caller = self.caller()
+        out = plain(blind.returns(caller, [delivery_reads.get_return(caller, return_id)])[0])
         return etag_response(out, out["row_version"])
 
 

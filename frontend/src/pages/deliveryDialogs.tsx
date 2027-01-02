@@ -2,7 +2,7 @@
 // correction, returns (request, count into quarantine, close with the parts that QC decided) and the history of a serial.
 import { useId, useState, type SyntheticEvent } from "react";
 
-import { g9, isPlan, onTheWay, outcomeUnknown, PERM9, type DispatchReturn, type FgStockRow, type ReturnOutcome, type Shipment, type ShipmentLine } from "../api/phase09";
+import { g9, isPlan, onTheWay, outcomeUnknown, PERM9, type DecidedPart, type DispatchReturn, type FgStockRow, type ReturnOutcome, type Shipment, type ShipmentLine, type Shown } from "../api/phase09";
 import { useAuth } from "../auth/context";
 import { DataView } from "../components/DataView";
 import { Dialog } from "../components/Dialog";
@@ -16,7 +16,7 @@ import { localInputToUtc, tehranIsoDate } from "../lib/labels05";
 import { CLOSE_CAUSE, DISPOSITION, reasonText, RETURN_ORIGIN, returnReason, returnState, wholeNumber } from "../lib/labels09";
 import { clockTime, hasInvalidField, proofDocuments, proofRevisions } from "../lib/p9pickers";
 import { serverNow, useCloseout, useEligibility, useReturn, useReturnsOf, useStockOf, useWrongEntries, type Command9 } from "../lib/queries09";
-import { Buttons, Failure, PlaceRef, PlaceSelect, QtyInput, Replayed } from "./p9Shared";
+import { Buttons, Failure, HiddenNote, PlaceRef, PlaceSelect, Qty, QtyInput, Replayed } from "./p9Shared";
 
 const sum = (values: readonly (number | null)[]): number => values.reduce<number>((a, b) => a + (b ?? 0), 0);
 
@@ -25,7 +25,7 @@ const placeKey = (l: ShipmentLine, r: FgStockRow): string => `${l.shipment_line_
 
 /** A first proposal from what is free now, line by line in the order of the list; the user may change every number. */
 function proposal(lines: readonly ShipmentLine[], rows: readonly FgStockRow[]): Record<string, number> {
-  const free = new Map(rows.map((r) => [r, r.dispatchable_qty]));
+  const free = new Map(rows.map((r) => [r, r.dispatchable_qty ?? 0])); // hidden while he counts the place: he types it himself
   const out: Record<string, number> = {};
   for (const l of lines) {
     let need = l.qty;
@@ -61,21 +61,21 @@ export function PickDialog({ shipment, command, onClose }: { shipment: Shipment;
         <p className="lead">بنویسید از هر محل چند عدد برداشته می‌شود. جمع هر ردیف باید دقیقاً برابر مقدار همان ردیف باشد. کالا با برداشت کنار گذاشته می‌شود و با «ثبت خروج» از موجودی کم می‌شود.</p>
         {can(PERM9.stockRead) ? (
           <DataView query={stock} loading="در حال دریافت موجودی…" errorTitle="موجودی دریافت نشد">
-            {() => lines.map(({ l, picks, total, bad }) => (
+            {() => <><HiddenNote rows={rows} />{lines.map(({ l, picks, total, bad }) => (
               <section key={l.shipment_line_id} aria-label={`ردیف ${toFaDigits(l.line_no)}`} data-testid="pick-line">
                 <h3 className="dialog__sub">ردیف {toFaDigits(l.line_no)} · سریال <Num value={l.serial_number} /> · <span data-testid="pick-total" data-ok={!bad && total === l.qty}>{toFaDigits(total)} از {toFaDigits(l.qty)}</span></h3>
                 {picks.length === 0 ? <p className="field__hint" data-testid="pick-none">از این سریال کالایی در انبار نیست؛ اول رسید محصول ثبت شود.</p> : (
                   <ul className="p9lines">
                     {picks.map(({ r, k, text: value }) => (
                       <li key={k} className="p9lines__item" data-testid="pick-place">
-                        <span className="p9lines__serial">محل <PlaceRef id={r.location_id} /> · گرید <bdi dir="ltr">{r.actual_grade ?? "—"}</bdi> · آماده {toFaDigits(r.dispatchable_qty)}{r.blocked_reasons.length > 0 ? <small> ({r.blocked_reasons.map(reasonText).join(" ")})</small> : null}</span>
+                        <span className="p9lines__serial">محل <PlaceRef id={r.location_id} /> · گرید <bdi dir="ltr">{r.actual_grade ?? "—"}</bdi> · آماده <Qty value={r.dispatchable_qty} />{r.blocked_reasons.length > 0 ? <small> ({r.blocked_reasons.map(reasonText).join(" ")})</small> : null}</span>
                         <span className="p9lines__field"><span aria-hidden="true">برداشت</span> <QtyInput low={0} label={`برداشت سریال ${l.serial_number}`} value={value} onChange={(v) => { setTyped({ ...typed, [k]: v }); }} testId="pick-qty" /></span>
                       </li>
                     ))}
                   </ul>
                 )}
               </section>
-            ))}
+            ))}</>}
           </DataView>
         ) : <p className="notice notice--warning" data-testid="pick-no-stock">برای انتخاب محل، مجوز خواندن انبار محصول هم لازم است.</p>}
         <Failure error={command.error} />
@@ -244,8 +244,8 @@ export function ReturnTable({ rows, onOpen, withSerial = true }: { rows: Dispatc
               <td data-label="برگشت"><button type="button" className="linkbtn" onClick={() => { onOpen(r.return_id); }} data-testid="return-open"><bdi dir="ltr">{r.return_no}</bdi></button></td>
               {withSerial ? <td data-label="سریال"><Num value={r.serial_number} /></td> : null}
               <td data-label="نوع">{RETURN_ORIGIN[r.origin]}</td>
-              <td data-label="مقدار">{toFaDigits(r.qty)}</td>
-              <td data-label="شمرده‌شده">{r.counted_qty === null ? "شمرده نشده" : toFaDigits(r.counted_qty)}</td>
+              <td data-label="مقدار"><Qty value={r.qty} /></td>
+              <td data-label="شمرده‌شده">{r.counted_qty === null && !r.hidden_by_count ? "شمرده نشده" : <Qty value={r.counted_qty} />}</td>
               <td data-label="وضعیت"><StatusChip {...returnState(r)} /></td>
             </tr>
           ))}
@@ -323,10 +323,13 @@ function ReceiveReturn({ back, command }: { back: DispatchReturn; command: Comma
   );
 }
 
+/** The parts of a return whose quantities are not hidden. */
+const known = (parts: readonly Shown<DecidedPart>[]): DecidedPart[] => parts.flatMap((p) => (p.qty === null ? [] : [{ ...p, qty: p.qty }]));
+
 /** One row per part that QC decided. Good goods need a storage and may be split over several; nothing else can be changed. */
-function CloseReturn({ back, command }: { back: DispatchReturn; command: Command9 }) {
-  const [rows, setRows] = useState(() => back.decided_parts.map((p, part) => ({ key: String(part), part, qty: String(p.qty), place: "" })));
-  const parts = back.decided_parts.map((p, i) => {
+function CloseReturn({ back, decided, command }: { back: DispatchReturn; decided: readonly DecidedPart[]; command: Command9 }) {
+  const [rows, setRows] = useState(() => decided.map((p, part) => ({ key: String(part), part, qty: String(p.qty), place: "" })));
+  const parts = decided.map((p, i) => {
     const mine = rows.filter((r) => r.part === i);
     return { p, i, mine, ok: p.disposition !== "RELEASED" || (mine.every((r) => wholeNumber(r.qty) !== null && r.place !== "") && sum(mine.map((r) => wholeNumber(r.qty))) === p.qty) };
   });
@@ -373,11 +376,12 @@ export function ReturnDialog({ id, command, onClose }: { id: string; command: Co
           <DataView query={q} loading="در حال دریافت برگشت…" errorTitle="برگشت دریافت نشد">
             {(r) => (
               <>
+                <HiddenNote rows={[r]} />
                 <dl className="meta meta--rows">
                   <div><dt>وضعیت</dt><dd><StatusChip {...returnState(r)} testId="return-state" /></dd></div>
                   <div><dt>سریال</dt><dd><Num value={r.serial_number} /></dd></div>
                   <div><dt>نوع</dt><dd>{RETURN_ORIGIN[r.origin]}</dd></div>
-                  <div><dt>مقدار</dt><dd>{toFaDigits(r.qty)}{r.counted_qty === null ? " (هنوز شمرده نشده)" : ` · شمرده‌شده ${toFaDigits(r.counted_qty)}`}</dd></div>
+                  <div><dt>مقدار</dt><dd><Qty value={r.qty} />{r.hidden_by_count ? "" : r.counted_qty === null ? " (هنوز شمرده نشده)" : ` · شمرده‌شده ${toFaDigits(r.counted_qty)}`}</dd></div>
                   <div><dt>دلیل</dt><dd>{returnReason(r.reason)}</dd></div>
                 </dl>
                 {r.state === "AUTHORIZED" ? (may ? <ReceiveReturn back={r} command={command} /> : <DisabledAction label="ثبت شمارش" reason="شمارش برگشت مجوز دریافت برگشت (انبار) می‌خواهد." testId="return-receive-denied" />) : null}
@@ -385,8 +389,8 @@ export function ReturnDialog({ id, command, onClose }: { id: string; command: Co
                   ? <button type="button" className="btn btn--danger-outline" onClick={() => { command.reset(); setCancel(true); }} data-testid="return-cancel">مشتری کالا را پس نفرستاد (لغو برگشت)</button>
                   : <DisabledAction label="لغو برگشت" reason="لغو برگشت مجوز ثبت برگشت (بازرگانی) می‌خواهد." />) : null}
                 {(r.state === "RECEIVED_IN_QUARANTINE" || r.state === "REINSPECTED") && r.decided_parts.length === 0 ? <p className="notice notice--info" data-testid="return-waits-qc">کالا در قرنطینه است و QC هنوز درباره آن تصمیم نگرفته است. بعد از تصمیم، بخش‌ها همین‌جا دیده می‌شود.</p> : null}
-                {(r.state === "RECEIVED_IN_QUARANTINE" || r.state === "REINSPECTED") && r.decided_parts.length > 0 ? (may ? <CloseReturn key={`${String(r.row_version)}:${JSON.stringify(r.decided_parts)}`} back={r} command={command} /> : <DisabledAction label="بستن برگشت" reason="بستن برگشت مجوز دریافت برگشت (انبار) می‌خواهد." testId="return-close-denied" />) : null}
-                {r.outcomes.length > 0 ? <ul className="plain-list" data-testid="return-outcomes">{r.outcomes.map((o, i) => <li key={String(i)}>{DISPOSITION[o.disposition]}: {toFaDigits(o.qty)}{o.to_location_id ? <> · محل <PlaceRef id={o.to_location_id} /></> : null}</li>)}</ul> : null}
+                {(r.state === "RECEIVED_IN_QUARANTINE" || r.state === "REINSPECTED") && r.decided_parts.length > 0 ? (r.hidden_by_count ? <p className="notice notice--warning" data-testid="return-close-hidden">QC تصمیم گرفته است، ولی تعداد هر بخش تا پایان شمارش برای شما پنهان است. اول شمارش را تمام کنید، یا همکاری که در شمارش نیست برگشت را ببندد.</p> : may ? <CloseReturn key={`${String(r.row_version)}:${JSON.stringify(r.decided_parts)}`} back={r} decided={known(r.decided_parts)} command={command} /> : <DisabledAction label="بستن برگشت" reason="بستن برگشت مجوز دریافت برگشت (انبار) می‌خواهد." testId="return-close-denied" />) : null}
+                {r.outcomes.length > 0 ? <ul className="plain-list" data-testid="return-outcomes">{r.outcomes.map((o, i) => <li key={String(i)}>{DISPOSITION[o.disposition]}: <Qty value={o.qty} />{o.to_location_id ? <> · محل <PlaceRef id={o.to_location_id} /></> : null}</li>)}</ul> : null}
               </>
             )}
           </DataView>

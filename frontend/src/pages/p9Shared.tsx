@@ -11,7 +11,7 @@ import { IconKpi } from "../components/Phase03";
 import { StaleBadge } from "../components/States";
 import { toFaDigits } from "../lib/format";
 import { useNow } from "../lib/hooks";
-import { CONFLICT_TITLE9, REASON9_HERE, REPLAYED9, wholeNumber } from "../lib/labels09";
+import { CONFLICT_TITLE9, COUNTING, REASON9_HERE, REPLAYED9, wholeNumber } from "../lib/labels09";
 import { useCustomerNames } from "../lib/queries02";
 import { current, useFgLocations, type Command9, type Reading } from "../lib/queries09";
 
@@ -34,10 +34,22 @@ export function StaleMark({ queries }: { queries: readonly Reading[] }) {
   return old ? <StaleBadge updatedAt={old.dataUpdatedAt} now={now} reason={failed ? "failed" : "age"} /> : null;
 }
 
+/** A quantity, or the word «پنهان» while this person counts the place: never an empty cell and never a 0. */
+export function Qty({ value }: { value: number | null }) {
+  return value === null ? <span className="muted" title={COUNTING} data-testid="qty-hidden">پنهان<span className="sr-only"> ({COUNTING})</span></span> : <>{toFaDigits(value)}</>;
+}
+
+/** Why quantities are missing in a table or dialog, and which count it is. */
+export function HiddenNote({ rows }: { rows: readonly { hidden_by_count: string | null }[] }) {
+  const counts = [...new Set(rows.flatMap((r) => (r.hidden_by_count === null ? [] : [r.hidden_by_count])))];
+  if (counts.length === 0) return null;
+  return <p className="notice notice--info" role="status" data-testid="hidden-by-count">{COUNTING} (شمارش {counts.map((c, i) => <span key={c}>{i > 0 ? "، " : ""}<bdi dir="ltr">{c}</bdi></span>)}).</p>;
+}
+
 /** One card of a summary: «…» before the first answer, «—» when the last read failed, never an old number as if it were new. */
-export function SummaryKpi<T>({ query, of, missing, ...card }: { query: { data: T | undefined; isError: boolean; isPending: boolean; dataUpdatedAt: number }; of: (d: T) => number; missing: string; icon: IconName; label: string; tone?: "good" | "critical" | "warn" | undefined; note?: string; testId: string }) {
+export function SummaryKpi<T>({ query, of, missing, ...card }: { query: { data: T | undefined; isError: boolean; isPending: boolean; dataUpdatedAt: number }; of: (d: T) => number | null; missing: string; icon: IconName; label: string; tone?: "good" | "critical" | "warn" | undefined; note?: string; testId: string }) {
   const { data } = current(query);
-  return <IconKpi {...card} value={data !== undefined ? toFaDigits(of(data)) : query.isPending ? "…" : <span title={missing}>—<span className="sr-only"> دریافت نشد</span></span>} />;
+  return <IconKpi {...card} value={data !== undefined ? <Qty value={of(data)} /> : query.isPending ? "…" : <span title={missing}>—<span className="sr-only"> دریافت نشد</span></span>} />;
 }
 
 /** On a phone the main table is a window with its own scroll: said, and one tap shows all of it (REV-1931). */

@@ -28,7 +28,7 @@ const doc = (i: number, more: Partial<SalesDocument> = {}): SalesDocument => ({
   lines: [{ document_line_id: uid("d1", i), line_no: 1, serial_id: uid("5e", 1), qty: 10, drawn_qty: 0 }], entered_by: OTHER, matched_by: null, row_version: 1, ...more,
 });
 const commit = (i: number, more: Partial<OpenCommitment> = {}): OpenCommitment => ({
-  serial_id: uid("5e", i), serial_number: String(900000 + i), order_id: uid("00", i), order_line_id: uid("01", i), customer_id: CUST, required_grade: null, requested_due_date: null, ordered_qty: 10, planned_qty: 0, quantities: { ordered_qty: 10, in_transit_qty: 0, delivered_qty: 0, net_shipped_qty: 0, outstanding_qty: 10 }, dispatchable_qty: 4, ...more,
+  serial_id: uid("5e", i), serial_number: String(900000 + i), order_id: uid("00", i), order_line_id: uid("01", i), customer_id: CUST, required_grade: null, requested_due_date: null, ordered_qty: 10, planned_qty: 0, quantities: { ordered_qty: 10, in_transit_qty: 0, delivered_qty: 0, net_shipped_qty: 0, outstanding_qty: 10 }, dispatchable_qty: 4, hidden_by_count: null, ...more,
 });
 const place = (i: number, more: Partial<FgLocation> = {}): FgLocation => ({ location_id: uid("10", i), code: `SYN-FG-${String(i)}`, name_fa: `محل ${String(i)}`, kind: "STORAGE", status: "ACTIVE", row_version: 1, ...more });
 
@@ -89,7 +89,7 @@ describe("client", () => {
     expect(g9.eligibility({ shipment_id: uid("51", 1), eligible: true, checked_at: NOW, findings: [], warnings: [] })).toBe(false);
   });
   it("refuses a record of the store that does not name its serial", () => {
-    const lines = [{ line_id: uid("cc", 1), serial_id: uid("5e", 1), serial_number: "900001", qc_release_id: uid("4e", 1), location_id: uid("10", 1), counted_qty: 4, expected_qty: null }];
+    const lines = [{ line_id: uid("cc", 1), serial_id: uid("5e", 1), serial_number: "900001", qc_release_id: uid("4e", 1), location_id: uid("10", 1), counted_qty: 4, expected_qty: null, hidden_by_count: null }];
     expect([g9.goodsReturn(back()), g9.count(count({ lines })), g9.countGoodsPage({ items: [goods()], page: { page_size: 20, next_cursor: null } })]).toEqual([true, true, true]);
     const without = (x: object) => JSON.parse(JSON.stringify({ ...x, serial_number: undefined })) as unknown;
     expect([g9.goodsReturn(without(back())), g9.count(count({ lines: lines.map(without) as never }))]).toEqual([false, false]);
@@ -460,9 +460,9 @@ describe("locations", () => {
 });
 
 // ------------------------------------------------------------------------------------------- part B
-const row = (more: Partial<FgStockRow> = {}): FgStockRow => ({ serial_id: uid("5e", 1), serial_number: "900001", qc_release_id: uid("4e", 1), return_id: null, actual_grade: "A", location_id: uid("10", 1), on_hand_qty: 10, picked_qty: 0, dispatchable_qty: 2, blocked_reasons: [], ...more });
-const receipt = (i: number, more: Partial<FgReceipt> = {}): FgReceipt => ({ receipt_id: uid("7e", i), receipt_no: `FG-1300-${String(i)}`, qc_release_id: uid("4e", 1), batch_id: uid("ba", 1), serial_id: uid("5e", 1), serial_number: "900001", actual_grade: "A", released_qty: 10, counted_qty: 10, location_id: uid("10", 1), erp_document_ref: null, state: "RECEIVED", counted_by: OTHER, counted_at: NOW, erp_matched_by: null, row_version: 1, ...more });
-const back = (more: Partial<DispatchReturn> = {}): DispatchReturn => ({ return_id: uid("9e", 1), return_no: "RT-1300-1", shipment_line_id: uid("52", 1), receipt_id: null, graded_release_id: null, serial_id: uid("5e", 1), serial_number: "900001", origin: "REFUSED", qty: 3, counted_qty: null, reason: "REFUSED_BY_CUSTOMER", state: "AUTHORIZED", authorized_by: ME, received_by: null, decided_parts: [], outcomes: [], row_version: 1, ...more });
+const row = (more: Partial<FgStockRow> = {}): FgStockRow => ({ serial_id: uid("5e", 1), serial_number: "900001", qc_release_id: uid("4e", 1), return_id: null, actual_grade: "A", location_id: uid("10", 1), on_hand_qty: 10, picked_qty: 0, dispatchable_qty: 2, blocked_reasons: [], hidden_by_count: null, ...more });
+const receipt = (i: number, more: Partial<FgReceipt> = {}): FgReceipt => ({ receipt_id: uid("7e", i), receipt_no: `FG-1300-${String(i)}`, qc_release_id: uid("4e", 1), batch_id: uid("ba", 1), serial_id: uid("5e", 1), serial_number: "900001", actual_grade: "A", released_qty: 10, counted_qty: 10, location_id: uid("10", 1), erp_document_ref: null, state: "RECEIVED", counted_by: OTHER, counted_at: NOW, erp_matched_by: null, row_version: 1, hidden_by_count: null, ...more });
+const back = (more: Partial<DispatchReturn> = {}): DispatchReturn => ({ return_id: uid("9e", 1), return_no: "RT-1300-1", shipment_line_id: uid("52", 1), receipt_id: null, graded_release_id: null, serial_id: uid("5e", 1), serial_number: "900001", origin: "REFUSED", qty: 3, counted_qty: null, reason: "REFUSED_BY_CUSTOMER", state: "AUTHORIZED", authorized_by: ME, received_by: null, decided_parts: [], outcomes: [], row_version: 1, hidden_by_count: null, ...more });
 const count = (more: Partial<FgCount> = {}): FgCount => ({ count_id: uid("c0", 1), count_no: "FC-1300-1", state: "OPEN", location_id: uid("10", 1), lines: [], uncounted_release_ids: null, counted_by: [OTHER], decided_by: null, row_version: 1, ...more });
 const PLACES = { "GET /fg/locations": () => page([place(1), place(2), place(3, { kind: "QUARANTINE" }), place(4, { status: "RETIRED" })]) };
 const goods = (i = 1) => ({ serial_id: uid("5e", i), serial_number: String(900000 + i), qc_release_id: uid("4e", i), actual_grade: "A" });
@@ -473,7 +473,7 @@ async function pickGoods(d: HTMLElement, i = 1) {
   await waitFor(() => { expect([...select.querySelectorAll("option")].map((o) => o.value)).toContain(value); });
   await userEvent.selectOptions(select, value);
 }
-const summary26 = (more: object = {}) => json({ receivable_qty: 0, dispatchable_qty: 8, open_discrepancies: 0, receipts_today: 1, matched_receipts: 1, total_receipts: 1, as_of: NOW, ...more });
+const summary26 = (more: object = {}) => json({ receivable_qty: 0, dispatchable_qty: 8, open_discrepancies: 0, receipts_today: 1, matched_receipts: 1, total_receipts: 1, as_of: NOW, hidden_by_count: null, ...more });
 const refresh = () => { act(() => { window.dispatchEvent(new Event("visibilitychange")); }); };
 const type = async (el: HTMLElement, text: string) => { await userEvent.clear(el); await userEvent.type(el, text); };
 
@@ -650,7 +650,7 @@ describe("delivery and returns", () => {
 });
 
 describe("page 26, the store", () => {
-  const release = { qc_release_id: uid("4e", 1), batch_id: uid("ba", 1), serial_id: uid("5e", 1), serial_number: "900001", actual_grade: "A", released_qty: 10, received_qty: 0, receivable_qty: 10, release_state: "ACTIVE" };
+  const release = { qc_release_id: uid("4e", 1), batch_id: uid("ba", 1), serial_id: uid("5e", 1), serial_number: "900001", actual_grade: "A", released_qty: 10, received_qty: 0, receivable_qty: 10, release_state: "ACTIVE", hidden_by_count: null };
   it("without fg.stock.read: no access, no call and no menu entry", async () => {
     const calls = serve([PERM9.shipmentRead], {});
     open("#/fg/store");
@@ -667,7 +667,7 @@ describe("page 26, the store", () => {
     expect(screen.getByTestId("alerts-failed")).toHaveTextContent("به معنی نبود مشکل نگیرید");
     expect(screen.queryByTestId("alerts-none")).toBeNull();
     unmount();
-    answer = () => json({ receivable_qty: 0, dispatchable_qty: 8, open_discrepancies: 0, receipts_today: 1, matched_receipts: 2, total_receipts: 3, as_of: NOW });
+    answer = () => json({ receivable_qty: 0, dispatchable_qty: 8, open_discrepancies: 0, receipts_today: 1, matched_receipts: 2, total_receipts: 3, as_of: NOW, hidden_by_count: null });
     open("#/fg/store");
     await waitFor(() => { expect(screen.getByTestId("ring")).toHaveTextContent("۶۶٪"); });
     expect(screen.getByTestId("alert-unmatched")).toHaveTextContent("۱ رسید");
@@ -726,7 +726,7 @@ describe("page 26, the store", () => {
     expect(writes(calls).map((c) => c.ifMatch)).toEqual(['"1"', '"2"']);
   });
   it("a blind count shows no book quantity while it is open, and says so to a counter afterwards", async () => {
-    const line = { line_id: uid("cc", 1), serial_id: uid("5e", 1), serial_number: "900001", qc_release_id: uid("4e", 1), location_id: uid("10", 1), counted_qty: 4, expected_qty: null as number | null };
+    const line = { line_id: uid("cc", 1), serial_id: uid("5e", 1), serial_number: "900001", qc_release_id: uid("4e", 1), location_id: uid("10", 1), counted_qty: 4, expected_qty: null as number | null, hidden_by_count: null };
     const c = { now: count() };
     const base = `/fg/counts/${c.now.count_id}`;
     const calls = serve(ALL, {
@@ -760,6 +760,89 @@ describe("page 26, the store", () => {
     await waitFor(() => { expect(within(d).getByTestId("count-diff")).toHaveTextContent("۱ کسری"); });
     expect(within(d).getByTestId("count-approve")).toBeDisabled(); // a difference needs a reason
     expect(writes(calls)[0]?.body).toEqual({ serial_id: uid("5e", 1), qc_release_id: uid("4e", 1), counted_qty: 4 });
+  });
+  it("09.7b page 26: while he counts the place its quantities are «پنهان», with the reason, and never 0 or an empty cell", async () => {
+    const of = { hidden_by_count: "FC-1300-7" };
+    const none = { on_hand_qty: null, picked_qty: null, dispatchable_qty: null, ...of };
+    const text = "در حال شمارش؛ موجودی تا پایان شمارش پنهان است";
+    const calls = serve(ALL, {
+      ...PLACES,
+      "GET /fg/summary": () => summary26({ receivable_qty: null, dispatchable_qty: null, ...of }),
+      "GET /fg/receipts": () => page([receipt(1, { released_qty: null, counted_qty: null, ...of })]),
+      "GET /fg/stock": () => page([row(none), row({ location_id: uid("10", 2), dispatchable_qty: null, ...of }), row({ qc_release_id: uid("4e", 9) })]),
+      "GET /fg/receivable-releases": () => page([{ qc_release_id: uid("4e", 1), batch_id: uid("ba", 1), serial_id: uid("5e", 1), serial_number: "900001", actual_grade: "A", released_qty: null, received_qty: null, receivable_qty: null, release_state: "ACTIVE", ...of }]),
+      "GET /fg/discrepancies": () => page([{ discrepancy_id: uid("dc", 1), qc_release_id: uid("4e", 1), serial_id: uid("5e", 1), serial_number: "900001", released_qty: null, counted_qty: null, state: "OPEN", resolution: null, reason: null, resolved_by: null, row_version: 1, ...of }]),
+      "POST /fg/stock-moves": () => json({ transaction_id: uid("77", 1), entries: [] }, 201),
+      "POST /fg/receipts": () => json(receipt(2, { counted_qty: null, released_qty: null, ...of }), 201),
+    });
+    open("#/fg/store");
+    for (const k of ["receivable_qty", "dispatchable_qty"]) await waitFor(() => { expect(screen.getByTestId(`kpi-${k}`)).toHaveTextContent("پنهان"); });
+    await waitFor(() => { expect(screen.getByTestId("flow")).toHaveTextContent("پنهان (در حال شمارش)"); });
+    expect(await screen.findByTestId("alert-discrepancy")).toHaveTextContent("اختلاف بین QC و انبار");
+    const receipts = screen.getByTestId("receipts-panel");
+    expect(within(receipts).getByTestId("hidden-by-count")).toHaveTextContent(text);
+    const [here, far, other] = await screen.findAllByTestId("stock-row");
+    if (!here || !far || !other) throw new Error("three rows");
+    expect(within(here).getAllByTestId("qty-hidden")).toHaveLength(3);
+    expect(within(far).getAllByTestId("qty-hidden")).toHaveLength(1);
+    expect(within(other).queryByTestId("qty-hidden")).toBeNull();
+    for (const note of screen.getAllByTestId("hidden-by-count")) expect(note).toHaveTextContent("FC-1300-7");
+    // he can still move, without the limit
+    await userEvent.click(within(here).getByTestId("stock-move"));
+    const m = await screen.findByTestId("move-dialog");
+    expect(m).toHaveTextContent(text);
+    await type(within(m).getByTestId("move-qty"), "2");
+    await userEvent.selectOptions(within(m).getByTestId("move-to"), uid("10", 2));
+    await userEvent.type(within(m).getByTestId("move-reason"), "SYN جابه‌جایی");
+    await userEvent.click(within(m).getByTestId("move-submit"));
+    await waitFor(() => { expect(screen.queryByTestId("move-dialog")).toBeNull(); });
+    // and receive
+    await userEvent.click(screen.getByTestId("tab-receivable"));
+    await userEvent.click(await screen.findByTestId("receivable-receive"));
+    const r = await screen.findByTestId("receive-dialog");
+    await waitFor(() => { expect(r).toHaveTextContent(text); });
+    await type(within(r).getByTestId("receive-qty"), "3");
+    expect(within(r).queryByTestId("receive-short")).toBeNull();
+    expect(within(r).queryByTestId("receive-over")).toBeNull();
+    await userEvent.selectOptions(within(r).getByTestId("receive-place"), uid("10", 1));
+    await userEvent.click(within(r).getByTestId("receive-submit"));
+    await waitFor(() => { expect(screen.queryByTestId("receive-dialog")).toBeNull(); });
+    await userEvent.click(screen.getByTestId("tab-discrepancies"));
+    expect(within(await screen.findByTestId("discrepancy-row")).getAllByTestId("qty-hidden")).toHaveLength(3);
+    expect(writes(calls).map((c) => (c.body as { qty?: number; counted_qty?: number }).qty ?? (c.body as { counted_qty: number }).counted_qty)).toEqual([2, 3]);
+  });
+  it("09.7b page 27: a pick without the free quantity is typed by hand; a return of the counted place waits", async () => {
+    const of = { hidden_by_count: "FC-1300-7" };
+    const s = ship(1, { state: "DOCUMENT_MATCHED" });
+    const r = back({ state: "REINSPECTED", qty: null, counted_qty: null, decided_parts: [{ disposition: "SCRAP", qty: null, new_qc_release_id: null }], ...of });
+    const calls = serve(ALL, {
+      ...PLACES,
+      "GET /dispatch/shipments": () => page([s]),
+      [`GET /dispatch/shipments/${s.shipment_id}`]: () => json(s),
+      [`POST /dispatch/shipments/${s.shipment_id}/pick`]: () => json({ ...s, state: "PICKED", row_version: 2 }),
+      "GET /dispatch/commitments": () => page([commit(1, { dispatchable_qty: null, ...of })]),
+      "GET /dispatch/returns": () => page([r]),
+      [`GET /dispatch/returns/${r.return_id}`]: () => json(r),
+      "GET /fg/stock": () => page([row({ on_hand_qty: null, picked_qty: null, dispatchable_qty: null, ...of })]),
+    });
+    open("#/dispatch/shipments");
+    expect(within(await screen.findByTestId("open-commitment")).getByTestId("qty-hidden")).toHaveTextContent("پنهان");
+    const line = await screen.findByTestId("return-row");
+    expect(within(line).getAllByTestId("qty-hidden")).toHaveLength(2);
+    await userEvent.click(within(line).getByTestId("return-open"));
+    const d = await screen.findByTestId("return-dialog");
+    expect(await within(d).findByTestId("return-close-hidden")).toBeInTheDocument();
+    expect(within(d).queryByTestId("return-close")).toBeNull();
+    await userEvent.click(within(d).getByTestId("return-dialog-close"));
+    await userEvent.click((await screen.findAllByTestId("shipment-open"))[0] as HTMLElement);
+    await userEvent.click(await screen.findByTestId("shipment-pick"));
+    const p = await screen.findByTestId("pick-dialog");
+    expect(await within(p).findByTestId("hidden-by-count")).toHaveTextContent("در حال شمارش؛ موجودی تا پایان شمارش پنهان است");
+    expect(within(p).getByTestId("pick-qty")).toHaveValue("");
+    await type(within(p).getByTestId("pick-qty"), "3");
+    await userEvent.click(within(p).getByTestId("pick-submit"));
+    await waitFor(() => { expect(writes(calls)).toHaveLength(1); });
+    expect(writes(calls)[0]?.body).toMatchObject({ lines: [{ picks: [{ qty: 3 }] }] });
   });
   it("reading alone: no write is offered", async () => {
     serve([PERM9.stockRead], { "GET /fg/stock": () => page([row({ blocked_reasons: ["QC_HOLD_ACTIVE"] })]) });
@@ -851,7 +934,7 @@ describe("after the review of 09.5 part B", () => {
   it("REV-1926: with three open alerts the third is named too", async () => {
     serve(ALL, {
       "GET /fg/summary": () => summary26({ open_discrepancies: 1, matched_receipts: 2, total_receipts: 5 }),
-      "GET /fg/discrepancies": () => page([{ discrepancy_id: uid("dc", 1), qc_release_id: uid("4e", 1), serial_id: uid("5e", 1), serial_number: "900001", released_qty: 10, counted_qty: 9, state: "OPEN", resolution: null, reason: null, resolved_by: null, row_version: 1 }]),
+      "GET /fg/discrepancies": () => page([{ discrepancy_id: uid("dc", 1), qc_release_id: uid("4e", 1), serial_id: uid("5e", 1), serial_number: "900001", released_qty: 10, counted_qty: 9, state: "OPEN", resolution: null, reason: null, resolved_by: null, row_version: 1, hidden_by_count: null }]),
       "GET /fg/counts": () => page([count({ state: "SUBMITTED" })]),
     });
     open("#/fg/store");
@@ -934,7 +1017,7 @@ describe("after the review of 09.5 part B", () => {
         const old = stored.get(x.key ?? "");
         const n = (x.body as { counted_qty: number }).counted_qty;
         if (!old) {
-          c.now = count({ row_version: c.now.row_version + 1, lines: [{ line_id: uid("cc", 1), serial_id: uid("5e", 1), serial_number: "900001", qc_release_id: uid("4e", 1), location_id: uid("10", 1), counted_qty: n, expected_qty: null }] });
+          c.now = count({ row_version: c.now.row_version + 1, lines: [{ line_id: uid("cc", 1), serial_id: uid("5e", 1), serial_number: "900001", qc_release_id: uid("4e", 1), location_id: uid("10", 1), counted_qty: n, expected_qty: null, hidden_by_count: null }] });
           stored.set(x.key ?? "", c.now);
         }
         if (lose > 0) { lose -= 1; return lost(); }

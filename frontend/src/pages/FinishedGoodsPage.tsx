@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 
 import { PERM } from "../api/phase02";
-import { g9, get9, K9, PERM9, RECEIPT_STATES, type FgLocation, type FgReceipt, type FgStockRow } from "../api/phase09";
+import { g9, get9, K9, PERM9, RECEIPT_STATES, type FgDiscrepancy, type FgLocation, type FgReceipt, type FgStockRow } from "../api/phase09";
 import { useAuth } from "../auth/context";
 import { DataView } from "../components/DataView";
 import { Dialog } from "../components/Dialog";
@@ -24,7 +24,7 @@ import { usePaging } from "../lib/queries06";
 import { current, useCommand9, useStockOf, type Command9, type Reading } from "../lib/queries09";
 import { Denied, InfoButtons, Kpis, SearchField } from "./engTemplate";
 import { CountDialog, IssueBlockedDialog, LocationDialog, MoveDialog, ReceiptDialog, ReceiveDialog, ResolveDialog, RetireDialog, StartCountDialog } from "./fgDialogs";
-import { PhoneRows, PlaceRef, Replayed, StaleMark, SummaryKpi } from "./p9Shared";
+import { HiddenNote, PhoneRows, PlaceRef, Qty, Replayed, StaleMark, SummaryKpi } from "./p9Shared";
 import { P3Head } from "./phase03Shared";
 import { P6Pager, ProductionChips } from "./phase06Shared";
 
@@ -174,6 +174,8 @@ function StoreView() {
 
 function ReceiptTable({ rows, shown, onOpen }: { rows: FgReceipt[]; shown: FgReceipt | null; onOpen: (id: string) => void }) {
   return (
+    <>
+    <HiddenNote rows={rows} />
     <TableWrap>
       <table className="p3table p9cards p9cards--two" data-testid="receipts">
         <thead><tr><th scope="col">سریال</th><th scope="col">رسید</th><th scope="col">بچ</th><th scope="col">گرید</th><th scope="col">تأیید QC</th><th scope="col">شمارش انبار</th><th scope="col">رسید راهکاران</th><th scope="col">وضعیت</th></tr></thead>
@@ -185,8 +187,8 @@ function ReceiptTable({ rows, shown, onOpen }: { rows: FgReceipt[]; shown: FgRec
               <td data-label="رسید"><button type="button" className="linkbtn" onClick={() => { onOpen(r.receipt_id); }} data-testid="receipt-open"><bdi dir="ltr">{r.receipt_no}</bdi></button></td>
               <td data-label="بچ"><ShortId id={r.batch_id} /></td>
               <td data-label="گرید"><bdi dir="ltr">{r.actual_grade}</bdi></td>
-              <td data-label="تأیید QC">{toFaDigits(r.released_qty)}</td>
-              <td data-label="شمارش انبار">{toFaDigits(r.counted_qty)}</td>
+              <td data-label="تأیید QC"><Qty value={r.released_qty} /></td>
+              <td data-label="شمارش انبار"><Qty value={r.counted_qty} /></td>
               <td data-label="رسید راهکاران">{r.erp_document_ref ? <bdi dir="ltr">{r.erp_document_ref}</bdi> : r.state === "RETURNED" ? "—" : "در انتظار"}</td>
               <td data-label="وضعیت"><StatusChip {...toneLabel(RECEIPT_STATE, r.state)} /></td>
             </tr>
@@ -194,10 +196,13 @@ function ReceiptTable({ rows, shown, onOpen }: { rows: FgReceipt[]; shown: FgRec
         </tbody>
       </table>
     </TableWrap>
+    </>
   );
 }
 
 // ------------------------------------------------------------------------------------------- panels of the mockup
+/** The difference between QC and the store; null while it is hidden. */
+const gap = (d: FgDiscrepancy): number | null => (d.released_qty === null || d.counted_qty === null ? null : Math.abs(d.released_qty - d.counted_qty));
 type Step = "done" | "now" | "idle" | "stopped";
 const ICONS = ["quality", "inbox", "cube", "documents", "truck"] as const;
 
@@ -205,15 +210,17 @@ const ICONS = ["quality", "inbox", "cube", "documents", "truck"] as const;
 function Flow({ receipt, list, paused }: { receipt: FgReceipt | null; list: Reading; paused: boolean }) {
   const read = useStockOf(receipt ? [receipt.serial_id] : [], !paused);
   const stock = current(read);
-  const free = stock.data?.some((s) => s.qc_release_id === receipt?.qc_release_id && s.dispatchable_qty > 0);
+  const mine = stock.data?.filter((s) => s.qc_release_id === receipt?.qc_release_id);
+  const free = mine?.some((s) => (s.dispatchable_qty ?? 0) > 0);
+  const hidden = mine?.some((s) => s.dispatchable_qty === null);
   const steps: (readonly [string, Step, string])[] = receipt === null
     ? ["QC بسته‌بندی", "اعلام به انبار", "شمارش فیزیکی", "تطبیق راهکاران", "موجودی قابل ارسال"].map((l): readonly [string, Step, string] => [l, "idle", "—"])
     : [
-        ["QC بسته‌بندی", "done", `${toFaDigits(receipt.released_qty)} عدد آزاد`],
+        ["QC بسته‌بندی", "done", receipt.released_qty === null ? "آزاد شد" : `${toFaDigits(receipt.released_qty)} عدد آزاد`],
         ["اعلام به انبار", "done", "انجام شد"],
-        receipt.state === "DISCREPANCY" ? ["شمارش فیزیکی", "stopped", "مغایرت باز"] : receipt.state === "RETURNED" ? ["شمارش فیزیکی", "stopped", "برگشت خورد"] : ["شمارش فیزیکی", "done", `${toFaDigits(receipt.counted_qty)} عدد`],
+        receipt.state === "DISCREPANCY" ? ["شمارش فیزیکی", "stopped", "مغایرت باز"] : receipt.state === "RETURNED" ? ["شمارش فیزیکی", "stopped", "برگشت خورد"] : ["شمارش فیزیکی", "done", receipt.counted_qty === null ? "شمرده شد" : `${toFaDigits(receipt.counted_qty)} عدد`],
         receipt.erp_document_ref ? ["تطبیق راهکاران", "done", "شماره ثبت شد"] : receipt.state === "RETURNED" ? ["تطبیق راهکاران", "idle", "—"] : ["تطبیق راهکاران", "now", "در انتظار"],
-        free === undefined ? ["موجودی قابل ارسال", "idle", read.isError ? "نامعلوم" : "…"] : free ? ["موجودی قابل ارسال", "done", "موجود است"] : ["موجودی قابل ارسال", "idle", "کالای آزاد نیست"],
+        free === undefined ? ["موجودی قابل ارسال", "idle", read.isError ? "نامعلوم" : "…"] : hidden ? ["موجودی قابل ارسال", "idle", "پنهان (در حال شمارش)"] : free ? ["موجودی قابل ارسال", "done", "موجود است"] : ["موجودی قابل ارسال", "idle", "کالای آزاد نیست"],
       ];
   return (
     <section className="panel p3panel p9flow" aria-labelledby="p26-flow" data-fid="flow" data-testid="flow">
@@ -293,7 +300,7 @@ function Alerts({ summary, onGo, blind }: { summary: Summary; onGo: (t: Tab) => 
       <StaleMark queries={[open, counts, current(summary)].map((q) => ({ ...q, isError: false }))} />
       <ul className="p6alerts">
         {failed ? <li className="p6alerts__item" role="alert" data-testid="alerts-failed"><Icon name="alert" size={16} /><span>بخشی از هشدارها دریافت نشد؛ نبود هشدار را به معنی نبود مشکل نگیرید و هشدارهای زیر را شاید قدیمی بدانید.</span></li> : null}
-        {first ? <li className="p6alerts__item" data-testid="alert-discrepancy"><Icon name="alert" size={16} /><span>سریال <Num value={first.serial_number} />: {toFaDigits(Math.abs(first.released_qty - first.counted_qty))} عدد اختلاف بین QC و انبار{(figures?.open_discrepancies ?? 0) > 1 ? ` و ${toFaDigits((figures?.open_discrepancies ?? 1) - 1)} مغایرت دیگر` : ""}</span></li> : null}
+        {first ? <li className="p6alerts__item" data-testid="alert-discrepancy"><Icon name="alert" size={16} /><span>سریال <Num value={first.serial_number} />: {first.hidden_by_count ? "" : `${toFaDigits(gap(first) ?? 0)} عدد `}اختلاف بین QC و انبار{(figures?.open_discrepancies ?? 0) > 1 ? ` و ${toFaDigits((figures?.open_discrepancies ?? 1) - 1)} مغایرت دیگر` : ""}</span></li> : null}
         {waiting.length > 0 ? <li className="p6alerts__item p6alerts__item--decision" data-testid="alert-count"><Icon name="alertCircle" size={16} /><span>{more ? "بیش از " : ""}{toFaDigits(waiting.length)} شمارش در انتظار تأیید است.</span></li> : null}
         {unmatched > 0 ? <li className="p6alerts__item p6alerts__item--decision" data-testid="alert-unmatched"><Icon name="alertCircle" size={16} /><span>{first && waiting.length > 0 ? "و ۱ مورد دیگر: " : ""}{toFaDigits(unmatched)} رسید هنوز شماره راهکاران ندارد.</span></li> : null}
         {known && !first && waiting.length === 0 && more ? <li className="p6alerts__item p6alerts__item--decision" data-testid="alerts-cut"><Icon name="alertCircle" size={16} /><span>فقط {toFaDigits(counts.data.items.length)} شمارش تازه‌تر دیده شد؛ شاید شمارش قدیمی‌تری در انتظار تأیید باشد.</span></li> : null}
@@ -309,7 +316,7 @@ function Events({ onHistory, blind }: { onHistory: () => void; blind: boolean })
     <section className="panel p3panel" aria-labelledby="p26-tasks" data-fid="tasks" data-testid="tasks">
       <div className="p3panel__head"><h2 id="p26-tasks">تسک‌ها و رویدادهای اخیر</h2><button type="button" className="btn btn--outline btn--small" onClick={onHistory} data-testid="history-open">مشاهده تاریخچه</button></div>
       <DataView query={q} loading="در حال دریافت رویدادها…" errorTitle="رویدادها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "هنوز تغییری در موجودی ثبت نشده است." }}>
-        {(d) => <ul className="p9rules">{d.items.slice(0, 3).map((e) => <li key={e.entry_id} className="p9rules__item" data-testid="event"><span className="p3tasks__dot" aria-hidden="true" /><span>{LEDGER_KIND9[e.kind] ?? e.kind}: {toFaDigits(e.qty)} عدد، سریال <Num value={e.serial_number} /></span><small className="p9when">{formatJalaliDateTime(e.recorded_at)}</small></li>)}</ul>}
+        {(d) => <ul className="p9rules">{d.items.slice(0, 3).map((e) => <li key={e.entry_id} className="p9rules__item" data-testid="event"><span className="p3tasks__dot" aria-hidden="true" /><span>{LEDGER_KIND9[e.kind] ?? e.kind}: <Qty value={e.qty} />{e.qty === null ? "" : " عدد"}، سریال <Num value={e.serial_number} /></span><small className="p9when">{formatJalaliDateTime(e.recorded_at)}</small></li>)}</ul>}
       </DataView>
     </section>
   );
@@ -331,6 +338,8 @@ function Stock({ commands }: { commands: Commands }) {
     <Section title={can(PERM9.issueBlocked) ? <button type="button" className="btn btn--outline btn--compact" onClick={() => { start("issue"); }} data-testid="issue-open">تحویل کالای مسدود به دوباره‌کاری یا ضایعات</button> : <DisabledAction label="تحویل کالای مسدود" reason="این کار مجوز خروج کالای مسدود (انبار) می‌خواهد." />}>
       <DataView query={q} loading="در حال دریافت موجودی…" errorTitle="موجودی دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "کالایی در انبار محصول نیست." }}>
         {(d) => (
+          <>
+          <HiddenNote rows={d.items} />
           <TableWrap>
             <table className="p3table p9cards" data-testid="stock">
               <thead><tr><th scope="col">سریال</th><th scope="col">محل</th><th scope="col">گرید</th><th scope="col">موجود</th><th scope="col">برداشته‌شده</th><th scope="col">قابل ارسال</th><th scope="col">وضعیت</th><th scope="col">عملیات</th></tr></thead>
@@ -340,9 +349,9 @@ function Stock({ commands }: { commands: Commands }) {
                     <td data-label="سریال"><Num value={r.serial_number} /></td>
                     <td data-label="محل"><PlaceRef id={r.location_id} /></td>
                     <td data-label="گرید">{r.actual_grade ? <bdi dir="ltr">{r.actual_grade}</bdi> : "منتظر QC"}</td>
-                    <td data-label="موجود">{toFaDigits(r.on_hand_qty)}</td>
-                    <td data-label="برداشته‌شده">{toFaDigits(r.picked_qty)}</td>
-                    <td data-label="قابل ارسال">{toFaDigits(r.dispatchable_qty)}</td>
+                    <td data-label="موجود"><Qty value={r.on_hand_qty} /></td>
+                    <td data-label="برداشته‌شده"><Qty value={r.picked_qty} /></td>
+                    <td data-label="قابل ارسال"><Qty value={r.dispatchable_qty} /></td>
                     <td data-label="وضعیت">{r.return_id ? "کالای برگشتی" : r.blocked_reasons.length > 0 ? r.blocked_reasons.map(reasonText).join(" ") : "آزاد"}</td>
                     <td data-label="عملیات">
                       <span className="p9rowacts">
@@ -355,6 +364,7 @@ function Stock({ commands }: { commands: Commands }) {
               </tbody>
             </table>
           </TableWrap>
+          </>
         )}
       </DataView>
       <P6Pager paging={paging} next={q.data?.page.next_cursor} label="موجودی" />
@@ -373,6 +383,8 @@ function Receivable({ onReceive }: { onReceive: (release: string) => void }) {
     <Section>
       <DataView query={q} loading="در حال دریافت کالای آزادشده…" errorTitle="کالای آزادشده دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "کالایی در انتظار دریافت نیست." }}>
         {(d) => (
+          <>
+          <HiddenNote rows={d.items} />
           <TableWrap>
             <table className="p3table p9cards" data-testid="receivable">
               <thead><tr><th scope="col">سریال</th><th scope="col">بچ</th><th scope="col">گرید</th><th scope="col">آزادشده QC</th><th scope="col">دریافت‌شده</th><th scope="col">قابل دریافت</th><th scope="col">آزادسازی</th><th scope="col">عملیات</th></tr></thead>
@@ -382,9 +394,9 @@ function Receivable({ onReceive }: { onReceive: (release: string) => void }) {
                     <td data-label="سریال"><Num value={r.serial_number} /></td>
                     <td data-label="بچ"><ShortId id={r.batch_id} /></td>
                     <td data-label="گرید"><bdi dir="ltr">{r.actual_grade}</bdi></td>
-                    <td data-label="آزادشده QC">{toFaDigits(r.released_qty)}</td>
-                    <td data-label="دریافت‌شده">{toFaDigits(r.received_qty)}</td>
-                    <td data-label="قابل دریافت">{toFaDigits(r.receivable_qty)}</td>
+                    <td data-label="آزادشده QC"><Qty value={r.released_qty} /></td>
+                    <td data-label="دریافت‌شده"><Qty value={r.received_qty} /></td>
+                    <td data-label="قابل دریافت"><Qty value={r.receivable_qty} /></td>
                     <td data-label="آزادسازی"><StatusChip {...toneLabel(RELEASE_STATE, r.release_state)} /></td>
                     <td data-label="عملیات">{r.release_state !== "ACTIVE" || r.receivable_qty === 0 ? "—" : can(PERM9.receiptPost) ? <button type="button" className="btn btn--outline btn--small" aria-label={`دریافت سریال ${r.serial_number}`} onClick={() => { onReceive(r.qc_release_id); }} data-testid="receivable-receive">دریافت</button> : <span className="muted">مجوز ندارید</span>}</td>
                   </tr>
@@ -392,6 +404,7 @@ function Receivable({ onReceive }: { onReceive: (release: string) => void }) {
               </tbody>
             </table>
           </TableWrap>
+          </>
         )}
       </DataView>
       <P6Pager paging={paging} next={q.data?.page.next_cursor} label="آماده دریافت" />
@@ -409,6 +422,8 @@ function Discrepancies({ command }: { command: Command9 }) {
     <Section>
       <DataView query={q} loading="در حال دریافت مغایرت‌ها…" errorTitle="مغایرت‌ها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "مغایرتی ثبت نشده است." }}>
         {(d) => (
+          <>
+          <HiddenNote rows={d.items} />
           <TableWrap>
             <table className="p3table p9cards" data-testid="discrepancies">
               <thead><tr><th scope="col">سریال</th><th scope="col">آزادشده QC</th><th scope="col">شمارش انبار</th><th scope="col">اختلاف</th><th scope="col">نتیجه</th><th scope="col">عملیات</th></tr></thead>
@@ -416,9 +431,9 @@ function Discrepancies({ command }: { command: Command9 }) {
                 {d.items.map((x) => (
                   <tr key={x.discrepancy_id} data-testid="discrepancy-row">
                     <td data-label="سریال"><Num value={x.serial_number} /></td>
-                    <td data-label="آزادشده QC">{toFaDigits(x.released_qty)}</td>
-                    <td data-label="شمارش انبار">{toFaDigits(x.counted_qty)}</td>
-                    <td data-label="اختلاف">{toFaDigits(Math.abs(x.released_qty - x.counted_qty))}</td>
+                    <td data-label="آزادشده QC"><Qty value={x.released_qty} /></td>
+                    <td data-label="شمارش انبار"><Qty value={x.counted_qty} /></td>
+                    <td data-label="اختلاف"><Qty value={gap(x)} /></td>
                     <td data-label="نتیجه">{x.state === "OPEN" ? <StatusChip tone="warning" label="باز" /> : <>{RESOLUTION[x.resolution ?? ""] ?? x.resolution}{x.reason ? <small className="cell-sub">{x.reason}</small> : null}</>}</td>
                     <td data-label="عملیات">{x.state !== "OPEN" ? "—" : can(PERM9.discrepancyResolve) ? <button type="button" className="btn btn--outline btn--small" onClick={() => { command.reset(); setId(x.discrepancy_id); }} data-testid="discrepancy-resolve">رفع مغایرت</button> : <span className="muted">مجوز ندارید</span>}</td>
                   </tr>
@@ -426,6 +441,7 @@ function Discrepancies({ command }: { command: Command9 }) {
               </tbody>
             </table>
           </TableWrap>
+          </>
         )}
       </DataView>
       <P6Pager paging={paging} next={q.data?.page.next_cursor} label="مغایرت‌ها" />
@@ -473,6 +489,8 @@ function Ledger() {
     <Section>
       <DataView query={q} loading="در حال دریافت دفتر…" errorTitle="دفتر موجودی دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "هنوز ردیفی در دفتر نیست." }}>
         {(d) => (
+          <>
+          <HiddenNote rows={d.items} />
           <TableWrap>
             <table className="p3table p9cards" data-testid="ledger">
               <thead><tr><th scope="col">زمان</th><th scope="col">نوع</th><th scope="col">سریال</th><th scope="col">تعداد</th><th scope="col">از محل</th><th scope="col">به محل</th><th scope="col">دلیل</th></tr></thead>
@@ -482,7 +500,7 @@ function Ledger() {
                     <td data-label="زمان">{formatJalaliDateTime(e.recorded_at)}</td>
                     <td data-label="نوع">{LEDGER_KIND9[e.kind] ?? e.kind}</td>
                     <td data-label="سریال"><Num value={e.serial_number} /></td>
-                    <td data-label="تعداد">{toFaDigits(e.qty)}</td>
+                    <td data-label="تعداد"><Qty value={e.qty} /></td>
                     <td data-label="از محل"><PlaceRef id={e.from_location_id} /></td>
                     <td data-label="به محل"><PlaceRef id={e.to_location_id} /></td>
                     <td data-label="دلیل">{e.reason ?? "—"}</td>
@@ -491,6 +509,7 @@ function Ledger() {
               </tbody>
             </table>
           </TableWrap>
+          </>
         )}
       </DataView>
       <P6Pager paging={paging} next={q.data?.page.next_cursor} label="دفتر موجودی" />

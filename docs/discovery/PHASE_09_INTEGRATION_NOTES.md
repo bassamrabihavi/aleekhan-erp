@@ -850,7 +850,7 @@ Goods of a return are not in it: they have no release and cannot be counted. The
 **`serial_number`** is in discrepancies, ledger entries (also the answers of a move and of an issue), returns and count lines. The pages no longer ask for it one by one.
 
 **Open questions.**
-1. **The book quantity in other answers while a place is counted (rest of REV-1924).** The goods list and the dialog are blind, but whoever holds `fg.stock.read` can still open stock, receipts, ledger or the receivable releases in another window. Hiding them is a new rule: the same warehouse officer receives, enters Rahkaran numbers, moves and picks in that place during the count, and DEC-131 says only that the count is blind and that another person approves. Options: (a) leave it, the count is approved by another person anyway; (b) hide the quantities of the counted place from whoever started or counted in the open count, until the submit; (c) like (b), and stop moves and picks there during the count. Recommended: (b). Built today: (a).
+1. **The book quantity in other answers while a place is counted (rest of REV-1924).** The goods list and the dialog are blind, but whoever holds `fg.stock.read` can still open stock, receipts, ledger or the receivable releases in another window. Hiding them is a new rule: the same warehouse officer receives, enters Rahkaran numbers, moves and picks in that place during the count, and DEC-131 says only that the count is blind and that another person approves. Options: (a) leave it, the count is approved by another person anyway; (b) hide the quantities of the counted place from whoever started or counted in the open count, until the submit; (c) like (b), and stop moves and picks there during the count. Recommended: (b). Built: (a) until 09.7, (b) since 09.7b (§42).
 2. An approved request of a fulfilled order is withdrawn by its requester. This is the narrowest way out that we found; it is possible only while the order is FULFILLED. Is that right, or should somebody else close it?
 3. Frozen operations stay in the plan for good: every new version copies them from the one before, also when they are past and when the serial is delivered or its order closed. Nothing takes them out (corrected by REV-1949; "until they are past" was wrong). When may they leave the plan: when they are past, when the serial is delivered, or never? Built today: never.
 
@@ -944,3 +944,41 @@ New migration `0910_phase09_frozen_allocations` (temporary number, depends on 09
 - **For the employer** (asked in the review): work in progress before orders that have not started. Built: yes, as it always was. Another answer changes one step of the solver.
 - **For `docs/api/openapi-draft.yaml`** at the integration, `horizon_from` and `horizon_to` of the scenario and of the repair: "On a whole minute (seconds 0), otherwise VALIDATION_FAILED / INVALID." No new code. The page sends whole minutes.
 - A schedule version whose horizon has seconds (possible through the API until now) is repaired with a horizon given in the request.
+
+## 42. The counter does not read the stock of his place: 09.7b, F-2 (2027-01-02)
+Option (b) of §37, question 1. DEC-188, PROVISIONAL by the two-hour rule since 2027-01-02, 12:39 UTC (card of 10:10 UTC still open). No migration, no permission, no change in `dispatch/` or in any rule of a command.
+
+**Rule.** While a count is OPEN, whoever **started it or has a line in it** gets `null` instead of every quantity of that place and of every sum that tells it. The row stays, and `hidden_by_count` names the count. Everybody else, the approver included, sees what he saw before, and after the submit so does the counter (`expected_qty` of a count stays hidden from its makers, as before).
+
+**One place.** `api/phase09/blind.py`. `FG_COUNT_HIDES_STOCK = False` in the Django settings switches it off; `hidden_by_count` is then always null and every answer is the former one (tested).
+
+| Answer | Hidden |
+|---|---|
+| `listFgStock` | the place: on hand, picked, dispatchable. The same release in **another** place: dispatchable only, because the free pieces of the whole release limit it |
+| `listFgReceipts`, `getFgReceipt`, answers of receipt and match | released and counted quantity, of receipts into the place and of every release that lies there |
+| `listFgLedger`, answers of a move and of an issue | quantity of entries from or to the place, and the **whole history** of a release that lies there |
+| `listReceivableReleases`, `listFgDiscrepancies`, answer of the resolve | all quantities of a release that lies there, also `released_qty`: in the usual case it is the number itself |
+| `getFgSummary` | `receivable_qty` and `dispatchable_qty` of the whole store, as soon as one release lies in the place |
+| `listOpenCommitments` | `dispatchable_qty` of a serial with goods there |
+| shipments (reads and answers of writes) | the quantity of picks from the place. The quantity of the line stays: it is what the customer gets |
+| returns (reads and answers of writes) | quantity, counted quantity and the parts, when the goods lie there or the good part went there |
+| other counts of the same place | counted and expected quantity. His own open count is not cut |
+
+No quantity of the store, so unchanged: eligibility (reasons), dispatch summary, locations, sales documents, closeout, goods list of a count. Refusals never had a number.
+
+**Cost.** One query for everybody, at most two more for somebody who is counting, whatever the page size (`test_the_cost_is_bounded`); the perf test stays inside its bounds.
+
+**What the counter loses, and what goes on.**
+- The store is not stopped. Receiving, Rahkaran numbers, moves, picks and departures work in the place as before, also for the counter; he only gets no number back and types the quantity without a proposal. Pick, move and receive dialogs work without the limit on the screen; the server still checks it.
+- He cannot **close a return** from the page while its goods lie in the quarantine he counts: the close repeats the parts that QC decided, and he does not see them. The operation itself is not blocked; a colleague can close, or he submits first.
+- In the summary cards he sees "پنهان" for two figures, for the whole store and not only for the place.
+- Nobody can hide anything from somebody else by starting a count: only starting or counting oneself hides. Recording a line is an own act with `fg.count.manage`.
+- **An open count has no end of its own.** There is no cancel and no expiry. Anyone with `fg.count.manage` can submit it, and then it is rejected; but the submit needs at least one line. In a place without goods of a release (empty, or returned goods only) the counter has to enter a serial number and 0. Until then the numbers stay hidden from him. Before this step a forgotten count did no harm.
+
+**Open questions.**
+1. §37, question 1 itself. Answer (a): set the switch to False. Answer (c), stopping moves and picks, would be a new rule in `dispatch/`.
+2. Should a count that was started by mistake have a cancel? Proposed: yes, by its starter while it has no line. Not built.
+
+**Contract** (`docs/api/planned/phase-09.yaml`): nullable quantities and the required field `hidden_by_count` (`HiddenByCount`) in `FgStockRow`, `FgReceipt`, `FgDiscrepancy`, `ReceivableRelease`, `FgLedgerEntry`, `FgCountLine`, `FgSummary`, `OpenCommitment`, `DispatchReturn`; new answer schemas `ShownPick` and `ShownOutcome`, so that the requests keep `ShipmentPick` and `ReturnOutcome` with a number. Still 51 operations and 44 paths. A client has to treat null as "not shown" and never as 0.
+
+**Pages 26 and 27.** "پنهان" in place of the number, and once above the table or in the dialog: "در حال شمارش؛ موجودی تا پایان شمارش پنهان است (شمارش FC-…)". What cannot be closed by the system (paper, a colleague, memory, trial) is in the security checklist, F-2.
