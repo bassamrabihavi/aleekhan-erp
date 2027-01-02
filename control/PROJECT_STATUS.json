@@ -3433,9 +3433,9 @@
       "owner": "کارفرما",
       "phase": "PHASE_11",
       "source": "PHASE_11 thread 2026-12-23",
-      "resolution": "partial 2026-12-24 11:33 UTC card: new form layout approved by the settings approver or the owner, never its own author; other rows open",
-      "decided_by": "Bassam (employer)",
-      "decided_at": "2026-12-24T12:53:11+00:00"
+      "resolution": "PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhBFpQ7viMeXVBTw7h4vSuuG 2027-01-02 07:20 UTC: management_viewer sees only the summary at the top of page 36, no job list, no buttons; other rows open",
+      "decided_by": "Bassam (employer), partial",
+      "decided_at": "2027-01-02T07:23:49+00:00"
     },
     {
       "id": "DEC-135",
@@ -3503,9 +3503,9 @@
       "owner": "کارفرما",
       "phase": "PHASE_11",
       "source": "PHASE_11 thread 2026-12-23",
-      "resolution": "PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh1AsQoP78bpcV5qpvQe7AgS 2026-12-30 13:17:35 UTC: option (a), owner and IT see page 36 and repeat failed jobs; permanent discard only by the owner; viewing is a partial answer to DEC-134 (stays OPEN)",
+      "resolution": "extension, PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhM4XFYT48NzPH6rrh2yvRdf 2027-01-02 07:25 UTC: an interrupted housekeeping run is repeated by the system at most 3 times, then shown as failed on page 36",
       "decided_by": "Bassam (employer)",
-      "decided_at": "2026-12-30T14:12:16+00:00"
+      "decided_at": "2027-01-02T09:21:02+00:00"
     },
     {
       "id": "DEC-140",
@@ -3912,6 +3912,34 @@
       "resolution": "PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhVhnzibL13MSXCMec3cDfA5 2027-01-02 04:32:18 UTC: option (a), store scrap, order stays complete",
       "decided_by": "Bassam (employer)",
       "decided_at": "2027-01-02T06:45:21+00:00"
+    },
+    {
+      "id": "DEC-169",
+      "priority": "P1",
+      "gate": "G08",
+      "domain": "security",
+      "issue": "Inspectors and the quality manager upload photos and inspection evidence themselves, only for their own quality records; other departments documents stay closed (REV-1371)",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread card 2027-01-02 07:19 UTC",
+      "resolution": "PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhVXLJDnAqKThC7VqaKQnFyN 2027-01-02 07:19:51 UTC: option (a), own quality records only",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2027-01-02T07:24:59+00:00"
+    },
+    {
+      "id": "DEC-170",
+      "priority": "P1",
+      "gate": "G08",
+      "domain": "quality",
+      "issue": "A rejected or held material lot stops its remnants in the store too, until they are inspected and decided again (REV-1390)",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread card 2027-01-02 07:26 UTC",
+      "resolution": "PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh3bqfR1pq9Gtq7TF8ntcneF 2027-01-02 07:26 UTC: option (a), remnants stopped with the lot",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2027-01-02T09:24:20+00:00"
     }
   ],
   "ready_for_test": [
@@ -8568,7 +8596,51 @@
       "status": "APPROVED",
       "by": "Bassam (employer)",
       "note": "PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhVhnzibL13MSXCMec3cDfA5 2027-01-02 04:32:18 UTC: option (a), store scrap, order stays complete"
+    },
+    {
+      "at": "2027-01-02T07:23:49+00:00",
+      "kind": "decision",
+      "id": "DEC-134",
+      "status": "OPEN",
+      "by": "Bassam (employer), partial",
+      "note": "PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhBFpQ7viMeXVBTw7h4vSuuG 2027-01-02 07:20 UTC: management_viewer sees only the summary at the top of page 36, no job list, no buttons; other rows open"
+    },
+    {
+      "at": "2027-01-02T07:24:58+00:00",
+      "kind": "decision_added",
+      "id": "DEC-169",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T07:24:59+00:00",
+      "kind": "decision",
+      "id": "DEC-169",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhVXLJDnAqKThC7VqaKQnFyN 2027-01-02 07:19:51 UTC: option (a), own quality records only"
+    },
+    {
+      "at": "2027-01-02T09:21:02+00:00",
+      "kind": "decision",
+      "id": "DEC-139",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "extension, PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhM4XFYT48NzPH6rrh2yvRdf 2027-01-02 07:25 UTC: an interrupted housekeeping run is repeated by the system at most 3 times, then shown as failed on page 36"
+    },
+    {
+      "at": "2027-01-02T09:24:20+00:00",
+      "kind": "decision_added",
+      "id": "DEC-170",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T09:24:20+00:00",
+      "kind": "decision",
+      "id": "DEC-170",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh3bqfR1pq9Gtq7TF8ntcneF 2027-01-02 07:26 UTC: option (a), remnants stopped with the lot"
     }
   ],
-  "updated_at": "2027-01-02T06:45:21+00:00"
+  "updated_at": "2027-01-02T09:24:20+00:00"
 }
