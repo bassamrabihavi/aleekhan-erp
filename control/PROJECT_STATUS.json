@@ -3485,13 +3485,13 @@
       "gate": "Phase-11",
       "domain": "Admin",
       "issue": "پیشنهاد فاز ۱۱ — N11-7: پیشنهادهای دستیار (رزرو شماره)",
-      "status": "OPEN",
+      "status": "APPROVED",
       "owner": "کارفرما",
       "phase": "PHASE_11",
       "source": "PHASE_11 thread 2026-12-23",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh1bjQ6sCRuSwRBXPKHSdx3w 2026-12-30 16:14:29 UTC: option (a), an assistant suggestion is only a note with a link to the page; the person acts there with their own rights",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2027-01-02T04:27:11+00:00"
     },
     {
       "id": "DEC-139",
@@ -8433,7 +8433,15 @@
       "kind": "phase_started",
       "phase": "PHASE_07",
       "by": "Bassam (employer), PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhTdYcUFvaEfnfDmtQGEA46M 2026-12-30 13:45:04 UTC"
+    },
+    {
+      "at": "2027-01-02T04:27:11+00:00",
+      "kind": "decision",
+      "id": "DEC-138",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh1bjQ6sCRuSwRBXPKHSdx3w 2026-12-30 16:14:29 UTC: option (a), an assistant suggestion is only a note with a link to the page; the person acts there with their own rights"
     }
   ],
-  "updated_at": "2026-12-30T14:12:35+00:00"
+  "updated_at": "2027-01-02T04:27:11+00:00"
 }
