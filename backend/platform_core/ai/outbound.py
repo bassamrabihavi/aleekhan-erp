@@ -797,10 +797,11 @@ def screen_note(
     known_names: Mapping[str, Party],
     system_ids: Container[uuid.UUID] = frozenset(),
 ) -> str | None:
-    """A title or a note. It is never sent, but it is stored like a question: ``None`` = refused, names become
-    a placeholder of the same question or the marker. Placeholders (``known_names``) and record ids
-    (``system_ids``) of that question may be copied into the note; the system made their letters. A name glued
-    to such an id is taken off it first, so it is replaced like every name."""
+    """The title of a conversation. It is never sent, but it is stored like a question: ``None`` = refused,
+    names become a placeholder of the same question or the marker. The notes of DEC-138 do not come here.
+    Placeholders (``known_names``) and record ids (``system_ids``) of that question may be in the text; the
+    system made their letters. A name glued to such an id is taken off it first, so it is replaced like every
+    name."""
     base = _detached(canonical(raw), system_ids)
     judged = PLACEHOLDER_RE.sub(lambda m: BREAK if m.group() in known_names else m.group(), base)
     for text in (without_system_ids(judged, system_ids), replace_system_ids(judged, system_ids)):

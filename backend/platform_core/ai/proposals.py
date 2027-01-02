@@ -3,7 +3,12 @@
 A note is a text and, if wanted, the number of a page of the closed list ``ai/pages.py``, where the person
 does it by hand with his own rights. There is no command, no task, no target record, no value for a form and
 no function that executes, approves or converts it. The link is made at display and only for a page the reader
-may open."""
+may open.
+
+**A note never leaves the company**, so it is not screened: it is kept as the person wrote it (only blanks at
+both ends go), sealed with the key of the month like the other texts. The one way out is ``runner._send``. It
+sends the confirmed question and the results of this question's tools; nothing there reads this table, and
+``test_phase11_notes.py`` holds that. If a note is ever to be sent, it must pass the filter first."""
 
 from __future__ import annotations
 
@@ -20,10 +25,8 @@ from platform_core.rules import gates
 from platform_core.rules.p11common import authorize, check_version, clean, db_guard, lock, reason_of, record11
 from platform_core.rules.refusals import R11, refuse
 
-from . import pages, placeholders, texts
-from .models import AiActionProposal, AiRequest, AiRequestState, AiSourceReference, ProposalStatus
-from .outbound import load_names, screen_note
-from .runner import load_lookup
+from . import pages, texts
+from .models import AiActionProposal, AiRequest, AiRequestState, ProposalStatus
 
 CREATE: Final = "ai.proposal.create"
 RESOURCE: Final = "platform.ai_action_proposal"
@@ -40,20 +43,12 @@ def create(
 ) -> AiActionProposal:
     authorize(caller, CREATE)
     gates.require_operation("createAiActionProposal")
-    note = clean(text, field="text", max_len=4000)
+    note = text.replace("\r\n", "\n").strip() if isinstance(text, str) else ""
+    clean(note.replace("\n", " ").replace("\t", " "), field="text", max_len=4000)
     if target_page is not None and (type(target_page) is not int or not pages.may_open(caller, target_page)):
         refuse(R11.INVALID, field="target_page", detail="a page of the list that you may open")
-    stored = screen_note(
-        note,
-        sees_customers=placeholders.sees_customers(caller),
-        names=load_names(),
-        known_names=placeholders.of_request(ai_request_id),
-        system_ids=_record_ids(caller, ai_request_id),
-    )
-    if not stored:
-        refuse(R11.INVALID, field="text", detail="no contact, payroll, price or password data in a note")
     pk = uuid.uuid4()
-    key_ref, blob = texts.seal(stored, pk, "text")
+    key_ref, blob = texts.seal(note, pk, "text")
     with unit_of_work(caller.context(request_id)) as uow:
         r = AiRequest.objects.filter(pk=ai_request_id, conversation__owner_id=caller.user_id).first()
         if r is None:
@@ -70,15 +65,6 @@ def create(
     return p
 
 
-def _record_ids(caller: Caller, ai_request_id: uuid.UUID) -> set[uuid.UUID]:
-    """Records of the person's own question: a note may copy their ids from the question or the answer."""
-    r = AiRequest.objects.filter(pk=ai_request_id, conversation__owner_id=caller.user_id).first()
-    if r is None or r.text_deleted_at is not None:
-        return set()
-    typed = {ref.record_id for ref in load_lookup(r)[0] if ref.record_id is not None}
-    return typed | set(AiSourceReference.objects.filter(request=r).values_list("entity_id", flat=True))
-
-
 def my_rows(caller: Caller) -> models.QuerySet[AiActionProposal]:
     """Own notes, newest first; the view pages through it."""
     authorize(caller, CREATE)
@@ -91,27 +77,24 @@ def list_mine(caller: Caller, *, limit: int = 100, offset: int = 0) -> list[dict
 
 
 def views(caller: Caller, rows: Iterable[AiActionProposal]) -> list[dict[str, Any]]:
-    """The notes of one page: names and the rights to the linked pages are read once."""
+    """The notes of one page: the rights to the linked pages are read once."""
     rows = list(rows)
-    names = placeholders.Names({p.request_id for p in rows})
     with request_cache():
         linked = {p.target_page for p in rows if p.target_page is not None}
         openable = {n for n in linked if pages.may_open(caller, n)}
-        return [_view(caller, p, names, openable) for p in rows]
+        return [_view(p, openable) for p in rows]
 
 
 def view(caller: Caller, p: AiActionProposal) -> dict[str, Any]:
     return views(caller, [p])[0]
 
 
-def _view(
-    caller: Caller, p: AiActionProposal, names: placeholders.Names, openable: set[int]
-) -> dict[str, Any]:
+def _view(p: AiActionProposal, openable: set[int]) -> dict[str, Any]:
     text = texts.shown(p.text_ciphertext, p.pk, "text", p.key_ref, deleted=DELETED_TEXT)
     return {
         "proposal_id": str(p.pk),
         "request_id": str(p.request_id),
-        "text": placeholders.restore(text, p.request_id, caller, names),
+        "text": text,
         "target_page": p.target_page,
         "target_link": None
         if p.target_page is None

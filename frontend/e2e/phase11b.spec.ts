@@ -343,8 +343,11 @@ test("AI-02 (page 45) [test server, scripted provider]: ask, confirm, sources, n
     await it.page.getByTestId("tool-propose").click();
     await it.page.getByTestId("propose-tool").selectOption("order_lookup");
     const role = it.page.getByTestId("propose-role");
-    if ((await role.evaluate((e) => e.tagName)) === "SELECT") await role.selectOption(seed.asker_role);
-    else await role.fill(seed.asker_role);
+    await expect(async () => { // a text field becomes a list as soon as the roles are read
+      if ((await role.evaluate((e) => e.tagName)) === "SELECT") await role.selectOption(seed.asker_role, { timeout: 2_000 });
+      else await role.fill(seed.asker_role, { timeout: 2_000 });
+      await expect(role).toHaveValue(seed.asker_role, { timeout: 1_000 });
+    }).toPass({ timeout: 20_000 });
     await it.page.getByTestId("rule-reason").fill("آزمون ساختگی");
     await it.page.getByTestId("propose-submit").click();
     await answerStepUp(it.page, it.totp);
@@ -403,10 +406,11 @@ test("AI-02 (page 45) [test server, scripted provider]: ask, confirm, sources, n
   await expect(p.getByTestId("kpi-sourced")).toContainText("۱ از ۱");
   await first.getByTestId("note-new").click();
   await expect(p.getByTestId("note-page").locator('option[value="46"]')).toHaveCount(0); // only pages he may open
-  await p.getByTestId("note-text").fill("یادداشت ساختگی");
+  await p.getByTestId("note-text").fill("یادداشت ساختگی برای آلفا\nخط دوم");
   await p.getByTestId("note-page").selectOption("29");
   await p.getByTestId("note-submit").click();
   await expect(p.getByTestId("note")).toHaveCount(1, { timeout: 15_000 });
+  await expect(p.getByTestId("note").locator("p").first()).toHaveText("یادداشت ساختگی برای آلفا\nخط دوم", { useInnerText: true }); // as written
   await expect(p.getByTestId("note-link")).toHaveAttribute("href", "#/orders"); // DEC-138: a link, nothing is executed
   await expectNoAxeViolations(p);
   await shots11(p, "page45-answer", async () => { await expect(p.getByTestId("answer")).toBeVisible(); });

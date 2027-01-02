@@ -223,7 +223,7 @@ function NoteDialog({ requestId, onClose }: { requestId: string; onClose: () => 
   return (
     <Dialog title="یادداشت پیشنهاد" onClose={onClose} testId="note-dialog">
       <form className="form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        <p className="lead">یادداشت فقط برای خود شماست و فقط نوشته است؛ اقدام را خودتان با دسترسی خودتان در صفحه انجام می‌دهید (DEC-138). متن آن مثل پاسخ‌ها ۹۰ روز پس از پرسش پاک می‌شود. واژه‌ای که سامانه نشناسد با «{REPLACED}» جایگزین می‌شود.</p>
+        <p className="lead">یادداشت فقط برای خود شماست و فقط نوشته است؛ اقدام را خودتان با دسترسی خودتان در صفحه انجام می‌دهید (DEC-138). متن آن مثل پاسخ‌ها ۹۰ روز پس از پرسش پاک می‌شود. همان‌طور که می‌نویسید نگه داشته می‌شود و از شرکت بیرون نمی‌رود.</p>
         <Field label="متن یادداشت">{(id) => <textarea id={id} className="input" rows={4} required maxLength={MAX_QUESTION} value={text} onChange={(e) => { setText(e.target.value); }} data-testid="note-text" />}</Field>
         <Field label="پیوند به صفحه (اختیاری)">
           {(id) => (

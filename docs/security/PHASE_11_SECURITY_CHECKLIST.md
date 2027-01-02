@@ -32,7 +32,7 @@ failed, so it can see it. In faults 6 and 11 one layer was removed and the next 
 | R-06, AI-02 | a write without a person | DONE | `test_ai02_*`; `test_phase11_ai_static.py::test_only_the_adapter_reads_company_data_and_nothing_imports_a_writer`; `test_a_read_only_transaction_stops_a_write` |
 | R-07 | SQL or file access | DONE | `test_phase11_ai_static.py` (whole file); `test_only_a_closed_expression_tree_can_be_stored` |
 | R-08 | link or picture in an answer; link of a note (DEC-138) | DONE | `test_phase11_notes.py` (closed list, only pages the reader may open), `frontend/src/phase11b.test.tsx` (own menu address only); `test_ai01_an_answer_with_excluded_content_is_thrown_away`; no raw HTML in `frontend/src` (search of 11.7) |
-| R-09 | more data leaves than allowed | DONE | `test_no_customer_name_in_anything_that_leaves`, `test_every_question_is_sent_alone`; P 3 and 4. Fault 3 |
+| R-09 | more data leaves than allowed | DONE | `test_phase11_notes.py::test_a_note_is_in_nothing_that_is_sent`, `::test_only_the_notes_themselves_read_the_table_of_the_notes` (a note is not filtered because it is never sent); `test_no_customer_name_in_anything_that_leaves`, `test_every_question_is_sent_alone`; P 3 and 4. Fault 3 |
 | R-10 | invented figures | DONE (a source is demanded) / PARTIAL (nobody can prove that the sentence repeats its source rightly; the page shows source and age) | `test_an_answer_without_a_real_source_is_refused`, `test_an_answer_needs_a_source_returned_in_the_same_request` |
 | R-11 | old stock or plan taken for current | DONE | `test_the_stock_tool_behind_its_condition`, `test_an_answer_with_source_time_trace_and_cost` |
 | R-12 | a wrong rule changes many orders | DONE | golden cases, second person, simulation, rollback in `test_phase11_rules.py`. Faults 11, 12 |
@@ -53,6 +53,7 @@ failed, so it can see it. In faults 6 and 11 one layer was removed and the next 
 
 | # | Requirement | Status | Evidence |
 |---|---|---|---|
+| 3.1a | A note is kept as written, so it can hold a name, an amount or a phone number | DONE: encrypted with the key of the month, read by its writer only, gone after 90 days. It stays readable for him if he loses a right in the meantime | `test_phase11_notes.py::test_a_note_is_kept_as_the_person_wrote_it`, `::test_the_text_goes_with_its_question` |
 | 3.1 | No title, question, answer, note, refused question or crash text readable in any table, log, refusal, health page or monitoring command | DONE | P test 1 (every public table, as text, hex and base64) with the control P test 2; faults 1, 2 |
 | 3.2 | The same for backups | DONE for the texts of the assistant, the data key and the keys of the months | drill, `scan` of the plain dump (`logs/keys-drill.log`) |
 | 3.3 | Values of S2 fields: not in audit, outbox, log, refusals; hidden from a person without the class | DONE | P test 1 |

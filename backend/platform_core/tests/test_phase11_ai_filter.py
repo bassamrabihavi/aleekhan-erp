@@ -278,7 +278,7 @@ def test_an_answer_with_excluded_content_is_blocked(names: o.NameBook) -> None:
         assert o.answer_problem(bad, sent, names), bad
 
 
-def test_a_note_keeps_no_name_and_refuses_contact_data(names: o.NameBook) -> None:
+def test_a_title_keeps_no_name_and_refuses_contact_data(names: o.NameBook) -> None:
     known = {"CUSTOMER_AAAAAAAA22": CUSTOMER}
     note = o.screen_note(
         "پیگیری شرکت آلفاپوش پارس و نیلگون", sees_customers=True, names=names, known_names=known

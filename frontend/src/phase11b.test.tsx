@@ -457,12 +457,14 @@ describe("page 45: assistant", () => {
     await userEvent.click(await screen.findByTestId("note-new"));
     const dialog = screen.getByTestId("note-dialog");
     expect(dialog).not.toHaveTextContent("منتظر تصمیم");
+    expect(dialog).not.toHaveTextContent(/نامشخص|جایگزین/); // the filter of the questions is not for a note
+    expect(dialog).toHaveTextContent("همان‌طور که می‌نویسید نگه داشته می‌شود و از شرکت بیرون نمی‌رود");
     const pages = within(dialog).getByTestId("note-page");
     expect(within(pages).getAllByRole("option").map((o) => o.getAttribute("value"))).toEqual(["", "29"]);
-    await userEvent.type(within(dialog).getByTestId("note-text"), "یادداشت");
+    await userEvent.type(within(dialog).getByTestId("note-text"), "یادداشت{enter}خط دوم");
     await userEvent.selectOptions(pages, "29");
     await userEvent.click(within(dialog).getByTestId("note-submit"));
-    await waitFor(() => { expect(calls.find((c) => c.path === path)?.body).toEqual({ text: "یادداشت", target_page: 29 }); });
+    await waitFor(() => { expect(calls.find((c) => c.path === path)?.body).toEqual({ text: "یادداشت\nخط دوم", target_page: 29 }); });
     await waitFor(() => { expect(screen.queryByTestId("note-dialog")).not.toBeInTheDocument(); });
   });
 

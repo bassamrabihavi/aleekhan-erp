@@ -1,6 +1,6 @@
 # API runtime of PHASE_11 (11.4)
 
-Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.17.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
+Contract: [planned/phase-11.yaml](planned/phase-11.yaml), version `0.18.0-unmerged`. Code: `backend/platform_core/api/phase11/`.
 General behaviour (request id, errors, cursors, ETag, idempotency): [API_RUNTIME.md](API_RUNTIME.md). Engine:
 [../engine/PHASE_11_ENGINE.md](../engine/PHASE_11_ENGINE.md).
 
@@ -71,6 +71,7 @@ A test compares these markers with `rules/gates.py` and with the decision log.
 - **Notes of the assistant.** `target_page` is a number of the closed list `ai/pages.py` (map `ai_note_pages` in the contract) that the writer may open; anything else is 400 on the field
   `target_page`, the same for an unknown page and a closed one. No address is accepted. The list answers `target_link` (`page`, `label_fa`, `path`), made at display from that list; it is `null` without
   a page and for a page the reader may not open (any more). The page is then opened with the person's own rights. A note executes nothing.
+  Its text is kept and shown as the person wrote it, line breaks included (at most 4000 characters, no other control characters): it is never sent, so no word is replaced or refused.
 - **Force stop.** Never 2xx. Every attempt that reaches the engine is audited, also without the permission, without a fresh
   MFA, and with a body that is wrong or too large (it counts as an empty reason: 400, not 413). A repeated `Idempotency-Key`
   is a new attempt. Refused before the engine, without an audit row: no usable session (401), no CSRF token (403), the rate limit

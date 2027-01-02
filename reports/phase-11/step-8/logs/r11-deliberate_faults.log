@@ -1,0 +1,77 @@
+# command: python /tmp/r11/faults.py
+# cwd: /tmp/r11
+# env: ALEEKHAN_ENV=test db=test_p11a
+# started (UTC): 2027-01-02T05:45:52Z
+# ---- output
+ 1 CAUGHT (exit 1) the filter screens the note again [backend/platform_core/ai/proposals.py]
+      FAILED platform_core/tests/test_phase11_notes.py::test_a_note_is_kept_as_the_person_wrote_it[\u067e\u06cc\u06af\u06cc\u0631\u06cc \u0633\u0641\u0627\u0631\u0634 \u0634\u0631\u06a9\u062a \u0622\u0644\u
+      FAILED platform_core/tests/test_phase11_notes.py::test_a_note_is_kept_as_the_person_wrote_it[\u062a\u0645\u0627\u0633 09121234568\u060c \u062d\u0642\u0648\u0642 \u0648 \u062f\u0633\u062a\u0645\u0632\u
+      FAILED platform_core/tests/test_phase11_notes.py::test_a_note_is_kept_as_the_person_wrote_it[\u062e\u0637 \u0627\u0648\u0644\n\u062e\u0637\t\u062f\u0648\u0645  \u0628\u0627 \u062f\u0648 \u0641\u0627\u
+      E       AssertionError: assert '-' == 'پیگیری سفارش...,500,000 ریال'
+      E
+      3 failed, 12 passed, 15 deselected in 91.00s (0:01:31)
+ 2 CAUGHT (exit 1) the note is normalised like a question [backend/platform_core/ai/proposals.py]
+      FAILED platform_core/tests/test_phase11_notes.py::test_a_note_is_kept_as_the_person_wrote_it[\u062e\u0637 \u0627\u0648\u0644\n\u062e\u0637\t\u062f\u0648\u0645  \u0628\u0627 \u062f\u0648 \u0641\u0627\u
+      E       AssertionError: assert 'خط اول خط دو...و ک عربی، 123' == 'خط اول\nخط\t...و ك عربی، ۱۲۳'
+      E
+      1 failed, 14 passed, 15 deselected in 101.01s (0:01:41)
+ 3 CAUGHT (exit 1) no length limit and no check of control characters [backend/platform_core/ai/proposals.py]
+      FAILED platform_core/tests/test_phase11_notes.py::test_what_a_note_cannot_be[]
+      FAILED platform_core/tests/test_phase11_notes.py::test_what_a_note_cannot_be[  \n ]
+      FAILED platform_core/tests/test_phase11_notes.py::test_what_a_note_cannot_be[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+      FAILED platform_core/tests/test_phase11_notes.py::test_what_a_note_cannot_be[a\x00b]
+      FAILED platform_core/tests/test_phase11_notes.py::test_what_a_note_cannot_be[a\x1bb]
+      E       Failed: DID NOT RAISE AleekhanError
+      E       Failed: DID NOT RAISE AleekhanError
+      8 failed, 7 passed, 15 deselected in 101.39s (0:01:41)
+ 4 CAUGHT (exit 1) the notes of the conversation are added to the message as history [backend/platform_core/ai/runner.py]
+      FAILED platform_core/tests/test_phase11_notes.py::test_a_note_is_in_nothing_that_is_sent
+      FAILED platform_core/tests/test_phase11_notes.py::test_only_the_notes_themselves_read_the_table_of_the_notes
+      E                   AssertionError: order_lookup
+      E                   assert 'نشانه\u200cیگانه-Zq7Kx' not in '{"instructi...kens": 1000}'
+      2 failed, 13 passed, 15 deselected in 96.05s (0:01:36)
+ 5 CAUGHT (exit 1) the same, hidden from a search of the words [backend/platform_core/ai/runner.py]
+      FAILED platform_core/tests/test_phase11_notes.py::test_a_note_is_in_nothing_that_is_sent
+      FAILED platform_core/tests/test_phase11_notes.py::test_only_the_notes_themselves_read_the_table_of_the_notes
+      E                   AssertionError: order_lookup
+      E                   assert 'نشانه\u200cیگانه-Zq7Kx' not in '{"instructi...kens": 1000}'
+      2 failed, 13 passed, 15 deselected in 79.97s (0:01:19)
+ 6 CAUGHT (exit 1) a tool result carries the notes [backend/platform_core/ai/runner.py]
+      FAILED platform_core/tests/test_phase11_notes.py::test_a_note_is_in_nothing_that_is_sent
+      FAILED platform_core/tests/test_phase11_notes.py::test_only_the_notes_themselves_read_the_table_of_the_notes
+      E                   AssertionError: order_lookup
+      E                   assert 'نشانه\u200cیگانه-Zq7Kx' not in '{"instructi...kens": 1000}'
+      2 failed, 13 passed, 15 deselected in 79.80s (0:01:19)
+ 7 CAUGHT (exit 1) another module reads the table [backend/platform_core/ai/tools.py]
+      FAILED platform_core/tests/test_phase11_notes.py::test_only_the_notes_themselves_read_the_table_of_the_notes
+      E       AssertionError: assert {'ai/models.p...ents.py', ...} == {'ai/models.p...les/gates.py'}
+      E
+      1 failed, 14 passed, 15 deselected in 81.25s (0:01:21)
+ 8 CAUGHT (exit 1) the note is logged [backend/platform_core/ai/proposals.py]
+      FAILED platform_core/tests/test_phase11_notes.py::test_a_note_is_in_nothing_that_is_sent
+      E       assert (2 and 'نشانه\u200cیگانه-Zq7Kx' not in '{"instructi...kens": 1000}'
+      E
+      1 failed, 14 passed, 15 deselected in 80.15s (0:01:20)
+ 9 CAUGHT (exit 1) an approved decision is called PROVISIONAL [backend/platform_core/rules/gates.py]
+      FAILED platform_core/tests/test_phase11_stale_texts.py::test_no_approved_decision_is_called_provisional
+      E               AssertionError: N11-8
+      E               assert not <re.Match object; span=(0, 11), match='PROVISIONAL'>
+10 CAUGHT (exit 1) an approved decision is called a default [backend/platform_core/rules/gates.py]
+      FAILED platform_core/tests/test_phase11_stale_texts.py::test_no_approved_decision_is_called_provisional
+      E               AssertionError: N11-12
+      E               assert not <re.Match object; span=(5, 17), match='as a default'>
+11 CAUGHT (exit 1) 3g names an older migration [docs/ops/ROLLBACK.md]
+      FAILED platform_core/tests/test_phase11_stale_texts.py::test_the_rollback_runbook_names_the_parent_of_the_first_migration
+      E       AssertionError: assert (['0063'] and {'0063'} == {'0064_dec011..._time_groups'}
+      E
+12 CAUGHT (exit 1) 1101 depends on a later migration, 3g stays [backend/platform_core/migrations/1101_phase11_schema.py]
+      FAILED platform_core/tests/test_phase11_stale_texts.py::test_the_rollback_runbook_names_the_parent_of_the_first_migration
+      E       AssertionError: assert (['0064_dec011_style_time_groups'] and {'0064_dec011..._time_groups'} == {'0065_later'}
+      E
+13 CAUGHT (exit 1) the dialog warns about replaced words again [frontend/src/pages/AssistantChat.tsx]
+      FAIL  src/phase11b.test.tsx > page 45: assistant > a note is a text with a page chosen from the pages he may open; nothing waits for DEC-138 any more
+      Error: expect(element).not.toHaveTextContent()
+      Tests  1 failed | 33 passed (34)
+13 of 13 caught
+# exit code: 0
+# finished (UTC): 2027-01-02T05:58:03Z

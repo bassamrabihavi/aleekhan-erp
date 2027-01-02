@@ -1,0 +1,8 @@
+# command: mypy platform_core
+# cwd: /home/user/aleekhan-erp/backend
+# env: ALEEKHAN_ENV=test db=
+# started (UTC): 2027-01-02T05:51:21Z
+# ---- output
+Success: no issues found in 616 source files
+# exit code: 0
+# finished (UTC): 2027-01-02T05:51:22Z

@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from platform_core.ai import budget, conversations, gateway, outbound, proposals, runner
+from platform_core.ai import budget, conversations, gateway, outbound, runner
 from platform_core.ai.models import AiGateway, AiRequest, AiToolCall, AiUsage
 from platform_core.ai.outbound import MARKER, NameBook, Party
 from platform_core.ai.provider import Usage
@@ -94,17 +94,8 @@ def test_rev1141_a_mobile_number_spread_over_a_sentence(aw: AiWorld) -> None:
     assert r.refusal_reason == "PERSONAL_DATA_IN_QUESTION"
 
 
-def test_rev1141_a_split_number_in_a_note_and_an_answer(aw: AiWorld) -> None:
+def test_rev1141_a_split_number_in_an_answer(aw: AiWorld) -> None:
     no = aw.order.order_no
-    steps = (use("order_lookup", order=no), say("آماده [1]"))
-    with running(aw, *steps):
-        r = answered(aw.seer, f"وضعیت سفارش {no}")
-        assert r.state == "ANSWERED"
-        for number in SPLIT:
-            assert (
-                code_of(lambda n=number: proposals.create(aw.seer.caller, r.pk, text=f"تماس {n}"))  # type: ignore[misc]
-                == "VALIDATION_FAILED"
-            )
     with running(aw, use("order_lookup", order=no), say("تماس 091,234,567,89 [1]")):
         bad = answered(aw.seer, f"وضعیت سفارش {no}")
     assert (bad.state, bad.refusal_reason) == ("REFUSED", "OUTPUT_BLOCKED")

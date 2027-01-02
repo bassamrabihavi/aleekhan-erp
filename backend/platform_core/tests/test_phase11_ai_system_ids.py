@@ -9,9 +9,8 @@ import uuid
 
 import pytest
 
-from platform_core.ai import outbound, placeholders, proposals, texts
+from platform_core.ai import conversations, outbound, placeholders
 from platform_core.ai.outbound import MARKER, NameBook, Party
-from platform_core.engine.errors import ValidationFailed
 
 from . import phase11_ai_world as a
 from .phase11_ai_world import AiWorld, answered, ask, running, say, use
@@ -112,8 +111,8 @@ def test_a_placeholder_with_such_letters_works_from_question_to_note(
         r = answered(aw.seer, f"وضعیت سفارش {no} برای {a.CUSTOMER} چیست")
         assert (r.state, r.refusal_reason) == ("ANSWERED", None)
         assert mark in p.sent and a.CUSTOMER not in p.sent
-        note = proposals.create(aw.seer.caller, r.pk, text=f"پیگیری {mark}")
-    assert a.CUSTOMER in proposals.view(aw.seer.caller, note)["text"]
+        shown = conversations.requests(aw.seer.caller, r.conversation_id)[0]["answer_text"]
+        assert shown and a.CUSTOMER in shown and mark not in shown
 
 
 # ------------------------------------------------------------------- REV-1165: glued to an id that is known
@@ -222,7 +221,9 @@ def test_rev1162_stays_closed_for_ordinary_answers_about_records() -> None:
 
 
 @pytest.mark.django_db
-def test_rev1165_from_the_answer_of_the_model_to_the_note(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_rev1165_an_answer_of_the_model_with_a_glued_name_is_thrown_away(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     aw: AiWorld = a.world(monkeypatch)
     no, pk = aw.order.order_no, str(aw.order.pk)
     for glued in (f"{a.CUSTOMER}{pk}", f"Alfapoosh Leather Co_{pk}", f"021887_{pk}_76655"):
@@ -232,11 +233,6 @@ def test_rev1165_from_the_answer_of_the_model_to_the_note(monkeypatch: pytest.Mo
     with running(aw, use("order_lookup", order=no), say(f"سفارش {pk} آماده است [1]")):
         r = answered(aw.seer, f"وضعیت سفارش {no}")
         assert r.state == "ANSWERED"
-        note = proposals.create(aw.seer.caller, r.pk, text=f"پیگیری {a.CUSTOMER}{pk}")
-        kept = texts.reveal(note.text_ciphertext, note.pk, "text", note.key_ref)
-        assert kept and a.CUSTOMER not in kept and pk in kept
-        with pytest.raises(ValidationFailed):
-            proposals.create(aw.seer.caller, r.pk, text=f"پیگیری 021887_{pk}_76655")
 
 
 # ------------------------------------------------------------------------------- REV-1166: no server error

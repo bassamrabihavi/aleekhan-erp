@@ -60,6 +60,23 @@ Smaller questions without a number, to be asked together with the decision named
 6. [ ] Events: rows of PHASE_11 in `docs/integration/EVENT_CATALOGUE.md`; the golden event file with the new migration name.
 7. [ ] ERD: move `docs/db/PHASE_11_ERD.md` into `docs/db/ERD.md`.
 8. [ ] Registers: `CONFLICTS.md` (P11-C-01 to 17), `RISKS.md` (P11-R-01 to 23), `DECISION_LOG`, `docs/ui/MOCKUP_SIGNOFF.md` (pages 36, 42, 45, 47), `CHANGELOG.md`.
+   These shared files still treat DEC-024 as open (checked on 7c93ecd9; none treats DEC-138 as open any more). They are changed at the integration, not before:
+
+   | File | What is old |
+   |---|---|
+   | `docs/discovery/CONFLICTS.md` | C-25 and C-31 wait for DEC-024; C-34 names PHASE_11 for it |
+   | `docs/discovery/STATE_TRANSITIONS.md` | lines 18, 55, 175 and 176: force kill «BLOCKED (DEC-024)», and the protected list waits for it |
+   | `docs/api/openapi-draft.yaml` | text of the safe cancel (line 4145), list of protected types (31166), `out_of_scope_phase_01` (51068) |
+   | `docs/discovery/DATA_TABLE.md` | rows Job and JobDefinition: the protected list waits for DEC-024 |
+   | `docs/discovery/RISKS.md` | R-33 names DEC-024 as its open decision |
+   | `docs/discovery/MOCK_UI_BINDING.md` | «توقف اجباری»: rejected in PHASE_01, DEC-024 in PHASE_11; now ruled out |
+   | `docs/engine/ERROR_CODES.md` | `JOB_PROTECTED`: the list of DEC-024 comes in PHASE_11 |
+   | `docs/engine/PHASE01_ENGINE.md` | force kill answers `RULE_NOT_APPROVED` (DEC-024), not approved |
+   | `docs/security/PHASE_01_SECURITY_CHECKLIST.md` | 4.11: the same old answer |
+   | `docs/db/ERD.md` | line 338 only cites DEC-024; probably nothing to change |
+   | `handoff/11_PROJECT_MANAGEMENT/DECISION_REGISTER.csv` | DEC-024 PROPOSED; never edited, the decision log counts |
+
+   DEC-024 as answered gives no list of protected jobs: no job is stopped by force, so the list only says which jobs have no safe stop either.
 9. [ ] npm tools: part e.
 10. [ ] Commit, then on the clean tree: full CI on one commit, fidelity of **all** pages, roles check, drill, rollback rehearsal, secret scan with history.
 11. [ ] Golden tests with private sources on the machine that has them, for the first real rule.
@@ -107,7 +124,7 @@ Windows was not tried for the key directory.
 
 **Assistant**
 - Never tried with a real provider. A real model behaves differently from the scripted one.
-- The filter also works on notes: a word it does not know is replaced in the stored note («[نامشخص]» at display), although a note is never sent. The dialog says so.
+- A note is kept as written, also with names or amounts. Its writer can read it until the 90 days are over, even if he loses a right in the meantime.
 - Misspelt customer names are not recognised; the person sees the text before it leaves and must confirm it.
 - The filter is strict: lists of numbers, some harmless words and figures on both sides of an id are refused; many unknown words are flagged.
 - Results of tools are not shown to the person before they are sent; they hold only fields of the approved list.

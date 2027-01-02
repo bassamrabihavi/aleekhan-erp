@@ -14,12 +14,12 @@
 ```
 PROJECT: Aleekhan
 PHASE: PHASE_11 (دستیار AI، قوانین پویا و مانیتورینگ)
-COMMIT SHA: 7dd18a10 (last round, on top of 3ab6eafe, which has the PHASE_06 branch up to migration 0064)
+COMMIT SHA: PENDING_COMMIT_SHA (last round, on top of 7c93ecd9, which has the PHASE_06 branch up to migration 0064)
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: PREPARATORY, not started. PARTIAL in the sense of the report schema
 TIME OF REPORT (UTC): 2027-01-02
 IMPLEMENTER: Claude Code (aleekhan-implementer); machine cloud-vm (ALEEKHAN_PRIVATE_DIR not set)
-SOURCE BASELINE: handoff v1.0, 03_PHASE_PLAN/PHASE_11.md; DECISION_LOG of 3ab6eafe (without rows of DEC-138 and DEC-024); no private source read
+SOURCE BASELINE: handoff v1.0, 03_PHASE_PLAN/PHASE_11.md; DECISION_LOG of 7c93ecd9 (DEC-138 and DEC-024 APPROVED); no private source read
 ```
 
 Companions: `TRACE_MAP.md` (requirement to code, test, evidence), `OPEN_ITEMS.md` (decisions, integration, IT, limits), `UAT_HOWTO_FA.md`.
@@ -57,22 +57,31 @@ Acceptance: AI-01, AI-02 and SEC-02 have tests and evidence (`TRACE_MAP.md` sect
 | DEC-144 approved, DEC-139 (a) as a default | 6f6c5cd2 | the same |
 | REV-1271..1273, DEC-139 approved | 4cb9f688 | `step-8/REVIEW_R5.md` PASS with REV-1281, 1283, 1284 (P3) and 1282 (P2) |
 | Merge of the PHASE_06 branch with migration 0064 | 5eec71a2, 014bb14b | the same |
-| REV-1281..1284, decision log with DEC-139 approved | the commit after ef35f139 was merged, ce4c1180 | **none**; runs after the merge: `logs/r8-*` |
-| Names of people, fewer statements (`OPEN_ITEMS.md` part f, 3 and 4) | c595281d | in review when this was written; no file here yet |
+| REV-1281..1284, decision log with DEC-139 approved | the commit after ef35f139 was merged, ce4c1180 | `step-8/REVIEW_R6.md` PASS with REV-1285 and 1286 (P3) |
+| Names of people, fewer statements (`OPEN_ITEMS.md` part f, 3 and 4) | c595281d | the same |
 | DEC-138 (a) and DEC-024 (a) | 7dd18a10 | **none yet** |
+| Notes without the filter, REV-1285, REV-1286 | PENDING_COMMIT_SHA | **none yet** |
 
 `step-5/REPORT.json` was written afterwards from its `REPORT.md`; it has no new claim.
 
-The last round (7dd18a10):
+The last round (PENDING_COMMIT_SHA):
+
+- **Notes are kept as written.** The filter of the questions replaced unknown words in a note, although a note never leaves the company. It no longer touches notes; for questions, titles and answers it is
+  unchanged. First shown from the code that no note can enter a message to the provider, now held by two tests (`PHASE_11_ENGINE.md` section 15). Line breaks are allowed. Key of the month, 90 days,
+  own user only, audit without text, 4000 characters stay. Consequence: a note may hold a name or an amount, and its writer can read it until the end even if he loses a right. Contract 0.18.0.
+- **REV-1285:** old status lines here and in `TRACE_MAP.md`. **REV-1286:** two regression tests in `test_phase11_stale_texts.py`; section 3g of the runbook now has the full name of the migration.
+- Shared files that still treat DEC-024 as open are listed in `OPEN_ITEMS.md` part b, 8. No migration, no permission.
+
+The round before (`7dd18a10`):
 
 - **DEC-138 (a)** (card, 2026-12-30 16:14 UTC): a suggestion is a note with a link to a page, shown on page 45. Pages come from a closed list of 32 (`ai/pages.py`); only a page the person may open can be
-  chosen, and the link disappears when he loses the right. It executes nothing, creates no task and holds no address. Text rules unchanged: key of the month, 90 days, own user only, filter, audit without text.
+  chosen, and the link disappears when he loses the right. It executes nothing, creates no task and holds no address. Text rules unchanged: key of the month, 90 days, own user only, filter (taken away from notes since), audit without text.
   **Our reading:** which pages are in the list, the link is optional, the person keeps the note himself, a closed page shows its number. Needs the assistant (DEC-140) and the permissions (DEC-134).
 - **DEC-024 (a)** (card, 16:15 UTC): safe stop only. `requestJobForceCancel` refuses for good with its own reason, no longer «waiting for a decision». Page 36 says so. The limits of two older
   services were not on the card and stay an open question (`OPEN_ITEMS.md` part a, 9).
 - No migration (the column for the page was there), no permission. Contract 0.17.0. The gateway stays OFF.
 
-The round before (`c595281d`):
+Before that (`c595281d`):
 
 - **Names on pages 42 and 47:** author, approver, publisher, and who asks for and decides a retirement. Only for a reader who holds `platform.identity.user.read`
   for the whole factory, as in the user directory. For everybody else the answer has neither the name nor the property. Answers of a write never have it, because
@@ -140,7 +149,7 @@ They follow `0064_dec011_style_time_groups`. 1101 and 1102 were changed in place
 
 ### API
 
-- `docs/api/planned/phase-11.yaml`, version `0.17.0-unmerged`: **84 operations on 70 paths**, all routed; separate from `openapi-draft.yaml`. Behaviour: `docs/api/PHASE_11_RUNTIME.md`.
+- `docs/api/planned/phase-11.yaml`, version `0.18.0-unmerged`: **84 operations on 70 paths**, all routed; separate from `openapi-draft.yaml`. Behaviour: `docs/api/PHASE_11_RUNTIME.md`.
 - 34 permissions are used; 4 exist since PHASE_01, 30 are proposals. No matrix migration.
 - Closed until a decision: 5 operations (DEC-140), a part of another (DEC-134). `createAiActionProposal` is open by DEC-138; `retryJob`, `replayDeadLetter` and `discardDeadLetter` by DEC-139. `requestJobForceCancel` refuses for good (DEC-024). List: `OPEN_ITEMS.md` part a.
 
@@ -173,7 +182,8 @@ readable field values and customer data in dumps, the log of the database server
 |---|---|---|
 | Deliberate faults, 11.7 | 15: 13 caught by a test, 2 held by a second layer | `deliberate_faults.log` |
 | Deliberate faults, follow-up | 7 of 7 caught | `followup-deliberate_faults.log` |
-| Deliberate faults, last round | 18 of 18 caught. The first run caught 16: number 8 (names read per note) was a real gap in the test, closed; number 18 was not run because of a mistake in the script. Both were run again (`r10-deliberate_faults_2.log`) | `step-8/logs/r10-deliberate_faults.log`, `step-8/logs/r10-deliberate_faults_2.log` |
+| Deliberate faults, last round | 13 of 13 caught; number 5 (notes sent by a call that no search for words finds) is caught by the test that runs the questions | `step-8/logs/r11-deliberate_faults.log` |
+| Deliberate faults, `7dd18a10` | 18 of 18 caught. The first run caught 16: number 8 (names read per note) was a real gap in the test, closed; number 18 was not run because of a mistake in the script. Both were run again (`r10-deliberate_faults_2.log`) | `step-8/logs/r10-deliberate_faults.log`, `step-8/logs/r10-deliberate_faults_2.log` |
 | Deliberate faults, `c595281d` | 19: 18 caught by a test. One real gap (the class of a tool permission), closed by a new case and caught since. The first log says 17: its script did not recognise the message of number 19, run again | `step-8/logs/r9-deliberate_faults.log`, `step-8/logs/r9-deliberate_faults_2.log` |
 | Deliberate faults, `4cb9f688` | 10 of 10 caught; the test for a session that never had an MFA was not in the first selection and was run after it (`r7-deliberate_faults_2.log`) | `step-8/logs/r7-deliberate_faults.log` |
 | Deliberate faults, `6f6c5cd2` | 18 of 18 caught. The first run counted 16: its script misread the output of the two frontend cases; both were run again | `step-8/logs/r6-deliberate_faults.log`, `step-8/logs/r6-deliberate_faults_ui.log` |
@@ -187,11 +197,23 @@ readable field values and customer data in dumps, the log of the database server
 | Shipped packages, known vulnerabilities | none on the day of the scan | `dependency_and_secret_scan.log` |
 | Build and test tools (npm) | **11 findings: 2 critical, 1 high, 8 moderate; open** | the same |
 | Secrets, with history (at 11.7) | 0 | the same |
-| Secrets, files only | 0 | `step-8/logs/r10-secret_scan.log` |
+| Secrets, files only | 0 | `step-8/logs/r11-secret_scan.log` |
 
 ## 5. Test evidence
 
-**Last round (DEC-138, DEC-024)**, on 3ab6eafe plus its uncommitted changes, only what it touched. Logs: `step-8/logs/`.
+**Last round (notes as written, REV-1285, REV-1286)**, on 7c93ecd9 plus its uncommitted changes, only what it touched. Logs: `step-8/logs/`.
+
+| Group | Result | Log |
+|---|---|---|
+| Notes, the two stale texts, assistant, filter, keys | 1141 passed | `r11-pytest_assistant.log` |
+| Contract, HTTP flows, hardening, privacy, permissions, events, schema, statements, rules, registry, drill checks | 332 passed | `r11-pytest_contract_api.log` |
+| Browser tests of page 45 | 2 passed, 1 with the server stopped. The first run had 1 failure: the test filled a field while it changed from text to list; the test was corrected | `r11-playwright.log` |
+| Frontend unit tests | 319 passed | `r11-frontend_unit.log` |
+| ruff, format, mypy, missing migrations, type check, eslint, secrets (files) | clean | `r11-*.log` |
+
+No test is red: the rows of DEC-138 and DEC-024 are in the decision log since 7c93ecd9.
+
+**The round before (DEC-138, DEC-024)**, on 3ab6eafe plus its uncommitted changes, only what it touched. Logs: `step-8/logs/`.
 
 | Group | Result | Log |
 |---|---|---|
@@ -205,11 +227,11 @@ readable field values and customer data in dumps, the log of the database server
 | Restore drill | PASS, 55 checks | `r10-drill.log` |
 | ruff, format, mypy, missing migrations, type check, eslint, secrets (files) | clean | `r10-*.log` |
 
-**Two tests are red until `control/decisions/DECISION_LOG.csv` says APPROVED for DEC-138 and DEC-024** (the rows come from the PHASE_06 thread):
+**Two tests were red until `control/decisions/DECISION_LOG.csv` said APPROVED for DEC-138 and DEC-024** (merged since):
 `test_phase11_rules.py::test_the_numbers_of_the_proposals_are_those_of_the_decision_log` and
 `test_api_contract_planned_phase11.py::test_blocked_operations_are_refused_and_decided_ones_are_logged`.
 
-**The round before (names, fewer statements)**, on ce4c1180 plus its uncommitted changes, only what it touched. Logs: `step-8/logs/`.
+**Before that (names, fewer statements)**, on ce4c1180 plus its uncommitted changes, only what it touched. Logs: `step-8/logs/`.
 
 | Group | Result | Log |
 |---|---|---|
@@ -320,8 +342,8 @@ Two tests were red in both rounds because the row of DEC-144 was not yet in `con
 From c6cb96e0, not repeated: races, expression, migrations and related tests of other phases, 398 passed and 1 skipped (`r2-pytest_engine.log`), the
 migration tests in `r2-pytest_api.log`, and the roles check (`r2-roles_check.log`).
 
-Not repeated since the second review of the keys, because no migration and no measured read changed (`step-7/logs/`): rollback rehearsal A to M, PASS, 105 checks
-(`keys-r2-rollback_rehearsal.log`, `keys-r2-rehearsal_report.json`); performance of that time, 4 passed (`keys-r2-perf.log`).
+Rollback rehearsal A to M: run again on ce4c1180 after the merge of migration 0064, PASS, 105 checks (`r8-rollback_rehearsal_ce4c1180.txt`); no migration of this phase changed since. The runs before it:
+`step-7/logs/keys-r2-rollback_rehearsal.log` and `keys-r2-perf.log` (performance; the newest is `r9-perf.log`).
 
 Earlier runs are in the step reports. They are not added up here, because the groups overlap.
 
@@ -335,7 +357,7 @@ Earlier runs are in the step reports. They are not added up here, because the gr
 |---|---|---|---|---|---|
 | 36 | 97.3 | 97.1 | 98.7 | 98.5 | `step-8/logs/r10-fidelity.md` |
 | 42 | 96.7 | 97.2 | 98.1 | 96.1 | `step-8/logs/r9-fidelity.md` |
-| 45 | 98.2 | 99.0 | 98.8 | 98.7 | `step-8/logs/r10-fidelity.md` |
+| 45 | 98.2 | 99.0 | 98.8 | 98.7 | `step-8/logs/r11-fidelity-45.md` |
 | 47 | 98.2 | 96.1 | 96.4 | 96.5 | `step-8/logs/r9-fidelity.md` |
 All are above 95 %, but **they are not a Gate baseline**: the tree had uncommitted files. The reviewer measured pages 42 (96.6, 97.2, 98.1, 96.1) and 47 (98.2, 96.1, 96.4, 96.5) on the clean commit
 `baf98513` (`REVIEW_DRAFT.md`). Pages 36, 42 and 47 also depend on long lists scrolling inside a fixed
@@ -355,7 +377,7 @@ height. Without that limit pages 36 (87.8 to 91.1) and partly 42 and 47 fall bel
 
 ## 9. Review request
 
-An advisory review of the last round (notes with a link, DEC-138; no force stop, DEC-024): does each row of `TRACE_MAP.md` say the truth, is anything missing from `OPEN_ITEMS.md`? No Gate review is asked for.
+An advisory review of the last two rounds (notes with a link, DEC-138; no force stop, DEC-024; notes without the filter): does each row of `TRACE_MAP.md` say the truth, is anything missing from `OPEN_ITEMS.md`? No Gate review is asked for.
 
 ## 10. Next step
 

@@ -275,8 +275,8 @@ turns the event into a message, and the program has no notification channel.
 **Ids and placeholders of the system.** Letters in a record id that the system knows in this question (resolved codes, tool results,
 sources), or in a placeholder, are no money word (REV-1162). The text is judged twice: once without these ids, and once with a
 space in their place, so a name, an amount or a phone number that is glued to an id or split by it is found (REV-1165). An id with a
-Latin letter, a digit or «_» beside it is not left out in the first pass. In a note, a glued name is taken off the id and replaced like every name;
-the rest is refused. Any other id is judged as before.
+Latin letter, a digit or «_» beside it is not left out in the first pass. In the title of a conversation, a glued name is taken off the id and
+replaced like every name; the rest is refused. Any other id is judged as before.
 
 **Stop.** Waiting questions are refused at once, each with its own audit row and event (11.6), a running one before its next step. A late answer is thrown away.
 
@@ -459,7 +459,12 @@ Runs that were repeated and events that were sent again or discarded stay as the
 - A note is a text of a person about his own answered question, with the number of a page if he wants. It executes nothing, creates no task, fills in no form and holds no address (`ai/proposals.py`).
 - Pages come from the closed list `ai/pages.py`. Name and address are added at display, only for a page the reader may open then; otherwise he sees the number without a link. The web page follows
   only the address of its own menu. `frontend/src/notePages.test.ts` holds both lists equal.
-- The text has the rules of every text of the assistant: key of the month, deleted with its question after 90 days, read by its user only, screened by the filter, audit without the text.
+- The text has the rules of every text of the assistant: key of the month, deleted with its question after 90 days, read by its user only, at most 4000 characters, audit without the text.
+- **The filter of the questions does not touch a note** (since r11): a note never leaves the company, so it is kept as written. Proof: a message to the provider is made in one place,
+  `ai/runner.py::_send`, from the instructions, the confirmed question, the offered tools and the results of this question's tools. No earlier question, title, answer or note is in it. Only `ai/proposals.py`
+  opens notes, and only the three operations of the person call it. `test_phase11_notes.py` holds this (`test_only_the_notes_themselves_read_the_table_of_the_notes`, `test_a_note_is_in_nothing_that_is_sent`).
+  If a person copies a note into a question, it is a question and passes the filter.
+- **Consequence:** a note may hold a customer's name, an amount or a phone number that the person typed. It stays readable for him until the 90 days are over, also if he loses a right in the meantime.
 - No migration: `target_page` was in the table already. The gateway stays OFF.
 
 **Our reading, not on the card:** which pages are in the list (every numbered page of the menu except page 45 itself and «ثبت سفارش جدید», which opens a form); the link is optional; the person keeps

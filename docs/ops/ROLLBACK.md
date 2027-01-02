@@ -156,7 +156,7 @@ is 0059, scenario I stops at 0050 and compares with a fresh 0050. Pytest twins: 
 | 1101-1102 tables, guards | yes, only after 1103 | drops the tables |
 
 Rehearsal: scenarios A-L take 1104-1101 down and up again without PHASE_11 rows (schema equal to a fresh one). Scenario M has rows
-(`drill_phase11.py`): `migrate platform_core 0064` is refused at once, 1101-1104 stay applied, counts and invariants are the same
+(`drill_phase11.py`): `migrate platform_core 0064_dec011_style_time_groups` is refused at once, 1101-1104 stay applied, counts and invariants are the same
 file before and after, the texts still open. Pytest twin: `test_phase11_migrations.py`.
 
 On a system in use the migrations are therefore **not** taken back. What helps instead, from small to large:
