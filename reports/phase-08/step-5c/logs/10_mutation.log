@@ -1,0 +1,24 @@
+unchanged rules
+.....................                                                    [100%]
+21 passed in 148.47s (0:02:28)
+--- a file for a record of somebody else
+FAILED platform_core/tests/test_api_phase08_uploads.py::test_a_lot_inspection_takes_files_of_its_inspector_then_of_who_decides_then_of_nobody
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 3 passed in 17.09s
+--- a file for a decided record
+FAILED platform_core/tests/test_api_phase08_uploads.py::test_a_lot_inspection_takes_files_of_its_inspector_then_of_who_decides_then_of_nobody
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 3 passed in 17.50s
+--- the decider of his own inspection
+FAILED platform_core/tests/test_api_phase08_uploads.py::test_a_lot_inspection_takes_files_of_its_inspector_then_of_who_decides_then_of_nobody
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 3 passed in 17.26s
+--- remnants are not stopped with a hold
+FAILED platform_core/tests/test_phase08_remnants_stop.py::test_remnants_of_every_depth_stop_with_a_held_lot_and_their_reservations_wait
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 10 passed in 53.58s
+--- remnants are not stopped with a rejection
+FAILED platform_core/tests/test_phase08_remnants_stop.py::test_a_rejected_lot_stops_its_remnants_again_and_who_rejected_it_does_not_free_them
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 12 passed in 51.80s
+DONE

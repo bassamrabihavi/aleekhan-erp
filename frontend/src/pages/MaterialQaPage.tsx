@@ -6,10 +6,10 @@
 // is decided for products only (the list of material grades is open, DEC-019 Q2), so the four cards show the lots per quality
 // status; no receipt names a supplier yet (DEC-104); a material standard has no customer (one factory standard per material).
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import { g6, get6, K6, PERM6, send6, type MaterialLot, type QualityHold } from "../api/phase06";
-import { g8, K8, PERM8, type LotInspection } from "../api/phase08";
+import { g8, K8, PERM8, type Inspection } from "../api/phase08";
 import { useAuth } from "../auth/context";
 import { ActionError } from "../components/ActionError";
 import { DataView } from "../components/DataView";
@@ -23,12 +23,13 @@ import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { toneLabel } from "../lib/labels";
 import { HOLD_KIND, HOLD_STATUS, LOT_KIND, LOT_STATUS, qty } from "../lib/labels06";
 import { tehranMidnight } from "../lib/labels05";
-import { DISPOSITION, INSPECTION_STATUS } from "../lib/labels08qa";
+import { DISPOSITION, FIELDS, holdSays, INSPECTION_STATUS } from "../lib/labels08qa";
 import { useAllCount, useAllPages, usePaging } from "../lib/queries06";
 import { endHold, startInspection, useLotInspections } from "../lib/queries08";
 import { useAction } from "../lib/useAction";
+import { Events, type QaEvent } from "./QaEvents";
 import { Denied, InfoButtons, Kpis, SearchField } from "./engTemplate";
-import { InspectionDialog, InspectionState, LotCases, WithoutStandard } from "./lotInspection";
+import { InspectionDialog, InspectionState, LotCases, StandardMark } from "./lotInspection";
 import { P3Head } from "./phase03Shared";
 import { MaterialRef, P6Pager, ProductionChips, SnapshotFreshness } from "./phase06Shared";
 
@@ -40,12 +41,12 @@ export function MaterialQaPage() {
 
 const RULES = "لات قرنطینه یا Hold در موجودی آزاد، رزرو و نیازسنجی حساب نمی‌شود. هر ماده‌ای که می‌رسد پیش از مصرف بازرسی ثبت‌شده می‌خواهد. بازرس نتیجه را ثبت می‌کند و مدیر کیفیت که روی آن بازرسی کار نکرده تصمیم می‌گیرد. عیب بحرانی تا باز شدن پرونده عدم انطباق هیچ تصمیمی نمی‌پذیرد. ماده بدون استاندارد تأییدشده با بازرسی چشمی و دلیل مدیر کیفیت آزاد می‌شود و نشان «بدون استاندارد» می‌گیرد. گرید لات متن آزاد است و فقط با گرید سفارش دقیقاً هم‌خوان رزرو می‌شود.";
 const SUPPLIER = "تأمین‌کننده در رسید انبار ثبت نمی‌شود (تأمین هنوز ساخته نشده است).";
-type Newest = ReadonlyMap<string, LotInspection>;
+type Newest = ReadonlyMap<string, Inspection>;
 const OPEN_STATES = ["DRAFT", "SUBMITTED"];
 
 /** The newest inspection of every lot that was not cancelled. */
-function newestOf(all: readonly LotInspection[]): Newest {
-  const out = new Map<string, LotInspection>();
+function newestOf(all: readonly Inspection[]): Newest {
+  const out = new Map<string, Inspection>();
   for (const i of all) {
     if (!i.material_lot_id || i.status === "CANCELLED") continue;
     const seen = out.get(i.material_lot_id);
@@ -113,7 +114,11 @@ function QaView() {
     ["تخصیص گرید", "layers", "فهرست گرید تعیین نشده"],
     ["آزاد / Hold / رد", "check", `${statusCount("RELEASED")} لات مجاز`],
   ];
-  const events = recent(hs, inspections.data?.items ?? []);
+  // a hold names its lot by id only: the numbers come from the whole list of lots
+  const names = useAllPages([...K6.qa, "names"], "/warehouse/lots", g6.lotPage, {}, can(PERM6.stockRead));
+  const lotNo = (pk: string) => [...all, ...(names.data?.items ?? [])].find((l) => l.material_lot_id === pk)?.lot_no ?? null;
+  const events = recent(hs, inspections.data?.items ?? [], lotNo);
+  const followUp = !holds.isSuccess || !seesInspections || inspections.isError ? "—" : inspections.isPending ? "…" : toFaDigits(active.length + waiting.length);
   // a lot opened from an alert may sit on another page of the table: read it by id
   const onPage = all.find((l) => l.material_lot_id === lotId) ?? null;
   const byId = useQuery({
@@ -127,7 +132,7 @@ function QaView() {
       <P3Head
         page="ماژول مالک: تضمین کیفیت"
         title="تضمین کیفیت مواد و قرنطینه (QA)"
-        lead="بازرسی ورودی مواد بر اساس استاندارد کارخانه؛ نتیجه QA مبنای مجاز بودن رزرو در انبار است."
+        lead="بازرسی ورودی با استاندارد کارخانه؛ فقط لات مجاز رزرو می‌شود."
         actions={
           <>
             <InfoButtons owner="مالک: تضمین کیفیت؛ اجرای جابه‌جایی با انبار. منبع: لات‌های انبار، توقف‌های کیفی، بازرسی‌های ثبت‌شده و استانداردهای تأییدشده." rules={RULES} />
@@ -211,7 +216,7 @@ function QaView() {
                               <td>{l.grade_text ? <bdi dir="ltr">{l.grade_text}</bdi> : <span className="muted">ثبت نشده</span>}</td>
                               <td>{i?.inspected_quantity_text ? qty(i.inspected_quantity_text, i.uom) : "—"}</td>
                               <td>{inspections.isSuccess ? <InspectionState i={i} /> : "—"}</td>
-                              <td><StatusChip {...toneLabel(LOT_STATUS, l.quality_status)} />{marked(l, all, newest) ? <> <WithoutStandard /></> : null}</td>
+                              <td><StatusChip {...toneLabel(LOT_STATUS, l.quality_status)} /><StandardMark lot={l} /></td>
                               <td><button type="button" className="btn btn--outline btn--small" onClick={() => { setLotId(l.material_lot_id); }} data-testid="qa-open">بررسی</button></td>
                             </tr>
                           );
@@ -258,7 +263,7 @@ function QaView() {
           <section className="panel p3panel" aria-labelledby="qa-alerts-title" data-fid="alerts" data-testid="qa-alerts">
             <div className="p3panel__head">
               <h2 id="qa-alerts-title">هشدارها و تصمیم‌های لازم</h2>
-              <span className="p3pill" data-testid="qa-alerts-count">{holds.isSuccess ? `${toFaDigits(active.length + waiting.length + 1)} مورد قابل پیگیری` : "…"}</span>
+              <span className="p3pill" data-testid="qa-alerts-count">{holds.isPending ? "…" : `${followUp} مورد قابل پیگیری`}</span>
             </div>
             <DataView query={holds} loading="در حال دریافت Holdها…" errorTitle="Holdها دریافت نشد" isEmpty={() => false}>
               {() => (
@@ -266,6 +271,7 @@ function QaView() {
                 <div className="p8alerts" tabIndex={0} role="region" aria-label="فهرست هشدارها و تصمیم‌ها">
                   <ul className="p6alerts">
                     {active.length === 0 ? <li className="p6alerts__item p6alerts__item--info" data-testid="qa-alerts-empty"><Icon name="check" size={16} /><span>Hold فعالی نیست.</span></li> : null}
+                    {!seesInspections || inspections.isError ? <li className="p6alerts__item p6alerts__item--info" data-testid="qa-alerts-partial"><Icon name="alert" size={16} /><span>{seesInspections ? "بازرسی‌های منتظر تصمیم دریافت نشد." : "نقش شما بازرسی‌های منتظر تصمیم را نمی‌بیند."}</span></li> : null}
                     {waiting.map((i) => (
                       <li key={i.inspection_id} className="p6alerts__item p6alerts__item--decision" data-testid="qa-alert-waiting">
                         <Icon name="clock" size={16} />
@@ -276,7 +282,7 @@ function QaView() {
                     {active.map((h) => (
                       <li key={h.quality_hold_id} className="p6alerts__item" data-testid="qa-alert">
                         <Icon name="alert" size={16} />
-                        <span>{HOLD_KIND[h.kind] ?? h.kind}: {h.reason}</span>
+                        <span>لات <LotNo no={lotNo(h.material_lot_id)} /> · {HOLD_KIND[h.kind] ?? h.kind}: {h.reason}</span>
                         <button type="button" className="btn btn--outline btn--small" onClick={() => { setLotId(h.material_lot_id); }} data-testid="qa-alert-open">لات</button>
                       </li>
                     ))}
@@ -312,7 +318,7 @@ function QaView() {
         </section>
       </div>
       {tool === "start" || tool === "sample" ? <PickLot mode={tool} drafts={new Map(drafts.map((i) => [i.material_lot_id ?? "", i]))} onPick={(id) => { setTool(null); setLotId(id); }} onClose={() => { setTool(null); }} /> : null}
-      {tool === "check" ? <DataCheck lots={byStatus.QUARANTINE.data} newest={newest} loaded={inspections.isSuccess} drafts={drafts.length} waiting={waiting.length} onClose={() => { setTool(null); }} /> : null}
+      {tool === "check" ? <DataCheck lots={byStatus.QUARANTINE.data} bare={names.data?.items.filter((l) => l.without_standard).length} loaded={inspections.isSuccess} drafts={drafts.length} waiting={waiting.length} onClose={() => { setTool(null); }} /> : null}
       {tool === "history" ? (
         <Dialog title="تاریخچه کیفیت مواد" onClose={() => { setTool(null); }} testId="qa-history-dialog">
           <Events items={events.slice(0, 50)} empty={events.length === 0} />
@@ -325,14 +331,17 @@ function QaView() {
   );
 }
 
-interface QaEvent { key: string; at: string; text: ReactNode }
+/** The number of a lot, or that this person cannot see it. */
+function LotNo({ no }: { no: string | null }) {
+  return no ? <bdi dir="ltr">{no}</bdi> : <span className="muted">نامعلوم</span>;
+}
 
 /** Holds and inspections in one list, the newest first. */
-function recent(holds: readonly QualityHold[], inspections: readonly LotInspection[]): QaEvent[] {
+function recent(holds: readonly QualityHold[], inspections: readonly Inspection[], lotNo: (id: string) => string | null): QaEvent[] {
   const of: QaEvent[] = holds.map((h) => ({
     key: h.quality_hold_id,
     at: h.released_at ?? h.applied_at,
-    text: `${HOLD_KIND[h.kind] ?? h.kind} · ${toneLabel(HOLD_STATUS, h.status).label}`,
+    text: <>لات <LotNo no={lotNo(h.material_lot_id)} /> · {HOLD_KIND[h.kind] ?? h.kind} · {toneLabel(HOLD_STATUS, h.status).label}</>,
   }));
   for (const i of inspections) {
     const end = i.incoming_disposition ? toneLabel(DISPOSITION, i.incoming_disposition).label : toneLabel(INSPECTION_STATUS, i.status).label;
@@ -341,37 +350,8 @@ function recent(holds: readonly QualityHold[], inspections: readonly LotInspecti
   return of.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 
-function Events({ items, empty }: { items: QaEvent[]; empty: boolean }) {
-  return (
-    <ul className="p3tasks">
-      {items.map((e) => (
-        <li key={e.key} className="p3tasks__item">
-          <span className="p3tasks__dot" aria-hidden="true" />
-          <span className="p8event">{e.text}</span>
-          <time className="muted p8small" dateTime={e.at}>{formatJalaliDateTime(e.at)}</time>
-        </li>
-      ))}
-      {empty ? <li className="p3tasks__item"><span className="p3tasks__dot p3tasks__dot--ok" aria-hidden="true" />رویداد کیفی ثبت نشده است.</li> : null}
-    </ul>
-  );
-}
-
-/** The mark «بدون استاندارد»; a remnant without an inspection of its own carries the mark of the lot it was cut from. */
-function marked(lot: MaterialLot, all: readonly MaterialLot[], newest: Newest): boolean {
-  const seen = new Set<string>();
-  let at: { id: string; parent: string | null } | null = { id: lot.material_lot_id, parent: lot.parent_lot_id };
-  while (at && !seen.has(at.id)) {
-    seen.add(at.id);
-    const own = newest.get(at.id);
-    if (own) return own.lot_without_standard === true;
-    const up: string | null = at.parent;
-    at = up ? { id: up, parent: all.find((l) => l.material_lot_id === up)?.parent_lot_id ?? null } : null;
-  }
-  return false;
-}
-
 /** «ثبت نتیجه بازرسی» / «افزودن نمونه»: choose the lot that waits, or the one whose inspection is open. */
-function PickLot({ mode, drafts, onPick, onClose }: { mode: "start" | "sample"; drafts: ReadonlyMap<string, LotInspection>; onPick: (lotId: string) => void; onClose: () => void }) {
+function PickLot({ mode, drafts, onPick, onClose }: { mode: "start" | "sample"; drafts: ReadonlyMap<string, Inspection>; onPick: (lotId: string) => void; onClose: () => void }) {
   const { can } = useAuth();
   const [term, setTerm] = useState("");
   const quarantine = useAllPages([...K6.qa, "pick"], "/warehouse/lots", g6.lotPage, { quality_status: "QUARANTINE" }, can(PERM6.stockRead), 20);
@@ -402,16 +382,15 @@ function PickLot({ mode, drafts, onPick, onClose }: { mode: "start" | "sample"; 
 }
 
 /** «کنترل داده‌ها»: what is unfinished in the recorded data. */
-function DataCheck({ lots, newest, loaded, drafts, waiting, onClose }: { lots: number | undefined; newest: Newest; loaded: boolean; drafts: number; waiting: number; onClose: () => void }) {
+function DataCheck({ lots, bare, loaded, drafts, waiting, onClose }: { lots: number | undefined; bare: number | undefined; loaded: boolean; drafts: number; waiting: number; onClose: () => void }) {
   const fig = (n: number | undefined) => (loaded && n !== undefined ? toFaDigits(n) : "—");
-  const bare = [...newest.values()].filter((i) => i.lot_without_standard).length;
   return (
     <Dialog title="کنترل داده‌های کیفیت مواد" onClose={onClose} testId="qa-check-dialog">
       <dl className="p8facts">
         <div><dt>لات در قرنطینه</dt><dd>{lots === undefined ? "—" : toFaDigits(lots)}</dd></div>
         <div><dt>بازرسی شروع‌شده و ارسال‌نشده</dt><dd data-testid="qa-check-drafts">{fig(drafts)}</dd></div>
         <div><dt>بازرسی منتظر تصمیم</dt><dd>{fig(waiting)}</dd></div>
-        <div><dt>لات آزادشده بدون استاندارد</dt><dd>{fig(bare)}</dd></div>
+        <div><dt>لات آزادشده بدون استاندارد</dt><dd data-testid="qa-check-bare">{bare === undefined ? "—" : toFaDigits(bare)}</dd></div>
       </dl>
       {loaded ? null : <p className="field__hint">بازرسی‌ها برای نقش شما قابل مشاهده نیست یا دریافت نشد.</p>}
       <div className="form__actions"><button type="button" className="btn btn--secondary" onClick={onClose}>بستن</button></div>
@@ -435,7 +414,7 @@ function LotQaDialog({ lot, holds, onClose }: { lot: MaterialLot; holds: Quality
     <Dialog title={`کیفیت لات ${lot.lot_no}`} onClose={onClose} testId="qa-lot-dialog">
       <p className="lead">
         <StatusChip {...toneLabel(LOT_STATUS, lot.quality_status)} testId="qa-lot-status" /> · {LOT_KIND[lot.lot_kind] ?? lot.lot_kind} · {qty(lot.on_hand_qty, lot.uom)}
-        {newest?.lot_without_standard ? <> · <WithoutStandard testId="qa-lot-without-standard" /></> : null}
+        <StandardMark lot={lot} testId="qa-lot-without-standard" />
       </p>
       {can(PERM8.inspectionRead) ? (
         <section className="p8part" aria-label="بازرسی‌های لات" data-testid="qa-lot-inspections">
@@ -506,9 +485,9 @@ function LotQaDialog({ lot, holds, onClose }: { lot: MaterialLot; holds: Quality
           </div>
         </form>
       ) : (
-        <DisabledAction label="ثبت گرید" reason="ثبت گرید لات نقش مدیر کیفیت (با MFA) می‌خواهد." testId="qa-grade-disabled" />
+        <DisabledAction label="ثبت گرید" reason="ثبت گرید لات نقش مدیر کیفیت می‌خواهد." testId="qa-grade-disabled" />
       )}
-      <ActionError error={action.error} plain />
+      {dialog === null ? <ActionError error={action.error} fields={FIELDS} says={holdSays(null)} plain /> : null}
       <div className="form__actions">
         <button type="button" className="btn btn--secondary" onClick={onClose}>بستن</button>
       </div>
@@ -522,6 +501,8 @@ function LotQaDialog({ lot, holds, onClose }: { lot: MaterialLot; holds: Quality
           danger={dialog.what === "REJECT_LOT"}
           action={action}
           testId="qa-end-dialog"
+          fields={FIELDS}
+          says={holdSays(dialog.what)}
           onClose={() => { setDialog(null); }}
           onSubmit={async (note) => !!(await action.run((key) => endHold(dialog.h, dialog.what, note, key), inv))}
         />
@@ -534,6 +515,7 @@ function LotQaDialog({ lot, holds, onClose }: { lot: MaterialLot; holds: Quality
           submitLabel="اعمال Hold"
           action={action}
           testId="qa-hold-dialog"
+          fields={FIELDS}
           onClose={() => { setDialog(null); }}
           onSubmit={async (reason) => !!(await action.run((key) => send6Hold(lot.material_lot_id, reason, key), inv))}
         />

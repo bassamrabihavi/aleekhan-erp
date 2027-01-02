@@ -11,8 +11,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { SCREENSHOT_DIR, VIEWPORTS } from "./env";
 import { answerStepUp, expectNoAxeViolations } from "./phase01-helpers";
 import { login, type Session } from "./phase02-helpers";
-import { python7 } from "./phase07-helpers";
-import { seedPhase08, type Seed8, type Who8, type World8 } from "./phase08-seed";
+import { bringFile, seedPhase08, type Seed8, type Who8, type World8 } from "./phase08-seed";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(240_000);
@@ -102,9 +101,7 @@ test("QM-01: a lot with a standard is inspected, sent and released by the qualit
   const qa = await qaPage("qa", browser);
   await shots(qa, "materials");
   await expectNoAxeViolations(qa);
-  const created = qa.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/quality/incoming-inspections"));
   const i = await inspection(qa, w8.waiting_lot_no, true);
-  const id = ((await (await created).json()) as { inspection_id: string }).inspection_id;
   await measure(i, "ضخامت ساختگی", "۹");
   await expect(i.getByTestId("measurement-row").first()).toContainText("خارج از حد");
   await i.getByTestId("measurement-fix").first().click();
@@ -116,21 +113,15 @@ test("QM-01: a lot with a standard is inspected, sent and released by the qualit
   await measure(i, "ظاهر ساختگی", "CONFORMING");
   await expect(i.getByTestId("measurements-missing")).toHaveCount(0);
   await defect(i, w8.minor_defect_id);
-  // the file of the inspection is registered by document control, then attached here
-  python7(`
-from platform_core.devtools import phase08_factories as f8
-from platform_core.devtools.phase02_engine import holder
-f8.clean_file(holder("document_controller").user, owner_entity_type="quality_lot_inspection", sensitivity="S2", owner_entity_id="${id}")
-`);
-  await qa.reload();
-  await expect(qa.getByTestId("qa-row").first()).toBeVisible();
-  const again = await inspection(qa, w8.waiting_lot_no);
-  await again.getByTestId("file-attach").click();
-  await expect(again.getByTestId("file-attach")).toHaveCount(0);
+  // the inspector brings the picture himself (DEC-169); it is attached only after the scan
+  await bringFile(i, "syn-lot.png");
+  await i.getByTestId("file-attach").click();
+  await expect(i.getByTestId("file-attach")).toHaveCount(0);
   await shots(qa, "inspection");
   await expectNoAxeViolations(qa);
-  await submit(again);
-  await expect(again.getByTestId("decision")).toHaveCount(0);
+  await submit(i);
+  await expect(i.getByTestId("evidence-upload")).toHaveCount(0);
+  await expect(i.getByTestId("decision")).toHaveCount(0);
 
   const qm = await qaPage("qm", browser);
   await expect(qm.getByTestId("qa-alert-waiting").first()).toBeVisible();
@@ -233,4 +224,8 @@ test("QM-04: open inspections, the tools of the page, the keyboard and a role th
   await expect(v.getByTestId("qa-lot-inspections")).toHaveCount(0);
   await expect(v.getByTestId("qa-flow")).toContainText("— بازرسی باز");
   await expect(v.getByTestId("case-new")).toHaveCount(0);
+  await v.keyboard.press("Escape");
+  // but he sees the mark of the lot (REV-1402) and is told what the count leaves out (REV-1403)
+  await expect(row(v, w8.marked_lot_no).getByTestId("qa-without-standard")).toBeVisible();
+  await expect(v.getByTestId("qa-alerts-partial")).toBeVisible();
 });

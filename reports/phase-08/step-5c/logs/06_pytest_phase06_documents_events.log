@@ -1,0 +1,17 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_phase06_reads.py platform_core/tests/test_api_phase06_flows.py platform_core/tests/test_phase06_matrix.py platform_core/tests/test_phase06_migrations.py platform_core/tests/test_phase06_schema.py platform_core/tests/test_phase06_engine_races.py platform_core/tests/test_integration_events.py platform_core/tests/test_phase01_documents_engine.py platform_core/tests/test_phase06_outer_transaction_guard.py
+tree: 08.5c working tree on 003fc4c9; database test_imp_c2
+........................................................................ [ 59%]
+.....................F.....................s.....                        [100%]
+=================================== FAILURES ===================================
+__________________ test_catalogue_equals_the_reviewed_golden ___________________
+platform_core/tests/test_integration_events.py:90: in test_catalogue_equals_the_reviewed_golden
+    assert golden["schema_migration_head"] == ev.SCHEMA_MIGRATION_HEAD
+E   AssertionError: assert 'platform_cor..._released_lot' == 'platform_cor..._with_the_lot'
+E     
+E     - platform_core.0810_phase08_remnants_stop_with_the_lot
+E     + platform_core.0809_phase08_count_raises_released_lot
+=========================== short test summary info ============================
+SKIPPED [1] platform_core/tests/test_phase01_documents_engine.py:276: clamd not configured/reachable (ALEEKHAN_CLAMD_HOST); real-scanner contract test skipped
+FAILED platform_core/tests/test_integration_events.py::test_catalogue_equals_the_reviewed_golden
+1 failed, 119 passed, 1 skipped in 1198.53s (0:19:58)
+EXIT 1

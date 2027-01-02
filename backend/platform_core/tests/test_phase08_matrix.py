@@ -1,7 +1,7 @@
 """PHASE_08 (WORK-AHEAD): permission matrix of the routed quality operations (N8-1, employer card 2026-12-23
 06:06 UTC, DEC-143), versions 8.0 (0803) and 8.1 (0808) on top of the production matrix 7.0.
 
-* the 28 + 12 permissions are exactly those of the routed operations of
+* the 28 + 13 permissions are exactly those of the routed operations of
   ``docs/api/planned/phase-08.yaml``, with the same MFA flag; 8.1 adds
   the hand-over of blocked goods, which only Production asks. What no routed
   operation asks is listed as ``LATER`` and not seeded;
@@ -101,8 +101,10 @@ GRID: dict[str, str] = {
     "product_hold.apply": "qc_inspector quality_manager",
     "product_hold.release": "quality_manager",
     "blocked_goods.hand_over": "warehouse_officer warehouse_manager quality_manager",
+    "evidence.upload": "qa_inspector qc_inspector quality_manager",
 }
 HAND_OVER = "quality.blocked_goods.hand_over"
+UPLOAD = "quality.evidence.upload"  # DEC-169
 CELLS = {(f"quality.{a}", r.rstrip("*"), "OWN" if r[-1] == "*" else "SCOPE")
          for a, roles in GRID.items() for r in roles.split()}  # fmt: skip
 HELD: dict[str, set[str]] = {
@@ -133,7 +135,8 @@ SHOWN_BY = {  # the read right of a record that has none of its own name
     "quality.qc_disposition": "quality.inspection",
     "quality.release_record": "quality.release_status",
 }
-NEITHER = {"quality.product_hold.apply", HAND_OVER}  # stops or moves goods, says nothing about their quality
+# stops or moves goods, or brings a file: says nothing about their quality
+NEITHER = {"quality.product_hold.apply", HAND_OVER, UPLOAD}
 
 
 # --------------------------------------------------------------------------- constants vs contract (no DB)
@@ -141,11 +144,11 @@ def test_the_permissions_are_those_of_the_routed_operations_with_the_same_mfa_fl
     routed: dict[str, set[bool]] = {}
     for _p, _m, op in OPS:
         routed.setdefault(op["x-aleekhan-permission"], set()).add(bool(op.get("x-aleekhan-mfa-step-up")))
-    assert (len(M.PERMISSIONS), len(M81.PERMISSIONS)) == (28, 13)
-    assert routed == {a: {v[1]} for a, v in names.PERMISSIONS.items() if a != HAND_OVER} and len(routed) == 40
+    assert (len(M.PERMISSIONS), len(M81.PERMISSIONS)) == (28, 14)
+    assert routed == {a: {v[1]} for a, v in names.PERMISSIONS.items() if a != HAND_OVER} and len(routed) == 41
     block = planned_block()
     assert set(M81.LATER) == set(block["permissions"]) - set(routed) == {"quality.summary.read"}
-    assert set(M.LATER) - set(M81.LATER) == set(M81.PERMISSIONS) - {HAND_OVER}
+    assert set(M.LATER) - set(M81.LATER) == set(M81.PERMISSIONS) - {HAND_OVER, UPLOAD}
     assert HAND_OVER in block["permission_without_operation"] and not names.PERMISSIONS[HAND_OVER][1]
     assert {a for a, v in names.PERMISSIONS.items() if v[1]} == set(block["mfa_permissions"])
     # MFA, business approval and maker != checker come together or not at all (DB CHECK, DEC-032)
@@ -159,7 +162,7 @@ def test_no_role_prepares_and_decides_and_the_quality_manager_decides_everything
         assert not (held & DECIDES and held & PREPARES), role
         # nobody works with a record that he cannot open
         for action in held - {"quality.capa.manage", "quality.capa.complete",
-                              "quality.capa.verify_effectiveness", HAND_OVER}:  # fmt: skip
+                              "quality.capa.verify_effectiveness", HAND_OVER, UPLOAD}:  # fmt: skip
             record = action.rsplit(".", 1)[0]
             assert SHOWN_BY.get(record, record) + ".read" in held, (role, action)
         if {a for a in held if a.startswith("quality.capa.")}:
@@ -183,7 +186,9 @@ def test_the_migrated_rows_equal_the_grid_and_nobody_is_assigned() -> None:
     settled |= {"quality.qc_disposition.decide", "quality.qc_disposition.reverse"}
     decided = {p.action for p in rows if p.decision_id == "DEC-143" and p.matrix_version == "8.1"}
     assert decided == settled == set(M81.SETTLED)
-    assert {p.decision_id for p in rows if p.action in set(M81.PERMISSIONS) - settled} == {M81.LISTED}
+    others = set(M81.PERMISSIONS) - settled - {UPLOAD}
+    assert {p.decision_id for p in rows if p.action in others} == {M81.LISTED} == {"DEC-166"}
+    assert rows.get(action=UPLOAD).decision_id == "DEC-169"
     assert {p.action for p in rows if p.matrix_version == "8.1"} == set(M81.PERMISSIONS)
     assert {p.action for p in rows if p.matrix_version == "8.0"} == set(M.PERMISSIONS)
     grants = RolePermission.objects.filter(permission__action__startswith="quality.")
@@ -264,8 +269,11 @@ def test_every_role_reaches_exactly_the_operations_of_its_cells(role: str, setti
     user = with_roles(*codes)
     fresh, stale = session_client(user), session_client(user, mfa=False)
     allowed = 0
+    reading = {path: op["x-aleekhan-permission"] for path, method, op in OPS if method.upper() == "GET"}
     for path, method, op in OPS:
         op_id, mine = op["operationId"], op["x-aleekhan-permission"] in held
+        if op["x-aleekhan-permission"] == "quality.evidence.upload":  # DEC-169: nobody brings a file blindly
+            mine = mine and reading[path] in held
         r = _call(fresh, path, method, **if_match(1))
         if mine:
             assert r.status_code not in (401, 403, 500), (op_id, r.content)
@@ -281,7 +289,13 @@ def test_every_role_reaches_exactly_the_operations_of_its_cells(role: str, setti
         else:
             assert (r.status_code, code(r)) == (403, "ACCESS_DENIED"), (op_id, r.content)
         oc.validate_response(path, method, r)
-    assert allowed == sum(op["x-aleekhan-permission"] in held for _p, _m, op in OPS)
+    unread = sum(
+        op["x-aleekhan-permission"] == "quality.evidence.upload" and reading[p] not in held
+        for p, _m, op in OPS
+        if op["x-aleekhan-permission"] in held
+    )
+    assert allowed == sum(op["x-aleekhan-permission"] in held for _p, _m, op in OPS) - unread
+    assert unread == (3 if role == QAI else 0)  # permits, releases and product holds are not his
     assert (allowed > 0) is (role not in (NO_CELL, *STORE))  # the hand-over has no operation here
 
 

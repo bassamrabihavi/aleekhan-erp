@@ -3,6 +3,9 @@
 // defect codes, lots and quantities are invented, no criterion of the factory. Lots of the BOM material have an approved
 // standard; a second material has none (DEC-156). The rows are written by the builders of the 08.3 tests
 // (devtools/phase08_lot_factories.py) and judged by the triggers of 0807; the people of the page act through the UI.
+import { expect, type Locator } from "@playwright/test";
+
+import { SCAN_WITH_TEST_DOUBLE } from "./phase01-helpers";
 import { SYN_PW_P2, type Person } from "./phase02-helpers";
 import { ENROL, python7 } from "./phase07-helpers";
 
@@ -58,6 +61,20 @@ for k, role in ${JSON.stringify(ROLES8)}.items():
 ${ENROL}
 print("P8SEED:" + json.dumps({"people": people, "w8": world8}))
 `, "P8SEED:")) as Seed8;
+}
+
+/** A synthetic picture of one pixel. */
+const PICTURE = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+
+/** DEC-169: the person uploads a picture to the record of this dialog; `row`: how the dialog lists it. It is not usable before
+ * the scan. The local run has no ClamAV: the clearly named test double (refused outside dev / test) scans it. */
+export async function bringFile(d: Locator, name: string): Promise<void> {
+  await d.getByTestId("evidence-upload-file").setInputFiles({ name, mimeType: "image/png", buffer: PICTURE });
+  await d.getByTestId("evidence-upload-submit").click();
+  await expect(d.getByTestId("file-scan")).toBeVisible();
+  python7(SCAN_WITH_TEST_DOUBLE);
+  await d.getByTestId("scan-again").click();
+  await expect(d.getByTestId("file-scan")).toHaveCount(0);
 }
 
 /** Python that defines `world8`. */

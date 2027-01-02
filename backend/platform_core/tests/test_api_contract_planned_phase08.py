@@ -31,9 +31,9 @@ from . import openapi_contract as oc
 
 PLANNED_PATH: Path = oc.REPO_ROOT / "docs" / "api" / "planned" / "phase-08.yaml"
 STEP = "08.4"
-OPERATION_COUNT = 110
+OPERATION_COUNT = 116
 PATH_COUNT = 91
-ROUTED_OPERATION_COUNT = 107
+ROUTED_OPERATION_COUNT = 113
 ROUTED_PATH_COUNT = 88
 # without a service to answer them
 KEPT_PLANNED = {
@@ -43,7 +43,14 @@ KEPT_PLANNED = {
 }
 PERMISSION = re.compile(r"^quality\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
 MUTATING = {"post", "patch", "put", "delete"}
-SUB_COLLECTIONS = {"revisions", "measurements", "defects", "capa-actions", "blocked-goods-dispositions"}
+SUB_COLLECTIONS = {
+    "revisions",
+    "measurements",
+    "defects",
+    "capa-actions",
+    "blocked-goods-dispositions",
+    "files",
+}
 BUILD_ORDERS = {"INDEPENDENT", "WAITS_PHASE_06", "WAITS_PHASE_07", "WAITS_PHASE_09"}
 DEC_019 = {"DEC-019"}
 REQUIRED_BLOCKS = {
@@ -78,6 +85,9 @@ REQUIRED_PENDING = {
     "approveDeviationPermit": {"N8-8"},
 }
 WAITS_PHASE_07 = {
+    "uploadDispositionFile",
+    "uploadReleaseRecordFile",
+    "uploadProductHoldFile",
     "startProductInspection",
     "getActualGrades",
     "proposeActualGrades",
@@ -125,6 +135,7 @@ WAITS_PHASE_06 = {
     "attachInspectionEvidence",
     "listInspectionFiles",
     "downloadInspectionFile",
+    "uploadInspectionFile",
     "submitInspection",
     "cancelInspection",
 }
@@ -448,8 +459,8 @@ def test_qc01_required_and_actual_grade_are_separate_and_the_rank_is_approved_da
     schemas = _schemas()
     assert "Read-only" in schemas["RequiredGradeSnapshot"]["description"]
     for op_id, op in _ops().items():
-        if "requestBody" in op:
-            ref = op["requestBody"]["content"]["application/json"]["schema"]["$ref"].rsplit("/", 1)[-1]
+        for body in op.get("requestBody", {}).get("content", {}).values():
+            ref = body["schema"]["$ref"].rsplit("/", 1)[-1]
             assert not {"required_grade", "required_grade_text"} & set(schemas[ref]["properties"]), op_id
     rank = schemas["QualityGrade"]["properties"]["rank"]
     assert rank["type"] == ["integer", "null"] and "comparison refused" in rank["description"]
@@ -1004,7 +1015,8 @@ def test_release_record_is_immutable_with_one_grade_and_an_integer_quantity() ->
     writes = {
         op["operationId"] for p, m, op in operations() if m in MUTATING and p.startswith("/quality/release-r")
     }
-    writes.discard("decideBlockedGoods")  # a record of its own, the release row keeps its content
+    # records of their own, the release row keeps its content
+    writes -= {"decideBlockedGoods", "uploadReleaseRecordFile"}
     assert writes == {"withdrawReleaseRecord", "correctReleaseRecord"}  # no edit, no direct create
     assert "sum exactly" in schemas["ReleaseRecordCorrectRequest"]["description"]
     for op_id in writes:  # goods already in the FG warehouse / shipped

@@ -5,8 +5,10 @@ Source: DEC-143 (= N8-1 (a)), APPROVED by the employer (card, 2026-12-23 06:06 U
 inspectors inspect, the quality manager decides, nobody decides on his own inspection. The cells that this
 decision does not settle (who reads, who applies a hold, who hands blocked goods over) are **APPROVED by the employer
 exactly as listed** (2026-12-30 16:14 UTC), docs/discovery/PHASE_08_INTEGRATION_NOTES.md section 42.
-``decision_id`` of a row is DEC-143 only for the four permissions of ``SETTLED``; the nine others carry DEC-166, the
-number of that approval.
+``decision_id`` of a row is DEC-143 only for the four permissions of ``SETTLED``; eight others carry DEC-166, the
+number of that approval. ``quality.evidence.upload`` carries DEC-169 (APPROVED (a), employer card 2027-01-02 07:19
+UTC): inspectors and the quality manager upload files themselves, only for their own quality records. Which record
+that is says ``quality/services/uploads.py``; the right opens no document.
 
 * The permissions that 0803 left out (``LATER``) because their operations were not routed; ``quality.summary.read``
   is still left out. MFA as in the contract; every MFA row is a business approval with maker != checker.
@@ -27,6 +29,7 @@ from django.db import migrations
 MATRIX_VERSION = "8.1"
 DECISION = "DEC-143"
 LISTED = "DEC-166"  # APPROVED by the employer 2026-12-30 16:14 UTC, as listed in notes section 42
+UPLOAD = "DEC-169"  # APPROVED (a), employer card 2027-01-02 07:19 UTC
 OWNER = "owner_admin"
 QAI = "qa_inspector"
 QCI = "qc_inspector"
@@ -64,6 +67,7 @@ PERMISSIONS: dict[str, tuple[str, bool, bool, bool]] = {
     "quality.product_hold.apply": ("توقف محصول ترخیص‌شده", *_NONE),
     "quality.product_hold.release": ("رفع توقف محصول (نه ثبت‌کننده)", *_FULL),
     "quality.blocked_goods.hand_over": ("تحویل کالای مسدود به تولید یا ضایعات", *_NONE),
+    "quality.evidence.upload": ("بارگذاری عکس و مدرک، فقط برای پرونده کیفیت خود", *_NONE),
 }
 
 # what DEC-143 itself settles: who records and who decides
@@ -88,6 +92,7 @@ MATRIX: dict[str, tuple[str, ...]] = {
     "quality.product_hold.apply": (QCI, QM),
     "quality.product_hold.release": (QM,),
     "quality.blocked_goods.hand_over": (WO, WM, QM),
+    "quality.evidence.upload": (QAI, QCI, QM),
 }
 GRANTS = MATRIX
 # no operation of the contract that is routed asks it: not seeded
@@ -97,6 +102,8 @@ assert {c for codes in MATRIX.values() for c in codes} == set(PREVIOUS_VERSIONS)
 
 
 def decision_of(action: str) -> str:
+    if action == "quality.evidence.upload":
+        return UPLOAD
     return DECISION if action in SETTLED else LISTED
 
 

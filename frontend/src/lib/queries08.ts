@@ -1,9 +1,57 @@
-// Shared PHASE_08 reads and calls of page 24 (kept out of the component files for react-refresh).
+// Shared PHASE_08 reads and calls of pages 24 and 25 (kept out of the component files for react-refresh).
+import { useQueries, useQuery } from "@tanstack/react-query";
+
 import { g6, type QualityHold } from "../api/phase06";
-import { g8, K8, PERM8, send8 } from "../api/phase08";
+import { g7, get7, K7, PERM7, type WorkBatch } from "../api/phase07";
+import { g8, get8, K8, PERM8, send8, type Grade, type Inspection, type RequiredGrade } from "../api/phase08";
 import { useAuth } from "../auth/context";
+import { fetchAllOptions } from "./paging";
 import { useAllPages } from "./queries06";
 
+/** What an inspection looks at: a material lot (measured) or counted pieces of a product. */
+export interface Goods {
+  pieces: boolean;
+  /** «لات X» / «سریال X»: the name in titles. */
+  title: string;
+  unit: string;
+  /** How much is there to inspect, in words. */
+  there: string;
+  /** What it means that there is no approved standard. */
+  bare: string;
+  /** The subject of a case (NCR) of these goods, also the filter that finds them. */
+  subject: { subject_kind: "MATERIAL_LOT"; material_lot_id: string } | { subject_kind: "SERIAL"; serial_id: string };
+}
+
+export function useCases(goods: Goods) {
+  const { can } = useAuth();
+  const s = goods.subject;
+  return useAllPages(K8.ncrs, "/quality/ncrs", g8.ncrPage, s.subject_kind === "SERIAL" ? { serial_id: s.serial_id } : { material_lot_id: s.material_lot_id }, can(PERM8.ncrRead));
+}
+export function useDefectNames() {
+  const { can } = useAuth();
+  return useAllPages([...K8.ref, "defects"], "/quality/defects", g8.codePage, {}, can(PERM8.defectRead));
+}
+export function useFoundDefects(i: Inspection) {
+  return useAllPages([...K8.inspections, "defects"], `/quality/inspections/${i.inspection_id}/defects`, g8.defectPage);
+}
+/** A critical defect since the lot was last released, in any inspection of it, also an entry that was replaced: the server asks
+ * for an open case then, not only after a critical defect of this inspection. */
+export function useCriticalSeen(lotId: string) {
+  const of = useLotInspections(lotId);
+  const last = of.items.findIndex((i) => i.incoming_disposition === "RELEASE");
+  const since = (last < 0 ? of.items : of.items.slice(0, last)).filter((i) => i.status !== "CANCELLED");
+  return useQueries({
+    queries: since.map((i) => ({
+      queryKey: [...K8.inspections, "critical", i.inspection_id],
+      queryFn: ({ signal }: { signal: AbortSignal }) => fetchAllOptions(async (p) => (await get8(`/quality/inspections/${i.inspection_id}/defects`, g8.defectPage, p, signal)).data, 20),
+    })),
+    combine: (all) => ({
+      ready: of.isSuccess && all.every((q) => q.isSuccess),
+      failed: of.isError || all.some((q) => q.isError),
+      critical: all.some((q) => q.data?.items.some((d) => d.severity === "CRITICAL")),
+    }),
+  });
+}
 /** The inspections of one lot, newest first (whole list). */
 export function useLotInspections(lotId: string) {
   const { can } = useAuth();
@@ -20,4 +68,88 @@ export function startInspection(lotId: string, key: string) {
 /** The end of one hold on the hold page: what no open inspection decides (server: DEC-151). */
 export function endHold(h: QualityHold, disposition: "RELEASE" | "REJECT_LOT", note: string, key: string) {
   return send8(`/qa/material-holds/${h.quality_hold_id}/release`, g6.hold, { disposition, note }, key, h.row_version);
+}
+
+// ------------------------------------------------------------------------------------------- products (page 25)
+export interface Grades {
+  of: (id: string | null | undefined) => Grade | undefined;
+  code: (id: string | null | undefined) => string;
+  /** true: the grade is lower than the one the order asks for; null: nobody can tell. Rank 1 is the highest. */
+  lower: (id: string | null | undefined, than: RequiredGrade | null | undefined) => boolean | null;
+  /** The approved product grades, the highest first. */
+  ranked: Grade[];
+  ready: boolean;
+}
+export function useGrades(): Grades {
+  const { can } = useAuth();
+  const q = useAllPages([...K8.ref, "grades"], "/quality/grades", g8.gradePage, {}, can(PERM8.gradeRead));
+  const all = q.data?.items ?? [];
+  const of = (id: string | null | undefined) => all.find((x) => x.grade_id === id);
+  return {
+    of,
+    code: (id) => of(id)?.code ?? "نامعلوم",
+    lower: (id, than) => {
+      const [a, b] = [of(id)?.rank, of(than?.grade_id)?.rank];
+      return a == null || b == null ? null : a > b;
+    },
+    ranked: all.filter((x) => x.applies_to === "PRODUCT" && x.status === "APPROVED" && x.rank !== null).sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0)),
+    ready: q.isSuccess,
+  };
+}
+
+/** Numbers of batches and serials as people know them; only who may read batches gets them. */
+export interface Names {
+  batch: (workBatchId: string) => string | null;
+  serial: (serialId: string) => string | null;
+}
+export function useGoodsNames(rows: readonly { work_batch_id: string; serial_id: string }[]): Names {
+  const { can } = useAuth();
+  const ids = can(PERM7.batchRead) ? [...new Set(rows.map((r) => r.work_batch_id))] : [];
+  const found = useQueries({
+    queries: ids.map((id) => ({
+      queryKey: [...K7.all, "batch-name", id],
+      staleTime: 300_000,
+      queryFn: async ({ signal }: { signal: AbortSignal }) => (await get7(`/production/batches/${id}`, g7.batch, undefined, signal)).data,
+    })),
+  });
+  const byBatch = new Map<string, WorkBatch>();
+  for (const q of found) if (q.data) byBatch.set(q.data.work_batch_id, q.data);
+  return {
+    batch: (id) => byBatch.get(id)?.batch_no ?? null,
+    serial: (id) => byBatch.get(rows.find((r) => r.serial_id === id && byBatch.has(r.work_batch_id))?.work_batch_id ?? "")?.serial_number ?? null,
+  };
+}
+
+/** The grade that the order of each serial asks for now. */
+export function useRequiredGrades(serialIds: readonly string[]): ReadonlyMap<string, RequiredGrade> {
+  const { can } = useAuth();
+  const ids = can(PERM8.releaseRead) ? [...new Set(serialIds)] : [];
+  const found = useQueries({
+    queries: ids.map((id) => ({
+      queryKey: [...K8.releases, "required", id],
+      queryFn: async ({ signal }: { signal: AbortSignal }) => (await get8("/quality/release-status", g8.releaseStatus, { serial_id: id }, signal)).data,
+    })),
+  });
+  return new Map(found.flatMap((q) => (q.data ? [[q.data.serial_id, q.data.required_grade] as const] : [])));
+}
+
+/** The permits that allow a lower grade for this serial and are approved now. */
+export function usePermits(serialId: string) {
+  const { can } = useAuth();
+  return useAllPages([...K8.ref, "permits"], "/quality/deviation-permits", g8.permitPage, { serial_id: serialId, state: "APPROVED" }, can(PERM8.deviationRead));
+}
+
+/** The approved standards of products: the inspector names the one of the customer. */
+export function useProductStandards() {
+  const { can } = useAuth();
+  return useAllPages([...K8.ref, "product-specs"], "/quality/specs", g8.specPage, { subject: "PRODUCT" }, can(PERM8.specRead));
+}
+
+export function useRevision(id: string | null | undefined) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: [...K8.ref, "revision", id],
+    enabled: !!id && can(PERM8.specRead),
+    queryFn: async ({ signal }) => (await get8(`/quality/spec-revisions/${id ?? ""}`, g8.revision, undefined, signal)).data,
+  });
 }

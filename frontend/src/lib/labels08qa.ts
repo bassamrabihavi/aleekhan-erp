@@ -1,4 +1,5 @@
-// Persian labels of page 24 (08.5): inspection of a material lot, its decision and the compulsory case.
+// Persian labels of pages 24 and 25 (08.5): inspections, their decisions, releases, returned goods and the compulsory case.
+import { toLatinDigits } from "./jalali";
 import type { ToneLabel } from "./labels";
 
 export const INSPECTION_STATUS: Readonly<Record<string, ToneLabel>> = {
@@ -40,3 +41,93 @@ export const NCR_STATE: Readonly<Record<string, ToneLabel>> = {
   CLOSED: { tone: "success", label: "بسته" },
 };
 export const WITHOUT_STANDARD = "بدون استاندارد";
+
+/** Why Quality does not let a hold end: the second entry of `errors` at the field `hold` (api phase-08.yaml, hold_release_causes). */
+const HOLD_CAUSE: Readonly<Record<string, string>> = {
+  QUALITY_NOT_CONNECTED: "بخش کنترل کیفیت اکنون وصل نیست. به مدیر سیستم خبر دهید.",
+  INSPECTION_WAITS: "یک بازرسی باز دارد. تصمیم در همان بازرسی ثبت می‌شود.",
+  INSPECTION_MISSING: "هنوز بازرسی نشده است. بازرس باید بازرسی را ثبت کند.",
+  INSPECTION_NOT_SUBMITTED: "بازرسی هنوز برای تصمیم ارسال نشده است.",
+  INSPECTION_KEEPS_HOLD: "تصمیم آخرین بازرسی ادامه توقف است. برای آزادسازی بازرسی تازه لازم است.",
+  INSPECTION_OUTDATED: "این توقف یا موجودی تازه بعد از آخرین بازرسی آمده است. بازرسی تازه لازم است.",
+  RELEASED_BY_INSPECTOR: "شما روی بازرسی این لات کار کرده‌اید. مدیر کیفیت دیگری باید تصمیم بگیرد.",
+  REJECTED_BY_INSPECTOR: "شما روی بازرسی این لات کار کرده‌اید. مدیر کیفیت دیگری باید تصمیم بگیرد.",
+  CRITICAL_DEFECT: "عیب بحرانی ثبت شده است و لات آزاد نمی‌شود.",
+  NCR_REQUIRED: "عیب بحرانی ثبت شده است و پرونده عدم انطباق باز ندارد. اول پرونده را باز کنید.",
+  PARENT_STOPPED_LATER: "لات اصلی این باقیمانده بعد از بازرسی متوقف یا رد شده است. بازرسی تازه لازم است.",
+  STANDARD_CAME_LATER: "برای این ماده بعد از بازرسی استاندارد تأیید شده است. بازرسی تازه با همان استاندارد لازم است.",
+  STANDARD_ENDED: "استانداردی که بازرسی با آن انجام شد دیگر معتبر نیست. بازرسی تازه لازم است.",
+  LOT_EMPTY: "این لات موجودی ندارد و چیزی برای آزادسازی نیست.",
+  MEASUREMENTS_INCOMPLETE: "مقدار همه مشخصه‌های استاندارد ثبت نشده است.",
+  MEASUREMENT_OUTSIDE_LIMITS: "یک اندازه‌گیری خارج از حد استاندارد است.",
+};
+/** What the hold page says for a refused release or rejection: first what did not happen, then why. */
+export function holdSays(what: "RELEASE" | "REJECT_LOT" | null): Readonly<Record<string, string>> {
+  return {
+    ...Object.fromEntries(Object.entries(HOLD_CAUSE).map(([k, v]) => [`hold:${k}`, v])),
+    "hold:LOT_INSPECTION_REQUIRED": what === "REJECT_LOT" ? "رد لات ثبت نشد." : what === "RELEASE" ? "لات آزاد نشد." : "توقف لات پایان نیافت.",
+  };
+}
+
+/** Persian names of the fields that a refusal names. */
+export const FIELDS: Readonly<Record<string, string>> = {
+  characteristic_no: "مشخصه", sample_no: "شماره نمونه", value: "مقدار", visual_result: "نتیجه چشمی", instrument_id: "ابزار", uom: "واحد",
+  defect_id: "نوع عیب", quantity: "تعداد", quantity_text: "مقدار", inspected_quantity: "مقدار بازرسی‌شده", inspected_quantity_text: "مقدار بازرسی‌شده",
+  written_result: "نتیجه نوشته‌شده", note: "یادداشت", disposition: "تصمیم", quality_hold_id: "توقف", ncr_id: "پرونده عدم انطباق",
+  without_standard_reason: "دلیل آزادسازی بدون استاندارد", inspection_id: "بازرسی", evidence_document_revision_ids: "فایل", material_lot_id: "لات",
+  spec_revision_id: "استاندارد", qc_submission_id: "تحویل", lines: "تقسیم تعداد", parts: "تقسیم تعداد", replacements: "گریدهای درست", reason: "دلیل",
+  release_record_id: "ترخیص", product_hold_id: "توقف محصول", disposition_id: "تصمیم", return_reinspection_id: "کالای برگشتی", sample_size: "تعداد نمونه",
+  blocked_goods_disposition_id: "تصمیم کالای متوقف", kind: "تصمیم", scrap_confirmed: "تأیید ضایعات", grade_id: "گرید", deviation_permit_id: "مجوز ارسال",
+  original_release_record_id: "ترخیص اصلی", file: "فایل", hold: "توقف", lot: "لات", grade_text: "گرید", severity: "شدت", title_fa: "عنوان", description_fa: "شرح", serial_id: "سریال",
+};
+/** The same for the rows of a list: «ردیف ۲، گرید». */
+export function rowFields(list: string, labels: readonly string[]): Readonly<Record<string, string>> {
+  const out: Record<string, string> = { ...FIELDS };
+  labels.forEach((name, n) => {
+    out[`${list}[${String(n)}]`] = name;
+    for (const f of ["kind", "source", "quantity", "grade_id", "deviation_permit_id", "defect_id", "ncr_id", "note", "outcome", "original_release_record_id"]) out[`${list}[${String(n)}].${f}`] = `${name}، ${FIELDS[f] ?? "مقدار"}`;
+  });
+  return out;
+}
+/** Decimal text as the API takes it: Latin digits and a point. */
+export const decimal = (v: string): string => toLatinDigits(v).trim().replace("٫", ".").replace("/", ".");
+/** Counted pieces: a whole number from 1, or null. */
+export function whole(v: string): number | null {
+  const t = toLatinDigits(v).trim();
+  return /^[1-9][0-9]{0,8}$/.test(t) ? Number(t) : null;
+}
+
+// ------------------------------------------------------------------------------------------- products (page 25)
+export const QC_KIND: Readonly<Record<string, ToneLabel>> = {
+  RELEASED: { tone: "success", label: "سالم" },
+  REWORK: { tone: "warning", label: "بازکاری" },
+  HOLD: { tone: "warning", label: "نگه‌داری" },
+  SCRAP: { tone: "danger", label: "ضایعات" },
+};
+export const RELEASE_STATE: Readonly<Record<string, ToneLabel>> = {
+  ACTIVE: { tone: "success", label: "ترخیص‌شده" },
+  ON_HOLD: { tone: "danger", label: "متوقف" },
+  WITHDRAWN: { tone: "neutral", label: "پس‌گرفته‌شده" },
+};
+export const PRODUCT_HOLD_STATE: Readonly<Record<string, ToneLabel>> = {
+  ACTIVE: { tone: "danger", label: "فعال" },
+  RELEASED: { tone: "success", label: "برداشته‌شده" },
+  RECORD_WITHDRAWN: { tone: "neutral", label: "پایان با پس‌گرفتن ترخیص" },
+};
+export const BLOCKED_STATE: Readonly<Record<string, ToneLabel>> = {
+  OPEN: { tone: "warning", label: "هنوز کامل خارج نشده" },
+  ISSUED: { tone: "success", label: "کامل خارج شد" },
+  ENDED: { tone: "neutral", label: "پایان‌یافته" },
+};
+export const RETURN_STATE: Readonly<Record<string, ToneLabel>> = {
+  REQUESTED: { tone: "warning", label: "در انتظار بازرسی" },
+  IN_INSPECTION: { tone: "info", label: "در حال بازرسی" },
+  DECIDED: { tone: "success", label: "تصمیم گرفته شد" },
+};
+export const RETURN_ORIGIN: Readonly<Record<string, string>> = {
+  REFUSED: "مشتری نپذیرفت",
+  AFTER_ACCEPTANCE: "برگشت پس از پذیرش مشتری",
+  DISPATCH_ENTRY_ERROR: "ثبت اشتباه ارسال",
+  RECEIPT_ENTRY_ERROR: "ثبت اشتباه رسید",
+  GRADE_ERROR: "گرید اشتباه",
+};

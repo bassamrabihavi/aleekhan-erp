@@ -1,0 +1,104 @@
+{
+ "phase": "PHASE_08",
+ "step": "08.5",
+ "commit_sha": "PENDING",
+ "status": "PARTIAL",
+ "scope": [
+  "WORK-AHEAD: PHASE_08 not formally started",
+  "08.5c: REV-1400 to REV-1406, DEC-169, DEC-170; page 25 is not in this commit",
+  "Private sources NOT read: ALEEKHAN_PRIVATE_DIR not set"
+ ],
+ "changes": [
+  "backend: quality/services/uploads.py (new), lots.py, files.py, api/phase08, api/phase06/serializers.py, warehouse/holds.py, ports.py, w6common.py",
+  "docs/api/planned/phase-08.yaml, docs/discovery/PHASE_08_INTEGRATION_NOTES.md sections 61 to 64",
+  "frontend: page 24, shared inspection parts, evidenceUpload.tsx, mark on page 49",
+  "ops/db/roles_check.sh"
+ ],
+ "migrations": [
+  "0810_phase08_remnants_stop_with_the_lot (new, reversible)",
+  "0807 and 0808 changed in place, 0809 text only: create every database anew"
+ ],
+ "test_evidence": [
+  {
+   "command": "static checks and secret scan: clean",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5c/logs/01_static.log"
+  },
+  {
+   "command": "tsc, eslint, unit tests: 411 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5c/logs/02_frontend.log"
+  },
+  {
+   "command": "matrix: 28 passed (after a correction; first run 121 passed, 1 failed in 03)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5c/logs/03b_pytest_matrix_repeated.log"
+  },
+  {
+   "command": "lots, remnants, PHASE_06 engine: 262 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5c/logs/04_pytest_lots_remnants.log"
+  },
+  {
+   "command": "API and races: 73 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5c/logs/05_pytest_api_races.log"
+  },
+  {
+   "command": "events: 17 passed (after a correction; first run 119 passed, 1 failed in 06)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5c/logs/06b_pytest_events_repeated.log"
+  },
+  {
+   "command": "other related tests: 160 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5c/logs/07_pytest_other.log"
+  },
+  {
+   "command": "migration round trip: 0 lines of difference",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5c/logs/08_migrate_roundtrip.log"
+  },
+  {
+   "command": "roles check: 438 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5c/logs/09_roles_check.log"
+  },
+  {
+   "command": "mutation: 5 weakened rules, all detected",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5c/logs/10_mutation.log"
+  },
+  {
+   "command": "Playwright: 22 passed, backend-down 1 passed",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5c/logs/11_playwright.log"
+  },
+  {
+   "command": "fidelity page 24: 96.1, 95.7, 96.2, 95.5",
+   "outcome": "PASS",
+   "log_path": "reports/phase-08/step-5c/logs/12_fidelity.log"
+  }
+ ],
+ "security_evidence": [
+  "One new right, quality.evidence.upload (DEC-169); no document right granted",
+  "Negative tests: record of somebody else, document of another department, decided record",
+  "Synthetic fixtures only; logs redacted"
+ ],
+ "decisions": [
+  "DEC-169 APPROVED (a)",
+  "DEC-170 APPROVED (a)",
+  "DEC-162 stays PROVISIONAL"
+ ],
+ "risks": [
+  "A second quality manager is needed to free the remnants of a stopped lot",
+  "Possible deadlock of a count and a hold on the same lot: one is ended and repeated, not tested"
+ ],
+ "evidence_paths": [
+  "reports/phase-08/step-5c/logs/",
+  "reports/phase-08/step-5c/screenshots/",
+  "reports/phase-08/step-5c/fidelity/"
+ ],
+ "rollback": "revert the commit; reverse 0810",
+ "review_request": "PASS"
+}

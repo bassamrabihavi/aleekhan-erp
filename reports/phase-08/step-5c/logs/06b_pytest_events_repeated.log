@@ -1,0 +1,5 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_integration_events.py
+tree: 08.5c working tree on 003fc4c9; database test_imp_c2
+.................                                                        [100%]
+17 passed in 76.99s (0:01:16)
+EXIT 0

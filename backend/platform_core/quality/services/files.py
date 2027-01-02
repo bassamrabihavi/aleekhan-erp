@@ -5,9 +5,9 @@ A file belongs to a record in one of two ways:
 
 * **attached**: evidence of the case, the inspection, the release record, the hold or the reversal of a
   decision, or the consent file that the permit names;
-* **declared**: whoever registered the document named the record as its owner entity
-  (:data:`OWNER_TYPE`). That is how an inspector, who can neither upload nor browse documents, gets the file
-  that he attaches. The owner entity of a document never changes afterwards (PHASE_01).
+* **declared**: whoever registered the document named the record as its owner entity (:data:`OWNER_TYPE`).
+  That is how an inspector, who cannot browse documents, gets the file that he attaches. Since DEC-169 he
+  brings it himself (``uploads``). The owner entity of a document never changes afterwards (PHASE_01).
 
 Always: scan CLEAN, sensitivity S1 or S2 (:data:`SENSITIVITIES`); an S3 file is "not found" also when it is
 attached. A download is audited by the document service like every other one. Nothing in
@@ -73,6 +73,21 @@ def files(caller: Caller, kind: str, record_id: Any) -> models.QuerySet[Document
     return DocumentRevision.objects.select_related("document", "stored_object").filter(
         _attached(kind, record) | declared, scan_status="CLEAN", document__sensitivity__in=SENSITIVITIES
     )
+
+
+def listed(caller: Caller, kind: str, record_id: Any) -> models.QuerySet[DocumentRevision]:
+    """:func:`files`, and his own uploads for this record that the scan has not passed yet or has refused: he
+    sees how far they are and can neither open nor attach them."""
+    record = get_record(caller, kind, record_id)
+    his = DocumentRevision.objects.filter(
+        document__owner_entity_type=OWNER_TYPE[kind],
+        document__owner_entity_id=str(record.pk),
+        uploaded_by_id=caller.user_id,
+        scan_status__in=("QUARANTINED", "SCANNING", "REJECTED"),
+    )
+    passed = files(caller, kind, record_id)
+    both = Q(pk__in=passed.values("pk")) | Q(pk__in=his.values("pk"))
+    return DocumentRevision.objects.select_related("document", "stored_object").filter(both)
 
 
 def attached_ids(kind: str, record_id: Any) -> set[uuid.UUID]:

@@ -37,6 +37,7 @@ interface ReasonProps {
   testId?: string;
   /** Names of fields and no decision number in a refusal (see ActionError). */
   fields?: Readonly<Record<string, string>>;
+  says?: Readonly<Record<string, string>> | undefined;
   plain?: boolean;
 }
 
@@ -53,6 +54,7 @@ export function ReasonDialog({
   onClose,
   testId = "reason-dialog",
   fields,
+  says,
   plain = false,
 }: ReasonProps) {
   const [reason, setReason] = useState("");
@@ -85,7 +87,7 @@ export function ReasonDialog({
             />
           )}
         </Field>
-        <ActionError error={action.error} fields={fields} plain={plain} />
+        <ActionError error={action.error} fields={fields} says={says} plain={plain} />
         <div className="form__actions">
           <button
             type="submit"

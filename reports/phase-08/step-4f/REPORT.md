@@ -17,7 +17,7 @@ MACHINE: cloud-vm — ALEEKHAN_PRIVATE_DIR NOT set (no private source read, no f
 |---|---|
 | a. Ask the store | New port `quality/ports.py`. `decideBlockedGoods` asks for the free pieces (`BLOCKED_GOODS_QUANTITY_EXCEEDED` if there are fewer); Quality's own count still applies, the smaller number wins. `endBlockedGoodsDisposition` asks whether the pieces are gone (`BLOCKED_GOODS_STILL_IN_STORE` if not). Quality does not import `dispatch`; a test reads the sources |
 | b. Wrong-grade return | `releaseProductHold` refuses with `GRADED_RETURN_STILL_OPEN` from the notice until the decision or a count of zero; service and database constraint (0805) |
-| Grants of notes §42 | APPROVED (as passed on by the coordinator, 2026-12-30 16:14 UTC) in notes, contract and comments. No grant changed. 0808 still writes `decision_id` = DEC-068 until the number comes |
+| Grants of notes §42 | APPROVED (as passed on by the coordinator, 2026-12-30 16:14 UTC) in notes, contract and comments. No grant changed. 0808 writes `decision_id` = DEC-166 (corrected in 08.5c, REV-1406) |
 
 Both new reasons have a Persian text and stand in the contract.
 
@@ -46,4 +46,4 @@ Both new reasons have a Persian text and stand in the contract.
 `mutation.py` was only reformatted after its run. The full suite was not run (DEC-083).
 
 ## 5. Open
-The DEC number of the grants. No new question to the employer.
+No new question to the employer. The number of the grants is DEC-166 (corrected in 08.5c, REV-1406).

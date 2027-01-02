@@ -52,7 +52,8 @@ NEW_WRITES = {
     op["operationId"]
     for path, method, op in OPS
     if method != "get" and op["x-aleekhan-build-order"] != "INDEPENDENT"
-}
+    and not path.endswith("/files")  # test_api_phase08_uploads.py
+}  # fmt: skip
 PROVED: dict[str, frozenset[str]] = {}
 
 
@@ -499,7 +500,7 @@ def _registered(owner: str, record: str) -> str:
 def test_a_document_controller_registers_the_file_of_a_reversal_and_a_correction(
     d: Desk, settings: Any, tmp_path: Any
 ) -> None:
-    """REV-1371: both need a file, and no quality role may upload one (question to the employer)."""
+    """REV-1371: the way through document control stays; the own one: test_api_phase08_uploads.py."""
     settings.ALEEKHAN_DOCUMENT_STORAGE_ROOT = str(tmp_path)
     about = {"document_type": "syn_doc", "title_fa": "مدرک ساختگی", "sensitivity": "S2"}
     for who in (d.qm, d.qci, d.qai):

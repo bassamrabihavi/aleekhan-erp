@@ -433,7 +433,7 @@ test("SNAP-01 (page 43): a STAGED Rahkaran export accounted by a manager who is 
   await expectNoAxeViolations(p);
 });
 
-test("[simulated] WH-01 banner: STALE / UNKNOWN with TECHNICAL_DEFAULT and SAME_AS_OF shown visibly (real response rewritten)", async ({ browser }) => {
+test("[simulated] WH-01 banner: STALE / UNKNOWN with the technical default and SAME_AS_OF shown visibly (real response rewritten)", async ({ browser }) => {
   const p = (await who("whm", browser)).page;
   for (const [freshness, flags] of [["STALE", ["SAME_AS_OF"]], ["UNKNOWN", []]] as const) {
     await p.route("**/api/v1/warehouse/source-snapshots?**", async (route) => {
@@ -446,7 +446,7 @@ test("[simulated] WH-01 banner: STALE / UNKNOWN with TECHNICAL_DEFAULT and SAME_
     const b = p.getByTestId("snapshot-banner").first();
     await expect(b).toHaveAttribute("data-freshness", freshness);
     await expect(b.getByTestId("snapshot-freshness")).toBeVisible();
-    await expect(b.getByTestId("snapshot-basis")).toContainText("TECHNICAL_DEFAULT");
+    await expect(b.getByTestId("snapshot-basis")).toContainText("پیش‌فرض فنی");
     if (flags.length > 0) await expect(b.getByTestId("snapshot-flag-same_as_of")).toBeVisible();
     else await expect(b.getByTestId("snapshot-flag-same_as_of")).toHaveCount(0);
     await p.unroute("**/api/v1/warehouse/source-snapshots?**");

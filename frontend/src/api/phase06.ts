@@ -220,6 +220,8 @@ export interface MaterialLot {
   balances: LotBalance[];
   receipt_id: string | null;
   physical_tag: string | null;
+  /** The mark «بدون استاندارد» (DEC-156); null: Quality is not connected, nobody can tell. */
+  without_standard: boolean | null;
   row_version: number;
 }
 export interface LedgerEntry {
@@ -598,7 +600,7 @@ export const WITHHELD6: Readonly<Record<string, { decisions: readonly string[]; 
 /** The reason of an action behind a WITHHELD permission of matrix v6.2, or null when the permission is not withheld. */
 export function withheldReason(perm: string): string | null {
   const w = WITHHELD6[perm];
-  return w ? `مجوز ${perm} در ماتریس v6.2 به هیچ نقشی داده نشده است (WITHHELD ${w.reason}).` : null;
+  return w ? "این کار هنوز به هیچ نقشی واگذار نشده است." : null;
 }
 
 /** Operations of 0.20.0-draft that stay PLANNED (not routed; x-aleekhan-planned-reason): the UI never offers them as

@@ -1,0 +1,14 @@
+$ python -m pytest --create-db -q --tb=short --show-capture=no platform_core/tests/test_api_phase08_uploads.py platform_core/tests/test_api_contract_planned_phase08.py platform_core/tests/test_phase08_matrix.py platform_core/tests/test_phase08_migrations.py platform_core/tests/test_phase08_engine_pure.py
+tree: 08.5c working tree on 003fc4c9; database test_imp_c1
+..................F..................................................... [ 59%]
+..................................................                       [100%]
+=================================== FAILURES ===================================
+__ test_every_role_reaches_exactly_the_operations_of_its_cells[qa_inspector] ___
+platform_core/tests/test_phase08_matrix.py:292: in test_every_role_reaches_exactly_the_operations_of_its_cells
+    assert allowed == sum(op["x-aleekhan-permission"] in held for _p, _m, op in OPS)
+E   assert 61 == 64
+E    +  where 64 = sum(<generator object test_every_role_reaches_exactly_the_operations_of_its_cells.<locals>.<genexpr> at 0x7ff1b43d2b60>)
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase08_matrix.py::test_every_role_reaches_exactly_the_operations_of_its_cells[qa_inspector]
+1 failed, 121 passed in 595.04s (0:09:55)
+EXIT 1

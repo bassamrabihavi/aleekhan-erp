@@ -35,6 +35,7 @@ from typing import Any, Final
 from django.db import IntegrityError, connection, models, transaction
 
 from platform_core.authz.policy import Caller, RecordScope, require_permission
+from platform_core.documents.service import ReceivedFile
 from platform_core.engine.dbrules import db_rules
 from platform_core.engine.errors import (
     EngineContractError,
@@ -138,6 +139,13 @@ PERMISSION: Final[Mapping[str, str]] = {
     "decideBlockedGoods": "quality.qc_disposition.decide",
     "endBlockedGoodsDisposition": "quality.qc_disposition.decide",
     "decideIncomingInspection": "quality.incoming_inspection.decide",
+    # files of the own records (DEC-169)
+    "uploadNcrFile": "quality.evidence.upload",
+    "uploadDeviationPermitFile": "quality.evidence.upload",
+    "uploadInspectionFile": "quality.evidence.upload",
+    "uploadDispositionFile": "quality.evidence.upload",
+    "uploadReleaseRecordFile": "quality.evidence.upload",
+    "uploadProductHoldFile": "quality.evidence.upload",
 }
 LOCK_RANK: Final[Mapping[type[models.Model], int]] = {
     QualityGrade: 10,
@@ -350,6 +358,8 @@ def canonical(value: Any) -> Any:
             return value.astimezone(dt.UTC).isoformat() if value.tzinfo else value.isoformat()
         except OverflowError:
             refuse(R8.INVALID, detail="the time is out of range")
+    if isinstance(value, ReceivedFile):
+        return {"name": value.name, "sha256": value.sha256, "size": value.size_bytes}
     if isinstance(value, Mapping):
         return {canonical(str(k)): canonical(v) for k, v in value.items()}
     if isinstance(value, list | tuple):

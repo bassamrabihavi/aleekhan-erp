@@ -29,6 +29,13 @@ GENERIC_PROBLEM_STATUSES = frozenset({400, 404, 405, 413, 429, 500})
 def spec() -> dict[str, Any]:
     with OPENAPI_PATH.open(encoding="utf-8") as fh:
         doc: dict[str, Any] = yaml.safe_load(fh)
+    # fields that a phase served ahead adds to an answer of an earlier one (REV-1402); merged with its file
+    added = ahead_spec("08")["x-aleekhan-conventions"]["planned_phase08"]["fields_added_to_phase06"]
+    for name, fields in added.items():
+        schema = doc["components"]["schemas"][name]
+        assert not set(fields) & set(schema["properties"]), name
+        schema["properties"].update(fields)
+        schema["required"] = [*schema["required"], *fields]
     return doc
 
 

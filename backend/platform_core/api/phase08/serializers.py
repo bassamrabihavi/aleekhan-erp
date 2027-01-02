@@ -434,6 +434,7 @@ def record_files(attached: Collection[uuid.UUID]) -> Callable[[Sequence[Document
                 "sha256": r.sha256,
                 "uploaded_at": utc(r.uploaded_at),
                 "attached": r.pk in attached,
+                "scan_status": r.scan_status,
             }
             for r in revisions
         ]

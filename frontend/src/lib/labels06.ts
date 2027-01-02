@@ -96,7 +96,7 @@ export const BASIS: Record<string, string> = {
   UNKNOWN: "نامعلوم",
 };
 export const SNAPSHOT_FLAG: Record<string, string> = {
-  SAME_AS_OF: "هم‌تاریخ با Snapshot دیگر (SAME_AS_OF)",
+  SAME_AS_OF: "هم‌تاریخ با Snapshot دیگر",
 };
 export const SNAPSHOT_STATUS: Record<string, ToneLabel> = {
   STAGED: { label: "در Staging", tone: "info" },

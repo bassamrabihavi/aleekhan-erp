@@ -1,4 +1,4 @@
-/* PHASE_08, page 24 (08.5): inspection of a material lot. Tokens of tokens.css only. */
+/* PHASE_08, pages 24 and 25 (08.5): inspections, decisions, releases. Tokens of tokens.css only. */
 .p8facts {
   display: grid;
   gap: 0 16px;
@@ -201,4 +201,92 @@
   .p6qa.p3page--p24 :is([data-fid="tasks"], [data-fid="rules"]) .p3panel__head {
     padding-block: 6px 12px;
   }
+}
+/* ---------- page 25: split of a counted quantity, grades, files of a record ---------- */
+.p8split {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.p8split__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+}
+.p8split__row .chip {
+  margin-block-end: 8px;
+}
+.p8split__qty {
+  display: grid;
+  gap: 4px;
+  width: 150px;
+  font-size: var(--font-size-sm);
+}
+.p8split__more {
+  display: grid;
+  flex: 1 1 200px;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--font-size-sm);
+}
+.p8grade {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.p8choice--list {
+  flex-direction: column;
+}
+.p8confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.p8below {
+  display: grid;
+  gap: 16px;
+  margin-block-start: 16px;
+}
+.p8grades__card--2 {
+  background: var(--color-warning-tint);
+}
+.p8grades__card--3 {
+  background: var(--color-danger-tint);
+}
+/* the grade cards of page 25 are as tall as in its mockup; the facts below are denser, so the panel keeps its height */
+@media (min-width: 901px) {
+  .p6qa.p3page--p25 [data-fid="standard"] .p6grades__card {
+    min-height: 99px;
+  }
+  .p6qa.p3page--p25 [data-fid="standard"] .p6facts > div {
+    padding-block: 1px;
+  }
+}
+/* the two buttons of the table head are 37 px tall in the mockup */
+@media (min-width: 901px) {
+  .p6qa.p3page--p25 [data-fid="table"] .p3panel__head .btn {
+    min-height: 37px;
+    padding-block: 6px;
+  }
+}
+/* a file of the record itself (DEC-169) */
+.p8upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin-block-start: 8px;
+}
+.p8upload .field {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.p8upload .notice {
+  flex: 1 1 100%;
 }

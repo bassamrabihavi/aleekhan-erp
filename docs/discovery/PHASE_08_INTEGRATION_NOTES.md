@@ -734,7 +734,7 @@ Django renders the models again for every separate operation. 0807 had 60 operat
 # PHASE_08 / 08.4b (HTTP API of inspection, decision, release, holds, returns, blocked goods and lots) — integration notes
 
 ## 41. What exists
-**`0808_phase08_matrix_v81`** (rows only, no table). It was the last migration of PHASE_08 until 08.4c; **now it is `0809_phase08_count_raises_released_lot` (§47), and PHASE_09 depends on 0809**, otherwise the graph has two leaves.
+**`0808_phase08_matrix_v81`** (rows only, no table). It was the last migration of PHASE_08 until 08.4c; **now it is `0810_phase08_remnants_stop_with_the_lot` (§62), and PHASE_09 depends on 0810**, otherwise the graph has two leaves.
 `SCHEMA_MIGRATION_HEAD`, the golden event catalogue, `phase08_names.py` and `ensure_phase08_catalogue` follow it.
 
 - 39 operations are new over HTTP: `api/phase08/inspection_views.py`, `release_views.py`, `product_serializers.py`. Together 101 operations on 82 paths; 104 operations on 85 paths were planned (since 08.4c: 107 and 110, §48).
@@ -747,7 +747,7 @@ Django renders the models again for every separate operation. 0807 had 60 operat
 **DEC-143 settles:** the two inspectors record, only the quality manager decides, nobody decides on his own inspection. That covers `inspection.record` (QAI, QCI) and QM alone for `incoming_inspection.decide`, `qc_disposition.decide`, `qc_disposition.reverse`.
 **Everything else is APPROVED by the employer exactly as listed here, 2026-12-30 16:14 UTC.** Before that it was a proposal of PHASE_08. No user is assigned, so nobody uses it before he assigns the roles.
 In the catalogue only the four permissions that DEC-143 settles carry `decision_id` DEC-143. The nine others carry DEC-166, the number of the approval of 2026-12-30 (REV-1373). 0808 was changed in place for it: create every database anew.
-
+**One right was added later: `quality.evidence.upload` (QAI, QCI, QM; no MFA), DEC-169, APPROVED (a), card 2027-01-02 07:19 UTC (§61).** It makes 14 permissions.
 
 | No. | Cell | Granted | Reason |
 |---|---|---|---|
@@ -781,7 +781,7 @@ In the catalogue only the four permissions that DEC-143 settles carry `decision_
 ## 44. Gaps
 - Closed in 08.4c (§48): the files of release records, product holds and reversals; an inspection of products that names no standard while one is in force.
 - No route tells the page which standard is in force (`getEffectiveQualitySpec`, DEC-019 Q5): it filters `listQualitySpecs`.
-- **The compulsory file of a reversal and of a correction needs a second department** (REV-1371). `reverseQcDisposition` and `correctReleaseRecord` ask for at least one file, but no quality role may upload (`POST /documents` answers 403 to `quality_manager`, `qa_inspector` and `qc_inspector`). Today a `document_controller` registers the document first, with owner entity `quality_disposition` and the id of the decision, or `quality_release_record` and the id of the release record, and uploads the file; once the scan calls it CLEAN, the quality manager names it. The same way serves every other quality file (`quality_ncr`, `quality_deviation_permit`, `quality_inspection`, `quality_lot_inspection`, `quality_product_hold`).
+- **Closed by DEC-169 (§61): the quality people upload these files themselves.** Until 08.5c: the compulsory file of a reversal and of a correction needs a second department (REV-1371). `reverseQcDisposition` and `correctReleaseRecord` ask for at least one file, but no quality role may upload (`POST /documents` answers 403 to `quality_manager`, `qa_inspector` and `qc_inspector`). Today a `document_controller` registers the document first, with owner entity `quality_disposition` and the id of the decision, or `quality_release_record` and the id of the release record, and uploads the file; once the scan calls it CLEAN, the quality manager names it. The same way serves every other quality file (`quality_ncr`, `quality_deviation_permit`, `quality_inspection`, `quality_lot_inspection`, `quality_product_hold`).
   Question to the employer: may quality people upload the evidence of their own records? Nothing is granted until he answers.
 - `apply_hold`, the notice of a return and the issue of blocked goods need PHASE_09 before they mean something in the store.
 
@@ -822,7 +822,7 @@ In the catalogue only the four permissions that DEC-143 settles carry `decision_
 
 **Not covered:**
 - A lot also grows by the reversal of an adjustment that had lowered it and by a return from production; nothing holds it then. The card speaks of counts only.
-- **A remnant stays free when the lot that it was cut from is held or rejected later (REV-1390).** Neither the hold nor the rejection of a lot touches or names its remnants; the quality manager has to hold each of them himself. This is the behaviour of PHASE_06. Question for the employer: do they stop with the lot (proposal: yes)? Not built.
+- **A remnant stays free when the lot that it was cut from is held or rejected later (REV-1390).** Neither the hold nor the rejection of a lot touches or names its remnants; the quality manager has to hold each of them himself. This was the behaviour of PHASE_06. **Changed by DEC-170, APPROVED (a), card 2027-01-02 07:26 UTC: they stop with the lot (§62).**
 - Two places of one lot are added up: 6 found here and 4 there of 10 is no surplus.
 
 **To take it back:** reverse 0809 and let `HoldGuard.raised_by_count` (`quality/services/lots.py`) answer `{}`. Lots that are on hold by then stay on hold until they are inspected.
@@ -880,9 +880,9 @@ In the catalogue only the four permissions that DEC-143 settles carry `decision_
 - **Gaps that the page says openly instead of showing a sample:**
   - No receipt names a supplier (DEC-104): "not recorded".
   - The list of material grades is open (DEC-019 Q2). The four cards of the mockup show A+ to C; here they show the lots per quality status. A material standard has no customer.
-  - The lot read has neither its last inspection nor the mark "without standard". The page joins all inspections itself (limit 5000, above it "—") and gives a remnant the mark of its parent only when the parent is on the same page of the table. Proposal: both as fields of the lot read.
+  - The lot read has the mark "without standard" since 08.5c (§63), for everybody who may read the lot. It does not have its last inspection: the page joins all inspections itself (limit 5000, above it "—").
   - `qa_inspector` and `quality_manager` have no `material.master.read` and no `warehouse.snapshot.read`: they see a short material id instead of its name, and no freshness of the stock. Nothing was granted. Question for the employer.
-  - Files are registered by document control (notes §44); the page attaches and downloads them.
+  - Files: the inspector and the quality manager upload them on the page (§61); before that only document control could.
   - Page 50 is not built. A small form on page 24 opens a case, because a critical defect needs one.
 - `e2e/phase06.spec.ts` QA-01 expected the open page of a second person to change without a reload. It failed on c077b910 too; it reloads now. The seven tests behind it run again.
 
@@ -908,9 +908,65 @@ In the catalogue only the four permissions that DEC-143 settles carry `decision_
   - Other returns do not keep a hold.
 - Two new reasons: `BLOCKED_GOODS_STILL_IN_STORE`, `GRADED_RETURN_STILL_OPEN` (both 409). They cannot occur inside a command of PHASE_09; its test that reads `refusals.py` still has to know them.
 - **0805 and 0808 (comments, one constant) are changed in place;** create every database anew.
-- §42 is APPROVED as listed. Open: the DEC number.
+- §42 is APPROVED as listed; its number is DEC-166.
 
 ## 58. Texts
 - Decision register: "Grants of matrix 8.1 (PHASE_08 notes §42), APPROVED by the employer exactly as listed, 2026-12-30 16:14 UTC."
 - `docs/engine/ERROR_CODES.md`: the two reasons above, `STATE_TRANSITION_NOT_ALLOWED`.
 - `CHANGELOG.md`: "08.4f Quality asks the store before it decides on blocked goods and before it ends such a decision; a hold stays until a wrong-grade return is decided; matrix 8.1 approved."
+
+# PHASE_08 / 08.5c (own files, remnants, review points of page 24) — integration notes
+
+## 61. Quality people upload their own files (DEC-169, APPROVED (a), employer card 2027-01-02 07:19 UTC)
+| Point | How |
+|---|---|
+| right | `quality.evidence.upload`: QAI, QCI, QM. In the matrix 8.1 by **changing 0808 in place**: the matrix is not merged, so one version stays one list. No right on documents was given to anybody |
+| operations | `POST` on the six `/files` paths that exist (inspection, case, permit, decision, release record, product hold); `multipart/form-data`, field `file` only; 202 with the line of the list |
+| the rest | `documents.service.add_owned_document`, unchanged: size, type, encryption, quarantine, virus scan, audit, one new document that names the record |
+| who | `quality/services/uploads.py`, under the lock of the record: who works on it while it is written; who may decide on it, and did not work on it, while the decision is open. Everybody else: 403 `RECORD_NOT_YOURS`, or 404 when he may not read the record. Afterwards: 409 |
+| before the scan is over | the list shows the file with `scan_status` to who uploaded it, to nobody else. Nobody opens, attaches or names it until it is CLEAN |
+
+- A decision already taken is append-only. `uploadDispositionFile` therefore serves its **reversal**, and ends when it is reversed.
+- Audit action `quality.evidence.upload`: ids and the SHA-256, never a file name. No new event.
+- New reason `RECORD_NOT_YOURS` (`ACCESS_DENIED`).
+
+## 62. Remnants stop with their lot (DEC-170, APPROVED (a), employer card 2027-01-02 07:26 UTC; REV-1390)
+Migration **0810** (three triggers, no row) and 0807 in place.
+
+| Case | What happens |
+|---|---|
+| a lot is put on hold (by a person, or by a count, DEC-162) or rejected | every remnant of it that is RELEASED and lies in the store gets its own `QUALITY_HOLD` in the same transaction; its reservations are suspended as those of the lot |
+| remnants of remnants | the same, at any depth |
+| a remnant that stands already | keeps its own hold. An inspection that was submitted before the stop no longer frees it (`PARENT_STOPPED_LATER`) |
+| the lot is rejected after its hold | remnants that were freed in between stop again |
+| the end | each remnant is inspected and decided by itself. Also when the lot was never under the inspection rule |
+| a piece that comes back from production as a remnant after the stop | starts in quarantine, as in PHASE_06; the database refuses any other start (0807) |
+| a remnant that was empty at the stop | gets no hold, because nobody could end a hold on nothing. A count that finds stock holds it (0809). A reversal that would bring stock back is refused (`LOT_ON_QUALITY_HOLD`) until somebody puts it on hold |
+| lots stopped before 0810 | nothing is done backwards |
+
+- **Another quality manager has to free them.** The person who stopped the lot counts as the one who applied the holds of its remnants, and DEC-143 lets nobody end his own hold.
+- Locks are taken in the order of the ids below the lot. A count that raises a lot and its remnant at the same moment as somebody holds the lot can be ended by PostgreSQL as a deadlock; then one of the two is repeated, nothing is half done.
+
+**Changes in files of PHASE_06 (to be taken over there):**
+- `warehouse/holds.py`: `_stop_remnants`, called after a hold is applied and after `REJECT_LOT`; `_cause`.
+- `warehouse/ports.py`: two questions, `remnants_to_stop(lot)` and `without_standard(ids)`; `Refusal.cause`.
+- `warehouse/w6common.py`: two rules of 0810.
+- `api/phase06/serializers.py`: `without_standard` in the lot.
+- Not connected: no remnant is named, and 0810 refuses to stop a lot past a free remnant.
+
+**To take it back:** reverse 0810 and let `HoldGuard.remnants_to_stop` answer `{}`. Remnants on hold by then stay so until they are inspected.
+
+## 63. Review points of page 24 (REV-1400 to 1406)
+- **REV-1400:** no DEC number, permission or machine word in a text, tooltip or label of page 24, the parts of PHASE_06 included; a test renders the page for five kinds of reader. Two texts of `phase06Shared.tsx` and one of `api/phase06.ts` changed for all pages that use them. **DEC numbers stay on the other pages of PHASE_06** (`GateNote`, the long freshness line, page 49): not touched here, proposal.
+- **REV-1401:** a refused release or rejection names its cause as the second entry of `errors` at `hold`. The list is `hold_release_causes` in the contract. The first entry is unchanged.
+- **REV-1402:** the lot read has `without_standard` (`true`, `false`, or `null` while Quality is not connected). Pages 24 and 49 show it.
+- **REV-1403:** the count holds open holds and inspections that wait; a part that this person may not read makes "—" with a sentence. Holds name their lot.
+- **REV-1404:** the case is asked for after a critical defect in any inspection since the lot was last released.
+- **Contract:** the field and the causes belong to operations of PHASE_06. They are written in `phase-08.yaml` (`fields_added_to_phase06`), and `tests/openapi_contract.py` adds them to the schema. `openapi-draft.yaml` is unchanged; whoever merges moves them there.
+
+## 64. Texts
+- Decision register: DEC-169 and DEC-170 are entered; add "built in PHASE_08 / 08.5c (0808 in place, 0810)".
+- `docs/security/PERMISSION_MATRIX_DRAFT.md` (matrix 8.1): `quality.evidence.upload`, QAI, QCI, QM, DEC-169.
+- `docs/engine/ERROR_CODES.md`: `RECORD_NOT_YOURS`, `ACCESS_DENIED`.
+- `docs/ops/ROLLBACK.md`: "0810 is reversible at any time (triggers and functions, no row). Remnants that it stopped stay on hold."
+- `CHANGELOG.md`: "08.5c quality people upload their own files; remnants stop with their lot; the lot read carries the mark «بدون استاندارد»; the hold page says the real cause of a refusal."

@@ -13,6 +13,7 @@ import uuid
 from functools import partial
 
 from django.http import HttpResponse
+from rest_framework.parsers import MultiPartParser
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -33,12 +34,24 @@ from platform_core.quality.services import (
     product_reads,
     reads,
     records,
+    uploads,
 )
 
 from ..phase01.common import NO_STORE, etag_response, query_choice, query_uuid
 from ..phase03.common import query_bool
 from . import product_serializers as P
-from .common import Answer, Phase08View, command, command_as, file_content, file_page, one, page
+from .common import (
+    UPLOAD,
+    Answer,
+    Phase08View,
+    command,
+    command_as,
+    file_content,
+    file_page,
+    file_upload,
+    one,
+    page,
+)
 
 READ, RELEASE_READ = "quality.inspection.read", "quality.release_status.read"
 DECIDE = "quality.qc_disposition.decide"
@@ -92,9 +105,14 @@ class DispositionFilesView(Phase08View):
     """Of its reversal: a decision itself has no files, those of the goods are with the inspection."""
 
     required_action = READ
+    write_action = UPLOAD
+    parser_classes = [MultiPartParser]
 
     def get(self, request: Request, qc_disposition_id: uuid.UUID) -> Response:
         return file_page(self, "disposition", qc_disposition_id)
+
+    def post(self, request: Request, qc_disposition_id: uuid.UUID) -> Response:
+        return file_upload(self, uploads.upload_disposition_file, "disposition", qc_disposition_id)
 
 
 class DispositionFileContentView(Phase08View):
@@ -133,9 +151,14 @@ class ReleaseRecordFilesView(Phase08View):
     """Of its withdrawal and of its correction."""
 
     required_action = RELEASE_READ
+    write_action = UPLOAD
+    parser_classes = [MultiPartParser]
 
     def get(self, request: Request, release_record_id: uuid.UUID) -> Response:
         return file_page(self, "release_record", release_record_id)
+
+    def post(self, request: Request, release_record_id: uuid.UUID) -> Response:
+        return file_upload(self, uploads.upload_release_file, "release_record", release_record_id)
 
 
 class ReleaseRecordFileContentView(Phase08View):
@@ -228,9 +251,14 @@ class ProductHoldFilesView(Phase08View):
     """Of the release of the hold."""
 
     required_action = "quality.product_hold.read"
+    write_action = UPLOAD
+    parser_classes = [MultiPartParser]
 
     def get(self, request: Request, product_hold_id: uuid.UUID) -> Response:
         return file_page(self, "product_hold", product_hold_id)
+
+    def post(self, request: Request, product_hold_id: uuid.UUID) -> Response:
+        return file_upload(self, uploads.upload_hold_file, "product_hold", product_hold_id)
 
 
 class ProductHoldFileContentView(Phase08View):

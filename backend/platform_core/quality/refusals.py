@@ -127,6 +127,7 @@ class R8(StrEnum):
     HOLD_RELEASED_BY_APPLIER = "HOLD_RELEASED_BY_APPLIER"
     # --- access (403 ACCESS_DENIED)
     DEVIATION_CAPACITY_NOT_HELD = "DEVIATION_CAPACITY_NOT_HELD"
+    RECORD_NOT_YOURS = "RECORD_NOT_YOURS"  # DEC-169: files only for a record he works on or decides on
     # --- rule gates (409 RULE_NOT_APPROVED; one decision per reason)
     GRADE_POLICY_NOT_DECIDED = "GRADE_POLICY_NOT_DECIDED"  # DEC-019 Q2, material list
     PRODUCT_GRADE_NOT_DECIDED = "PRODUCT_GRADE_NOT_DECIDED"  # not one of the four decided codes; no switch
@@ -188,6 +189,7 @@ _OTHER: Final[dict[R8, ErrorCode]] = {
     **dict.fromkeys(_MAKER_CHECKER, ErrorCode.SELF_APPROVAL_FORBIDDEN),
     **dict.fromkeys(_RULE_DECISION, ErrorCode.RULE_NOT_APPROVED),
     R8.DEVIATION_CAPACITY_NOT_HELD: ErrorCode.ACCESS_DENIED,
+    R8.RECORD_NOT_YOURS: ErrorCode.ACCESS_DENIED,
     R8.EVIDENCE_NOT_CLEAN: ErrorCode.FILE_NOT_RELEASED,
 }
 # every reason not named above is a state conflict

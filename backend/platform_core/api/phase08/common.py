@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import base64
 import datetime as dt
+import hashlib
 import json
 import uuid
 from collections.abc import Callable, Mapping, Sequence
@@ -27,19 +28,23 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from platform_core.authz.policy import Caller
-from platform_core.engine.errors import FieldError, ValidationFailed
+from platform_core.documents import service as documents
+from platform_core.engine.errors import FieldError, PayloadTooLarge, ValidationFailed
 from platform_core.engine.idempotency import StoredResponse
 from platform_core.engine.uow import UnitOfWork
+from platform_core.params.values import effective_int
 from platform_core.quality.commands import Outcome
 from platform_core.quality.refusals import R8, refuse
-from platform_core.quality.services import files, reads
+from platform_core.quality.services import files, reads, uploads
 
+from ..idempotent import idempotent_response
 from ..pagination import MAX_CURSOR_LEN, AleekhanCursorPagination
 from ..phase01.common import NO_STORE, body_of, etag_response, if_match
 from ..phase03.common import Phase03View, http_key, paginate_batch, stored, write
 from . import bodies as _bodies  # noqa: F401 - registers the PHASE_08 body specs
 from . import serializers as S
 
+UPLOAD: Final = uploads.RIGHT
 NEWEST: Final = ("-created_at", "-id")
 NEWEST_REVISION: Final = ("-revision_no", "-id")
 
@@ -113,9 +118,40 @@ def _decode(raw: str | None) -> tuple[dt.datetime, uuid.UUID] | None:
 
 def file_page(view: Phase08View, kind: str, record_id: uuid.UUID) -> Response:
     """The files of one record (``services.files``), with the permission and scope of the record."""
-    found = files.files(view.caller(), kind, record_id)
+    found = files.listed(view.caller(), kind, record_id)
     rows = S.record_files(files.attached_ids(kind, record_id))
     return page(view, found, rows, {}, ordering=("-uploaded_at", "-id"))
+
+
+def file_upload(view: Phase08View, fn: Callable[..., Outcome], kind: str, record_id: uuid.UUID) -> Response:
+    """One file for one record (``services.uploads``, DEC-169), ``multipart/form-data`` with ``file`` only.
+    The answer is its line in the list of files; ``scan_status`` says that the virus scan still runs."""
+    caller = view.caller()
+    reads.get_record(caller, kind, record_id)  # before any byte is read
+    form: Any = view.request.data
+    unknown = sorted((set(form.keys()) | set(view.request.FILES.keys())) - {"file"})
+    if unknown:
+        raise ValidationFailed(errors=[FieldError(str(k)[:64], "UNKNOWN_FIELD") for k in unknown])
+    sent = view.request.FILES.get("file")
+    if sent is None:
+        raise ValidationFailed(errors=[FieldError("file", "REQUIRED")])
+    if sent.size is None or sent.size > effective_int("document_upload_max_bytes"):
+        raise PayloadTooLarge("the file exceeds document_upload_max_bytes (DEC-053)")
+    data, name = sent.read(), str(sent.name or "upload")
+
+    def run(caller: Caller, rid: uuid.UUID, uow: UnitOfWork) -> StoredResponse:
+        with documents.received_file(name, data) as file:
+            out = fn(caller, record_id, file=file, idempotency_key=http_key(view), request_id=rid)
+        rev = files.listed(caller, kind, record_id).get(pk=out.id)
+        return stored(202, S.record_files(())([rev])[0])
+
+    return idempotent_response(
+        view.request,
+        endpoint=view.request.path,
+        handler=lambda uow: run(caller, view.rid(), uow),
+        require_event=False,
+        body={"filename": name, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)},
+    )
 
 
 def file_content(view: Phase08View, kind: str, record_id: uuid.UUID, revision_id: uuid.UUID) -> HttpResponse:

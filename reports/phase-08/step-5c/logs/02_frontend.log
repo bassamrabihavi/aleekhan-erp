@@ -1,0 +1,6 @@
+$ vitest run --clearCache; tsc -b --noEmit; eslint src e2e; vitest run
+[cache] cleared results cache at <repo>/frontend/node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/results.json
+[cache] cleared fs module cache at <repo>/frontend/node_modules/.vitest-cache
+tsc, eslint: clean
+ Test Files  31 passed (31)
+      Tests  411 passed (411)

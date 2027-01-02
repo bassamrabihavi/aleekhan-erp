@@ -207,18 +207,8 @@ def test_a_hold_on_a_remnant_for_another_reason_needs_an_inspection_too(w: World
     refused6(lambda: release(w.a, h), R6.LOT_INSPECTION_REQUIRED, "INSPECTION_MISSING")
 
 
-# REV-1391: each condition of ``phase08_lot_under_inspection`` alone, seen from a remnant
-def test_the_inspection_of_the_parent_alone_is_enough(w: World, p: w6.People) -> None:
-    """The parent never was in quarantine, and the remnant was cut before anybody inspected it."""
-    lt, _place, _e = f6.received_lot("5")
-    piece, at = remnant(lt)
-    h = wh.apply_quality_hold(p.qa.caller, lot_id=lt.pk, reason=NOTE)
-    decide(w, inspect(w, lt), h)
-    assert not QualityHold.objects.filter(lot=lt, kind="INCOMING_QUARANTINE").exists()
-    approve(p, counted(p, piece, {at: "3"}))
-    assert status(piece) == "ON_HOLD"
-
-
+# REV-1391: each condition of ``phase08_lot_under_inspection`` alone, seen from a remnant. An inspection of a
+# lot needs a hold, and that hold stops the remnants itself since DEC-170 (test_phase08_remnants_stop.py)
 def test_the_quarantine_of_the_parent_alone_is_enough(w: World, p: w6.People) -> None:
     """Old rows: the parent was released from quarantine without an inspection."""
     lt, _place, _e = f6.received_lot("5")
@@ -234,12 +224,13 @@ def test_the_quarantine_of_the_parent_alone_is_enough(w: World, p: w6.People) ->
 
 def test_a_cancelled_inspection_of_the_parent_counts_for_nothing(w: World, p: w6.People) -> None:
     lt, _place, _e = f6.received_lot("5")
-    piece, at = remnant(lt)
     h = wh.apply_quality_hold(p.qa.caller, lot_id=lt.pk, reason=NOTE)
     w.do(lots.cancel_lot_inspection, w.m, start(w, lt), reason=NOTE)
-    release(w.a, h)  # no inspection is asked for the parent either
-    approve(p, counted(p, piece, {at: "3"}))
-    assert (status(lt), status(piece), holds(piece)) == ("RELEASED", "RELEASED", [])
+    release(w.a, h)  # no inspection is asked for the parent
+    assert status(lt) == "RELEASED"
+    piece, at = remnant(lt)
+    approve(p, counted(p, piece, {at: "3"}))  # but the hold itself counts for what was cut from it (DEC-170)
+    assert status(piece) == "ON_HOLD"
 
 
 def test_a_remnant_of_a_free_lot_stays_free(w: World, p: w6.People) -> None:

@@ -37,7 +37,6 @@ export function FreshnessBanner({ banner, compact = false, plain = false }: { ba
       </span>
       <span className="snapbanner__meta" data-testid="snapshot-basis" data-basis={banner.threshold_basis}>
         {compact ? null : <>آستانه تازگی: {banner.threshold_hours ? `${toFaDigits(banner.threshold_hours)} ساعت` : "نامعلوم"} · </>}{BASIS[banner.threshold_basis] ?? banner.threshold_basis}
-        {banner.threshold_basis === "TECHNICAL_DEFAULT" && !plain ? <bdi dir="ltr"> (TECHNICAL_DEFAULT)</bdi> : null}
       </span>
       {banner.flags.map((x) => (
         <span key={x} className="chip chip--warning chip--inline" data-testid={`snapshot-flag-${x.toLowerCase()}`}>{SNAPSHOT_FLAG[x] ?? x}</span>
@@ -88,7 +87,7 @@ export function PlannedState({ title, reason, testId = "planned-state" }: { titl
  * the caller holds the permission (the page renders the real action instead). */
 export function WithheldAction({ label, perm, testId, primary = false }: { label: string; perm: string; testId?: string; primary?: boolean }) {
   const { can } = useAuth();
-  const why = can(perm) ? null : (withheldReason(perm) ?? `مجوز ${perm} به نقش شما داده نشده است.`);
+  const why = can(perm) ? null : (withheldReason(perm) ?? "نقش شما اجازه این کار را ندارد.");
   return why ? <DisabledAction label={label} reason={why} primary={primary} {...(testId ? { testId } : {})} /> : null;
 }
 

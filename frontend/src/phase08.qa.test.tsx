@@ -26,7 +26,7 @@ const refusal = (status: number, code: string, reason: string, field: string) =>
 
 const lot = {
   material_lot_id: LOT, material_id: MAT, lot_no: "SYN-LOT-1", lot_kind: "LOT", parent_lot_id: null, uom: "SYN_FT2", quality_status: "QUARANTINE", grade_text: null, expiry_date: null,
-  owner_kind: "FACTORY", owner_customer_id: null, nominal_qty: null, usable_qty: null, on_hand_qty: "10", reserved_qty: "0", available_qty: "10", balances: [], receipt_id: null, physical_tag: null, row_version: 1,
+  owner_kind: "FACTORY", owner_customer_id: null, nominal_qty: null, usable_qty: null, on_hand_qty: "10", reserved_qty: "0", available_qty: "10", balances: [], receipt_id: null, physical_tag: null, without_standard: false as boolean | null, row_version: 1,
 };
 const hold = { quality_hold_id: HOLD, material_lot_id: LOT, kind: "INCOMING_QUARANTINE", status: "ACTIVE", reason: "SYN", applied_by: ME, applied_at: NOW, released_by: null, released_at: null, release_note: null, row_version: 3 };
 const inspection = {
@@ -102,7 +102,7 @@ afterEach(() => {
 describe("page 24: the lots and their inspections", () => {
   it("shows the newest inspection of the lot, the mark «بدون استاندارد» and no sample number", async () => {
     start(READ, {
-      "GET /warehouse/lots": page([{ ...lot, quality_status: "RELEASED" }]),
+      "GET /warehouse/lots": page([{ ...lot, quality_status: "RELEASED", without_standard: true }]),
       "GET /quality/inspections": page([
         { ...submitted, status: "DECIDED", incoming_disposition: "RELEASE", decided_at: NOW, spec_revision_id: null, lot_without_standard: true, written_result: "SYN", without_standard_reason: "SYN" },
         { ...submitted, inspection_id: id(40), inspection_no: "SYN-QM-0", status: "DECIDED", incoming_disposition: "REJECT_LOT", created_at: "2026-01-01T00:00:00Z" },
@@ -116,12 +116,34 @@ describe("page 24: the lots and their inspections", () => {
     await waitFor(() => { expect(screen.getByTestId("kpi-qa-standard")).toHaveTextContent("۱"); });
   });
 
-  it("a remnant without an inspection of its own carries the mark of the lot it was cut from", async () => {
-    start(READ, {
-      "GET /warehouse/lots": page([{ ...lot, material_lot_id: id(50), lot_no: "SYN-REM", lot_kind: "REMNANT", parent_lot_id: LOT, quality_status: "RELEASED" }]),
-      "GET /quality/inspections": page([{ ...submitted, status: "DECIDED", incoming_disposition: "RELEASE", decided_at: NOW, lot_without_standard: true }]),
-    });
-    expect(await screen.findByTestId("qa-without-standard")).toBeInTheDocument();
+  it("who may not read inspections sees the mark of the lot too, in the table and in the dialog (REV-1402)", async () => {
+    start(["qa.material_hold.read", "warehouse.stock.read"], { "GET /warehouse/lots": page([{ ...lot, quality_status: "RELEASED", without_standard: true }]), "GET /qa/material-holds": page([]) });
+    expect(await screen.findByTestId("qa-without-standard")).toHaveTextContent("بدون استاندارد");
+    const d = await openLot(userEvent.setup());
+    expect(within(d).getByTestId("qa-lot-without-standard")).toBeInTheDocument();
+  });
+
+  it("says that the mark is unknown when the server cannot tell", async () => {
+    start(READ, { "GET /warehouse/lots": page([{ ...lot, without_standard: null }]) });
+    expect(await screen.findByTestId("qa-row")).toHaveTextContent("نشان استاندارد نامعلوم است");
+  });
+
+  it("counts only open matters and names the lot of each hold (REV-1403)", async () => {
+    start(READ, { ...withInspection(submitted) });
+    await waitFor(() => { expect(screen.getByTestId("qa-alerts-count")).toHaveTextContent("۲ مورد قابل پیگیری"); });
+    await waitFor(() => { expect(screen.getByTestId("qa-alert")).toHaveTextContent("لات SYN-LOT-1"); });
+    expect(screen.getByTestId("tasks")).toHaveTextContent("لات SYN-LOT-1 · قرنطینه ورودی · فعال");
+  });
+
+  it("nothing open is zero; a part that cannot be read makes no number (REV-1403)", async () => {
+    start(READ, { "GET /qa/material-holds": page([]) });
+    await waitFor(() => { expect(screen.getByTestId("qa-alerts-count")).toHaveTextContent("۰ مورد قابل پیگیری"); });
+  });
+
+  it("a reader without the inspections is told that they are missing in the list (REV-1403)", async () => {
+    start(["qa.material_hold.read", "warehouse.stock.read"], {});
+    await waitFor(() => { expect(screen.getByTestId("qa-alerts-count")).toHaveTextContent("— مورد قابل پیگیری"); });
+    expect(screen.getByTestId("qa-alerts-partial")).toBeInTheDocument();
   });
 
   it("empty lists and a failed read are said, never a zero that was not counted", async () => {
@@ -201,8 +223,36 @@ describe("page 24: the inspector", () => {
     expect(posts(calls)[0]?.body).toEqual({ defect_id: WORST, quantity_text: "1", note: null });
   });
 
+  it("brings a file himself; until the scan is over it is neither opened nor attached (DEC-169)", async () => {
+    const mine = { document_revision_id: FILE, document_id: id(11), title_fa: "مدرک بازرسی مواد", original_name: "syn.png", size_bytes: 1, sha256: "0", uploaded_at: NOW, attached: false, scan_status: "QUARANTINED" };
+    const list: unknown[] = [];
+    const calls = start([...INSPECTOR, "quality.evidence.upload"], {
+      ...withInspection(inspection), [`GET /quality/inspections/${INS}/files`]: () => page(list)(),
+      [`POST /quality/inspections/${INS}/files`]: () => { list.push(mine); return json(mine, 202); },
+    });
+    const user = userEvent.setup();
+    const d = await openInspection(user);
+    expect(await within(d).findByTestId("evidence-upload-submit")).toBeDisabled();
+    await user.upload(within(d).getByTestId("evidence-upload-file"), new File(["SYN"], "syn.png", { type: "image/png" }));
+    await user.click(within(d).getByTestId("evidence-upload-submit"));
+    expect(await within(d).findByTestId("file-scan")).toHaveTextContent("قرنطینه");
+    expect(within(d).getByTestId("scan-again")).toBeInTheDocument();
+    for (const t of ["file-download", "file-attach"]) expect(within(d).queryByTestId(t)).toBeNull();
+    expect(posts(calls)).toHaveLength(1);
+    expect(posts(calls)[0]?.headers["idempotency-key"]).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("reads in Persian that the record is not his, and gets no upload after he has sent it", async () => {
+    start([...INSPECTOR, "quality.evidence.upload"], { ...withInspection(inspection), [`POST /quality/inspections/${INS}/files`]: refusal(403, "ACCESS_DENIED", "RECORD_NOT_YOURS", "file") });
+    const user = userEvent.setup();
+    const d = await openInspection(user);
+    await user.upload(await within(d).findByTestId("evidence-upload-file"), new File(["SYN"], "syn.png", { type: "image/png" }));
+    await user.click(within(d).getByTestId("evidence-upload-submit"));
+    expect(within(await within(d).findByTestId("action-error")).getByRole("listitem")).toHaveTextContent(/روی آن کار می‌کنید/);
+  });
+
   it("attaches a file that document control registered for this inspection", async () => {
-    const file = { document_revision_id: FILE, document_id: id(11), title_fa: "عکس ساختگی", original_name: "syn.pdf", size_bytes: 1, sha256: "0", uploaded_at: NOW, attached: false };
+    const file = { document_revision_id: FILE, document_id: id(11), title_fa: "عکس ساختگی", original_name: "syn.pdf", size_bytes: 1, sha256: "0", uploaded_at: NOW, attached: false, scan_status: "CLEAN" };
     const calls = start(INSPECTOR, { ...withInspection(inspection), [`GET /quality/inspections/${INS}/files`]: page([file]), [`POST /quality/inspections/${INS}/attach-evidence`]: () => json(inspection) });
     const user = userEvent.setup();
     const d = await openInspection(user);
@@ -245,10 +295,10 @@ describe("page 24: the inspector", () => {
   });
 
   it("never sees the decision", async () => {
-    start(INSPECTOR, withInspection(submitted));
+    start([...INSPECTOR, "quality.evidence.upload"], withInspection(submitted));
     const d = await openInspection(userEvent.setup());
     expect(within(d).getByTestId("inspection-waits")).toBeInTheDocument();
-    for (const t of ["decision", "submission-form", "measurement-form", "defect-form"]) expect(within(d).queryByTestId(t)).toBeNull();
+    for (const t of ["decision", "submission-form", "measurement-form", "defect-form", "evidence-upload"]) expect(within(d).queryByTestId(t)).toBeNull();
   });
 });
 
@@ -291,6 +341,47 @@ describe("page 24: the quality manager", () => {
     expect(posts(calls)[0]?.body).toMatchObject({ disposition: "REJECT_LOT", ncr_id: NCR });
   });
 
+  const held = (over: object) => ({ ...submitted, ...over });
+  const EARLIER = id(80);
+  it.each([["KEEP_ON_HOLD", true], ["RELEASE", false]])("a critical defect of an earlier inspection counts until the lot was released (%s, REV-1404)", async (end, needed) => {
+    start(MANAGER, {
+      "GET /quality/inspections": page([held({}), held({ inspection_id: EARLIER, inspection_no: "SYN-QM-0", status: "DECIDED", incoming_disposition: end, created_at: "2026-01-01T00:00:00Z" })]),
+      [`GET /quality/inspections/${INS}`]: () => json(submitted),
+      [`GET /quality/inspections/${EARLIER}/defects`]: page([{ ...found, inspection_id: EARLIER }]),
+    });
+    const user = userEvent.setup();
+    await user.click(await within(await openLot(user)).findByText("بررسی و تصمیم"));
+    const d = await screen.findByTestId("inspection-dialog");
+    await user.click(await within(d).findByTestId("decision-REJECT_LOT"));
+    await user.type(within(d).getByTestId("decision-note"), "یادداشت");
+    if (needed) {
+      expect(await within(d).findByTestId("decision-case")).toBeInTheDocument();
+      expect(d).toHaveTextContent("هنوز پرونده بازی برای این لات نیست");
+      expect(within(d).getByTestId("decision-submit")).toBeDisabled();
+    } else {
+      await waitFor(() => { expect(within(d).getByTestId("decision-submit")).toBeEnabled(); });
+      expect(within(d).queryByTestId("decision-case")).toBeNull();
+    }
+  });
+
+  it.each([
+    ["qa-reject", "NCR_REQUIRED", "رد لات ثبت نشد.", /پرونده عدم انطباق باز ندارد/],
+    ["qa-release", "INSPECTION_MISSING", "لات آزاد نشد.", /هنوز بازرسی نشده/],
+    ["qa-release", "PARENT_STOPPED_LATER", "لات آزاد نشد.", /لات اصلی/],
+  ])("the hold page says the real cause of a refusal (%s %s, REV-1401)", async (button, cause, first, why) => {
+    start(MANAGER, {
+      [`POST /qa/material-holds/${HOLD}/release`]: () => json({ type: "about:blank", title: "x", status: 409, code: "STATE_TRANSITION_NOT_ALLOWED", message_fa: "درخواست رد شد.", request_id: RID, errors: [{ field: "hold", code: "LOT_INSPECTION_REQUIRED", message: "x" }, { field: "hold", code: cause, message: "x" }] }, 409),
+    });
+    const user = userEvent.setup();
+    await user.click(await within(await openLot(user)).findByTestId(button));
+    const d = await screen.findByTestId("qa-end-dialog");
+    await user.type(within(d).getByTestId("reason-input"), "دلیل ساختگی");
+    await user.click(within(d).getByTestId("reason-submit"));
+    const lines = within(await within(d).findByTestId("action-error")).getAllByRole("listitem");
+    expect(lines.map((x) => x.textContent)).toEqual([first, expect.stringMatching(why)]);
+    for (const x of lines) expect(x.textContent).not.toMatch(/[A-Za-z]/);
+  });
+
   it.each([
     [409, "STATE_TRANSITION_NOT_ALLOWED", "INSPECTION_OUTDATED", "disposition"],
     [403, "ACCESS_DENIED", "APPROVER_IS_MAKER", "inspection_id"],
@@ -315,5 +406,35 @@ describe("page 24: the quality manager", () => {
     expect(await within(d).findByTestId("qa-release-waits")).toBeDisabled();
     expect(within(d).getByTestId("qa-reject-waits")).toBeDisabled();
     expect(within(d).queryByTestId("qa-release")).toBeNull();
+  });
+});
+
+describe("page 24: no decision number, no permission name and no machine word for anybody (REV-1400)", () => {
+  const WAREHOUSE = ["qa.material_hold.read", "warehouse.stock.read", "warehouse.snapshot.read"];
+  const banner = { snapshot_id: null, as_of: NOW, freshness: "STALE", threshold_hours: null, threshold_basis: "TECHNICAL_DEFAULT", threshold_configured: false, flags: ["SAME_AS_OF"], blocked_by_decisions: ["DEC-016"] };
+  const clean = () => {
+    const seen = [document.body.textContent, ...[...document.querySelectorAll("[title],[aria-label],[aria-description],[placeholder]")].flatMap((e) => ["title", "aria-label", "aria-description", "placeholder"].map((a) => e.getAttribute(a) ?? ""))].join("\n");
+    expect(seen).not.toMatch(/(DEC|REV)-?\d+/);
+    expect(seen).not.toMatch(/[a-z_]+\.[a-z_]+\.[a-z_]+/);
+    expect(seen).not.toMatch(/\b[A-Z]{3,}_[A-Z_]+\b(?<!SYN_FT2)/);
+  };
+  it.each([["inspector", INSPECTOR], ["manager", MANAGER], ["warehouse", WAREHOUSE], ["holds only", ["qa.material_hold.read"]], ["nothing", []]])("%s", async (_who, actions) => {
+    start(actions, { ...withInspection(submitted), "GET /warehouse/source-snapshots": () => json({ items: [], page: { page_size: 20, next_cursor: null }, banner }) });
+    const user = userEvent.setup();
+    await screen.findByTestId("qa-page");
+    await waitFor(() => { expect(document.querySelector(".state--loading")).toBeNull(); });
+    clean();
+    for (const help of screen.queryAllByTestId("page-help")) {
+      await user.click(help);
+      expect(await screen.findByTestId("page-help-dialog")).toBeInTheDocument();
+      clean();
+      await user.keyboard("{Escape}");
+    }
+    if (!actions.includes("warehouse.stock.read")) return;
+    const d = await openLot(user);
+    await waitFor(() => { expect(document.querySelector(".state--loading")).toBeNull(); });
+    clean();
+    const open = within(d).queryByTestId("inspection-open");
+    if (open) { await user.click(open); await within(await screen.findByTestId("inspection-dialog")).findByTestId("inspection-summary"); clean(); }
   });
 });

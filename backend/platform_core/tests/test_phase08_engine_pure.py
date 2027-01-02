@@ -43,6 +43,7 @@ from platform_core.quality.services import (
     returns,
     sampling,
     standards,
+    uploads,
 )
 from platform_core.warehouse import pure as p6
 from platform_core.warehouse.refusals import R6
@@ -52,7 +53,7 @@ from .phase08_world import planned, planned_block
 GOLDEN = Path(__file__).parent / "golden" / "phase08_refusals.golden.json"
 SERVICES = (grades, standards, sampling, defects, ncr, capa, permits, inspections, dispositions, records,
 holds,
-            returns, blocked, lots)  # fmt: skip
+            returns, blocked, lots, uploads)  # fmt: skip
 T0 = dt.datetime(2030, 5, 1, 8, tzinfo=dt.UTC)
 T1 = dt.datetime(2030, 6, 1, 8, tzinfo=dt.UTC)
 RANKED = {c: GradeFacts(c, "PRODUCT", "APPROVED", r) for c, r in pure.DECIDED_PRODUCT_GRADES.items()}
