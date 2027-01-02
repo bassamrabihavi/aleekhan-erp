@@ -20,12 +20,12 @@ import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { useOnline } from "../lib/hooks";
 import { toneLabel } from "../lib/labels";
 import { clockFa, ENTRY_KIND, ENTRY_STATUS, LINE_BLOCKERS, minutesFa, NO_SWU_WHY, pieces, reason7, SHIFT_STATUS } from "../lib/labels07";
-import { useOpenActivities, usePerformance, useStations, useTerminalWork } from "../lib/queries07";
+import { unread, useOpenActivities, usePerformance, useStations, useTerminalWork, type Source } from "../lib/queries07";
 import type { Intent } from "../lib/useIntent";
 import { useSaver, type Save } from "../lib/useSaver";
 import { moved, useSeen } from "../lib/useSeen";
 import { Denied, InfoButtons, SearchField, StatusFilter } from "./engTemplate";
-import { AlertsPanel, BatchNo, Choices, CyclePanel, DataTime, EventsPanel, FactLines, GoneDialog, Kpi7, NoSwu, OfflineStrip, PiecesField, ReasonChoices, RefreshButton, RulesPanel, ScrollBox, SavedStrip, SaveState, StepDialog, T7Page, Table7, WhyField, WhyLine, type Alert7, type CycleStep } from "./phase07Shared";
+import { AlertsPanel, BatchNo, cellFor, Choices, CyclePanel, cycleUnknown, DataTime, EventsPanel, FactLines, GoneDialog, Kpi7, MessageBar, NoSwu, NOT_KNOWN, PiecesField, Read7, ReadNote, ReasonChoices, RefreshButton, RulesPanel, ScrollBox, StepDialog, T7Page, Table7, WhyField, WhyLine, type Alert7, type CycleStep } from "./phase07Shared";
 
 const TITLE = "ترمینال اپراتور — ثبت سریع عملیات";
 const OWNER = "مالک: تولید. منبع: کارهای خط شما، دفتر تعداد تولید و شیفت باز خط. فقط کار خودتان نشان داده می‌شود.";
@@ -57,6 +57,8 @@ function Terminal() {
   const { intent, save, saved, setSaved } = useSaver(close);
   const stations = useStations(work.data?.line?.line_id ?? null);
 
+  const src = { work: { name: "کار شما", q: work }, acts: { name: "وضع کار باز", q: acts }, stations: { name: "ایستگاه‌ها", q: stations } } satisfies Record<string, Source>;
+
   const d = work.data;
   const mine = (d?.items ?? []).filter((x) => x.running_activity_id !== null);
   const current = mine.find((x) => x.batch_operation_id === picked) ?? mine[0] ?? null;
@@ -69,7 +71,7 @@ function Terminal() {
 
   const lineless = !!d && d.line === null;
   const busy = intent.pending || intent.unsaved;
-  const why = !canRecord ? "ثبت کار برای نقش شما نیست." : !online ? "ارتباط قطع است؛ چیزی ثبت نمی‌شود." : intent.settling ? "ثبت شد؛ فهرست‌ها تازه می‌شود." : busy ? "ثبت قبلی هنوز تأیید نشده است." : null;
+  const why = !canRecord ? "ثبت کار برای نقش شما نیست." : !online ? "ارتباط قطع است؛ چیزی ثبت نمی‌شود." : intent.settling ? "ثبت شد؛ فهرست‌ها تازه می‌شود." : busy ? "ثبت قبلی هنوز تأیید نشده است." : unread(work) ? "کار شما دریافت نشد؛ «تلاش مجدد» را بزنید." : unread(acts) ? "وضع کار باز شما دریافت نشد؛ «تلاش مجدد» را بزنید." : null;
   const needsRunning = why ?? (act?.state === "RUNNING" ? null : act ? (notMine(current) ?? "کار متوقف است؛ اول آن را ادامه دهید.") : "اول کاری را شروع کنید.");
   const startWhy = why ?? (act?.state === "RUNNING" || ready.length > 0 ? null : act?.state === "PAUSED" ? notMine(current) : lineless ? reason7("PERSON_HAS_NO_LINE") : "کاری برای شروع نیست.");
   const fig = (n: number | undefined): string => (work.isPending ? "…" : n === undefined ? "—" : toFaDigits(n));
@@ -88,17 +90,11 @@ function Terminal() {
           <button type="button" className="btn btn--primary btn--compact" disabled={needsRunning !== null} title={needsRunning ?? undefined} onClick={() => { open("output"); }} data-testid="head-output">ثبت خروجی</button>
         </>
       }
-      notices={
-        <>
-          <OfflineStrip />
-          {inDialog ? null : <SaveState intent={intent} />}
-          <SavedStrip notice={saved} onClose={() => { setSaved(null); }} />
-        </>
-      }
+      bar={<MessageBar intent={intent} inDialog={inDialog} saved={saved} onClose={() => { setSaved(null); }} />}
       kpiLabel="خلاصه کار فعلی"
       kpis={
         <>
-          <Kpi7 label="سریال جاری" value={work.isPending ? "…" : current ? <bdi dir="ltr">{toFaDigits(current.serial_number)}</bdi> : "—"} note={current ? current.operation_title_fa : "کاری شروع نشده"} testId="kpi-serial" />
+          <Kpi7 label="سریال جاری" value={work.isPending ? "…" : current ? <bdi dir="ltr">{toFaDigits(current.serial_number)}</bdi> : "—"} note={current ? current.operation_title_fa : d ? "کاری شروع نشده" : unread(work) ? "دریافت نشد" : "—"} testId="kpi-serial" />
           <Kpi7 label="هدف این شیفت" value={<NoSwu testId="kpi-target-value" />} note="منتظر عدد SWU" testId="kpi-target" />
           <Kpi7 label="خروجی پذیرفته‌شده" value={fig(current?.done_qty)} note="عدد سالم در این عملیات" tone="good" testId="kpi-done" />
           <Kpi7 label="مانده عملیات" value={fig(current?.remaining_qty)} note="عدد" tone="warn" testId="kpi-left" />
@@ -108,8 +104,8 @@ function Terminal() {
         <>
           <section className="panel p3panel p7work" aria-labelledby="work-title" data-fid="work" data-testid="work-panel">
             <div className="p3panel__head"><div><h2 id="work-title">کار فعلی اپراتور</h2><p className="p7sub">فقط کار خودتان</p></div></div>
-            <DataView query={work} loading="در حال دریافت کار شما…" errorTitle="کار شما دریافت نشد">
-              {() => (
+            <Read7 sources={[src.work, src.acts, src.stations]} loading="در حال دریافت کار شما…">
+              {(missing) => (
                 <>
                   <ul className="p7tiles" aria-label="تعداد این عملیات">
                     <li className="p7tiles__tile"><strong data-testid="tile-done">{fig(current?.done_qty)}</strong><span>انجام‌شده</span></li>
@@ -121,7 +117,8 @@ function Terminal() {
                     <Big tone="pause" label="توقف" why={needsRunning} onClick={() => { open("pause"); }} testId="do-pause" />
                     <Big tone="scrap" label="ضایعات" why={needsRunning} onClick={() => { open("scrap"); }} testId="do-scrap" />
                   </div>
-                  <ScrollBox className="p7side" label="مشخصات کار فعلی" what="مورد" items=".p7why, .p7facts__row" testId="work-facts">
+                  <ScrollBox className="p7side" label="مشخصات کار فعلی" what="مورد" items=".p7unread, .stale, .p7why, .p7facts__row" testId="work-facts">
+                  {missing}
                   <WhyLine why={[startWhy, needsRunning]} testId="pad-why" />
                   <FactLines
                     rows={[
@@ -134,7 +131,7 @@ function Terminal() {
                         ),
                       }] : []),
                       { label: "اپراتور", value: me?.user.display_name ?? "—", testId: "fact-me" },
-                      { label: "خط / ایستگاه", value: d?.line ? `${d.line.title_fa} / ${stations.data?.find((s) => s.station_id === act?.station_id)?.title_fa ?? "بدون ایستگاه"}` : "خطی برای شما ثبت نشده", testId: "fact-line" },
+                      { label: "خط / ایستگاه", value: d?.line ? `${d.line.title_fa} / ${stations.data?.find((s) => s.station_id === act?.station_id)?.title_fa ?? (unread(acts) || (act?.station_id && unread(stations)) ? "ایستگاه معلوم نیست" : "بدون ایستگاه")}` : d ? "خطی برای شما ثبت نشده" : NOT_KNOWN, testId: "fact-line" },
                       { label: "OPC معتبر", value: current ? `${current.operation_title_fa} (نسخه آزادشده)` : "—", testId: "fact-opc" },
                       { label: "ابزار لازم", value: !current ? "—" : current.start_blockers.includes("TOOL_NOT_READY") ? "آماده نیست" : "مانعی ثبت نشده", testId: "fact-tool" },
                       { label: "وضعیت اتصال", value: online && !work.isError ? "وصل" : "قطع — چیزی ثبت نمی‌شود", testId: "fact-net" },
@@ -144,29 +141,30 @@ function Terminal() {
                   {act ? <button type="button" className="btn btn--outline p7end" disabled={why !== null} title={why ?? undefined} onClick={() => { open("close"); }} data-testid="do-close">پایان این کار</button> : null}
                 </>
               )}
-            </DataView>
+            </Read7>
           </section>
-          <AlertsPanel items={alertsOf(d, current, act, lineless)} loading={work.isPending} />
+          <AlertsPanel items={alertsOf(d, current, act, lineless)} sources={[src.work, src.acts]} />
         </>
       }
       main={
         <>
           <CyclePanel
             hint="سریال، دستور کار، شیفت"
-            steps={cycle(d, current, act)}
+            sources={[src.work, src.acts]}
+            steps={cycleUnknown(cycle(d, current, act), [true, d !== undefined, !unread(work) && !unread(acts), !unread(work) && !unread(acts)])}
             strip={
               <p className="p6trace p7strip" data-testid="current-strip">
                 {current ? <><span className="p3pill">سریال <bdi dir="ltr">{toFaDigits(current.serial_number)}</bdi></span> روی این دستور کار فعال هستید؛ خروجی فقط تا تعداد رسیده پذیرفته می‌شود.</> : <><span className="p3pill">بدون کار باز</span> با «شروع» یکی از کارهای آماده خط را بردارید.</>}
               </p>
             }
           />
-          <Recent work={work} mayFix={shiftNow?.corrected_by === "LINE"} blocked={why} onWrong={(e) => { intent.reset(); setWrong(e); }} onMine={() => { setStep("mine"); }} canMine={!!shiftNow && can(PERM7.performanceRead)} />
+          <Recent work={work} source={src.work} mayFix={shiftNow?.corrected_by === "LINE"} blocked={why} onWrong={(e) => { intent.reset(); setWrong(e); }} onMine={() => { setStep("mine"); }} canMine={!!shiftNow && can(PERM7.performanceRead)} />
         </>
       }
       bottom={
         <>
           <EventsPanel
-            loading={work.isPending}
+            sources={[src.work]}
             empty="در این شیفت چیزی ثبت نکرده‌اید."
             items={(d?.recent_entries ?? []).map((e) => ({ key: e.entry_id, text: `${toFaDigits(e.qty)} عدد ${toneLabel(ENTRY_KIND, e.kind).label}${e.reversed ? " (برگشت خورد)" : ""}`, at: clockFa(e.occurred_at), tone: e.kind === "OUTPUT" ? ("ok" as const) : ("warn" as const) }))}
           />
@@ -174,7 +172,7 @@ function Terminal() {
         </>
       }
     >
-      {step === "start" ? <StartDialog act={act} current={current} ready={ready} stations={(stations.data ?? []).filter((s) => s.status === "ACTIVE").map((s) => ({ id: s.station_id, label: s.title_fa }))} intent={intent} save={save} onClose={close} /> : null}
+      {step === "start" ? <StartDialog act={act} current={current} ready={ready} stations={(stations.data ?? []).filter((s) => s.status === "ACTIVE").map((s) => ({ id: s.station_id, label: s.title_fa }))} source={src.stations} intent={intent} save={save} onClose={close} /> : null}
       {step === "output" && act && current ? <OutputDialog act={act} item={current} intent={intent} save={save} onClose={close} /> : null}
       {step === "pause" && act ? <PauseDialog act={act} away={notMine(current)} intent={intent} save={save} onClose={close} /> : null}
       {step === "scrap" && act && current ? <ScrapDialog act={act} item={current} intent={intent} save={save} onClose={close} /> : null}
@@ -223,7 +221,7 @@ function alertsOf(d: TerminalWork | undefined, item: WorkItem | null, act: Activ
 }
 
 // ------------------------------------------------------------------------------------------- the own entries
-function Recent({ work, mayFix, blocked, onWrong, onMine, canMine }: { work: ReturnType<typeof useTerminalWork>; mayFix: boolean; blocked: string | null; onWrong: (e: TerminalEntry) => void; onMine: () => void; canMine: boolean }) {
+function Recent({ work, source, mayFix, blocked, onWrong, onMine, canMine }: { work: ReturnType<typeof useTerminalWork>; source: Source; mayFix: boolean; blocked: string | null; onWrong: (e: TerminalEntry) => void; onMine: () => void; canMine: boolean }) {
   const [term, setTerm] = useState("");
   const [status, setStatus] = useState("");
   const t = term.trim();
@@ -245,13 +243,15 @@ function Recent({ work, mayFix, blocked, onWrong, onMine, canMine }: { work: Ret
       }
       note={<DataTime query={work} at={work.data?.server_time} />}
     >
-      <DataView query={work} loading="در حال دریافت ثبت‌ها…" errorTitle="ثبت‌های شما دریافت نشد">
-        {(x) => {
-          const rows = x.recent_entries.filter((e) => (!t || e.serial_number.includes(t) || toFaDigits(e.serial_number).includes(toFaDigits(t)) || e.operation_title_fa.includes(t)) && (!status || (status === "REVERSED") === e.reversed));
+      <Read7 sources={[{ name: "ثبت‌های شما", q: source.q }]} loading="در حال دریافت ثبت‌ها…">
+        {(missing) => {
+          const x = work.data;
+          const rows = (x?.recent_entries ?? []).filter((e) => (!t || e.serial_number.includes(t) || toFaDigits(e.serial_number).includes(toFaDigits(t)) || e.operation_title_fa.includes(t)) && (!status || (status === "REVERSED") === e.reversed));
           return (
             <>
-            {x.recent_truncated ? <p className="field__hint p7cut" data-testid="recent-cut">فقط ۱۰۰ ثبت آخر نشان داده شده است.</p> : null}
+            {x?.recent_truncated ? <p className="field__hint p7cut" data-testid="recent-cut">فقط ۱۰۰ ثبت آخر نشان داده شده است.</p> : null}
             <ScrollBox className="p3tablewrap" label="جدول ثبت‌های اخیر" what="ردیف" items="tbody tr" table>
+              {missing}
               <table className="p3table p7table" data-testid="recent-table">
                 <thead><tr><th scope="col">زمان</th><th scope="col">سریال</th><th scope="col">عملیات</th><th scope="col">خروجی سالم</th><th scope="col">ضایعات</th><th scope="col">توقف (دقیقه)</th><th scope="col">وضعیت</th></tr></thead>
                 <tbody>
@@ -259,7 +259,7 @@ function Recent({ work, mayFix, blocked, onWrong, onMine, canMine }: { work: Ret
                     <tr key={e.entry_id} data-testid="recent-row">
                       <td>{clockFa(e.occurred_at)}</td>
                       <td><bdi dir="ltr">{toFaDigits(e.serial_number)}</bdi></td>
-                      <td>{e.operation_title_fa}</td>
+                      <td className={cellFor(e.operation_title_fa)}>{e.operation_title_fa}</td>
                       <td>{e.kind === "OUTPUT" ? toFaDigits(e.qty) : "—"}</td>
                       <td>{e.kind === "SCRAP" ? toFaDigits(e.qty) : e.kind === "REWORK_OPEN" ? `${toFaDigits(e.qty)} (دوباره‌کاری)` : "—"}</td>
                       <td title="توقف روی هر ثبت جدا نگه داشته نمی‌شود؛ دقیقه‌ها در «کارکرد من» است.">—</td>
@@ -269,14 +269,14 @@ function Recent({ work, mayFix, blocked, onWrong, onMine, canMine }: { work: Ret
                       </td>
                     </tr>
                   ))}
-                  {rows.length === 0 ? <tr><td colSpan={7} className="table__empty" data-testid="recent-empty">{x.recent_entries.length > 0 ? "ثبتی با این جستجو نیست." : x.shift ? "در این شیفت هنوز چیزی ثبت نکرده‌اید." : "شیفت بازی برای خط شما نیست."}</td></tr> : null}
+                  {rows.length === 0 ? <tr><td colSpan={7} className="table__empty" data-testid="recent-empty">{!x ? NOT_KNOWN : x.recent_entries.length > 0 ? "ثبتی با این جستجو نیست." : x.shift ? "در این شیفت هنوز چیزی ثبت نکرده‌اید." : "شیفت بازی برای خط شما نیست."}</td></tr> : null}
                 </tbody>
               </table>
             </ScrollBox>
             </>
           );
         }}
-      </DataView>
+      </Read7>
     </Table7>
   );
 }
@@ -295,7 +295,7 @@ function MineDialog({ shiftId, onClose }: { shiftId: string; onClose: () => void
                 <tbody>
                   {x.rows.map((r) => (
                     <tr key={r.opc_operation_id}>
-                      <td>{r.operation_title_fa}{r.group_work ? <small className="cell-sub">کار گروهی</small> : null}</td>
+                      <td className={cellFor(r.operation_title_fa)}>{r.operation_title_fa}{r.group_work ? <small className="cell-sub">کار گروهی</small> : null}</td>
                       <td>{toFaDigits(r.good_qty)}</td>
                       <td>{toFaDigits(r.scrap_qty)}</td>
                       <td>{minutesFa(r.worked_person_min)}</td>
@@ -317,7 +317,7 @@ function MineDialog({ shiftId, onClose }: { shiftId: string; onClose: () => void
 }
 
 // ------------------------------------------------------------------------------------------- one action per step
-function StartDialog({ act, current, ready, stations, intent, save, onClose }: { act: Activity | null; current: WorkItem | null; ready: WorkItem[]; stations: { id: string; label: string }[]; intent: Intent; save: Save; onClose: () => void }) {
+function StartDialog({ act, current, ready, stations, source, intent, save, onClose }: { act: Activity | null; current: WorkItem | null; ready: WorkItem[]; stations: { id: string; label: string }[]; source: Source; intent: Intent; save: Save; onClose: () => void }) {
   const [other, setOther] = useState(false);
   const [id, setId] = useState("");
   const [at, setAt] = useState<"pick" | "confirm">("pick");
@@ -339,7 +339,7 @@ function StartDialog({ act, current, ready, stations, intent, save, onClose }: {
               </select>
             )}
           </Field>
-        ) : null}
+        ) : <ReadNote sources={[source]} />}
         <button type="button" className="btn btn--link" onClick={() => { intent.reset(); setAt("pick"); }}>انتخاب کار دیگر</button>
       </StepDialog>
     );

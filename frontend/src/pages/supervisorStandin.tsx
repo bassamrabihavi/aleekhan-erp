@@ -43,7 +43,7 @@ function Standin({ choice, lineTitle, intent, save, onClose }: Act & { choice: S
   const next = choice.candidates.find((c) => c.user_id === picked);
   const old = choice.supervisor.display_name;
   const send = () =>
-    save("تعیین سرپرست جایگزین", `${next ? nameText(next.display_name, next.name_mark) : "سرپرست تازه"} به‌جای ${old} تحویل را بررسی می‌کند. سامانه به او پیام نمی‌فرستد؛ خودتان خبر بدهید.`, (key) =>
+    save("تعیین سرپرست جایگزین", `${next ? nameText(next.display_name, next.name_mark, "USERNAME") : "سرپرست تازه"} به‌جای ${old} تحویل را بررسی می‌کند. سامانه به او پیام نمی‌فرستد؛ خودتان خبر بدهید.`, (key) =>
       send7(`/production/shifts/${choice.shift_instance_id}/supervisor`, g7.shift, { supervisor_user_id: picked, reason: why.trim() }, key, (seen ?? choice).row_version));
   return (
     <StepDialog title={TITLE} onClose={onClose} intent={intent} changed={news} testId="standin-dialog" fields={FIELDS} submit="تعیین جایگزین" disabled={!next || why.trim().length < 3} onSubmit={send}>
@@ -54,7 +54,7 @@ function Standin({ choice, lineTitle, intent, save, onClose }: Act & { choice: S
           {choice.waiting_handovers.map((h) => <li key={h.handover_id} className="p7presence__row"><span>شیفت {formatJalaliDate(h.business_date)} — منتظر از {formatJalaliDateTime(h.submitted_at)}</span></li>)}
         </ul>
       </div>
-      <Choices legend="چه کسی به‌جای او بررسی کند؟" value={next ? picked : ""} onChange={setPicked} testId="standin-candidate" empty="سرپرست دیگری برای این خط نیست که بتواند جایگزین شود. اول باید نقش سرپرست این خط به کسی داده شود." options={choice.candidates.map((c) => ({ id: c.user_id, label: <Name name={c.display_name} mark={c.name_mark} /> }))} />
+      <Choices legend="چه کسی به‌جای او بررسی کند؟" value={next ? picked : ""} onChange={setPicked} testId="standin-candidate" empty="سرپرست دیگری برای این خط نیست که بتواند جایگزین شود. اول باید نقش سرپرست این خط به کسی داده شود." options={choice.candidates.map((c) => ({ id: c.user_id, label: <Name name={c.display_name} mark={c.name_mark} kind="USERNAME" /> }))} />
       <div className="p6warn" data-testid="standin-effect">
         <strong>چه چیزی عوض می‌شود؟</strong>
         <ul className="notice__list">

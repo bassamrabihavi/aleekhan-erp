@@ -16,6 +16,7 @@ import { pathToFileURL } from "node:url";
 
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
+import { endMessage, failReads, FAILS, isPage7, MESSAGES, showMessage, type Fail, type Message } from "./messages";
 import { CATALOG, DATA_ROW_KINDS, HAND_FRAMES, HAND_PAGES, HEIGHTS, MOCKUPS, OUT_DIR, REPO, SHEET_FRAMES, SHOT_WIDTHS, SPEC_DIR, STRUCTURE, THRESHOLD, WIDTHS, type MockupDef, type Width } from "./config";
 import { asBuiltPage, grayCrops, measure, type CropReq, type PageMeasure, type Probe } from "./measure";
 import { pageResult, renderMarkdown, scoreWidth, type PageResult, type PageSpec, type SpecRegion, type WidthResult } from "./score";
@@ -281,6 +282,8 @@ const FLOOR = {
   handovers: count("FIDELITY_FLOOR_HANDOVERS"),
   longest: process.env.FIDELITY_FLOOR_LONGEST === "1",
 };
+/** What the person sees on the page itself (messages.ts, REV-2161, REV-2162): a message, or reads that failed. */
+const SHOWN = { message: oneOf("FIDELITY_MESSAGE", MESSAGES) as Message | "", fail: oneOf("FIDELITY_FAIL", FAILS) as Fail | "" };
 if (FLOOR.twoWorks && (FLOOR.noWork || FLOOR.noShift)) throw new Error("FIDELITY_FLOOR_TWO_WORKS contradicts _NO_WORK and _NO_SHIFT");
 /** Python that changes the seeded floor and prints what is there afterwards, so that a switch without effect is seen. Entries
  * beyond the pieces that are left are recorded and taken back; both kinds of line stand in the lists. */
@@ -545,17 +548,21 @@ async function loadOnce(s: Session, spec: PageSpec, route: string): Promise<bool
   await s.page.waitForLoadState("networkidle");
   await expect(s.page.locator(".state--loading")).toHaveCount(0); // every DataView has its data
   // a transient dev-server refusal (Vite proxy ECONNREFUSED under load) shows an error / stale state: never score it
-  return (await s.page.locator('[data-testid="state-error"], [data-testid="state-stale"]').count()) === 0;
+  const errors = await s.page.locator('[data-testid="state-error"], [data-testid="state-stale"]').count();
+  return SHOWN.fail && isPage7(spec.page) ? errors > 0 : errors === 0; // with FIDELITY_FAIL the error is what is measured
 }
 
 async function openBuilt(s: Session, spec: PageSpec, route: string, w: Width): Promise<void> {
   await s.page.setViewportSize({ width: w, height: HEIGHTS[w] });
+  if (SHOWN.message || SHOWN.fail) await endMessage(s.page);
+  if (SHOWN.fail) await failReads(s.page, spec.page, SHOWN.fail);
   let clean = false;
   for (let attempt = 1; attempt <= 3 && !clean; attempt++) {
     clean = await loadOnce(s, spec, route);
     if (!clean) await s.page.reload();
   }
   expect(clean, `page ${spec.page} at ${w}: an error / stale state stayed after 3 loads`).toBe(true);
+  if (SHOWN.message) await showMessage(s.page, spec.page, SHOWN.message);
   await s.page.evaluate(() => { window.scrollTo(0, 0); });
   await waitLayoutStable(s.page);
 }

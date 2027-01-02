@@ -22,7 +22,7 @@ function useFocusBack(settling: boolean): void {
   const last = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const keep = (e: FocusEvent) => {
-      if (e.target instanceof HTMLElement && !e.target.closest('[role="dialog"]')) last.current = e.target;
+      if (e.target instanceof HTMLElement && !e.target.closest('[role="dialog"], .p7bar')) last.current = e.target;
     };
     document.addEventListener("focusin", keep);
     return () => { document.removeEventListener("focusin", keep); };

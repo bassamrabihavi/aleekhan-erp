@@ -10,6 +10,7 @@ import { g5, get5, K5, PERM5, type Downtime, type DowntimeKind, type Machine } f
 import { PERM7, send7, type CalibrationRecord, type MaintenanceOrder, type MeasuringInstrument } from "../api/phase07";
 import { useAuth } from "../auth/context";
 import { DataView, ForbiddenState } from "../components/DataView";
+import { EmptyState } from "../components/States";
 import { Field, ShortId } from "../components/Form";
 import { Kpi, PageHead, PageInfoButtons } from "../components/Phase02";
 import { TableWrap } from "../components/Phase03";
@@ -21,13 +22,13 @@ import { toneLabel } from "../lib/labels";
 import { DOWNTIME_KIND, DOWNTIME_STATUS, faDay, faTime, localInputToUtc, MACHINE_STATUS, minutesText, tehranIsoDate, tehranMidnight } from "../lib/labels05";
 import { byUrgency, FIELD51, machineCode, nextServiceOf, ORDER_KIND, servicesAhead } from "../lib/labels07";
 import { lineName, useLines } from "../lib/queries05";
-import { useInstruments, useMachines7, useMachineStops, useOpenOrders, useServerTick, useServerNow } from "../lib/queries07";
+import { readingNow, unread, useInstruments, useMachines7, useMachineStops, useOpenOrders, useServerTick, useServerNow, type Source } from "../lib/queries07";
 import { useSaver } from "../lib/useSaver";
 import { moved, useSeen } from "../lib/useSeen";
 import { CalibrationChip, CalibrationDialog, CertificateDialog, HistoryDialog, InstrumentsSection, NewInstrumentDialog } from "./maintenanceInstruments";
 import { CancelOrderDialog, DoneDialog, DueText, MachineRef, NewOrderDialog, OrderDialog, OrdersSection, PartDialog, type Writer } from "./maintenanceOrders";
 import { P5Tabs, Section } from "./phase05Shared";
-import { GoneDialog, OfflineStrip, SavedStrip, SaveState, StepDialog, WhyField, WhyLine } from "./phase07Shared";
+import { GoneDialog, MessageBar, NOT_KNOWN, Read7, ReadNote, StepDialog, WhyField, WhyLine } from "./phase07Shared";
 
 const WEEK_MS = 7 * 86_400_000;
 const PAGE = "نگهداری و تعمیرات · صفحه ۵۱";
@@ -91,6 +92,9 @@ function MachinesWorkspace() {
   const whyTool = can(PERM7.instrumentManage) ? busy : `ثبت ابزار و کالیبراسیون با ${OFFICER} است؛ نقش شما فقط می‌بیند.`;
   const whyStop = can(PERM5.downtimeRecord) ? busy : `ثبت توقف ماشین با ${OFFICER}، مدیر تولید یا سرپرست خط است.`;
 
+  const src = { machines: { name: "ماشین‌ها", q: machines }, stops: { name: "توقف‌ها", q: stops }, orders: { name: "دستورهای تعمیر", q: orders }, tools: { name: "ابزارها", q: tools }, lines: { name: "خط‌ها", q: lines } } satisfies Record<string, Source>;
+  const noMachines = unread(machines) ? "فهرست ماشین‌ها دریافت نشد؛ «تلاش مجدد» را بزنید." : null;
+
   const count = (ready: boolean, n: number) => (ready ? toFaDigits(n) : "—");
   const noNote = (may: boolean, failed: boolean) => (!may ? "برای نقش شما باز نیست" : failed ? "از سرور نرسید" : "در حال دریافت…");
   const broken = down.filter((d) => d.kind === "BREAKDOWN" && Date.parse(d.start_at) <= now).length;
@@ -119,14 +123,11 @@ function MachinesWorkspace() {
                   { label: "آموزش", detail: "هنوز داده‌ای در سامانه ندارد" },
                 ]}
               />
-              <MaybeButton className="btn btn--primary btn--compact" label="درخواست تعمیر" why={whyOrder} onClick={() => { open({ k: "order-new" }); }} testId="order-new" />
+              <MaybeButton className="btn btn--primary btn--compact" label="درخواست تعمیر" why={whyOrder ?? noMachines} onClick={() => { open({ k: "order-new" }); }} testId="order-new" />
             </>
           }
         />
         <P5Tabs current="machines" />
-        <OfflineStrip />
-        {dlg ? null : <SaveState intent={intent} fields={FIELD51} />}
-        <SavedStrip notice={saved} onClose={() => { setSaved(null); }} />
         <ul className="kpis" data-fid="kpis" aria-label="شاخص‌های ماشین‌ها">
           <Kpi label="ماشین فعال" value={count(!!machines.data, all.filter((m) => m.status === "IN_SERVICE").length)} note={machines.data ? `در خدمت از ${toFaDigits(all.length)} ماشین ثبت‌شده` : noNote(sees.machines, machines.isError)} testId="kpi-active" />
           <Kpi label="خرابی در جریان" value={count(!!stops.data, broken)} note={stops.data ? "توقف خرابی باز؛ اثر برنامه‌ریزی" : noNote(sees.machines, stops.isError)} tone={broken > 0 ? "critical" : undefined} testId="kpi-breakdowns" />
@@ -137,28 +138,30 @@ function MachinesWorkspace() {
         <div className="grid-main grid-main--p51">
           <Section
             fid="machines" title="ماشین‌آلات و وضعیت عملیات" titleId="p51-machines" testId="machines-panel"
-            extra={<MaybeButton className="btn btn--outline btn--compact" label="ثبت توقف ماشین" why={whyStop} onClick={() => { open({ k: "stop-new" }); }} testId={whyStop === null ? "downtime-new" : "downtime-new-disabled"} />}
+            extra={<MaybeButton className="btn btn--outline btn--compact" label="ثبت توقف ماشین" why={whyStop ?? noMachines} onClick={() => { open({ k: "stop-new" }); }} testId={(whyStop ?? noMachines) === null ? "downtime-new" : "downtime-new-disabled"} />}
           >
             <WhyLine why={[whyStop]} testId="stops-why" />
             {!sees.machines ? <ForbiddenState /> : (
-              <DataView query={machines} loading="در حال دریافت ماشین‌ها…" errorTitle="فهرست ماشین‌ها دریافت نشد" isEmpty={(d) => d.items.length === 0} empty={{ title: "ماشینی در محدوده شما ثبت نشده است." }}>
-                {(d) => (
+              <Read7 sources={[src.machines, src.stops, ...(sees.orders ? [src.orders] : []), src.lines]} loading="در حال دریافت ماشین‌ها…">
+                {(missing) => machines.data?.items.length === 0 ? <EmptyState title="ماشینی در محدوده شما ثبت نشده است." /> : (
                   <TableWrap>
+                    {missing}
                     <table className="table table--plain p51table" data-testid="machines-table">
                       <thead><tr><th scope="col">ماشین</th><th scope="col">موقعیت</th><th scope="col">وضعیت</th><th scope="col">سرویس بعدی</th><th scope="col">اثر ظرفیت</th></tr></thead>
                       <tbody>
-                        {d.items.map((m) => (
-                          <MachineRow key={m.machine_id} m={m} lines={lines.data?.items} down={activeDown(down, m.machine_id, now)} stopsKnown={stops.data !== undefined} service={!sees.orders || orders.data ? nextServiceOf(m.machine_id, jobs, down, today, now) : undefined} picked={m.machine_id === chosen} onPick={() => { setPicked(m.machine_id); }} />
+                        {!machines.data ? <tr><td colSpan={5} className="table__empty">{NOT_KNOWN}</td></tr> : null}
+                        {all.map((m) => (
+                          <MachineRow key={m.machine_id} m={m} lines={lines.data?.items} down={activeDown(down, m.machine_id, now)} stopsKnown={stops.data !== undefined} serviceGap={unread(stops) || unread(orders)} service={stops.data && (!sees.orders || orders.data) ? nextServiceOf(m.machine_id, jobs, down, today, now) : undefined} picked={m.machine_id === chosen} onPick={() => { setPicked(m.machine_id); }} />
                         ))}
                       </tbody>
                     </table>
                   </TableWrap>
                 )}
-              </DataView>
+              </Read7>
             )}
             <p className="ruleline ruleline--tight">توقف‌ها ظرفیت تقویم ماشین را کم می‌کنند؛ زمان‌بند روی بازه توقف عملیاتی نمی‌گذارد.</p>
           </Section>
-          <AttentionPanel orders={orders} tools={tools} sees={sees} machines={all} today={today} onOrder={(order) => { open({ k: "order", order }); }} onInstrument={(instrument) => { open({ k: "history", instrument }); }} />
+          <AttentionPanel sources={[...(sees.orders ? [src.orders] : []), ...(sees.instruments ? [src.tools] : [])]} orders={orders} tools={tools} sees={sees} machines={all} today={today} onOrder={(order) => { open({ k: "order", order }); }} onInstrument={(instrument) => { open({ k: "history", instrument }); }} />
         </div>
         <Section fid="service-flow" title="گردش سرویس" titleId="p51-flow" testId="service-flow">
           <ol className="steps5 steps5--flow" aria-label="گردش سرویس">
@@ -171,10 +174,11 @@ function MachinesWorkspace() {
           </ol>
           <p className="field__hint">گام‌های کم‌رنگ هنوز در سامانه جای ثبت ندارند.</p>
         </Section>
-        {sees.orders ? <OrdersSection machines={all} today={today} why={whyOrder} onNew={() => { open({ k: "order-new" }); }} onOpen={(order) => { open({ k: "order", order }); }} /> : null}
+        {sees.orders ? <OrdersSection machines={all} today={today} why={whyOrder ?? noMachines} onNew={() => { open({ k: "order-new" }); }} onOpen={(order) => { open({ k: "order", order }); }} /> : null}
         {sees.instruments ? <InstrumentsSection today={today} why={whyTool} mayWrite={can(PERM7.instrumentManage)} onNew={() => { open({ k: "instrument-new" }); }} onHistory={(instrument) => { open({ k: "history", instrument }); }} onCalibrate={(instrument) => { open({ k: "calibrate", instrument }); }} /> : null}
         {sees.machines ? <StopsSection stops={stops} machines={all} now={now} busy={busy} onRelease={(stop) => { open({ k: "release", stop }); }} onCancel={(stop) => { open({ k: "stop-cancel", stop }); }} /> : null}
         {chosen !== null ? <MachineCapacity machine={all.find((m) => m.machine_id === chosen) ?? null} lines={lines.data?.items} now={now} /> : null}
+        <MessageBar intent={intent} inDialog={dlg !== null} saved={saved} onClose={() => { setSaved(null); }} fields={FIELD51} />
       </div>
       {dlg ? <Dialogs d={dlg} w={w} machines={all} stops={down} orders={jobs} tools={tools.data?.items ?? []} today={today} chosen={chosen ?? ""} whyOrder={whyOrder} whyTool={whyTool} mayTool={can(PERM7.instrumentManage)} open={open} /> : null}
     </>
@@ -203,7 +207,7 @@ const FLOW: readonly (readonly [string, string | null])[] = [
   ["آماده ظرفیت", "آزادسازی توقف ماشین"],
 ];
 
-function MachineRow({ m, lines, down, stopsKnown, service, picked, onPick }: { m: Machine; lines: Parameters<typeof lineName>[0]; down: Downtime | undefined; stopsKnown: boolean; service: ReturnType<typeof nextServiceOf> | undefined; picked: boolean; onPick: () => void }) {
+function MachineRow({ m, lines, down, stopsKnown, service, serviceGap, picked, onPick }: { m: Machine; lines: Parameters<typeof lineName>[0]; down: Downtime | undefined; stopsKnown: boolean; serviceGap: boolean; service: ReturnType<typeof nextServiceOf> | undefined; picked: boolean; onPick: () => void }) {
   const effect = down
     ? down.estimated_recovery_at
       ? `توقف عملیات تا ${formatJalaliDateTime(down.estimated_recovery_at)} (برآورد)`
@@ -225,24 +229,24 @@ function MachineRow({ m, lines, down, stopsKnown, service, picked, onPick }: { m
       </td>
       <td className="p51long">{m.shared ? "مشترک بین خطوط" : lineName(lines, m.home_line_id)}</td>
       <td><StatusChip {...toneLabel(MACHINE_STATUS, m.status)} /></td>
-      <td data-testid="machine-service">{service === undefined ? "—" : service === null ? "ثبت نشده" : service === "UNDATED" ? "روز تعیین نشده" : "at" in service ? formatJalaliDateTime(service.at) : <span className={service.late ? "p51late" : undefined}>{formatJalaliDate(service.day)}{service.late ? " — گذشته" : ""}</span>}</td>
+      <td data-testid="machine-service">{service === undefined ? (serviceGap ? NOT_KNOWN : "—") : service === null ? "ثبت نشده" : service === "UNDATED" ? "روز تعیین نشده" : "at" in service ? formatJalaliDateTime(service.at) : <span className={service.late ? "p51late" : undefined}>{formatJalaliDate(service.day)}{service.late ? " — گذشته" : ""}</span>}</td>
       <td className="p51long" data-testid="machine-effect">{effect}</td>
     </tr>
   );
 }
 
 /** What waits for somebody: open orders, the day that is over first, and instruments that must not be used. */
-function AttentionPanel({ orders, tools, sees, machines, today, onOrder, onInstrument }: { orders: ReturnType<typeof useOpenOrders>; tools: ReturnType<typeof useInstruments>; sees: { orders: boolean; instruments: boolean }; machines: readonly Machine[]; today: string; onOrder: (o: MaintenanceOrder) => void; onInstrument: (i: MeasuringInstrument) => void }) {
+function AttentionPanel({ sources, orders, tools, sees, machines, today, onOrder, onInstrument }: { sources: readonly Source[]; orders: ReturnType<typeof useOpenOrders>; tools: ReturnType<typeof useInstruments>; sees: { orders: boolean; instruments: boolean }; machines: readonly Machine[]; today: string; onOrder: (o: MaintenanceOrder) => void; onInstrument: (i: MeasuringInstrument) => void }) {
   const jobs = [...(orders.data?.items ?? [])].sort((a, b) => (a.due_on ?? "9").localeCompare(b.due_on ?? "9"));
   const bad = (tools.data?.items ?? []).filter((i) => i.status === "ACTIVE" && i.calibration_state !== "VALID").sort(byUrgency);
   const parts = jobs.reduce((n, o) => n + o.spare_parts.length, 0);
-  const waits = (sees.orders && orders.isPending) || (sees.instruments && tools.isPending);
-  const failed = [...(sees.orders && orders.isError ? ["دستورهای تعمیر"] : []), ...(sees.instruments && tools.isError ? ["ابزارها"] : [])];
-  const none = !sees.orders && !sees.instruments ? "دیدن دستورهای تعمیر و ابزارها برای نقش شما باز نیست." : waits ? "در حال دریافت…" : failed.length > 0 ? null : "دستور باز یا ابزار نامعتبری نیست.";
+  const waits = sources.some((x) => readingNow(x.q));
+  const failed = sources.some((x) => unread(x.q) || x.q.isError);
+  const none = !sees.orders && !sees.instruments ? "دیدن دستورهای تعمیر و ابزارها برای نقش شما باز نیست." : waits ? "در حال دریافت…" : failed ? NOT_KNOWN : "دستور باز یا ابزار نامعتبری نیست.";
   return (
     <Section fid="maintenance" title="تعمیرات، قطعات و آموزش" titleId="p51-maint" testId="attention-panel">
-      {failed.length > 0 ? <p className="p6warn" role="status" data-testid="attention-failed">{failed.join(" و ")} از سرور نرسید یا تازه نیست.</p> : null}
       <TableWrap>
+        {failed ? <div data-testid="attention-failed"><ReadNote sources={sources} /></div> : null}
         <table className="table table--plain p51table p51table--side" data-testid="attention-table">
           <thead><tr><th scope="col">درخواست</th><th scope="col">نوع</th><th scope="col">وضعیت</th><th scope="col">مالک</th></tr></thead>
           <tbody>
@@ -268,7 +272,7 @@ function AttentionPanel({ orders, tools, sees, machines, today, onOrder, onInstr
       </TableWrap>
       <ul className="bullets bullets--tight">
         <li className="bullet"><strong>اثر خرابی</strong><p>توقف باز پنجره کاری ماشین را می‌بندد؛ ترمیم برنامه در صفحه ۳۱.</p></li>
-        <li className="bullet"><strong>قطعات یدکی</strong><p data-testid="parts-count">{!sees.orders ? "برای نقش شما باز نیست." : orders.data ? `${toFaDigits(parts)} قلم برای دستورهای باز؛ به خرید و انبار وصل نیست.` : "—"}</p></li>
+        <li className="bullet"><strong>قطعات یدکی</strong><p data-testid="parts-count">{!sees.orders ? "برای نقش شما باز نیست." : orders.data ? `${toFaDigits(parts)} قلم برای دستورهای باز؛ به خرید و انبار وصل نیست.` : unread(orders) ? "دریافت نشد" : "—"}</p></li>
         <li className="bullet"><strong>کالیبراسیون</strong><p>ابزار منقضی، مردود یا کالیبره‌نشده برای اندازه‌گیری مجاز نیست.</p></li>
       </ul>
     </Section>
@@ -498,7 +502,7 @@ function MachineCapacity({ machine, lines, now }: { machine: Machine | null; lin
                 ) : cap.isPending ? (
                   <p className="field__hint">در حال دریافت…</p>
                 ) : cap.isError ? (
-                  <p className="field__hint">ظرفیت روزانه دریافت نشد.</p>
+                  <ReadNote sources={[{ name: "ظرفیت روزانه", q: cap }]} />
                 ) : !row ? (
                   <p className="field__hint">این ماشین در مدل ظرفیت نیست.</p>
                 ) : (

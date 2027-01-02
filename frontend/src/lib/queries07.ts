@@ -1,12 +1,26 @@
 // Shared PHASE_07 queries (07.5): live reads of the shop floor and the short reference lists.
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { ApiError } from "../api/client";
 import { PERM4 } from "../api/phase04";
 import { g5, PERM5, type WorkforceMember } from "../api/phase05";
 import { g7, get7, K7, PERM7, type Activity, type BatchOperation, type BatchTransfer, type DatedPage, type MaintenanceUnit, type OrderStatus, type ReasonCode, type ReasonKind, type ReworkOrder, type ShiftInstance, type Station } from "../api/phase07";
 import { useAuth } from "../auth/context";
 import { fetchAllOptions } from "./paging";
+
+/** A list a panel needs, by its Persian name for the message that it is missing (REV-2163). */
+export interface Source {
+  name: string;
+  q: Pick<UseQueryResult, "data" | "error" | "isError" | "isPending" | "fetchStatus" | "errorUpdateCount" | "dataUpdatedAt" | "refetch">;
+}
+/** Asked for and not there: it failed (also while it is tried again), or there is no network to ask. A list this role does
+ * not ask for is not unread. */
+export const unread = (q: Source["q"]): boolean => q.data === undefined && (q.isError || q.fetchStatus === "paused" || (q.fetchStatus === "fetching" && q.errorUpdateCount > 0));
+/** On its way for the first time. */
+export const readingNow = (q: Source["q"]): boolean => q.data === undefined && q.fetchStatus === "fetching" && q.errorUpdateCount === 0;
+/** The server turned this role away. */
+export const notAllowed = (q: Source["q"]): boolean => q.error instanceof ApiError && q.error.kind === "problem" && q.error.status === 403;
 
 const LIVE = { refetchInterval: 30_000, refetchOnReconnect: true } as const;
 

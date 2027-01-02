@@ -14,11 +14,11 @@ import { DataView } from "../components/DataView";
 import { Field } from "../components/Form";
 import { formatJalaliDateTime, toFaDigits } from "../lib/format";
 import { toLatinDigits } from "../lib/jalali";
-import { clockFa, ltr, nameText, reason7 } from "../lib/labels07";
-import { useBatchWork, useLineBatches, useLineHelpers, useMachines7, useMachineStops, useMembers, useOpenActivities, usePausedWork, useStartNeeds, type BatchWork } from "../lib/queries07";
+import { clockFa, ltr, markKind, nameText, reason7, twinsOf, type MarkKind } from "../lib/labels07";
+import { useBatchWork, useLineBatches, useLineHelpers, useMachines7, useMachineStops, useMembers, useOpenActivities, usePausedWork, useStartNeeds, type BatchWork, type Source } from "../lib/queries07";
 import type { Intent } from "../lib/useIntent";
 import type { Save } from "../lib/useSaver";
-import { BatchNo, Choices, FactLines, Name, StepDialog } from "./phase07Shared";
+import { BatchNo, Choices, FactLines, Name, ReadNote, StepDialog } from "./phase07Shared";
 
 interface Act { intent: Intent; save: Save; onClose: () => void }
 
@@ -69,8 +69,10 @@ interface Helper {
   absent: boolean;
   /** Found by name on another line: the title of his line, and whether he is at work now. */
   far?: { title: string | null; busy: boolean };
-  /** His username, when the server says that somebody else has the same name. */
+  /** His username or his crew, when the server says that somebody else has the same name; which of the two is known for
+   * people of the own lines only. */
   mark?: string | null | undefined;
+  kind?: MarkKind;
 }
 /** For a comparison of names as they are typed: one kind of yeh, kaf, space and digit. */
 const foldName = (s: string) => toFaDigits(s).replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/\u200c/g, " ").toLowerCase();
@@ -78,8 +80,8 @@ const foldName = (s: string) => toFaDigits(s).replace(/ي/g, "ی").replace(/ك/g
 function useHelpers(presence: PresenceBoard | undefined, worked: readonly PerformanceRow[]) {
   const members = useMembers();
   const out = new Map<string, Helper>();
-  for (const m of members.data ?? []) out.set(m.member_id, { id: m.member_id, name: m.display_label, line: m.home_line_id, absent: false, mark: m.name_mark });
-  for (const p of presence?.people ?? []) out.set(p.member_id, { id: p.member_id, name: p.display_label, line: out.get(p.member_id)?.line, absent: p.present === false, mark: p.name_mark ?? out.get(p.member_id)?.mark });
+  for (const m of members.data ?? []) out.set(m.member_id, { id: m.member_id, name: m.display_label, line: m.home_line_id, absent: false, mark: m.name_mark, kind: markKind(m, m.name_mark) });
+  for (const p of presence?.people ?? []) out.set(p.member_id, { id: p.member_id, name: p.display_label, line: out.get(p.member_id)?.line, absent: p.present === false, mark: p.name_mark ?? out.get(p.member_id)?.mark, kind: markKind((members.data ?? []).find((m) => m.member_id === p.member_id), p.name_mark ?? out.get(p.member_id)?.mark) });
   for (const r of worked) if (!out.has(r.member_id)) out.set(r.member_id, { id: r.member_id, name: r.display_label, line: undefined, absent: false });
   return { members, people: [...out.values()].sort((a, b) => a.name.localeCompare(b.name, "fa")) };
 }
@@ -91,12 +93,12 @@ function refusedAlready(needs: StartNeeds | undefined, who: readonly Helper[], m
   const [kind, ...more] = needs.machine_classes;
   return [
     ...(who.length > needs.max_persons ? [needs.max_persons === 0 ? "این کار زمان انتظار است و نفر نمی‌گیرد؛ کسی را انتخاب نکنید." : `این کار حداکثر ${toFaDigits(needs.max_persons)} نفر می‌گیرد؛ نفر کمتری انتخاب کنید.`] : []),
-    ...(unskilled.length > 0 ? [`${unskilled.map((p) => nameText(p.name, p.mark)).join("، ")} مهارت لازم این کار را ${unskilled.length > 1 ? "ندارند" : "ندارد"}؛ نفر دیگری انتخاب کنید.`] : []),
+    ...(unskilled.length > 0 ? [`${unskilled.map((p) => nameText(p.name, p.mark, p.kind)).join("، ")} مهارت لازم این کار را ${unskilled.length > 1 ? "ندارند" : "ندارد"}؛ نفر دیگری انتخاب کنید.`] : []),
     ...(more.length > 0 ? ["این کار چند نوع ماشین می‌خواهد و سامانه با یک ماشین آن را شروع نمی‌کند."] : kind && !machine ? [`این کار ماشین می‌خواهد (${kind.label_fa})؛ ماشین را انتخاب کنید.`] : []),
   ];
 }
 
-export function StartForDialog({ line, lines, rows, stations, presence, worked, paused, onResume, intent, save, onClose }: Act & { line: LineRow; lines: readonly LineRow[]; rows: readonly LineRow[]; stations: readonly Station[]; presence: PresenceBoard | undefined; worked: readonly PerformanceRow[]; paused: number; onResume: () => void }) {
+export function StartForDialog({ line, lines, rows, stations, presence, worked, sources, paused, onResume, intent, save, onClose }: Act & { line: LineRow; lines: readonly LineRow[]; rows: readonly LineRow[]; stations: readonly Station[]; presence: PresenceBoard | undefined; worked: readonly PerformanceRow[]; sources: readonly Source[]; paused: number; onResume: () => void }) {
   const lineId = line.line_id;
   const [term, setTerm] = useState("");
   const digits = toLatinDigits(term).replace(/\D/g, "").slice(0, 14);
@@ -112,7 +114,8 @@ export function StartForDialog({ line, lines, rows, stations, presence, worked, 
   const item = items.find((x) => x.id === picked);
 
   const { members, people: near } = useHelpers(presence, worked);
-  const running = useOpenActivities([...K7.shift, "helpers"]).data?.filter((a) => a.state === "RUNNING") ?? [];
+  const open = useOpenActivities([...K7.shift, "helpers"]);
+  const running = open.data?.filter((a) => a.state === "RUNNING") ?? [];
   const [name, setName] = useState("");
   const wanted = name.trim();
   const found = useLineHelpers(lineId, wanted);
@@ -127,9 +130,12 @@ export function StartForDialog({ line, lines, rows, stations, presence, worked, 
   const [station, setStation] = useState("");
   const [machine, setMachine] = useState("");
   const kinds = needs.data?.machine_classes ?? [];
-  const machines = (useMachines7().data?.items ?? []).filter((m) => m.home_line_id === lineId && m.status !== "RETIRED" && (kinds.length === 0 || kinds.some((k) => k.resource_class_id === m.resource_class_id)));
+  const allMachines = useMachines7();
+  const machines = (allMachines.data?.items ?? []).filter((m) => m.home_line_id === lineId && m.status !== "RETIRED" && (kinds.length === 0 || kinds.some((k) => k.resource_class_id === m.resource_class_id)));
   const useMachine = machines.some((m) => m.machine_id === machine) ? machine : "";
-  const stops = useMachineStops().data?.items ?? [];
+  const machineStops = useMachineStops();
+  const stops = machineStops.data?.items ?? [];
+  const lists: Source[] = [...sources, { name: "کارهای باز نفرات", q: open }, { name: "ماشین‌ها", q: allMachines }, { name: "توقف ماشین‌ها", q: machineStops }];
 
   if (at === "work" || !batch) {
     return (
@@ -179,11 +185,12 @@ export function StartForDialog({ line, lines, rows, stations, presence, worked, 
   const gone = [...who, ...left.filter((p) => !isIn(p.id))].filter((p) => !near.some((x) => x.id === p.id) && !far.some((x) => x.id === p.id));
   const others = [...(searched ? far : far.filter((p) => stays(p.id))), ...gone].sort((a, b) => a.name.localeCompare(b.name, "fa"));
   const shown = [...near, ...others].filter(matches);
+  const twins = twinsOf(shown);
   const stopped = item ? whyNot(item.blockers) : "این کار دیگر آماده نیست؛ کار دیگری انتخاب کنید.";
   const checking = needs.isFetching && (needs.isPending || needs.isPlaceholderData);
   const refused = refusedAlready(needs.data, who, useMachine);
   const nobody = needs.data?.max_persons === 0; // waiting time begins without people
-  const names = who.map((p) => nameText(p.name, p.mark)).join("، ");
+  const names = who.map((p) => nameText(p.name, p.mark, p.kind)).join("، ");
   const done = (out: unknown) => {
     const a = (out as { data: Activity }).data;
     return [`${item?.title ?? "کار"}${names ? ` برای ${names}` : ""} شروع شد.`, ...(a.overlap_flag ? ["یکی از نفرات هم‌زمان کار باز دیگری هم دارد؛ این کار علامت خورد."] : []), ...a.warnings.map(reason7)].join(" ");
@@ -218,7 +225,7 @@ export function StartForDialog({ line, lines, rows, stations, presence, worked, 
               return (
                 <label key={p.id} className="p7choices__item">
                   <input type="checkbox" checked={isIn(p.id)} disabled={!isIn(p.id) && who.length >= 20} onChange={(e) => { setWho((w) => (e.target.checked ? [...w, p] : w.filter((x) => x.id !== p.id))); if (!e.target.checked) setLeft((l) => [...l.filter((x) => x.id !== p.id), p]); }} data-testid="start-for-person" />
-                  <span className="p7choices__text"><strong><Name name={p.name} mark={p.mark} /></strong>{said.length > 0 ? <small data-testid="start-for-note">{said.join(" ")}</small> : null}</span>
+                  <span className="p7choices__text"><strong><Name name={p.name} mark={p.mark} kind={p.kind} twin={twins.has(p.id)} /></strong>{said.length > 0 ? <small data-testid="start-for-note">{said.join(" ")}</small> : null}</span>
                 </label>
               );
             })}
@@ -229,9 +236,10 @@ export function StartForDialog({ line, lines, rows, stations, presence, worked, 
       <p className="field__hint" role="status" data-testid="start-for-found">
         {!searched ? "" : found.isError ? "نفرات خط‌های دیگر از سرور نرسید؛ فقط نفرات این خط نشان داده شده‌اند." : found.isPending || found.isPlaceholderData ? "در حال جستجو در خط‌های دیگر…" : found.data.truncated ? "نفرات بیشتری با این نام هستند؛ نام را کامل‌تر بنویسید." : ""}
       </p>
+      <ReadNote sources={lists} />
       {stations.some((s) => s.status === "ACTIVE") ? <Field label="ایستگاه (اختیاری)">{(id) => <select id={id} className="input p7select" value={station} onChange={(e) => { setStation(e.target.value); }} data-testid="start-for-station"><option value="">بدون ایستگاه</option>{stations.filter((s) => s.status === "ACTIVE").map((s) => <option key={s.station_id} value={s.station_id}>{s.title_fa}</option>)}</select>}</Field> : null}
       {machines.length > 0 ? <Field label={kinds.length > 0 ? "ماشین (لازم)" : "ماشین (اختیاری)"}>{(id) => <select id={id} className="input p7select" value={useMachine} onChange={(e) => { setMachine(e.target.value); }} data-testid="start-for-machine"><option value="">{kinds.length > 0 ? "انتخاب کنید" : "بدون ماشین"}</option>{machines.map((m) => <option key={m.machine_id} value={m.machine_id} disabled={m.status !== "IN_SERVICE"}>{`${m.title_fa}${machineNote(m, stops)}`}</option>)}</select>}</Field>
-        : kinds.length > 0 ? <p className="p6warn" role="status" data-testid="start-for-no-machine">ماشینی از این نوع برای این خط ثبت نشده است.</p> : null}
+        : kinds.length > 0 && allMachines.data ? <p className="p6warn" role="status" data-testid="start-for-no-machine">ماشینی از این نوع برای این خط ثبت نشده است.</p> : null}
       {refused.length > 0 && !stopped ? <p className="p6warn" role="status" data-testid="start-for-refused">{refused.join(" ")}</p> : null}
     </StepDialog>
   );
@@ -251,7 +259,7 @@ export function ResumeForDialog({ rows, acts, presence, worked, intent, save, on
   const now = paused.find((a) => a.activity_id === picked?.activity_id);
   const gone = picked !== null && !now;
   const news = gone || (now && picked && now.row_version !== picked.row_version) ? { lines: gone ? ["این کار در این فاصله ادامه یافته یا بسته شده است."] : [], look: () => { setPicked(now ?? null); } } : null;
-  const names = (a: Activity) => [...new Set(a.participants.map((p) => p.member_id))].map((id) => people.find((p) => p.id === id)).map((p) => (p ? nameText(p.name, p.mark) : "یک نفر خارج از فهرست شما")).join("، ");
+  const names = (a: Activity) => [...new Set(a.participants.map((p) => p.member_id))].map((id) => people.find((p) => p.id === id)).map((p) => (p ? nameText(p.name, p.mark, p.kind) : "یک نفر خارج از فهرست شما")).join("، ");
   const blockers = (a: Activity): readonly string[] => {
     const all = about.data?.get(a.activity_id)?.operation?.start_blockers ?? [];
     return a.pass_kind === "REWORK" ? all.filter((x) => !NOT_FOR_REWORK.includes(x)) : all;
