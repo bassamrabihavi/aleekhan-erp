@@ -234,7 +234,8 @@ Issued offers never change. **Answered by employer card 2026-12-24 04:37 UTC: no
 7. Not checked: whether a price ends **during** the validity of the new offer. Issue looks at today only.
 
 ## P10-D10 (P1) — fresh prices after an offer has ended
-Asked 2027-01-02, no answer yet. **Our own choice until the employer answers: (a), built in 10.3.**
+Asked 2027-01-02 05:56 UTC. **ANSWERED by the employer 2027-01-02 07:20 UTC: (a), for the same customer and style.** State: as built. The
+second question below (REV-1084) is not asked yet. **Our own choice until the employer answers: (a), built in 10.3.**
 The question: after the last valid day of an offer, must a new offer to the same customer be based on fresh prices?
 - (a) Yes, for the same customer and the same style revision, whichever quote the new offer belongs to. The estimate must be
   dated and calculated after the last valid day. This also holds after an offer that was withdrawn, once its last valid
@@ -347,6 +348,11 @@ No question: the signed DEC-011 already requires the label. The cost estimate th
 not measured, time. The price itself is not refused. State: built in 10.3l (server).
 Our own choices: the estimate, its lines, the list and each offer carry the label; everybody who may read the estimate or the offer sees it, also the commercial roles. It is stored
 with the estimate and does not change when the time is measured later (then the estimate is outdated anyway). Estimates of before say "not recorded".
+
+## P10-D20 (P1) — who decides the HR stage for a pay change about the HR manager himself
+Asked 2027-01-02 07:22 UTC, no answer yet. **Today: (b).**
+- (a) A named deputy, as in P10-D18: he sees and decides only these requests. **Recommended.**
+- (b) A second person with the role HR manager, who then reads everybody's pay. Without one the request waits without end.
 
 ## Owned elsewhere
 SWU scale and rework credit: DEC-012 follow-up, decided in PHASE_07. Time-study method sheet: DEC-011.
