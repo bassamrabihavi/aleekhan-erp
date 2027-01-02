@@ -3926,6 +3926,20 @@
       "resolution": "PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhVXLJDnAqKThC7VqaKQnFyN 2027-01-02 07:19:51 UTC: option (a), own quality records only",
       "decided_by": "Bassam (employer)",
       "decided_at": "2027-01-02T07:24:59+00:00"
+    },
+    {
+      "id": "DEC-170",
+      "priority": "P1",
+      "gate": "G08",
+      "domain": "quality",
+      "issue": "A rejected or held material lot stops its remnants in the store too, until they are inspected and decided again (REV-1390)",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread card 2027-01-02 07:26 UTC",
+      "resolution": "PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh3bqfR1pq9Gtq7TF8ntcneF 2027-01-02 07:26 UTC: option (a), remnants stopped with the lot",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2027-01-02T09:24:20+00:00"
     }
   ],
   "ready_for_test": [
@@ -8612,7 +8626,21 @@
       "status": "APPROVED",
       "by": "Bassam (employer)",
       "note": "extension, PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhM4XFYT48NzPH6rrh2yvRdf 2027-01-02 07:25 UTC: an interrupted housekeeping run is repeated by the system at most 3 times, then shown as failed on page 36"
+    },
+    {
+      "at": "2027-01-02T09:24:20+00:00",
+      "kind": "decision_added",
+      "id": "DEC-170",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T09:24:20+00:00",
+      "kind": "decision",
+      "id": "DEC-170",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh3bqfR1pq9Gtq7TF8ntcneF 2027-01-02 07:26 UTC: option (a), remnants stopped with the lot"
     }
   ],
-  "updated_at": "2027-01-02T09:21:02+00:00"
+  "updated_at": "2027-01-02T09:24:20+00:00"
 }

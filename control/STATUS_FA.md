@@ -117,6 +117,8 @@ flowchart LR
 
 ## آخرین رویدادها
 
+- `2027-01-02T09:24:20+00:00` decision id=DEC-170 status=APPROVED by=Bassam (employer) note=PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh3bqfR1pq9Gtq7TF8ntcneF 2027-01-02 07:26 UTC: option (a), remnants stopped with the lot
+- `2027-01-02T09:24:20+00:00` decision_added id=DEC-170 status=OPEN
 - `2027-01-02T09:21:02+00:00` decision id=DEC-139 status=APPROVED by=Bassam (employer) note=extension, PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhM4XFYT48NzPH6rrh2yvRdf 2027-01-02 07:25 UTC: an interrupted housekeeping run is repeated by the system at most 3 times, then shown as failed on page 36
 - `2027-01-02T07:24:59+00:00` decision id=DEC-169 status=APPROVED by=Bassam (employer) note=PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhVXLJDnAqKThC7VqaKQnFyN 2027-01-02 07:19:51 UTC: option (a), own quality records only
 - `2027-01-02T07:24:58+00:00` decision_added id=DEC-169 status=OPEN
@@ -130,5 +132,3 @@ flowchart LR
 - `2027-01-02T04:32:44+00:00` decision_added id=DEC-167 status=OPEN
 - `2027-01-02T04:27:40+00:00` decision id=DEC-166 status=APPROVED by=Bassam (employer) note=PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh5YqqGdhQsoCCN6RhnbertG 2026-12-30 16:14:40 UTC: matrix 8.1 as listed; nobody holds a role until the owner assigns it
 - `2027-01-02T04:27:40+00:00` decision_added id=DEC-166 status=OPEN
-- `2027-01-02T04:27:40+00:00` decision id=DEC-024 status=APPROVED by=Bassam (employer) note=PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh9kmh4V5ekHnuBqRVRMRuQC 2026-12-30 16:15:04 UTC: option (a), no forced stop of a stuck job, only the safe stop. NOT decided: time and memory limits of the two older services
-- `2027-01-02T04:27:40+00:00` decision id=DEC-157 status=APPROVED by=Bassam (employer) note=PHASE_09 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhRPp2Q7Jy6SBWZ5W5bHpVAY 2026-12-30 16:14:45 UTC: option (a), late departure recorded with its real time and a reason; recorder visible
