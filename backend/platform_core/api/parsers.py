@@ -7,14 +7,18 @@ DRF's ``JSONParser`` accepts three inputs that later fail as a 500 instead of a 
 * a ``"\\u0000"`` escape: PostgreSQL ``text`` / ``jsonb`` cannot store NUL;
 * very deep nesting (``[[[[...]]]]`` about 100,000 levels): ``json`` raises ``RecursionError``.
 
-Each is refused here with 400 ``VALIDATION_FAILED`` (field ``body`` or the top-level key, code ``INVALID``)
-before any view, serializer or engine code sees the body. The depth limit is a technical default, not a
-business rule.
+Each is refused here with 400 ``VALIDATION_FAILED`` (code ``INVALID``) before any view, serializer or engine
+code sees the body. The depth limit is a technical default, not a business rule.
+
+The refusal names the top-level key only if it is a field of this API (:func:`known_fields`), else ``body``:
+any other key is text of the sender and could hold a value (REV-1431).
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from functools import lru_cache
+from importlib import import_module
 from typing import Any, Final
 
 from rest_framework.parsers import JSONParser
@@ -23,7 +27,19 @@ from platform_core.engine.errors import FieldError, ValidationFailed
 
 # TECH default (06.8, REV-0956): no contract request body nests deeper than a few levels; 64 leaves room.
 MAX_JSON_DEPTH: Final = 64
-_FIELD_MAX: Final = 64  # a refused top-level key is echoed as the field name, cut to this length
+
+
+@lru_cache(maxsize=1)
+def known_fields() -> frozenset[str]:
+    """Every field name of every JSON request body of the API. Read at the first refusal: the views import
+    this module through the settings, so it cannot import them at the top."""
+    import_module("platform_core.api.urls")  # every phase has registered its bodies
+    from .phase01.common import BODIES
+    from .phase10.bodies import PHASE10_BODIES
+
+    specs = (*BODIES.values(), *PHASE10_BODIES.values())
+    # resolveConflict reads its two fields without a spec
+    return frozenset({"outcome", "note"}.union(*specs))
 
 
 def storable(text: str) -> bool:
@@ -52,7 +68,10 @@ def check_body(data: Any) -> None:
         field, value, depth = todo.pop()
         if isinstance(value, str):
             if not storable(value):
-                raise _refused("request body contains text that cannot be stored", field)
+                raise _refused(
+                    "request body contains text that cannot be stored",
+                    field if field in known_fields() else "body",
+                )
             continue
         if not isinstance(value, Mapping | list):
             continue
@@ -62,7 +81,7 @@ def check_body(data: Any) -> None:
             for key, item in value.items():
                 if not storable(key):
                     raise _refused("request body contains a key that cannot be stored")
-                todo.append((key[:_FIELD_MAX] if value is data else field, item, depth + 1))
+                todo.append((key if value is data else field, item, depth + 1))
         else:
             todo.extend((field, item, depth + 1) for item in value)
 

@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Aleekhan Factory Platform API
-  version: 0.23.0-draft
+  version: 0.24.0-draft
   summary: PHASE_00 + PHASE_01 platform contract + PHASE_02 identity/commercial + PHASE_03 engineering/supply/toolroom
     operations (all implemented; 03.4) + PHASE_04 materials/BOM/OPC/time/production-sheet operations (all implemented; 04.4)
     + PHASE_05 planning / resources / maintenance operations (implemented; 05.4) + PHASE_05 integration read models
@@ -394,6 +394,12 @@ info:
     PHASE_05 schedules it with `time_reuse` on the operation and makes it FIRM only if the source standard is MEASURED and not
     flagged. New schemas `StyleTimeGroup`, `StyleTimeGroupPage`, `StyleTimeGroupMember`, `StyleTimeGroupCreateRequest`,
     `StyleTimeGroupStyleOption`, `StyleTimeGroupStyleOptionPage`, `TimeStandardReuse`.
+
+    0.24.0-draft (shared, asked by PHASE_10, REV-1552; additive within v1): `getCurrentSession` answers
+    `SessionInfo.mfa_fresh_until`, the end of the fresh MFA verification. It is computed from the parameter
+    `mfa_step_up_window_minutes` by the same function as the gate behind 401 `MFA_REQUIRED`; null = there is no fresh one.
+    Other answers with a `SessionInfo` do not carry it. Also (REV-1431): 400 `VALIDATION_FAILED` for text that cannot be stored
+    names a top-level field only if it is a field of this API, else `body`.
 
     Stack: Django 5.2 LTS + DRF (DEC-001). Base path is versioned: every endpoint lives under `/api/v1`.
     A breaking change requires `/api/v2` (or an explicitly approved deprecation window); additive changes only
@@ -29689,6 +29695,14 @@ components:
         expires_at:
           $ref: '#/components/schemas/UtcTimestamp'
         mfa_verified_at:
+          oneOf:
+          - $ref: '#/components/schemas/UtcTimestamp'
+          - type: 'null'
+        mfa_fresh_until:
+          description: >-
+            Only in the answer of getCurrentSession, and there always. Until this moment (inclusive) an operation that needs a
+            fresh MFA is not refused with MFA_REQUIRED because of its age; null = there is no fresh verification. Computed by the server at
+            each call from mfa_step_up_window_minutes with the function the gate itself uses. A later change of the parameter moves it.
           oneOf:
           - $ref: '#/components/schemas/UtcTimestamp'
           - type: 'null'

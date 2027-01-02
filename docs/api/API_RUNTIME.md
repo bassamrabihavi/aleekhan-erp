@@ -697,6 +697,9 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   v6.3 (migration 0062) moves `engineering.time_standard.publish` to planning_manager; observations carry the
   study-local `operator_no`; a standard draft names `allowance_class` (and `basis` MEASURED / ESTIMATE «تخمین»); a
   re-study flag names its cause (MATERIAL refused). PHASE_05 never makes an ESTIMATE or a flagged standard FIRM.
+- Shared, `CONTRACT_VERSION` = `0.24.0-draft`: `GET /auth/session` has `mfa_fresh_until` (date-time or null), the last moment of a fresh MFA,
+  from `authz.policy.mfa_fresh_until`, which the step-up gate asks too; only this answer carries it (REV-1552). The JSON parser
+  names a field of a refused text only if the API has such a field, else `body` (REV-1431).
 - PHASE_04 engine, DEC-011 signed method sheet item 6 (`CONTRACT_VERSION` = `0.23.0-draft`; migration
   `0064_dec011_style_time_groups`, matrix v6.4): style time groups under `/api/v1/engineering/style-time-groups`.
   `listStyleTimeGroups` (GET, optional `status` filter, paged, newest first), `getStyleTimeGroup` (GET `/{style_time_group_id}`,
