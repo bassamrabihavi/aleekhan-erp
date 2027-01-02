@@ -10,6 +10,10 @@ to the platform approval requests, each linking to its own page:
   APPROVED, no planning approval / rejection yet) (``commercial.change.planning_approve``); never its
   requester nor the manager who decided it.
 * ``CODE_RULE_APPROVE`` - a code rule revision IN_REVIEW (``identity.code_rule.approve``); never its maker.
+* ``PAY_CHANGE_DECIDE`` / ``PAY_CANCELLATION_DECIDE`` (10.3t, REV-1530) - a pay change, or the cancellation of
+  an approved one, that the caller could decide now; the engine of pay says which
+  (``hr.pay.waiting_decisions``). Number and time only: the requester is always null, and nothing says about
+  whom, how much or why.
 
 Read-only and session-only (like ``/me/permissions``): the feed itself needs no single permission, every block
 is filtered by the caller's own GLOBAL grant of the deciding permission (a caller without it sees nothing of
@@ -36,6 +40,7 @@ from platform_core.commercial.models import (
     OrderStatus,
 )
 from platform_core.engine.context import db_now
+from platform_core.hr import pay
 from platform_core.product_identity.models import CodeRuleRevision, CodeRuleStatus
 
 from ..phase01.common import NO_STORE, SessionView, sid, user_name, utc_req
@@ -170,6 +175,14 @@ class MyDecisionInboxView(SessionView):
                         r.created_by,
                         r.updated_at,
                         r.row_version,
+                    )
+                )
+        for kind, cancellation in (("PAY_CHANGE_DECIDE", False), ("PAY_CANCELLATION_DECIDE", True)):
+            waits = pay.waiting_decisions(caller, cancellation=cancellation, limit=PER_KIND + 1)
+            for w in take(waits):
+                items.append(
+                    _item(
+                        kind, "pay_change_request", w.id, w.request_no, None, None, None, w.since, w.version
                     )
                 )
         items.sort(key=lambda x: (x["requested_at"], x["entity_id"]), reverse=True)

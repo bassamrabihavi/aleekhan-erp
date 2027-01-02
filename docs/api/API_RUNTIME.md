@@ -321,6 +321,8 @@ every write, employee 403 on every operation, management_viewer 403 on every wri
   manager), CODE_RULE_APPROVE (IN_REVIEW revisions, not the maker). At most 100 items per kind (`truncated`).
   Ids, numbers and times only (no customer or representative name). The owning operation still re-checks
   permission, fresh MFA, maker-checker, state and version. Tests: `tests/test_api_phase02_inbox.py`.
+- 10.3t (contract 0.25.0-draft, REV-1530, PROVISIONAL): the same feed has `PAY_CHANGE_DECIDE` and `PAY_CANCELLATION_DECIDE` (`pay_change_request`, PR- number, `requested_at` = when it began
+  to wait for this decision; requester always null). `hr.pay.waiting_decisions` chooses them with the condition that both decisions of pay ask too. No MFA, no row in the pay access log. Tests: `tests/test_phase10_pay_inbox.py`.
 - No PHASE_02 approval goes through `ApprovalRequest` in this step: the inbox reads the PHASE_02 records directly.
 
 ### 14.4 Step 02.6 (contract 0.8.4-draft, additive; matrix v2.2, migration 0027)

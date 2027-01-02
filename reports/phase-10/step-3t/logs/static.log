@@ -1,0 +1,9 @@
+== ruff
+All checks passed!
+== format
+619 files already formatted
+== mypy
+Success: no issues found in 619 source files
+== makemigrations
+No changes detected
+== control, handoff, migrations: no change

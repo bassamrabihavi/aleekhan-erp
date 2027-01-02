@@ -37,10 +37,10 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from enum import StrEnum
-from typing import Any, Final, NoReturn
+from typing import Any, Final, NamedTuple, NoReturn
 
 from django.db import IntegrityError, connection, transaction
-from django.db.models import Max, Q, QuerySet
+from django.db.models import F, Max, OuterRef, Q, QuerySet, Subquery
 from django.db.models.expressions import RawSQL
 from django.views.decorators.debug import sensitive_variables
 
@@ -336,6 +336,26 @@ def _waiting(caller: Caller) -> Q:
     return mine & ~Q(member__user_id=caller.user_id)
 
 
+def _decidable(caller: Caller, *, cancellation: bool) -> Q:
+    """What the caller himself can decide now: what waits at a stage of his, less what he made and, for a
+    change, less what he decided at an earlier stage. Both decisions ask it (:func:`require_decidable`) and so
+    does the list of waiting decisions (:func:`waiting_decisions`), so these cannot drift apart."""
+    me = caller.user_id
+    mine = _waiting(caller) & ~Q(requested_by_id=me) & ~Q(created_by_id=me)
+    if cancellation:  # who decided the change may decide its cancellation
+        asked = PayChangeCancellation.objects.filter(status=CancellationStatus.REQUESTED)
+        asked = asked.filter(Q(requested_by_id=me) | Q(created_by_id=me))
+        return mine & Q(stage=PayStage.APPROVED) & ~Q(pk__in=asked.values("request"))
+    decided = PayChangeDecision.objects.filter(decided_by_id=me).values("request")
+    return mine & Q(stage__in=DECISION_STAGES) & ~Q(pk__in=decided)
+
+
+def require_decidable(caller: Caller, req: PayChangeRequest, *, cancellation: bool = False) -> None:
+    """After the checks that name their reason: nobody decides what his list of decisions would not show."""
+    if not PayChangeRequest.objects.filter(_decidable(caller, cancellation=cancellation), pk=req.pk).exists():
+        raise AccessDenied()
+
+
 def _at(stage: PayStage) -> Q:
     """What waits at a stage. An approved change whose cancellation is open waits at the last one."""
     if stage != PayStage.MANAGEMENT_APPROVAL:
@@ -496,6 +516,7 @@ def decide_pay_request(
         not_maker(caller, req.requested_by_id, req.created_by_id)
         if PayChangeDecision.objects.filter(request=req, decided_by_id=caller.user_id).exists():
             refuse(H10.PAY_STAGE_ALREADY_DECIDED, detail="nobody decides two stages of one request")
+        require_decidable(caller, req)
         approve = decision == PayDecision.APPROVE
         edge(machines.PAY, stage, _NEXT[stage] if approve else PayStage.REJECTED)
         if approve:
@@ -622,6 +643,29 @@ def list_pay_requests(
     cancel = open_cancellations(page)
     waits = _waiting_for(page, cancel)
     return page.map(lambda r: views.pay_request_item(r, waits.get(r.pk), r.pk in cancel))
+
+
+class WaitingDecision(NamedTuple):
+    """All that the list of waiting decisions may tell, because it opens without a fresh MFA: no person, no
+    value, no reason and no stage (REV-1530)."""
+
+    id: uuid.UUID
+    request_no: str
+    since: dt.datetime
+    version: int
+
+
+def waiting_decisions(caller: Caller, *, cancellation: bool, limit: int) -> list[WaitingDecision]:
+    """What the caller can decide now, the newest first; for anybody without a part an empty list. No pay is
+    read, so nothing is logged. ``since`` = the submission or the decision of the stage before; for a
+    cancellation, when it was asked for."""
+    if not _may(caller, DECIDE):
+        return []
+    asked = PayChangeCancellation.objects.filter(request=OuterRef("pk"), status=CancellationStatus.REQUESTED)
+    since = Subquery(asked.values("created_at")[:1]) if cancellation else F("updated_at")
+    rows = PayChangeRequest.objects.filter(_decidable(caller, cancellation=cancellation))
+    rows = rows.annotate(since=since).order_by("-since", "pk")[:limit]
+    return [WaitingDecision(*row) for row in rows.values_list("pk", "request_no", "since", "row_version")]
 
 
 def _may(caller: Caller, action: str) -> bool:
