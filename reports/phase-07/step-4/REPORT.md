@@ -601,7 +601,7 @@ Not run: migrations of phases 03 to 06, the other tests of phases 00 to 06, full
 **Rollback:** revert the files; a database goes back to 0063 with these files, refused while a PHASE_07 table has rows. One with an earlier 0700 or 0701 is recreated.
 
 ## 20. After review round 5: REV-1941 to 1944, REV-1964 (server), approved rules, control of the operator (part 10, 2026-12-30)
-Commit: not committed when this was written; built on `b9ad90ce`. Not reviewed. Backend and documents only; the page side of REV-1964 belongs to step 5.
+Commit: `5d8d6863`, built on `b9ad90ce`. Not reviewed. Backend and documents only; the page side of REV-1964 belongs to step 5.
 
 ### 20.1 What changed
 | Point | Built |
@@ -648,3 +648,47 @@ Not run: route parity, BOLA and the contracts of PHASE_02 to 06 (no route or rig
 - By reading only: when Maintenance releases a machine with a recovery time before the start of a late stop that names it, nothing compares the two again. The figures then follow the machine. That write belongs to PHASE_05.
 
 **Rollback:** as in section 19.
+
+## 21. DEC-164, DEC-165, people of the own line with one name, NUL in the shared search, a machine released earlier (part 11, 2026-12-30 and 2027-01-02)
+Commit: saved as WIP `668eb5e0`, built on `66dde803`; what was finished after it is not committed when this is written. Not reviewed. Pages: section 57 of step 5.
+
+### 21.1 What changed
+| Point | Built |
+|---|---|
+| DEC-164 (a), voiding a wrong late stop | In `GATE_REASON`, `policy.APPROVED`, the registry `engine/rules.py`, golden file, contract, discovery, ERD, packet and register. A refusal names DEC-164; the special way for a rule without a number (`UNNUMBERED`) is gone. The registry can now switch this rule off as well |
+| DEC-165, reasons outside the control of the operator | Named as the source in `0702`, `performance.py`, contract, discovery, inputs, ERD and register. It opens no operation, so it is **no** line of `policy.py` or `engine/rules.py`, only a comment there. The six rows keep `decision_id` DEC-119, which decided the reasons themselves |
+| REV-1964, own line | `name_mark` in `ShiftPresencePerson` (required, PHASE_07) and in `WorkforceMember` (optional, only in `listWorkforceMembers`, contract of PHASE_05). One query for the whole list. `namesakes.py` moved from `production/` to `workforce/`, so PHASE_05 does not depend on PHASE_07. `openapi-draft.yaml` stays `0.22.0-draft`, amended in place |
+| NUL in `q` | `search_q` (`api/phase02/common.py`): 400 `INVALID`, for every list of PHASE_02, 03 and 04 that uses it; tested on the customers |
+| PHASE_05 side of REV-1941 | **Reproduced** (`01_rev1941_release_before_fix.log`): a stop is recorded late for yesterday with a machine that still stands; Maintenance then releases it with a time of the day before. That day got 10, in another case 120 minutes outside the control of the person, from a stop recorded for another day. Now such a late stop gives no minutes to any day (`performance._stood_then`) |
+
+**Why the last one is not a rule of the database.** A trigger on `maintenance_downtime` would have to refuse the release. The service of PHASE_05 does not translate such a refusal, so
+Maintenance would get an error 500 (by reading), and a repaired machine would stay blocked because of a mistake in the record of Production. Who has to give way there is a question for the employer, so nothing is refused.
+
+Migrations: 0701 and 0702 changed in comments only.
+
+### 21.2 Our readings and limits
+1. After such a release the late stop stays in the list unchanged and nobody is told that it gives no minutes. The production manager voids it and records the right one.
+2. The username of a namesake is now seen by everybody who may read the list of people of a line: owner, planning officer, planning manager, production manager, line supervisor.
+3. The numbers DEC-164 and DEC-165 come from the coordinator; `DECISION_LOG` of this branch does not hold them yet. The answers themselves are in the register of PHASE_07.
+
+### 21.3 Tests (`logs/part11/`, results in `summary.txt`)
+| Check | Result | Log |
+|---|---|---|
+| services of PHASE_07 and rules state, two halves | 190 and 147 passed | `10_services_a.log`, `11_services_b.log` |
+| HTTP of PHASE_07 and planned contract | 121 passed | `12_api07.log` |
+| database rules | 62 passed | `13_guards.log` |
+| engine, equivalence, schema, matrix 7.0 | 535 passed | `14_engine_schema.log` |
+| two sessions at once | 41 passed | `15_races.log` |
+| migrations of PHASE_07 | 3 passed | `16_migrations.log` |
+| contracts (shared, planned, PHASE_01), users over HTTP, events, engine of PHASE_06, route parity | 5804 passed | `17_contracts.log` |
+| PHASE_05: contract, HTTP, services | 218 passed | `18_phase05.log` |
+| PHASE_02 over HTTP (search), HTTP flows of PHASE_03 and 04 | 264 passed | `19_phase02_search.log` |
+| privacy, personal data, operations: step 7 of PHASE_01 to 06 | 259 passed | `20_privacy.log` |
+| response times of PHASE_05, with the list of 300 people | 3 passed | `21_perf_phase05.log` |
+| round trip | pass, schema difference empty, 47 585 lines | `30_roundtrip.log` |
+| roles of the database | 360 passed | `31_roles_check.log` |
+| ruff, format, mypy (619 files), makemigrations, secret scan | pass | `40_` to `44_` |
+
+Not run: full CI (DEC-083), schemas and migrations of the other phases. The NUL test was not run on the old code in this part; the fault was seen there in part 10.
+
+**Rollback:** revert the files; a database made before is recreated only for the comments of 0701 and 0702, nothing in it differs.

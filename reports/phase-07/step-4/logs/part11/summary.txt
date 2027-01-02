@@ -8,3 +8,14 @@
 14_engine_schema rc=0 535 passed in 268.89s (0:04:28)
 17_contracts rc=0 5804 passed in 162.04s (0:02:42)
 16_migrations rc=0 3 passed in 75.00s (0:01:15)
+40_ruff rc=0 All checks passed!
+41_format rc=0 619 files already formatted
+42_mypy rc=0 Success: no issues found in 619 source files
+43_makemigrations rc=0 No changes detected
+31_roles_check rc=0 == cleanup: drop test_p10_roles and roles *_15bdb254
+44_secret_scan rc=0 secret_scan: findings=0 -> PASS
+20_privacy rc=0 259 passed in 658.80s (0:10:58)
+21_perf_phase05 rc=5 3 deselected in 0.54s
+30_roundtrip rc=0 ROUNDTRIP OK
+ALLDONE2
+21_perf_phase05 (-m perf) rc=0 3 passed in 129.01s (0:02:09)

@@ -1,0 +1,19 @@
+$ npm run test -- --run
+
+> aleekhan-frontend@0.0.0 test
+> vitest run --run
+
+
+ RUN  v5.0.5 /home/user/aleekhan-erp/frontend
+
+Not implemented: navigation to another Document
+
+ Test Files  30 passed (30)
+      Tests  372 passed (372)
+   Start at  05:25:48
+   Duration  20.56s (tests 61%, environment 23%, import 8%, setup 4%, transform 4%)
+
+    Isolate  30 workers spawned · ~540ms startup each (spawn + environment, per file)
+             at least ~4.86s faster with isolate: false — reuses workers across files instead of one per file
+
+exit code: 0

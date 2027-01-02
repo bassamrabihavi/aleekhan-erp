@@ -1,7 +1,7 @@
 {
   "phase": "PHASE_07",
   "step": "07.4",
-  "commit_sha": "a8efa262",
+  "commit_sha": "5d8d6863",
   "status": "PARTIAL",
   "scope": [
     "Built as work ahead; the employer approved the formal start of PHASE_07 on 2026-12-30 13:45 UTC (run by the PHASE_06 thread)",
@@ -30,7 +30,8 @@
     "Part 7 (546f6521): starting and resuming only on the own line (packet part 4, question 7 (a), PROVISIONAL); 0700 as one operation, same schema. Contract: 98 refusal reasons",
     "Part 8 (committed in 3061ea76, on 546f6521): merge of PHASE_06 up to 0063; REV-1215 to 1218; DEC-158 and DEC-159 named; an absent supervisor is replaced by the production manager (packet part 4, question 6 (a), PROVISIONAL): production/standin.py. Contract: 112 operations on 100 paths, 102 refusal reasons",
     "Part 9 (a8efa262): findLineHelpers, getStartNeeds, voiding a finished late stop. Contract: 115 operations on 103 paths. Review round 5: PASS (judged at 4d3d5894)",
-    "Part 10 (not committed when written, on b9ad90ce): REV-1941 to 1944; name_mark (REV-1964, server side); DEC-160, DEC-161 and voiding marked APPROVED; five of the six line stop reasons outside the control of the operator. REPORT.md section 20"
+    "Part 10 (5d8d6863): REV-1941 to 1944; name_mark (REV-1964, server side); DEC-160, DEC-161 and voiding marked APPROVED; five of the six line stop reasons outside the control of the operator. REPORT.md section 20",
+    "Part 11 (WIP 668eb5e0, the rest not committed when written): DEC-164, DEC-165; name_mark in getShiftPresence and listWorkforceMembers; NUL in the shared search; a late stop whose machine was released before it gives no minutes. REPORT.md section 21"
   ],
   "migrations": [
     "0700_phase07_schema (edited in place)",
@@ -702,6 +703,76 @@
       "command": "part 10: ruff, format, mypy (619 files), makemigrations, secret scan",
       "outcome": "PASS",
       "log_path": "reports/phase-07/step-4/logs/part10/static.log"
+    },
+    {
+      "command": "part 11: services, rules state: 190 and 147 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part11/10_services_a.log"
+    },
+    {
+      "command": "part 11: HTTP of PHASE_07, planned contract: 121 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part11/12_api07.log"
+    },
+    {
+      "command": "part 11: database rules: 62 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part11/13_guards.log"
+    },
+    {
+      "command": "part 11: engine, equivalence, schema, matrix: 535 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part11/14_engine_schema.log"
+    },
+    {
+      "command": "part 11: two sessions at once: 41 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part11/15_races.log"
+    },
+    {
+      "command": "part 11: migrations of PHASE_07: 3 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part11/16_migrations.log"
+    },
+    {
+      "command": "part 11: contracts, users, events, route parity: 5804 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part11/17_contracts.log"
+    },
+    {
+      "command": "part 11: PHASE_05 contract, HTTP, services: 218 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part11/18_phase05.log"
+    },
+    {
+      "command": "part 11: PHASE_02 search, HTTP of PHASE_03 and 04: 264 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part11/19_phase02_search.log"
+    },
+    {
+      "command": "part 11: privacy and operations 01 to 06: 259 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part11/20_privacy.log"
+    },
+    {
+      "command": "part 11: response times of PHASE_05: 3 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part11/21_perf_phase05.log"
+    },
+    {
+      "command": "part 11: round trip: empty difference",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part11/30_roundtrip.log"
+    },
+    {
+      "command": "part 11: roles_check.sh: 360 passed",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part11/31_roles_check.log"
+    },
+    {
+      "command": "part 11: mypy (619 files); ruff, format, makemigrations, secret scan in 40 to 44",
+      "outcome": "PASS",
+      "log_path": "reports/phase-07/step-4/logs/part11/42_mypy.log"
     }
   ],
   "security_evidence": [
@@ -717,8 +788,8 @@
     "DEC-154 APPROVED, employer, 2026-12-24 14:07 UTC",
     "PROVISIONAL by the 2-hour default: DEC-158 (a) (19:03 UTC), DEC-159 (a) (21:19 UTC)",
     "DEC-160 (a) APPROVED, employer, 2026-12-30 13:17:18 UTC; DEC-161 (a) APPROVED, employer, 2026-12-30 13:17:28 UTC",
-    "Voiding a late stop entered wrongly (a) APPROVED, employer, 2026-12-30 13:17:54 UTC; no DEC number yet",
-    "F-3, control of the operator (DEC-119): APPROVED, employer, 2026-12-30 13:48:34 UTC: all six line stop reasons except the quality problem",
+    "DEC-164 (a), voiding a late stop entered wrongly, APPROVED, employer, 2026-12-30 13:17:54 UTC",
+    "DEC-165 (F-3, control of the operator): APPROVED, employer, 2026-12-30 13:48:34 UTC: all six line stop reasons except the quality problem",
     "Open: how long personal figures are kept (F-10); DEC-018 labels, devices, limits; the SWU number; reasons for pauses, scrap and rework"
   ],
   "risks": [
@@ -729,9 +800,8 @@
     "purge_expired must stay unscheduled until versioned commands leave a permanent trace",
     "The PHASE_07 tests pass on the PHASE_09 branch by switching its trigger off (unreceived_alone); they do not test the return",
     "REV-1216: without a next count between the two lines the rest of a count sent back stays with the receiving line",
-    "The shared search of PHASE_02 answers 500 to a NUL in q (not changed here)",
-    "A machine released by Maintenance with a recovery before the start of a late stop that names it is not compared again (by reading only)",
-    "Two people of one name without accounts still look alike"
+    "Two people of one name without accounts still look alike",
+    "A late stop whose machine Maintenance released before it gives no minutes, and nobody is told"
   ],
   "evidence_paths": [
     "reports/phase-07/step-4/REPORT.md",

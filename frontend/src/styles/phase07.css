@@ -602,7 +602,7 @@ dd .p7none {
 .p7choices__item--off small {
   color: var(--color-danger);
 }
-.p7choices__item:has(input:checked) small {
+.p7choices__item:has(input:checked) :is(small, .p7mark) {
   color: inherit;
 }
 

@@ -15,7 +15,7 @@ async function who(k: Who7, browser: Parameters<typeof login>[0]): Promise<Page>
   s[k] ??= await login(browser, seed.people[k]);
   return s[k].page;
 }
-const saved = (p: Page, text: string) => expect(p.getByTestId("saved")).toContainText(text);
+const saved = (p: Page, text: string | RegExp) => expect(p.getByTestId("saved")).toContainText(text);
 
 /** What happens at another place of the hall; the doubles for Quality and Warehouse as in phase07-seed.ts. */
 const floor = (code: string) => python7(`
@@ -54,6 +54,8 @@ async function choose(p: Page, title: string, batch = seed.w7.batch_id): Promise
   await p.getByTestId("step-go").click();
   await expect(p.getByTestId("start-for-person").first()).toBeVisible();
 }
+/** The specs of one run seed the same names again, so the server may give a username beside them (REV-1964). */
+const MARK = "( \\(\\S+\\))?";
 const person = (p: Page, name: string) => p.getByTestId("start-for-people").locator("label", { hasText: name });
 
 /** A label of his own: other specs of the run seed an «اپراتور ساختگی خط دو» too, and the search finds people of every line. */
@@ -92,7 +94,7 @@ test("work that cannot start says why; ready work starts for one person, two tap
   await shots7(p, "28-start-for-people");
   expect(await p.getByTestId("start-for-dialog").locator("button, select, input:not([type=checkbox])").evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.outerHTML.slice(0, 80)))).toEqual([]);
   await p.getByTestId("step-go").dblclick();
-  await saved(p, "برش ساختگی برای اپراتور ساختگی سه شروع شد");
+  await saved(p, new RegExp(`برش ساختگی برای اپراتور ساختگی سه${MARK} شروع شد`));
   expect(w).toHaveLength(1);
   await expect(p.getByTestId("person-row").filter({ hasText: "اپراتور ساختگی سه" })).toContainText("در حال انجام");
 });
@@ -146,7 +148,7 @@ test("paused work goes on; when a colleague was faster the page shows it first",
   await p.getByTestId("look").click();
   await expect.poll(() => p.evaluate(() => document.activeElement?.closest('[role="dialog"]')?.getAttribute("data-testid"))).toBe("resume-for-dialog");
   await p.getByTestId("step-go").click();
-  await saved(p, "کار برای اپراتور ساختگی یک ادامه یافت");
+  await saved(p, new RegExp(`کار برای اپراتور ساختگی یک${MARK} ادامه یافت`));
   expect(w).toHaveLength(2);
 });
 
@@ -201,6 +203,51 @@ test("the supervisor of another line has only his own line; the production manag
   await expect(m.getByTestId("tools-why")).toContainText("این کار برای نقش شما نیست");
 });
 
+test("two people of the own line with one name: the username tells them apart, and the chosen one is the one who starts (REV-1964)", async ({ browser }) => {
+  const p = await who("sup", browser);
+  const same = `نفر ساختگی هم‌نام ${seed.run}`;
+  const alone = `نفر ساختگی تنها ${seed.run}`;
+  // everybody of the line has an account; two of them get one name, the third one of his own
+  const names = JSON.parse(python7(`
+import json
+from platform_core.workforce.models import WorkforceMember
+pair = list(WorkforceMember.objects.filter(home_line_id="${seed.w7.line_id}", display_label__in=["اپراتور ساختگی دو", "اپراتور ساختگی سه"]).select_related("user").order_by("user__username"))
+WorkforceMember.objects.filter(pk__in=[x.pk for x in pair]).update(display_label="${same}")
+WorkforceMember.objects.filter(home_line_id="${seed.w7.line_id}", display_label="اپراتور ساختگی یک").update(display_label="${alone}")
+print("N:" + json.dumps([[str(x.pk), x.user.username] for x in pair]))
+`, "N:")) as [string, string][];
+  expect(names).toHaveLength(2);
+  const [one, two] = names as [[string, string], [string, string]];
+  await go7(p, URL28, "people-table");
+  const inTable = p.getByTestId("person-row").filter({ hasText: same });
+  for (const [, login] of names) await expect(inTable.filter({ hasText: login }).first()).toBeVisible();
+  await expect(p.getByTestId("person-row").filter({ hasText: alone })).toHaveCount(1);
+  await expect(p.getByTestId("person-row").filter({ hasText: alone }).getByTestId("name-mark")).toHaveCount(0);
+  await shots7(p, "28-one-name-list");
+  const w = writes(p);
+  await choose(p, "برش ساختگی");
+  await expect(person(p, same)).toHaveCount(2);
+  await expect(person(p, one[1])).toHaveCount(1);
+  await person(p, two[1]).click();
+  await expect(person(p, two[1]).getByTestId("start-for-person")).toBeChecked();
+  await expect(person(p, one[1]).getByTestId("start-for-person")).not.toBeChecked();
+  await expect(p.getByTestId("step-go")).toBeEnabled();
+  await expectNoAxeViolations(p);
+  await shots7(p, "28-one-name-start");
+  await p.getByTestId("step-go").click();
+  await saved(p, two[1]);
+  expect(w).toHaveLength(1);
+  expect(python7(`
+from platform_core.production.models import ActivityParticipant
+print("N:" + str(ActivityParticipant.objects.order_by("-from_at").first().member_id))
+`, "N:")).toBe(two[0]);
+  // the next test knows them by their old names
+  python7(`
+from platform_core.workforce.models import WorkforceMember
+for pk, label in (("${one[0]}", "اپراتور ساختگی دو"), ("${two[0]}", "اپراتور ساختگی سه")): WorkforceMember.objects.filter(pk=pk).update(display_label=label)
+`);
+});
+
 // A released operation list is locked, so the two requirements are written past the lock; the rows are what a release
 // with them would hold, in this throw-away database only.
 test("the skill and the machine the work asks for are said before; no request goes out until both fit", async ({ browser }) => {
@@ -244,41 +291,4 @@ SkillValidity.objects.filter(pk=row.pk).update(status="APPROVED", decided_by=use
   await p.getByTestId("step-go").click();
   await saved(p, `${far} شروع شد`);
   expect(w).toHaveLength(1);
-});
-
-test("two people of the own line with one name: the username tells them apart, and the chosen one is the one who starts (REV-1964)", async ({ browser }) => {
-  const p = await who("sup", browser);
-  const same = `نفر ساختگی هم‌نام ${seed.run}`;
-  // everybody of the line has an account; two of them get one name
-  const names = JSON.parse(python7(`
-import json
-from platform_core.workforce.models import WorkforceMember
-pair = list(WorkforceMember.objects.filter(home_line_id="${seed.w7.line_id}", display_label__in=["اپراتور ساختگی دو", "اپراتور ساختگی سه"]).select_related("user").order_by("user__username"))
-WorkforceMember.objects.filter(pk__in=[x.pk for x in pair]).update(display_label="${same}")
-print("N:" + json.dumps([[str(x.pk), x.user.username] for x in pair]))
-`, "N:")) as [string, string][];
-  expect(names).toHaveLength(2);
-  const [one, two] = names as [[string, string], [string, string]];
-  await go7(p, URL28, "people-table");
-  const inTable = p.getByTestId("person-row").filter({ hasText: same });
-  for (const [, login] of names) await expect(inTable.filter({ hasText: login }).first()).toBeVisible();
-  await expect(p.getByTestId("person-row").filter({ hasText: "اپراتور ساختگی یک" }).getByTestId("name-mark")).toHaveCount(0);
-  await shots7(p, "28-one-name-list");
-  const w = writes(p);
-  await choose(p, "برش ساختگی");
-  await expect(person(p, same)).toHaveCount(2);
-  await expect(person(p, one[1])).toHaveCount(1);
-  await person(p, two[1]).click();
-  await expect(person(p, two[1]).getByTestId("start-for-person")).toBeChecked();
-  await expect(person(p, one[1]).getByTestId("start-for-person")).not.toBeChecked();
-  await expect(p.getByTestId("step-go")).toBeEnabled();
-  await expectNoAxeViolations(p);
-  await shots7(p, "28-one-name-start");
-  await p.getByTestId("step-go").click();
-  await saved(p, two[1]);
-  expect(w).toHaveLength(1);
-  expect(python7(`
-from platform_core.production.models import ActivityParticipant
-print("N:" + str(ActivityParticipant.objects.order_by("-from_at").first().member_id))
-`, "N:")).toBe(two[0]);
 });

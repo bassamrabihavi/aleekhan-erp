@@ -6,7 +6,7 @@ PHASE: PHASE_07 (work ahead of the formal start, authorised by the project owner
 STEP: 07.5, part 1 of 2 (pages 21 and 51 are not part of it)
 COMMIT SHA: round 1 = 9ab49b2; rework 1 = 6c0582fa (unfinished part saved as a179d62f)
 BRANCH/PR: claude/project-thread-w4pp16
-STATUS: review round 4 REWORK; review round 5 REWORK; rework 5, pages (section 56), not reviewed yet
+STATUS: review round 4 REWORK; review round 5 REWORK; rework 5, pages (section 56) and part 11 (section 57), not reviewed yet
 TIME OF REPORT (UTC): 2026-12-24
 IMPLEMENTER: Claude Code (aleekhan-implementer subagent)
 MACHINE: cloud VM — ALEEKHAN_PRIVATE_DIR not set; every value in seeds, tests and screenshots is synthetic and labelled
@@ -19,8 +19,43 @@ answered. The pages follow them as shown.
 
 **Sections 00 and 0 are the current state, 00 is the newer one. Sections 1 to 7 describe round 1; where they differ, the newer section applies.**
 
+## 57. Two people of the own line with one name; DEC-164 by its number (part 11, 2026-12-30 and 2027-01-02)
+Commit: saved as WIP `668eb5e0`, built on `66dde803`; what was finished after it is not committed when this is written. Not reviewed. Server side: section 21 of step 4. This closes the
+two limits of section 56 about the own line and about `DEC-068`.
+
+| Point | Now |
+|---|---|
+| REV-1964, own line | The username stands beside the name when the server sends `name_mark`: in the start dialog, in "ادامه کار متوقف", in the people list, in the figures of one person, in the presence dialog and in the message after saving. Without the field the page works as before. The search of the people list finds the username too |
+| DEC-164 | `labels07.ts` names voiding a late stop by DEC-164; the entry for DEC-068 is gone, because the server names each rule by its own number. DEC-165 has no text on a page |
+| Contrast | Found by the E2E test: on a chosen person the grey username had too little contrast. That was so for helpers of other lines since rework 5. It takes the colour of the text now (`phase07.css`) |
+
+| Enforced, 95; 1440 / 1180 / 768 / 390 | 23 | 28 |
+|---|---|---|
+| usual data | 96.6 / 96.4 / 96.9 / 95.5 | 96.4 / 95.7 / 96.7 / 95.4 |
+| all switches together | 96.6 / 96.5 / 96.8 / 95.1 | 96.4 / 95.6 / 96.7 / 95.4 |
+
+| Check | Result | Log in `logs/` |
+|---|---|---|
+| Unit tests, all of the frontend | 372 passed | `part11_unit.log` |
+| E2E, all PHASE_07 specs | 90 passed, backend stopped 1 passed | `part11_e2e_phase07.log` |
+| `phase07-startfor.spec.ts` alone (no other namesakes in the database) | 7 passed, 1 passed | `part11_e2e_startfor_alone.log` |
+| Fidelity of 23 and 28, enforced | exit 0, twice | `part11_fidelity_usual`, `part11_fidelity_all` (`.log`, `.md`) |
+| Lint, typecheck, build, fit CSS of 05, 06, 07 | exit 0 | `part11_lint`, `_typecheck`, `_build`, `_css` |
+
+New E2E case: two people of one line get one name; both usernames are in the list and in the dialog, the second is chosen, and the database holds exactly him as the one who started.
+First full run: 83 passed, 1 failed, 6 not run (`part11_e2e_phase07_first_run.log`): the contrast above. Two expected texts of the same spec now allow a username, because the specs of one run seed the same names.
+A run of the spec alone failed once because the new test stood after the one that adds a skill and a machine to that work; it was moved, that log was not kept.
+
+**Limits.** People of other lines who worked on this shift have no mark in the people list: their names come from the figures, which have no such field. Who reads the figures without the right on the shift (management) sees no
+mark. Two people without accounts still look alike. On a phone the name column is narrow, so a long name with a username takes several lines.
+
+Screenshots `28-one-name-list-*` and `28-one-name-start-*` are new; the others were not refreshed.
+**Not run:** fidelity of the other pages (the style change touches only chosen entries of a dialog), E2E of the other phases. Chromium 1243 stood in for 1248.
+
+**Rollback:** revert the files; no migration.
+
 ## 56. Rework 5, pages: REV-1961 to REV-1965 (2026-12-30)
-Built on `b9ad90ce`; commit: see git. Not reviewed. Pages and tests only, no change in `backend/`. Harness: data switches added in
+Built on `b9ad90ce`; commit `d9b814d7`. Not reviewed. Pages and tests only, no change in `backend/`. Harness: data switches added in
 `e2e/fidelity/fidelity.spec.ts`; `config`, `score`, `measure`, `structure`, specs, limit, masks and reference pictures are unchanged.
 
 | Finding | Now |
