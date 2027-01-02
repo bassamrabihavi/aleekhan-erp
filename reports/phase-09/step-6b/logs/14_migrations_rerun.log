@@ -1,0 +1,4 @@
+# ALEEKHAN_TEST_DB_NAME=test_p09_mc2 pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_phase09_migrations.py::test_departures_older_than_the_states_are_brought_along
+.                                                                        [100%]
+1 passed in 108.78s (0:01:48)
+exit=0

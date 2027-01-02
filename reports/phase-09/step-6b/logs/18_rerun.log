@@ -1,0 +1,4 @@
+# ALEEKHAN_TEST_DB_NAME=test_p09_mc1 pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_api_phase09_delivery_flows.py::test_the_order_says_how_many_pieces_have_left platform_core/tests/test_api_contract.py::test_route_parity_with_openapi
+..                                                                       [100%]
+2 passed in 113.11s (0:01:53)
+exit=0

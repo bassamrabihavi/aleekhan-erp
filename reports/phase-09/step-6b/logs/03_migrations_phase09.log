@@ -1,0 +1,69 @@
+# ALEEKHAN_TEST_DB_NAME=test_p09_mc2 pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_phase09_migrations.py
+......F.....                                                             [100%]
+=================================== FAILURES ===================================
+___________ test_departures_older_than_the_states_are_brought_along ____________
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/utils.py:105: in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   psycopg.errors.CheckViolation: ck_quality_inspection_standard_in_force: the standard is the APPROVED one of the customer of the order, in force now and for this product (DEC-019 Q3)
+E   CONTEXT:  PL/pgSQL function public.phase08_inspection_guard() line 39 at RAISE
+
+The above exception was the direct cause of the following exception:
+platform_core/tests/test_phase09_migrations.py:231: in test_departures_older_than_the_states_are_brought_along
+    w.gone(3, w.document(part, 10))
+                  ^^^^^^^^^^^^^^^^^^
+platform_core/tests/phase09_delivery_world.py:261: in second_goods
+    return f9.in_store(f9.shippable(goods), goods.released(10))
+                                            ^^^^^^^^^^^^^^^^^^
+platform_core/devtools/phase08_product_factories.py:334: in released
+    d = self.decide(self.inspected(sub, qty), [("RELEASED", "UNDECIDED", qty, grade, permit)])
+                    ^^^^^^^^^^^^^^^^^^^^^^^^
+platform_core/devtools/phase08_product_factories.py:264: in inspected
+    return submit_inspection(self.inspection(subject, **over), qty)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+platform_core/devtools/phase08_product_factories.py:257: in inspection
+    row = q.QualityInspection.objects.create(**data)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/db/models/manager.py:87: in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/db/models/query.py:665: in create
+    obj.save(force_insert=True, using=self.db)
+/tmp/v2/lib/python3.12/site-packages/django/db/models/base.py:902: in save
+    self.save_base(
+/tmp/v2/lib/python3.12/site-packages/django/db/models/base.py:1008: in save_base
+    updated = self._save_table(
+/tmp/v2/lib/python3.12/site-packages/django/db/models/base.py:1169: in _save_table
+    results = self._do_insert(
+/tmp/v2/lib/python3.12/site-packages/django/db/models/base.py:1210: in _do_insert
+    return manager._insert(
+/tmp/v2/lib/python3.12/site-packages/django/db/models/manager.py:87: in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/db/models/query.py:1873: in _insert
+    return query.get_compiler(using=using).execute_sql(returning_fields)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/db/models/sql/compiler.py:1882: in execute_sql
+    cursor.execute(sql, params)
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/utils.py:79: in execute
+    return self._execute_with_wrappers(
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+/tmp/v2/lib/python3.12/site-packages/django/db/utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/utils.py:105: in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/psycopg/cursor.py:117: in execute
+    raise ex.with_traceback(None)
+E   django.db.utils.IntegrityError: ck_quality_inspection_standard_in_force: the standard is the APPROVED one of the customer of the order, in force now and for this product (DEC-019 Q3)
+E   CONTEXT:  PL/pgSQL function public.phase08_inspection_guard() line 39 at RAISE
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase09_migrations.py::test_departures_older_than_the_states_are_brought_along
+1 failed, 11 passed in 588.09s (0:09:48)
+exit=1

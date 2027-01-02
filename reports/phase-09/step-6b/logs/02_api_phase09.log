@@ -1,0 +1,216 @@
+# ALEEKHAN_TEST_DB_NAME=test_p09_mc1 pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_api_contract_planned_phase09.py platform_core/tests/test_api_phase09_store_flows.py platform_core/tests/test_api_phase09_delivery_flows.py platform_core/tests/test_api_phase09_contract.py platform_core/tests/test_api_phase09_flows.py
+........................................F.......F....................... [ 84%]
+...........F.                                                            [100%]
+=================================== FAILURES ===================================
+________________ test_the_order_says_how_many_pieces_have_left _________________
+platform_core/tests/test_api_phase09_delivery_flows.py:473: in test_the_order_says_how_many_pieces_have_left
+    assert call(c, "getSerialCloseout", w.rec.serial_id).status_code == 403  # no right of the delivery
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   assert 200 == 403
+E    +  where 200 = <Response status_code=200, "application/json">.status_code
+E    +    where <Response status_code=200, "application/json"> = call(<django.test.client.Client object at 0x7f3793a8ba40>, 'getSerialCloseout', UUID('cbc440a2-8319-47c9-8f01-65802e405b7a'))
+E    +      where UUID('cbc440a2-8319-47c9-8f01-65802e405b7a') = <QualityReleaseRecord: 10 of 04aa421d-f306-4161-9cd4-46ee2646d6fc [QC_DISPOSITION, ACTIVE]>.serial_id
+E    +        where <QualityReleaseRecord: 10 of 04aa421d-f306-4161-9cd4-46ee2646d6fc [QC_DISPOSITION, ACTIVE]> = <platform_core.tests.phase09_delivery_world.Depot object at 0x7f37949bc980>.rec
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2027-01-02T04:37:25.911+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "6a607362-7aae-4dfd-9adf-59b76d349406", "event": "http_request", "method": "GET", "path": "/api/v1/dispatch/serials/cbc440a2-8319-47c9-8f01-65802e405b7a/closeout", "status": 200, "duration_ms": 32.3}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+___________ test_outside_the_scope_a_record_is_404_and_a_list_empty ____________
+platform_core/tests/test_api_phase09_contract.py:165: in test_outside_the_scope_a_record_is_404_and_a_list_empty
+    assert ok(r, operation)["items"] == [], operation
+           ^^^^^^^^^^^^^^^^
+platform_core/tests/phase09_api.py:115: in ok
+    assert r.status_code == status, (operation, r.status_code, r.content[:800])
+           ^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: ('listFgCountGoods', 404, b'{"type":"https://errors.aleekhan.invalid/NOT_FOUND","title":"Not found","status":404,"code":"NOT_FOUND","message_fa":"\xd9\x85\xd9\x88\xd8\xb1\xd8\xaf \xd8\xaf\xd8\xb1\xd8\xae\xd9\x88\xd8\xa7\xd8\xb3\xd8\xaa\xdb\x8c \xd9\xbe\xdb\x8c\xd8\xaf\xd8\xa7 \xd9\x86\xd8\xb4\xd8\xaf.","request_id":"31e96e61-4bb7-4a90-824f-1cbc1ffd8a59"}')
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2027-01-02T04:38:59.162+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2e941c71-93df-4117-924d-5cb949fe292c", "event": "http_request", "method": "GET", "path": "/api/v1/fg/locations", "status": 200, "duration_ms": 24.0}
+{"ts": "2027-01-02T04:38:59.195+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5adb231a-3762-4257-8eff-278b67c09d4e", "event": "http_request", "method": "GET", "path": "/api/v1/fg/locations", "status": 200, "duration_ms": 20.4}
+{"ts": "2027-01-02T04:38:59.224+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2e945413-941d-42a3-b8ea-7c23f0e9ff22", "event": "http_request", "method": "POST", "path": "/api/v1/fg/locations", "status": 404, "duration_ms": 27.6, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:38:59.224+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/fg/locations", "request_id": "2e945413-941d-42a3-b8ea-7c23f0e9ff22"}
+{"ts": "2027-01-02T04:38:59.248+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8928672f-32fa-45a9-9f33-fde143033abf", "event": "http_request", "method": "PATCH", "path": "/api/v1/fg/locations/7b00a0d1-143f-4424-8414-948c94968247", "status": 404, "duration_ms": 22.2, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:38:59.248+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/fg/locations/7b00a0d1-143f-4424-8414-948c94968247", "request_id": "8928672f-32fa-45a9-9f33-fde143033abf"}
+{"ts": "2027-01-02T04:38:59.271+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d20ac432-8f72-42d2-b3ff-dc78b75c2472", "event": "http_request", "method": "PATCH", "path": "/api/v1/fg/locations/7b00a0d1-143f-4424-8414-948c94968247", "status": 404, "duration_ms": 22.3, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:38:59.271+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/fg/locations/7b00a0d1-143f-4424-8414-948c94968247", "request_id": "d20ac432-8f72-42d2-b3ff-dc78b75c2472"}
+{"ts": "2027-01-02T04:38:59.300+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "474f45d1-d713-4e89-809d-604b8867ad54", "event": "http_request", "method": "GET", "path": "/api/v1/dispatch/commitments", "status": 200, "duration_ms": 27.8}
+{"ts": "2027-01-02T04:38:59.344+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b46715d6-52a1-4026-91b9-35805642206e", "event": "http_request", "method": "GET", "path": "/api/v1/dispatch/commitments", "status": 200, "duration_ms": 32.1}
+{"ts": "2027-01-02T04:38:59.370+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2a6dea0e-226a-420c-9b1a-74f39f4deb4e", "event": "http_request", "method": "GET", "path": "/api/v1/dispatch/sales-documents", "status": 200, "duration_ms": 25.4}
+{"ts": "2027-01-02T04:38:59.408+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "798c0951-118a-41d6-abb6-83118b883e60", "event": "http_request", "method": "GET", "path": "/api/v1/dispatch/sales-documents", "status": 200, "duration_ms": 25.6}
+{"ts": "2027-01-02T04:38:59.432+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f266a801-fb36-4cdb-97fc-bc4e3f3bdd49", "event": "http_request", "method": "POST", "path": "/api/v1/dispatch/sales-documents", "status": 404, "duration_ms": 22.7, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:38:59.433+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/dispatch/sales-documents", "request_id": "f266a801-fb36-4cdb-97fc-bc4e3f3bdd49"}
+{"ts": "2027-01-02T04:38:59.474+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "070293e1-ab5d-4c4d-8e76-27c0ada48872", "event": "http_request", "method": "GET", "path": "/api/v1/dispatch/sales-documents/83968bb4-007e-46af-ba1e-455b413084f4", "status": 404, "duration_ms": 40.9, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:38:59.474+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/dispatch/sales-documents/83968bb4-007e-46af-ba1e-455b413084f4", "request_id": "070293e1-ab5d-4c4d-8e76-27c0ada48872"}
+{"ts": "2027-01-02T04:38:59.511+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "196925d0-488e-48d2-bcb7-b97c0f2bb099", "event": "http_request", "method": "POST", "path": "/api/v1/dispatch/sales-documents/fb705acd-4f9b-459b-b35a-1570e6cae0dd/cancel", "status": 404, "duration_ms": 29.9, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:38:59.511+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/dispatch/sales-documents/fb705acd-4f9b-459b-b35a-1570e6cae0dd/cancel", "request_id": "196925d0-488e-48d2-bcb7-b97c0f2bb099"}
+{"ts": "2027-01-02T04:38:59.546+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b407d2a5-1da9-40a7-991c-1c0116bd5f78", "event": "http_request", "method": "POST", "path": "/api/v1/dispatch/sales-documents/fb705acd-4f9b-459b-b35a-1570e6cae0dd/cancel", "status": 404, "duration_ms": 34.5, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:38:59.546+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/dispatch/sales-documents/fb705acd-4f9b-459b-b35a-1570e6cae0dd/cancel", "request_id": "b407d2a5-1da9-40a7-991c-1c0116bd5f78"}
+{"ts": "2027-01-02T04:38:59.576+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "019bb880-d557-4d4e-8c04-5f6f5bbd7bb8", "event": "http_request", "method": "GET", "path": "/api/v1/dispatch/shipments", "status": 200, "duration_ms": 29.0}
+{"ts": "2027-01-02T04:38:59.624+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8241eb6d-278a-4cfd-aead-4555e07f2d74", "event": "http_request", "method": "GET", "path": "/api/v1/dispatch/shipments", "status": 200, "duration_ms": 31.7}
+{"ts": "2027-01-02T04:38:59.654+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8884c2fa-ff65-4090-86a8-62d1e2bf08ed", "event": "http_request", "method": "POST", "path": "/api/v1/dispatch/shipments", "status": 404, "duration_ms": 24.1, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:38:59.654+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/dispatch/shipments", "request_id": "8884c2fa-ff65-4090-86a8-62d1e2bf08ed"}
+{"ts": "2027-01-02T04:38:59.681+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e17253a1-4e28-4a6e-8e97-c34a7100d818", "event": "http_request", "method": "GET", "path": "/api/v1/dispatch/shipments/4858d118-38d1-40d7-81d9-ee0240d1b234", "status": 404, "duration_ms": 26.7, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:38:59.682+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/dispatch/shipments/4858d118-38d1-40d7-81d9-ee0240d1b234", "request_id": "e17253a1-4e28-4a6e-8e97-c34a7100d818"}
+{"ts": "2027-01-02T04:38:59.710+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2bfd4afd-b469-4d71-be5c-0c16a05a9085", "event": "http_request", "method": "PATCH", "path": "/api/v1/dispatch/shipments/2a0b292a-912a-4011-a9e3-c258177dece5", "status": 404, "duration_ms": 26.5, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:38:59.710+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/dispatch/shipments/2a0b292a-912a-4011-a9e3-c258177dece5", "request_id": "2bfd4afd-b469-4d71-be5c-0c16a05a9085"}
+{"ts": "2027-01-02T04:38:59.734+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "082c7980-8669-4154-a2fb-c40e82869347", "event": "http_request", "method": "PATCH", "path": "/api/v1/dispatch/shipments/2a0b292a-912a-4011-a9e3-c258177dece5", "status": 404, "duration_ms": 23.2, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:38:59.735+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/dispatch/shipments/2a0b292a-912a-4011-a9e3-c258177dece5", "request_id": "082c7980-8669-4154-a2fb-c40e82869347"}
+{"ts": "2027-01-02T04:38:59.763+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2e2dcdbe-4293-49f2-ba45-7a4bf3a5b4a0", "event": "http_request", "method": "POST", "path": "/api/v1/dispatch/shipments/4858d118-38d1-40d7-81d9-ee0240d1b234/match-document", "status": 404, "duration_ms": 26.7, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:38:59.763+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/dispatch/shipments/4858d118-38d1-40d7-81d9-ee0240d1b234/match-document", "request_id": "2e2dcdbe-4293-49f2-ba45-7a4bf3a5b4a0"}
+{"ts": "2027-01-02T04:38:59.787+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "563a2583-1be4-4ff3-bf2e-1ecb9593088d", "event": "http_request", "method": "POST", "path": "/api/v1/dispatch/shipments/4858d118-38d1-40d7-81d9-ee0240d1b234/match-document", "status": 404, "duration_ms": 23.5, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:38:59.788+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/dispatch/shipments/4858d118-38d1-40d7-81d9-ee0240d1b234/match-document", "request_id": "563a2583-1be4-4ff3-bf2e-1ecb9593088d"}
+{"ts": "2027-01-02T04:38:59.814+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "16129440-cd1b-465a-9e58-fd1d7e77e2c6", "event": "http_request", "method": "POST", "path": "/api/v1/dispatch/shipments/7c17faaf-a05b-464a-96f2-4dff3895e293/reopen-draft", "status": 404, "duration_ms": 24.2, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:38:59.814+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/dispatch/shipments/7c17faaf-a05b-464a-96f2-4dff3895e293/reopen-draft", "request_id": "16129440-cd1b-465a-9e58-fd1d7e77e2c6"}
+{"ts": "2027-01-02T04:38:59.838+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4eea2a8b-ca60-40e3-943c-2fe4c59b14e6", "event": "http_request", "method": "POST", "path": "/api/v1/dispatch/shipments/7c17faaf-a05b-464a-96f2-4dff3895e293/reopen-draft", "status": 404, "duration_ms": 23.8, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:38:59.839+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/dispatch/shipments/7c17faaf-a05b-464a-96f2-4dff3895e293/reopen-draft", "request_id": "4eea2a8b-ca60-40e3-943c-2fe4c59b14e6"}
+{"ts": "2027-01-02T04:38:59.865+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e21422d6-011b-4ee6-a847-4b5bac43831f", "event": "http_request", "method": "POST", "path": "/api/v1/dispatch/shipments/505b27a4-ca2c-4167-87a1-dbe5cc12746b/cancel", "status": 404, "duration_ms": 24.2, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:38:59.865+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/dispatch/shipments/505b27a4-ca2c-4167-87a1-dbe5cc12746b/cancel", "request_id": "e21422d6-011b-4ee6-a847-4b5bac43831f"}
+{"ts": "2027-01-02T04:38:59.889+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c7fbc950-70cd-4b9b-96df-113993ff6100", "event": "http_request", "method": "POST", "path": "/api/v1/dispatch/shipments/505b27a4-ca2c-4167-87a1-dbe5cc12746b/cancel", "status": 404, "duration_ms": 23.4, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:38:59.889+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/dispatch/shipments/505b27a4-ca2c-4167-87a1-dbe5cc12746b/cancel", "request_id": "c7fbc950-70cd-4b9b-96df-113993ff6100"}
+{"ts": "2027-01-02T04:38:59.915+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4fc3a3f5-0c22-4861-87d7-134c980c17aa", "event": "http_request", "method": "GET", "path": "/api/v1/dispatch/shipments/4858d118-38d1-40d7-81d9-ee0240d1b234/eligibility", "status": 404, "duration_ms": 24.6, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:38:59.915+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/dispatch/shipments/4858d118-38d1-40d7-81d9-ee0240d1b234/eligibility", "request_id": "4fc3a3f5-0c22-4861-87d7-134c980c17aa"}
+{"ts": "2027-01-02T04:38:59.979+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "1e988a42-9df4-4abe-9ed4-3ceba4f4f817", "event": "http_request", "method": "GET", "path": "/api/v1/fg/summary", "status": 200, "duration_ms": 63.1}
+{"ts": "2027-01-02T04:39:00.060+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c347d8d3-0780-4661-b133-951ec2784f16", "event": "http_request", "method": "GET", "path": "/api/v1/fg/summary", "status": 200, "duration_ms": 64.1}
+{"ts": "2027-01-02T04:39:00.085+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "65fa60a1-e1a2-4a12-a01a-56647340c19f", "event": "http_request", "method": "GET", "path": "/api/v1/fg/receivable-releases", "status": 200, "duration_ms": 24.1}
+{"ts": "2027-01-02T04:39:00.134+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "61dcfe04-4ff6-4454-9f2e-4b6747198d06", "event": "http_request", "method": "GET", "path": "/api/v1/fg/receivable-releases", "status": 200, "duration_ms": 32.6}
+{"ts": "2027-01-02T04:39:00.162+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "bedef141-ae56-46b2-864e-bdb3dae94158", "event": "http_request", "method": "GET", "path": "/api/v1/fg/receipts", "status": 200, "duration_ms": 26.4}
+{"ts": "2027-01-02T04:39:00.206+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "37880c5e-e660-433b-b9a5-806e32259b3b", "event": "http_request", "method": "GET", "path": "/api/v1/fg/receipts", "status": 200, "duration_ms": 27.4}
+{"ts": "2027-01-02T04:39:00.231+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c9f4ff9e-d3ab-4fab-8d11-61da1d29189b", "event": "http_request", "method": "GET", "path": "/api/v1/fg/receipts/42d9f74c-bc1b-4c50-a9c6-1f928d31a60a", "status": 404, "duration_ms": 23.7, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:39:00.231+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/fg/receipts/42d9f74c-bc1b-4c50-a9c6-1f928d31a60a", "request_id": "c9f4ff9e-d3ab-4fab-8d11-61da1d29189b"}
+{"ts": "2027-01-02T04:39:00.258+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e70d3f8a-22c8-4aac-9c10-ec4321d1a9f9", "event": "http_request", "method": "GET", "path": "/api/v1/fg/discrepancies", "status": 200, "duration_ms": 26.2}
+{"ts": "2027-01-02T04:39:00.302+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "fe8c25ad-811a-453e-8ca1-4d7b95f89b96", "event": "http_request", "method": "GET", "path": "/api/v1/fg/discrepancies", "status": 200, "duration_ms": 26.0}
+{"ts": "2027-01-02T04:39:00.329+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8be15085-a74e-44eb-8075-df547a55af59", "event": "http_request", "method": "GET", "path": "/api/v1/fg/stock", "status": 200, "duration_ms": 26.8}
+{"ts": "2027-01-02T04:39:00.377+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "855d257d-df68-4ecd-b1d4-ada95a472d3f", "event": "http_request", "method": "GET", "path": "/api/v1/fg/stock", "status": 200, "duration_ms": 29.6}
+{"ts": "2027-01-02T04:39:00.403+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "15b7573d-7d64-4a5a-a614-b7269b248768", "event": "http_request", "method": "GET", "path": "/api/v1/fg/ledger-entries", "status": 200, "duration_ms": 24.7}
+{"ts": "2027-01-02T04:39:00.445+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "4ad41f17-00d5-4846-bd36-5debb8a300b3", "event": "http_request", "method": "GET", "path": "/api/v1/fg/ledger-entries", "status": 200, "duration_ms": 24.2}
+{"ts": "2027-01-02T04:39:00.477+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "591e5cef-0dfa-47ef-8d3e-7906233d607a", "event": "http_request", "method": "GET", "path": "/api/v1/fg/counts", "status": 200, "duration_ms": 29.7}
+{"ts": "2027-01-02T04:39:00.527+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "cee1e501-b98b-4312-9eba-53845a86cffb", "event": "http_request", "method": "GET", "path": "/api/v1/fg/counts", "status": 200, "duration_ms": 33.1}
+{"ts": "2027-01-02T04:39:00.552+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "3219004f-cc73-4d25-bbe9-5cc944b65ec4", "event": "http_request", "method": "GET", "path": "/api/v1/fg/counts/1032df0f-20fa-4bde-831d-976f1bfe4114", "status": 404, "duration_ms": 23.0, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:39:00.552+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/fg/counts/1032df0f-20fa-4bde-831d-976f1bfe4114", "request_id": "3219004f-cc73-4d25-bbe9-5cc944b65ec4"}
+{"ts": "2027-01-02T04:39:00.598+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "64f72eb0-e270-484c-a77d-4198dc6727f6", "event": "http_request", "method": "GET", "path": "/api/v1/dispatch/summary", "status": 200, "duration_ms": 45.2}
+{"ts": "2027-01-02T04:39:00.665+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b7d6ff12-12b9-4c81-b4ab-a70ce38e03e3", "event": "http_request", "method": "GET", "path": "/api/v1/dispatch/summary", "status": 200, "duration_ms": 46.9}
+{"ts": "2027-01-02T04:39:00.692+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "e2b680e9-22f1-4573-9111-43f2fd1b7015", "event": "http_request", "method": "GET", "path": "/api/v1/dispatch/returns", "status": 200, "duration_ms": 26.5}
+{"ts": "2027-01-02T04:39:00.738+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b773d823-2298-4f56-9e89-d4271c72f823", "event": "http_request", "method": "GET", "path": "/api/v1/dispatch/returns", "status": 200, "duration_ms": 27.8}
+{"ts": "2027-01-02T04:39:00.766+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "75a76539-a8cd-4224-9d15-753d5d483035", "event": "http_request", "method": "GET", "path": "/api/v1/dispatch/returns/8498a315-a467-4bf4-a4bc-7ebe7c083a28", "status": 404, "duration_ms": 26.6, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:39:00.766+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/dispatch/returns/8498a315-a467-4bf4-a4bc-7ebe7c083a28", "request_id": "75a76539-a8cd-4224-9d15-753d5d483035"}
+{"ts": "2027-01-02T04:39:00.793+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b4c734c6-813f-4835-8915-32c30fa5f510", "event": "http_request", "method": "GET", "path": "/api/v1/dispatch/serials/1705e0e5-8a4e-49b0-af07-3391c5c7024e/closeout", "status": 404, "duration_ms": 26.5, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:39:00.793+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/dispatch/serials/1705e0e5-8a4e-49b0-af07-3391c5c7024e/closeout", "request_id": "b4c734c6-813f-4835-8915-32c30fa5f510"}
+{"ts": "2027-01-02T04:39:00.815+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "96342b6d-cc24-4bc6-9782-c0a833381deb", "event": "http_request", "method": "POST", "path": "/api/v1/fg/receipts", "status": 404, "duration_ms": 21.5, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:39:00.816+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/fg/receipts", "request_id": "96342b6d-cc24-4bc6-9782-c0a833381deb"}
+{"ts": "2027-01-02T04:39:00.839+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "905c68d4-7f86-4c53-a2c0-e4b76870da34", "event": "http_request", "method": "POST", "path": "/api/v1/fg/receipts/42d9f74c-bc1b-4c50-a9c6-1f928d31a60a/match-document", "status": 404, "duration_ms": 21.6, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:39:00.839+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/fg/receipts/42d9f74c-bc1b-4c50-a9c6-1f928d31a60a/match-document", "request_id": "905c68d4-7f86-4c53-a2c0-e4b76870da34"}
+{"ts": "2027-01-02T04:39:00.862+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "66839e7f-8e9f-4ecd-8c4e-60c762bb0348", "event": "http_request", "method": "POST", "path": "/api/v1/fg/receipts/42d9f74c-bc1b-4c50-a9c6-1f928d31a60a/match-document", "status": 404, "duration_ms": 22.1, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:39:00.862+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/fg/receipts/42d9f74c-bc1b-4c50-a9c6-1f928d31a60a/match-document", "request_id": "66839e7f-8e9f-4ecd-8c4e-60c762bb0348"}
+{"ts": "2027-01-02T04:39:00.886+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "51768c14-8cc9-4321-850b-94b347130811", "event": "http_request", "method": "POST", "path": "/api/v1/fg/discrepancies/f49cfbf5-6e0f-40e1-9306-95452bbdbd1a/resolve", "status": 404, "duration_ms": 21.3, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:39:00.886+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/fg/discrepancies/f49cfbf5-6e0f-40e1-9306-95452bbdbd1a/resolve", "request_id": "51768c14-8cc9-4321-850b-94b347130811"}
+{"ts": "2027-01-02T04:39:00.908+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8fb4aef4-11ab-415c-8d5c-c7b46e80edaf", "event": "http_request", "method": "POST", "path": "/api/v1/fg/discrepancies/f49cfbf5-6e0f-40e1-9306-95452bbdbd1a/resolve", "status": 404, "duration_ms": 21.0, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:39:00.908+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/fg/discrepancies/f49cfbf5-6e0f-40e1-9306-95452bbdbd1a/resolve", "request_id": "8fb4aef4-11ab-415c-8d5c-c7b46e80edaf"}
+{"ts": "2027-01-02T04:39:00.929+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8b5324f3-2962-4efe-9d2d-d0c1cb6c6971", "event": "http_request", "method": "POST", "path": "/api/v1/fg/stock-moves", "status": 404, "duration_ms": 20.4, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:39:00.929+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/fg/stock-moves", "request_id": "8b5324f3-2962-4efe-9d2d-d0c1cb6c6971"}
+{"ts": "2027-01-02T04:39:00.951+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "fd0b4978-82b8-4f6b-98e8-2d498ace1ca7", "event": "http_request", "method": "POST", "path": "/api/v1/fg/blocked-stock-issues", "status": 404, "duration_ms": 21.0, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:39:00.951+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/fg/blocked-stock-issues", "request_id": "fd0b4978-82b8-4f6b-98e8-2d498ace1ca7"}
+{"ts": "2027-01-02T04:39:00.973+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "9c25bacc-4b56-43e9-9286-09e1cf2d09db", "event": "http_request", "method": "POST", "path": "/api/v1/fg/counts", "status": 404, "duration_ms": 21.1, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:39:00.973+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/fg/counts", "request_id": "9c25bacc-4b56-43e9-9286-09e1cf2d09db"}
+{"ts": "2027-01-02T04:39:00.996+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "31e96e61-4bb7-4a90-824f-1cbc1ffd8a59", "event": "http_request", "method": "GET", "path": "/api/v1/fg/counts/9cf74b8b-8a4d-4657-b2fd-5e7a88b5c92f/goods", "status": 404, "duration_ms": 22.1, "error_code": "NOT_FOUND"}
+{"ts": "2027-01-02T04:39:00.996+00:00", "level": "WARNING", "logger": "django.request", "msg": "Not Found: /api/v1/fg/counts/9cf74b8b-8a4d-4657-b2fd-5e7a88b5c92f/goods", "request_id": "31e96e61-4bb7-4a90-824f-1cbc1ffd8a59"}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/fg/locations
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/fg/locations/7b00a0d1-143f-4424-8414-948c94968247
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/fg/locations/7b00a0d1-143f-4424-8414-948c94968247
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/dispatch/sales-documents
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/dispatch/sales-documents/83968bb4-007e-46af-ba1e-455b413084f4
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/dispatch/sales-documents/fb705acd-4f9b-459b-b35a-1570e6cae0dd/cancel
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/dispatch/sales-documents/fb705acd-4f9b-459b-b35a-1570e6cae0dd/cancel
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/dispatch/shipments
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/dispatch/shipments/4858d118-38d1-40d7-81d9-ee0240d1b234
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/dispatch/shipments/2a0b292a-912a-4011-a9e3-c258177dece5
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/dispatch/shipments/2a0b292a-912a-4011-a9e3-c258177dece5
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/dispatch/shipments/4858d118-38d1-40d7-81d9-ee0240d1b234/match-document
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/dispatch/shipments/4858d118-38d1-40d7-81d9-ee0240d1b234/match-document
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/dispatch/shipments/7c17faaf-a05b-464a-96f2-4dff3895e293/reopen-draft
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/dispatch/shipments/7c17faaf-a05b-464a-96f2-4dff3895e293/reopen-draft
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/dispatch/shipments/505b27a4-ca2c-4167-87a1-dbe5cc12746b/cancel
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/dispatch/shipments/505b27a4-ca2c-4167-87a1-dbe5cc12746b/cancel
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/dispatch/shipments/4858d118-38d1-40d7-81d9-ee0240d1b234/eligibility
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/fg/receipts/42d9f74c-bc1b-4c50-a9c6-1f928d31a60a
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/fg/counts/1032df0f-20fa-4bde-831d-976f1bfe4114
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/dispatch/returns/8498a315-a467-4bf4-a4bc-7ebe7c083a28
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/dispatch/serials/1705e0e5-8a4e-49b0-af07-3391c5c7024e/closeout
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/fg/receipts
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/fg/receipts/42d9f74c-bc1b-4c50-a9c6-1f928d31a60a/match-document
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/fg/receipts/42d9f74c-bc1b-4c50-a9c6-1f928d31a60a/match-document
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/fg/discrepancies/f49cfbf5-6e0f-40e1-9306-95452bbdbd1a/resolve
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/fg/discrepancies/f49cfbf5-6e0f-40e1-9306-95452bbdbd1a/resolve
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/fg/stock-moves
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/fg/blocked-stock-issues
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/fg/counts
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Not Found: /api/v1/fg/counts/9cf74b8b-8a4d-4657-b2fd-5e7a88b5c92f/goods
+____________ test_every_operation_is_routed_or_named_with_a_reason _____________
+platform_core/tests/test_api_phase09_contract.py:75: in test_every_operation_is_routed_or_named_with_a_reason
+    assert set(served) == {WHERE[o] for o in by_id() if o not in NOT_SERVED} and len(served) == 50
+E   AssertionError: assert ({('/dispatch/... 'post'), ...} == {('/dispatch/... 'post'), ...}
+E     
+E     Use -v to get more diff and 51 == 50)
+E    +  where 51 = len({('/fg/summary', 'get'): <class 'platform_core.api.phase09.stock_views.FgSummaryView'>, ('/fg/locations', 'get'): <cla...LocationsView'>, ('/fg/locations/{location_id}', 'patch'): <class 'platform_core.api.phase09.views.LocationView'>, ...})
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase09_delivery_flows.py::test_the_order_says_how_many_pieces_have_left
+FAILED platform_core/tests/test_api_phase09_contract.py::test_outside_the_scope_a_record_is_404_and_a_list_empty
+FAILED platform_core/tests/test_api_phase09_contract.py::test_every_operation_is_routed_or_named_with_a_reason
+3 failed, 82 passed in 677.06s (0:11:17)
+exit=1

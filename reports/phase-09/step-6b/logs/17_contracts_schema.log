@@ -1,0 +1,15 @@
+# ALEEKHAN_TEST_DB_NAME=test_p09_mc3 pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_api_contract.py platform_core/tests/test_api_contract_planned.py platform_core/tests/test_api_contract_planned_phase07.py platform_core/tests/test_api_contract_planned_phase08.py platform_core/tests/test_phase09_schema.py platform_core/tests/test_phase09_stock_schema.py platform_core/tests/test_phase09_delivery_schema.py
+........................................................................ [ 27%]
+........................................................................ [ 55%]
+................F....................................................... [ 83%]
+..........................................                               [100%]
+=================================== FAILURES ===================================
+________________________ test_route_parity_with_openapi ________________________
+platform_core/tests/test_api_contract.py:114: in test_route_parity_with_openapi
+    assert len(ahead09) == 43 and not set(oc.phase09_fragment()["paths"]) & known
+E   AssertionError: assert (44 == 43)
+E    +  where 44 = len({'/dispatch/commitments', '/dispatch/returns', '/dispatch/returns/{return_id}', '/dispatch/returns/{return_id}/cancel', '/dispatch/returns/{return_id}/close', '/dispatch/returns/{return_id}/receive', ...})
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_contract.py::test_route_parity_with_openapi
+1 failed, 257 passed in 196.87s (0:03:16)
+exit=1

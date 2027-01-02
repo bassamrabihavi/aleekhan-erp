@@ -1,0 +1,60 @@
+# the sources of 46e92906 (git archive) with the new tests: pytest --tb=line -k "planning or lowered_quantity_gives or fulfilled_order or brought_along or unexpected_state" ; failures are expected
+FFFF.FFFFFFF                                                             [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert ('10', {'000'...'60', False)}) == ('0', {'000':... '60', True)})
+      
+      At index 0 diff: '10' != '0'
+      Use -v to get more diff
+/tmp/old/backend/platform_core/tests/test_phase09_delivery_planning.py:168: AssertionError: assert ('10', {'000'...'60', False)}) == ('0', {'000':... '60', True)})
+E   AssertionError: assert ('10', {'000'...'60', False)}) == ('7', {'000':...'42', False)})
+      
+      At index 0 diff: '10' != '7'
+      Use -v to get more diff
+/tmp/old/backend/platform_core/tests/test_phase09_delivery_planning.py:196: AssertionError: assert ('10', {'000'...'60', False)}) == ('7', {'000':...'42', False)})
+E   KeyError: 'quantity'
+/tmp/old/backend/platform_core/tests/test_phase09_delivery_planning.py:214: KeyError: 'quantity'
+E   AssertionError: assert ('10' == '7'
+      
+      - 7
+      + 10)
+/tmp/old/backend/platform_core/tests/test_phase09_delivery_planning.py:235: AssertionError: assert ('10' == '7'
+E   AssertionError: assert ('0', '2', '15', '17') == ('5', '2', '20', '22')
+      
+      At index 0 diff: '0' != '5'
+      Use -v to get more diff
+/tmp/old/backend/platform_core/tests/test_phase09_delivery_status.py:561: AssertionError: assert ('0', '2', '15', '17') == ('5', '2', '20', '22')
+E   Failed: DID NOT RAISE AleekhanError
+/tmp/old/backend/platform_core/tests/test_phase09_delivery_status.py:90: Failed: DID NOT RAISE AleekhanError
+E   Failed: DID NOT RAISE AleekhanError
+/tmp/old/backend/platform_core/tests/test_phase09_delivery_status.py:90: Failed: DID NOT RAISE AleekhanError
+E   AssertionError: assert 'STATE_TRANSITION_NOT_ALLOWED' == 'STATE_NOT_ALLOWED'
+      
+      - STATE_NOT_ALLOWED
+      + STATE_TRANSITION_NOT_ALLOWED
+      ?      +++++++++++
+/tmp/old/backend/platform_core/tests/test_phase09_delivery_status.py:614: AssertionError: assert 'STATE_TRANSITION_NOT_ALLOWED' == 'STATE_NOT_ALLOWED'
+E   Failed: DID NOT RAISE AleekhanError
+/tmp/old/backend/platform_core/tests/test_phase09_delivery_status.py:90: Failed: DID NOT RAISE AleekhanError
+E   psycopg.errors.CheckViolation: ck_quality_inspection_standard_in_force: the standard is the APPROVED one of the customer of the order, in force now and for this product (DEC-019 Q3)
+    CONTEXT:  PL/pgSQL function public.phase08_inspection_guard() line 39 at RAISE
+
+The above exception was the direct cause of the following exception:
+E   django.db.utils.IntegrityError: ck_quality_inspection_standard_in_force: the standard is the APPROVED one of the customer of the order, in force now and for this product (DEC-019 Q3)
+    CONTEXT:  PL/pgSQL function public.phase08_inspection_guard() line 39 at RAISE
+/tmp/v2/lib/python3.12/site-packages/psycopg/cursor.py:117: django.db.utils.IntegrityError: ck_quality_inspection_standard_in_force: the standard is the APPROVED one of the customer of the order, in force now and for this product (DEC-019 Q3)
+E   Failed: DID NOT RAISE RuntimeError
+/tmp/old/backend/platform_core/tests/test_phase09_migrations.py:303: Failed: DID NOT RAISE RuntimeError
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase09_delivery_planning.py::test_planning_makes_only_what_is_still_owed
+FAILED platform_core/tests/test_phase09_delivery_planning.py::test_a_serial_outside_the_scope_of_the_scenario_is_planned_for_its_rest
+FAILED platform_core/tests/test_phase09_delivery_planning.py::test_a_run_of_the_old_snapshot_version_is_not_applied
+FAILED platform_core/tests/test_phase09_delivery_planning.py::test_a_held_order_owes_its_rest_too
+FAILED platform_core/tests/test_phase09_delivery_status.py::test_a_lowered_quantity_gives_its_forecast_back
+FAILED platform_core/tests/test_phase09_delivery_status.py::test_a_request_of_a_fulfilled_order_is_not_approved_and_has_a_way_out[withdraw]
+FAILED platform_core/tests/test_phase09_delivery_status.py::test_a_request_of_a_fulfilled_order_is_not_approved_and_has_a_way_out[reject]
+FAILED platform_core/tests/test_phase09_delivery_status.py::test_an_approved_request_of_a_fulfilled_order_is_withdrawn_by_its_requester
+FAILED platform_core/tests/test_phase09_delivery_status.py::test_planning_rejects_but_does_not_approve_for_a_fulfilled_order
+FAILED platform_core/tests/test_phase09_migrations.py::test_departures_older_than_the_states_are_brought_along
+FAILED platform_core/tests/test_phase09_migrations.py::test_a_departure_in_an_unexpected_state_stops_the_migration
+11 failed, 1 passed, 38 deselected in 178.07s (0:02:58)
+exit=1

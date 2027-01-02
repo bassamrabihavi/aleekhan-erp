@@ -1,0 +1,84 @@
+{
+  "phase": "PHASE_09",
+  "step": "09.6",
+  "commit_sha": "76a7b43c",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK-AHEAD: PHASE_09 not formally started",
+    "Follow-ups REV-1941..1946 of 09.6 and two gaps of the store"
+  ],
+  "changes": [
+    "commercial, planning, dispatch reads, api phase02 and phase09",
+    "pages 26, 29, 33",
+    "docs/api/planned/phase-09.yaml: listFgCountGoods, serial_number, shipped_qty"
+  ],
+  "migrations": [
+    "0909_phase09_delivery_status"
+  ],
+  "test_evidence": [
+    {
+      "command": "delivery races (89 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-6b/logs/30-orch-races-a.log"
+    },
+    {
+      "command": "other races (90 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-6b/logs/31-orch-races-b.log"
+    },
+    {
+      "command": "planning, status, migrations, schema (88 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-6b/logs/32-orch-new.log"
+    },
+    {
+      "command": "API and contracts (89 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-6b/logs/33-orch-api.log"
+    },
+    {
+      "command": "migrations PHASE_05 (5 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-6b/logs/34-orch-migrations-05.log"
+    },
+    {
+      "command": "migrations PHASE_07 and 08 (8 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-6b/logs/35-orch-migrations-07-08.log"
+    },
+    {
+      "command": "Playwright phase09 (22 + 1 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-6b/logs/40-orch-e2e-phase09.log"
+    },
+    {
+      "command": "Playwright phase02 (10 + 1 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-6b/logs/41-orch-e2e-phase02.log"
+    },
+    {
+      "command": "fidelity 26, 27, 29, 33 (2 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-6b/logs/42-orch-fidelity.log"
+    }
+  ],
+  "security_evidence": [
+    "No permission seeded",
+    "Synthetic fixtures only",
+    "Secret scan clean"
+  ],
+  "decisions": [
+    "No decision taken; DEC-020, 127, 128 applied"
+  ],
+  "risks": [
+    "0909 replaces guards of other phases: it must start from their newest text at every merge",
+    "Approved runs not yet applied must be made again once (snapshot version 2)",
+    "Three open questions in notes section 37"
+  ],
+  "evidence_paths": [
+    "reports/phase-09/step-6b/logs/",
+    "reports/phase-09/step-6b/screenshots/"
+  ],
+  "rollback": "reverse 0909, revert the commits",
+  "review_request": "PASS"
+}

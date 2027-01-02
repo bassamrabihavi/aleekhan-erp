@@ -1,0 +1,33 @@
+# npx vitest run
+
+ RUN  v5.0.5 /home/user/aleekhan-erp/frontend
+
+ ❯ src/phase09.test.tsx (47 tests | 1 failed) 17044ms
+   ❯ after the review of 09.5 part B (12)
+     × REV-1924: while a count is open nothing with a quantity of the books is read; goods that are not listed are found by their number 475ms
+Not implemented: navigation to another Document
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/phase09.test.tsx > after the review of 09.5 part B > REV-1924: while a count is open nothing with a quantity of the books is read; goods that are not listed are found by their number
+AssertionError: expected [ …(23) ] to not include '/identity/serials'
+ ❯ src/phase09.test.tsx:918:148
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 27 passed (28)
+      Tests  1 failed | 386 passed (387)
+   Start at  04:31:10
+   Duration  43.78s (tests 56%, environment 24%, transform 9%, import 8%, setup 3%)
+
+    Isolate  28 workers spawned · ~1.27s startup each (spawn + environment, per file)
+             at least ~10.59s faster with isolate: false — reuses workers across files instead of one per file
+
+npm notice
+npm notice New major version of npm available! 11.21.3 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+exit=1

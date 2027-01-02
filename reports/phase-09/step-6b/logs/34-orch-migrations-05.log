@@ -1,0 +1,4 @@
+# orchestrator, tree on 40473055, 2027-01-02T05:06:44Z: pytest --create-db test_phase05_migrations.py
+.....                                                                    [100%]
+5 passed in 1006.56s (0:16:46)
+exit=0

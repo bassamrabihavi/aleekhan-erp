@@ -1,0 +1,17 @@
+# npm run build (includes the typecheck of the sources)
+✓ 202 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                 0.48 kB │ gzip:   0.33 kB
+dist/assets/aleekhan-logo-8GxSDCSH.png         61.75 kB
+dist/assets/Vazirmatn_wght_-BeciDpKm.woff2    111.15 kB
+dist/assets/index-CC6ESeHY.css                247.33 kB │ gzip:  36.35 kB
+dist/assets/index-CaVRrYKN.js               1,649.31 kB │ gzip: 399.02 kB
+
+✓ built in 1.53s
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+exit=0

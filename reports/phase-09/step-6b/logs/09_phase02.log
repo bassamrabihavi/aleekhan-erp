@@ -1,0 +1,9 @@
+# ALEEKHAN_TEST_DB_NAME=test_p09_mc3 pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_phase02_engine_orders.py platform_core/tests/test_phase02_engine_race.py platform_core/tests/test_phase02_gate_followup.py platform_core/tests/test_phase02_schema.py platform_core/tests/test_api_phase02_contract.py platform_core/tests/test_api_phase02_flows.py platform_core/tests/test_api_phase02_inbox.py platform_core/tests/test_api_phase02_integration_access.py
+........................................................................ [ 16%]
+........................................................................ [ 33%]
+........................................................................ [ 50%]
+........................................................................ [ 67%]
+........................................................................ [ 83%]
+.....................................................................    [100%]
+429 passed in 451.40s (0:07:31)
+exit=0

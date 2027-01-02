@@ -1,0 +1,24 @@
+# ALEEKHAN_TEST_DB_NAME=test_p09_mc1 pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_api_phase09_delivery_flows.py::test_the_order_says_how_many_pieces_have_left platform_core/tests/test_api_phase09_contract.py::test_outside_the_scope_a_record_is_404_and_a_list_empty platform_core/tests/test_api_phase09_contract.py::test_every_operation_is_routed_or_named_with_a_reason
+F..                                                                      [100%]
+=================================== FAILURES ===================================
+________________ test_the_order_says_how_many_pieces_have_left _________________
+platform_core/tests/test_api_phase09_delivery_flows.py:489: in test_the_order_says_how_many_pieces_have_left
+    assert line(ours)["shipped_qty"] == 3 - 1  # one is owed again
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   assert 3 == (3 - 1)
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2027-01-02T04:48:16.136+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "facbb6de-8ec7-4260-af68-9596cf3237d7", "event": "http_request", "method": "GET", "path": "/api/v1/dispatch/serials/8a84f52c-0b1f-4e47-ba38-70e7dbbb525d/closeout", "status": 403, "duration_ms": 65.5, "error_code": "ACCESS_DENIED"}
+{"ts": "2027-01-02T04:48:16.136+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/dispatch/serials/8a84f52c-0b1f-4e47-ba38-70e7dbbb525d/closeout", "request_id": "facbb6de-8ec7-4260-af68-9596cf3237d7"}
+{"ts": "2027-01-02T04:48:16.170+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "747a4e93-7098-493c-81c9-b7743d76a902", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders/00c9612a-9b52-4957-b492-a5fd26d01a58", "status": 200, "duration_ms": 32.9}
+{"ts": "2027-01-02T04:48:16.469+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "235e503a-5df0-487a-b1f1-ea427ed434ba", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders/00c9612a-9b52-4957-b492-a5fd26d01a58", "status": 200, "duration_ms": 36.3}
+{"ts": "2027-01-02T04:48:16.585+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "040e3f75-7d9b-4b1b-895f-fd6b40ef5f2c", "event": "http_request", "method": "GET", "path": "/api/v1/commercial/customer-orders/00c9612a-9b52-4957-b492-a5fd26d01a58", "status": 200, "duration_ms": 33.2}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/dispatch/serials/8a84f52c-0b1f-4e47-ba38-70e7dbbb525d/closeout
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase09_delivery_flows.py::test_the_order_says_how_many_pieces_have_left
+1 failed, 2 passed in 113.32s (0:01:53)
+exit=1
