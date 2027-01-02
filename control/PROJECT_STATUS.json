@@ -3503,9 +3503,9 @@
       "owner": "کارفرما",
       "phase": "PHASE_11",
       "source": "PHASE_11 thread 2026-12-23",
-      "resolution": "PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh1AsQoP78bpcV5qpvQe7AgS 2026-12-30 13:17:35 UTC: option (a), owner and IT see page 36 and repeat failed jobs; permanent discard only by the owner; viewing is a partial answer to DEC-134 (stays OPEN)",
+      "resolution": "extension, PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhM4XFYT48NzPH6rrh2yvRdf 2027-01-02 07:25 UTC: an interrupted housekeeping run is repeated by the system at most 3 times, then shown as failed on page 36",
       "decided_by": "Bassam (employer)",
-      "decided_at": "2026-12-30T14:12:16+00:00"
+      "decided_at": "2027-01-02T09:21:02+00:00"
     },
     {
       "id": "DEC-140",
@@ -8604,7 +8604,15 @@
       "status": "APPROVED",
       "by": "Bassam (employer)",
       "note": "PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhVXLJDnAqKThC7VqaKQnFyN 2027-01-02 07:19:51 UTC: option (a), own quality records only"
+    },
+    {
+      "at": "2027-01-02T09:21:02+00:00",
+      "kind": "decision",
+      "id": "DEC-139",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "extension, PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhM4XFYT48NzPH6rrh2yvRdf 2027-01-02 07:25 UTC: an interrupted housekeeping run is repeated by the system at most 3 times, then shown as failed on page 36"
     }
   ],
-  "updated_at": "2027-01-02T07:24:59+00:00"
+  "updated_at": "2027-01-02T09:21:02+00:00"
 }

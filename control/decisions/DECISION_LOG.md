@@ -613,3 +613,4 @@ Not covered (no default was ever applied, still OPEN): DEC-014 FastTrack limit a
 - 2027-01-02: PHASE_07 step 07.1 recorded PASS (review reports/phase-07/step-1/REVIEW.md, commit 42cdc72, work-ahead review of 2026-12-22 accepted after formal start).
 - 2027-01-02 07:20 UTC: DEC-134 partial answer (employer card, PHASE_11): management_viewer keeps seeing only the summary at the top of page 36, without the job list and without the buttons. DEC-134 stays OPEN for its remaining rows.
 - 2027-01-02 07:19 UTC: DEC-169 APPROVED (a) (employer card, PHASE_08, REV-1371): inspectors and the quality manager upload photos and evidence themselves, only for their own quality records; other departments' documents stay closed to them.
+- 2027-01-02 07:25 UTC: DEC-139 extension APPROVED (employer card, PHASE_11): an interrupted housekeeping run is repeated automatically at most 3 times; after that it shows as failed on page 36.
