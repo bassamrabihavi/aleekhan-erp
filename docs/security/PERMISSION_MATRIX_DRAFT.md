@@ -670,3 +670,29 @@ Owner: no change (the 32 business-approval pairs of v6.1 stay 32; receipt postin
 never posts a receipt). `warehouse_officer` and `warehouse_manager` move to `matrix_version` 6.2; `owner_admin` stays
 on 6.1; every other role keeps its version; the 37 catalogue rows stay `matrix_version` 6.0 / DEC-094 (38 PHASE_06
 rows with `warehouse.gap.cancel`).
+
+## 17. Matrix v6.4 — style time groups, DEC-011 signed sheet item 6 (signed 2026-12-24; seeded by 0064)
+**Status: APPROVED basis (the rule) / interpretation of the holders listed for the employer** — DEC-011 signed
+time-study method sheet item 6: "a time may be reused for other styles in groups approved by engineering"
+(`control/decisions/DECISION_LOG.md`, 2026-12-24 11:33 UTC). Seeded by
+`backend/platform_core/migrations/0064_dec011_style_time_groups.py` (reversible; three new catalogue rows, no new
+role, no user assigned, DEC-003), pinned by
+`backend/platform_core/tests/test_phase04_style_time_groups.py::test_matrix_v64_grants_and_flags` and the 0064
+round-trip tests. The preceding v6.3 (migration `0062_dec011_matrix_v63`, sheet item 5) moved
+`engineering.time_standard.publish` from production_manager to planning_manager and gave planning_manager
+`engineering.time_standard.read` / `engineering.time_study.read`.
+
+| permission (new row, `matrix_version` 6.4, `decision_id` DEC-011) | flags | granted to | operations |
+|---|---|---|---|
+| engineering.style_time_group.read («مشاهده گروه‌های زمان مدل») | | engineering_officer, engineering_approver, planning_manager, production_manager | `listStyleTimeGroups`, `getStyleTimeGroup`, `listStyleTimeGroupStyleOptions` |
+| engineering.style_time_group.manage («ثبت و ارسال گروه زمان مدل») | | engineering_officer | `createStyleTimeGroup`, `submitStyleTimeGroup` |
+| engineering.style_time_group.approve («تأیید یا رد گروه زمان مدل») | MFA, BA, SoD | engineering_approver (the head of engineering, sheet item 5) | `approveStyleTimeGroup`, `rejectStyleTimeGroup`; the maker or the submitter never decides (`APPROVER_IS_MAKER`, DB CHECK `ck_engineering_style_time_group_decided_by_other`) |
+
+Owner: `owner_admin` holds none of the three (DEC-003: admin ≠ business approval); the
+`ck_role_technical_no_business_approval` exception does not change. `it_ops`, `security_auditor`, `employee`,
+`time_study_observer`, `planning_officer` and every other role hold none (403). The four granted roles move to
+`matrix_version` 6.4 (engineering_officer / engineering_approver from 4.0, planning_manager / production_manager from
+6.3); every other role keeps its version. Planning and production only read: the reuse itself is applied by the
+engine when a standard is resolved (`resolveTimeStandard`, PHASE_05 snapshot), never by a planning write. The reverse
+of 0064 is refused while a group row exists (`STYLE_TIME_GROUP_ROLLBACK_REFUSED`); otherwise it removes exactly the
+v6.4 grants and the three rows and restores the four versions.

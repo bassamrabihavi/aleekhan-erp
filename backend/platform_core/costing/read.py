@@ -154,8 +154,9 @@ def list_material_prices(
 
 
 def _operations_of(lines: Iterable[EstimateLine]) -> dict[uuid.UUID, uuid.UUID]:
-    """Time standard -> its OPC operation, for the lines that name a standard."""
-    ids = {ln.source_id for ln in lines if ln.source_kind == LineSourceKind.TIME_STANDARD and ln.source_id}
+    """Time standard -> its OPC operation, for the lines of before 1014: they name no operation."""
+    timed = (ln for ln in lines if ln.source_kind == LineSourceKind.TIME_STANDARD)
+    ids = {ln.source_id for ln in timed if ln.source_id and ln.opc_operation_id is None}
     return dict(TimeStandard.objects.filter(pk__in=ids).values_list("pk", "opc_operation_id"))
 
 

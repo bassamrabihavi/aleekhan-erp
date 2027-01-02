@@ -39,7 +39,7 @@ from platform_core.workforce.models import SkillValidity, WorkforceMember
 
 V100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")
 APP = "platform_core"
-HEAD = (APP, "1013_phase10_hr_deputy")
+HEAD = (APP, "1014_phase10_group_time")
 V101 = "1005_phase10_labour_overhead"
 BEFORE = (APP, "1003_phase10_rollback_guard")
 BEFORE_1008 = (APP, "1007_phase10_owner_review")

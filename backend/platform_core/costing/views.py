@@ -117,7 +117,7 @@ def _line(ln: EstimateLine, operations: Mapping[Any, Any]) -> dict[str, Any]:
         "source_kind": ln.source_kind,
         "source_id": _id(ln.source_id),
         "source_revision_no": ln.source_revision_no,
-        "opc_operation_id": _id(operations.get(ln.source_id)) if timed else None,
+        "opc_operation_id": _id(ln.opc_operation_id or operations.get(ln.source_id)) if timed else None,
         "input_qty": dec(ln.input_qty),
         "input_unit": ln.input_unit,
         "price_revision_id": _id(ln.price_revision_id),
@@ -125,6 +125,7 @@ def _line(ln: EstimateLine, operations: Mapping[Any, Any]) -> dict[str, Any]:
         "amount_rial": dec(ln.amount_rial),
         "problem": ln.problem,
         "estimated_time": ln.estimated_time,
+        "style_time_group_id": _id(ln.style_time_group_id),
     }
 
 
@@ -146,7 +147,7 @@ def estimate(
     restricted: bool,
     operations: Mapping[Any, Any] = MappingProxyType({}),
 ) -> dict[str, Any]:
-    """``operations`` = time standard -> operation, needed only when the lines are shown."""
+    """``operations`` = time standard -> operation, for shown lines of before 1014, which have none."""
     out = {
         **_head(e),
         "estimate_no": e.estimate_no,

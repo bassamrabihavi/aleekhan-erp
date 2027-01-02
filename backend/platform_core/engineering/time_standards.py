@@ -34,9 +34,12 @@ publication are open; removing that line closes them again (``RULE_NOT_APPROVED`
   standard stays resolvable (values unchanged, the flag is returned) but PHASE_05 never makes it FIRM.
 * :func:`resolve_time_standard` returns a value only for a PUBLISHED standard of the **exact** scope (style
   revision + operation [+ method + resource configuration]); otherwise ``NO_APPROVED_STANDARD`` - never 0,
-  never a family or neighbour average (TIME-01, TC01, TC18). Reuse for other styles in engineering-approved
-  groups (item 6) is not built: there is no style-group concept. The five durations are returned as separate
+  never a family or neighbour average (TIME-01, TC01, TC18). The five durations are returned as separate
   fields; there is no total (TIME-02).
+* DEC-011 item 6 (migration 0064): when the exact scope has no published standard at all,
+  :func:`find_for_operation` may return the published standard of another style of an APPROVED style
+  time group (same operation code, no re-study cause; ``time_groups.py``); the resolution carries
+  ``reuse``.
 """
 
 from __future__ import annotations
@@ -63,6 +66,7 @@ from .opc_models import OpcOperation, OpcResourceRequirement, OpcRevision
 from .phase04_common import edge4, next_number4, not_same, reason4, record4, sha256_of, text
 from .phase04_machines import STANDARD, TIME_POLICY
 from .phase04_refusals import R4, refuse
+from .time_groups import Reuse, find_reusable
 from .time_method import (
     ALLOWANCE,
     UNRATED,
@@ -745,6 +749,9 @@ class ResolvedStandard:
     wait_calendar_min: Decimal | None
     revalidation_required: bool
     basis: str = StandardBasis.MEASURED
+    # DEC-011 item 6 (``time_groups``): set when the value is a published standard of another style of an
+    # APPROVED style time group (UI label «زمان استاندارد گروه»)
+    reuse: Reuse | None = None
 
 
 def find_published(
@@ -769,6 +776,47 @@ def find_published(
     return rows[0] if len(rows) == 1 else None
 
 
+def find_for_operation(
+    *,
+    style_revision_id: uuid.UUID,
+    opc_operation_id: uuid.UUID,
+    method_key: str | None = None,
+    resource_config_hash: str | None = None,
+) -> tuple[TimeStandard, Reuse | None] | None:
+    """The PUBLISHED standard of the exact scope; when the exact scope has none at all, the one standard of
+    another style of an APPROVED style time group that the operation may reuse (DEC-011 item 6,
+    :func:`time_groups.find_reusable`); else ``None``. Two published variants of the exact scope stay
+    ambiguous (no fall-back to a group)."""
+    exact = find_published(
+        style_revision_id=style_revision_id,
+        opc_operation_id=opc_operation_id,
+        method_key=method_key,
+        resource_config_hash=resource_config_hash,
+    )
+    if exact is not None:
+        return exact, None
+    qs = TimeStandard.objects.filter(
+        style_revision_id=style_revision_id,
+        opc_operation_id=opc_operation_id,
+        status=StandardStatus.PUBLISHED,
+    )
+    if method_key is not None:
+        qs = qs.filter(method_key=method_key)
+    if resource_config_hash is not None:
+        qs = qs.filter(resource_config_hash=resource_config_hash)
+    if qs.exists():
+        return None
+    found = find_reusable(
+        style_revision_id=style_revision_id,
+        opc_operation_id=opc_operation_id,
+        method_key=method_key,
+        resource_config_hash=resource_config_hash,
+    )
+    if found is None:
+        return None
+    return found[0], found[1]
+
+
 def resolve_time_standard(
     caller: Caller,
     *,
@@ -777,21 +825,23 @@ def resolve_time_standard(
     method_key: str | None = None,
     resource_config_hash: str | None = None,
 ) -> ResolvedStandard:
-    """TIME-01 / TC01 / TC18: a value only from a PUBLISHED standard of the exact scope, else
+    """TIME-01 / TC01 / TC18: a value only from a PUBLISHED standard of the exact scope - or, DEC-011 item 6,
+    of another style of an APPROVED style time group under the reuse rules (``reuse`` set) - else
     ``NO_APPROVED_STANDARD`` (409) - never 0, never a family average, never a DRAFT / APPROVED value."""
     authorize(caller, STD_READ)
-    s = find_published(
+    found = find_for_operation(
         style_revision_id=style_revision_id,
         opc_operation_id=opc_operation_id,
         method_key=method_key,
         resource_config_hash=resource_config_hash,
     )
-    if s is None:
+    if found is None:
         refuse(
             R4.NO_APPROVED_STANDARD,
             field="opc_operation_id",
             detail="no published standard time of this exact scope",
         )
+    s, reuse = found
     return ResolvedStandard(
         s.pk,
         s.standard_no,
@@ -804,4 +854,5 @@ def resolve_time_standard(
         s.wait_calendar_min,
         s.revalidation_required,
         s.basis,
+        reuse,
     )

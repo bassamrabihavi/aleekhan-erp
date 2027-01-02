@@ -6,7 +6,7 @@ UTC), one test (or more) per item of the sheet:
 3. unrated: a rating other than UNRATED is refused;
 4. allowance on basic time: seated 5 %, standing 7 %, heavy or hot 7 % (data of the approved policy);
 5. engineering_approver approves, planning_manager publishes (matrix v6.3, migration 0062, reversible);
-6. style-group reuse - not built (reported gap; nothing to test);
+6. style-group reuse: ``test_phase04_style_time_groups.py`` (migration 0064, matrix v6.4);
 7. an estimate «تخمین» is stored, never replaces a measured standard and never makes a FIRM commitment;
 8. re-study on machine / tool, method, number of people, part shape - never on a material change alone; a new
    tool revision flags the standards measured with the old one.
@@ -60,7 +60,7 @@ D = Decimal
 APP = "platform_core"
 V63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")
 M63 = import_module("platform_core.migrations.0063_dec011_time_method")
-HEAD = (APP, "1013_phase10_hr_deputy")  # PHASE_10 (temporary numbers) on top of 0063
+HEAD = (APP, "1014_phase10_group_time")  # PHASE_10 (temporary numbers) on top of 0064 (item 6)
 BEFORE = (APP, "0061_dec017_matrix_v62")
 
 
@@ -427,7 +427,8 @@ def test_0062_0063_reverse_restores_v62_and_forward_restores_v63() -> None:
     assert _snapshot() == schema_before
     assert _grants(publish) == {"planning_manager"}
     versions = dict(Role.objects.filter(code__in=list(V63.ROLES)).values_list("code", "matrix_version"))
-    assert versions == {"planning_manager": "6.3", "production_manager": "10.1"}  # 1005 moved the latter on
+    # 0064 (matrix v6.4) moves both roles on again, and 1005 the latter once more
+    assert versions == {"planning_manager": "6.4", "production_manager": "10.1"}
     assert NEW_STD_COLUMNS <= _columns("engineering_time_standard")
     assert (
         "revalidation_cause" in M63.FROZEN_FORWARD_SQL and "revalidation_cause" not in M63.FROZEN_REVERSE_SQL

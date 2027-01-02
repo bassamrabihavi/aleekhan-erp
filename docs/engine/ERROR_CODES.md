@@ -212,6 +212,23 @@ re-study cause); `TIME_METHOD_NOT_APPROVED` (DEC-011) now means "the policy / me
 (the gate "until the sheet is signed" is lifted: DEC-011 is in the reviewed rule registry). DB CHECKs:
 `ck_engineering_time_observation_operator_no`, `ck_engineering_time_standard_basis`,
 `ck_engineering_time_standard_allowance`, `ck_engineering_time_standard_restudy_cause`.
+DEC-011 signed sheet item 6, style time groups (migration `0064_dec011_style_time_groups`, matrix v6.4,
+`engineering/time_groups.py`): **no new reason code**. The group operations answer with existing reasons: 400
+`VALIDATION_FAILED` `REQUIRED` (fewer than two distinct member styles, missing name / code, missing `change_reason` on
+revision 2+, missing reason on reject) and `INVALID` (code outside `^[A-Z][A-Z0-9_-]{1,31}$`, more than 200 styles, an
+unknown style); 409 `STATE_TRANSITION_NOT_ALLOWED` `OPEN_REVISION_EXISTS` (one DRAFT / SUBMITTED revision per code) and
+`STATE_NOT_ALLOWED` (lifecycle DRAFT -> SUBMITTED -> APPROVED | REJECTED, APPROVED -> SUPERSEDED; no retire); 403
+`SELF_APPROVAL_FORBIDDEN` `APPROVER_IS_MAKER` (the maker or the submitter decides); 409 `RULE_NOT_APPROVED`
+`TIME_METHOD_NOT_APPROVED` (DEC-011) on approval if DEC-011 is removed from the reviewed rule registry; 412 / 428 as
+for every If-Match write. Reuse never adds a refusal: when no single qualifying source exists the resolution stays 409
+`NO_APPROVED_STANDARD`. `OUTPUT_UNIT` is only a label of `time_groups.restudy_differences` (a different output unit
+blocks reuse; it is not a re-study cause and not an API code). DB names: `uq_engineering_style_time_group_no`,
+`uq_engineering_style_time_group_one_approved`, `uq_engineering_style_time_group_member`,
+`ck_engineering_style_time_group_code`, `..._name`, `..._no_pos`, `..._not_own_parent`, `..._change_reason`,
+`..._submitted_pair`, `..._decided_by_other`, `..._rejected_reason`, `..._status`, `..._row_version_pos`; triggers
+`trg_engineering_style_time_group_no_delete`, `..._a_terminal`, `..._b_immutable`, `..._c_lifecycle`, `..._d_frozen`,
+`trg_engineering_style_time_group_member_append_only`, `..._e_draft_only`. Migration-only (operator, not an API code):
+`STYLE_TIME_GROUP_ROLLBACK_REFUSED` (the reverse of 0064 while any group row exists).
 `NO_APPROVED_STANDARD` (TIME-01 / TC18) is the answer of `resolve_time_standard` when no PUBLISHED standard of the
 exact scope exists: never 0, never a family average. DB guard names added in 04.3 (migration
 `0043_phase04_engine_guards`): `ck_engineering_package_release_named` (a RELEASED package names its releaser) and

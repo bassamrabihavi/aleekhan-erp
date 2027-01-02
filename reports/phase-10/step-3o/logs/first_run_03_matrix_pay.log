@@ -1,0 +1,49 @@
+..............................................................FFFF...... [ 76%]
+......................                                                   [100%]
+=================================== FAILURES ===================================
+_________ test_1013_goes_down_and_up_and_not_while_somebody_was_named __________
+platform_core/tests/test_phase10_pay_deputy.py:510: in test_1013_goes_down_and_up_and_not_while_somebody_was_named
+    assert name in _applied() and (_snapshot(), _catalogue()) == (schema, catalogue)
+E   AssertionError: assert ('1013_phase10_hr_deputy' in {'0001_initial', '0002_db_triggers', '0003_seed_schema_meta', '0004_integration', '0005_integration_triggers', '0006_seed_integration_sources', ...} and ({'columns': ...'6.0'), ...]}) == ({'columns': ...'6.0'), ...]})
+E    +  where {'0001_initial', '0002_db_triggers', '0003_seed_schema_meta', '0004_integration', '0005_integration_triggers', '0006_seed_integration_sources', ...} = _applied()
+E     
+E     At index 0 diff: {'columns': [('analytics_metric', 'code', 'character varying', 64, None, None, 'NO', None), ('analytics_metric', 'created_at', 'timestamp with time zone', None, None, None, 'NO', 'statement_timestamp()'), ('analytics_metric', 'created_by_id', 'uuid', None, None, None, 'NO', None), ('analytics_metric', 'id', 'uuid', None, None, None, 'NO', None), ('analytics_metric_lineage', 'contribution', 'numeric', None, 24, 6, 'NO', None), ('analytics_metric_lineage', 'id', 'uuid', None, None, None, 'NO', None), ('analytics_metric_lineage', 'seq', 'integer', None, 32...
+E     
+E     ...Full output truncated (2 lines hidden), use '-vv' to show)
+_ test_going_back_names_another_role_with_the_right_of_a_deputy_before_anything_is_undone[hr.payroll_hr.deputise] _
+platform_core/tests/test_phase10_pay_deputy.py:533: in test_going_back_names_another_role_with_the_right_of_a_deputy_before_anything_is_undone
+    assert _snapshot() == schema
+E   assert {'columns': [..."), ...], ...} == {'columns': [..."), ...], ...}
+E     
+E     Omitting 1 identical items, use -vv to show
+E     Differing items:
+E     {'constraints': [('analytics_metric', 'analytics_metric_pkey', 'PRIMARY KEY (id)', False, False), ('analytics_metric',...CHECK ((contribution <> ALL (ARRAY['NaN'::numeric, 'Infinity'::numeric, '-Infinity'::numeric])))", False, False), ...]} != {'constraints': [('analytics_metric', 'analytics_metric_pkey', 'PRIMARY KEY (id)', False, False), ('analytics_metric',...CHECK ((contribution <> ALL (ARRAY['NaN'::numeric, 'Infinity'::numeric, '-Infinity'::numeric])))", False, False), ...]}
+E     {'functions': [('cash_dist', '1ac...
+E     
+E     ...Full output truncated (4 lines hidden), use '-vv' to show
+_ test_going_back_names_another_role_with_the_right_of_a_deputy_before_anything_is_undone[hr.payroll_management.deputise] _
+platform_core/tests/test_phase10_pay_deputy.py:526: in test_going_back_names_another_role_with_the_right_of_a_deputy_before_anything_is_undone
+    assert (_applied(), _snapshot(), _catalogue()) == (applied, schema, catalogue)
+E   AssertionError: assert ({'0001_initi...'6.0'), ...]}) == ({'0001_initi...'6.0'), ...]})
+E     
+E     At index 0 diff: {'1013_phase10_hr_deputy', '0021_phase02_seed_catalogue', '0002_db_triggers', '0036_dec062_engineering_read_rights', '0027_dec057_matrix_v22', '0061_dec017_matrix_v62', '0003_seed_schema_meta', '0014_dec056_owner_approval_rights', '1003_phase10_rollback_guard', '0007_phase01_platform_schema', '0040_phase04_db_guards', '1005_phase10_labour_overhead', '0004_integration', '1002_phase10_db_guards', '0043_phase04_engine_guards', '0051_phase06_schema', '0019_phase02_identity_commercial_schema', '0029_dec059_cr_open_expiry', '1010_phase10_pay_deputies', '1007_...
+E     
+E     ...Full output truncated (2 lines hidden), use '-vv' to show
+_ test_going_back_names_another_role_with_the_right_of_a_deputy_before_anything_is_undone[hr.payroll_performance.deputise] _
+platform_core/tests/test_phase10_pay_deputy.py:533: in test_going_back_names_another_role_with_the_right_of_a_deputy_before_anything_is_undone
+    assert _snapshot() == schema
+E   assert {'columns': [..."), ...], ...} == {'columns': [..."), ...], ...}
+E     
+E     Omitting 1 identical items, use -vv to show
+E     Differing items:
+E     {'constraints': [('analytics_metric', 'analytics_metric_pkey', 'PRIMARY KEY (id)', False, False), ('analytics_metric',...CHECK ((contribution <> ALL (ARRAY['NaN'::numeric, 'Infinity'::numeric, '-Infinity'::numeric])))", False, False), ...]} != {'constraints': [('analytics_metric', 'analytics_metric_pkey', 'PRIMARY KEY (id)', False, False), ('analytics_metric',...CHECK ((contribution <> ALL (ARRAY['NaN'::numeric, 'Infinity'::numeric, '-Infinity'::numeric])))", False, False), ...]}
+E     {'functions': [('cash_dist', '1ac...
+E     
+E     ...Full output truncated (4 lines hidden), use '-vv' to show
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase10_pay_deputy.py::test_1013_goes_down_and_up_and_not_while_somebody_was_named
+FAILED platform_core/tests/test_phase10_pay_deputy.py::test_going_back_names_another_role_with_the_right_of_a_deputy_before_anything_is_undone[hr.payroll_hr.deputise]
+FAILED platform_core/tests/test_phase10_pay_deputy.py::test_going_back_names_another_role_with_the_right_of_a_deputy_before_anything_is_undone[hr.payroll_management.deputise]
+FAILED platform_core/tests/test_phase10_pay_deputy.py::test_going_back_names_another_role_with_the_right_of_a_deputy_before_anything_is_undone[hr.payroll_performance.deputise]
+4 failed, 90 passed in 575.90s (0:09:35)
+exit 1

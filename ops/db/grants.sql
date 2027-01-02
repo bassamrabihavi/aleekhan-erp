@@ -99,6 +99,10 @@ REVOKE DELETE ON material_uom, material_uom_conversion, material_item, material_
 REVOKE DELETE ON engineering_bom_import_column_map FROM :"app";
 -- append-only evidence: corrections of raw time observations (TC/02 "no tampering with raw data", INV-04-11)
 REVOKE UPDATE, DELETE ON engineering_time_observation_correction FROM :"app";
+-- DEC-011 signed sheet item 6 (migration 0064): a style time group revision is never hard-deleted (no-delete
+-- trigger; it is evidence of an engineering approval); its member rows are append-only
+REVOKE DELETE ON engineering_style_time_group FROM :"app";
+REVOKE UPDATE, DELETE ON engineering_style_time_group_member FROM :"app";
 
 -- PHASE_05 / 05.2 (migrations 0046-0049). Defence in depth on top of the 0047 triggers.
 -- no hard delete of any line, calendar, calendar revision, roster member, skill validity, absence, shift

@@ -366,6 +366,11 @@ not measured, time. The price itself is not refused. State: built in 10.3l (serv
 Our own choices: the estimate, its lines, the list and each offer carry the label; everybody who may read the estimate or the offer sees it, also the commercial roles. It is stored
 with the estimate and does not change when the time is measured later (then the estimate is outdated anyway). Estimates of before say "not recorded".
 
+## DEC-011 item 6 — time of a style group in the cost (built in 10.3o)
+No question: the signed DEC-011 and the confirmed DEC-167 let a time stand in for other styles of an approved group, planning uses it, and our database had refused it only "until its rule exists".
+Our own choices: the cost takes exactly the time that planning takes. A price may rest on it like on an own time, with the label "estimated" when the source is an estimate. The line names the group. The
+day of the group's approval is not compared with the day of the estimate (as for BOM and OPC), the start day of the time is.
+
 ## P10-D20 (P1) — who decides the HR stage for a pay change about the HR manager himself
 Asked 2027-01-02 07:22 UTC. **ANSWERED by the employer 2027-01-02 07:26 UTC: (a), a named deputy.** State: built in 10.3n (server); nobody is named. **Before: (b).**
 - (a) A named deputy, as in P10-D18: he sees and decides only these requests. **Recommended.**

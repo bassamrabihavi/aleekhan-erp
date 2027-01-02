@@ -367,6 +367,11 @@ class EstimateLine(CreatedColumns):
         max_length=24, choices=EstimateProblem.choices, null=True, blank=True
     )
     estimated_time = models.BooleanField(null=True, blank=True)  # as of the estimate
+    # of the estimate's OPC, also when its time is that of another style or missing; NULL = no time line, or
+    # written before 1014
+    opc_operation = _fk("platform_core.OpcOperation", null=True)
+    # the approved group that lets a standard of another style stand in (DEC-011, item 6)
+    style_time_group = _fk("platform_core.StyleTimeGroup", null=True)
 
     class Meta:
         db_table = "costing_estimate_line"
@@ -375,7 +380,21 @@ class EstimateLine(CreatedColumns):
             # one line per source and component: a repeated line counts a cost twice (NULL = no source)
             UniqueConstraint(
                 fields=["estimate", "component", "source_kind", "source_id"],
+                condition=Q(opc_operation__isnull=True),
                 name="uq_costing_estimate_line_source",
+            ),
+            # two operations may take their time from the same standard of another style
+            UniqueConstraint(
+                fields=["estimate", "component", "opc_operation"],
+                condition=Q(opc_operation__isnull=False),
+                name="uq_costing_estimate_line_operation",
+            ),
+            CheckConstraint(
+                condition=(Q(opc_operation__isnull=True) | Q(source_kind=LineSourceKind.TIME_STANDARD))
+                & (
+                    Q(style_time_group__isnull=True) | Q(opc_operation__isnull=False, source_id__isnull=False)
+                ),
+                name="ck_costing_estimate_line_operation",
             ),
             CheckConstraint(condition=Q(line_no__gte=1), name="ck_costing_estimate_line_no_pos"),
             status_check("costing_estimate_line", "component", CostComponent.values),
@@ -460,6 +479,8 @@ class EstimateLine(CreatedColumns):
             models.Index(fields=["price_revision"], name="ix_cstline_price"),
             models.Index(fields=["source_kind", "source_id"], name="ix_cstline_source"),
             models.Index(fields=["created_by"], name="ix_cstline_created_by"),
+            models.Index(fields=["opc_operation"], name="ix_cstline_operation"),
+            models.Index(fields=["style_time_group"], name="ix_cstline_time_group"),
         ]
 
 

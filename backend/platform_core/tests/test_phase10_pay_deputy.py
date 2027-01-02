@@ -505,15 +505,19 @@ def test_1013_goes_down_and_up_and_not_while_somebody_was_named() -> None:
         _migrate(_leaf())
     assert (_snapshot(), _catalogue()) == (schema, catalogue)
     w.narrow(holder(code), to_unit=False)  # also an ended one
-    with pytest.raises(RuntimeError, match=rf"PHASE10_DEPUTY_ROLLBACK_REFUSED: assignments .*{code}"):
-        _migrate(before)
-    assert name in _applied() and (_snapshot(), _catalogue()) == (schema, catalogue)
+    try:
+        with pytest.raises(RuntimeError, match=rf"PHASE10_DEPUTY_ROLLBACK_REFUSED: assignments .*{code}"):
+            _migrate(before)
+        assert name in _applied() and _catalogue() == catalogue
+    finally:
+        _migrate(_leaf())
+    assert _snapshot() == schema
 
 
 @tx
 @pytest.mark.usefixtures("phase04_tx")
 @pytest.mark.parametrize("action", sorted(pay.DEPUTY_PERMISSION.values()))
-def test_going_back_names_another_role_with_the_right_of_a_deputy_before_anything_is_undone(
+def test_going_back_names_another_role_with_the_right_of_a_deputy_before_a_deputy_right_is_undone(
     action: str,
 ) -> None:
     """REV-1526: a draft of the role page. 1010 would stop with a bare foreign key error, too late."""
@@ -521,9 +525,15 @@ def test_going_back_names_another_role_with_the_right_of_a_deputy_before_anythin
     draft = Role.objects.create(code="synthetic_draft", name_fa="synthetic", kind="BUSINESS", status="DRAFT")
     RolePermission.objects.create(role=draft, permission_id=action, grant_mode="SCOPE", max_sensitivity="")
     applied, schema, catalogue = _applied(), _snapshot(), _catalogue()
-    with pytest.raises(RuntimeError, match=r"PHASE10_DEPUTY_ROLLBACK_REFUSED: the right .*synthetic_draft$"):
-        _migrate(("platform_core", "1009_phase10_inactive_member_pay"))
-    assert (_applied(), _snapshot(), _catalogue()) == (applied, schema, catalogue)
+    try:
+        with pytest.raises(
+            RuntimeError, match=r"PHASE10_DEPUTY_ROLLBACK_REFUSED: the right .*synthetic_draft$"
+        ):
+            _migrate(("platform_core", "1009_phase10_inactive_member_pay"))
+        assert applied - _applied() == {"1014_phase10_group_time"} and _catalogue() == catalogue
+    finally:
+        _migrate(_leaf())
+    assert _snapshot() == schema
     RolePermission.objects.filter(role=draft).delete()
     try:
         _migrate(("platform_core", "1009_phase10_inactive_member_pay"))

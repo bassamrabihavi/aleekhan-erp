@@ -1,0 +1,8 @@
+# command: npx tsc --noEmit -p .
+# cwd: ~/aleekhan-erp/frontend
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2026-12-28T15:04:11Z
+# ---- output
+# exit code: 0
+# finished (UTC): 2026-12-28T15:04:29Z

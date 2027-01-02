@@ -14,7 +14,9 @@ and refuses when the hash differs (``INPUT_SNAPSHOT_STALE``). Nothing is invente
   (else ``OPC_NOT_RELEASED``, the serial is not scheduled); optional operations are not scheduled;
   FINISH_START
   dependencies of that revision.
-* **durations** (TIME-01): only from the PUBLISHED standard of the exact scope (``find_published``); in a
+* **durations** (TIME-01): only from the PUBLISHED standard of the exact scope - or, DEC-011 item 6, of
+  another style of an APPROVED style time group (``find_for_operation``; the operation then carries
+  ``time_reuse``; FIRM only if that source standard is MEASURED and not flagged); in a
   WHAT_IF_UNVERIFIED scenario an APPROVED planning estimate may stand in (labelled); otherwise
   ``NO_APPROVED_STANDARD`` and the serial is not scheduled - never 0, never an average. Elapsed minutes: a
   machine operation lasts its machine minutes (setup + per unit x quantity), a person operation its person
@@ -64,7 +66,7 @@ from platform_core.engineering.opc_models import (
     ResourceClass,
 )
 from platform_core.engineering.time_models import StandardBasis
-from platform_core.engineering.time_standards import find_published
+from platform_core.engineering.time_standards import find_for_operation
 from platform_core.maintenance.models import Machine, MachineStatus
 from platform_core.product_identity.models import Product, Style
 from platform_core.resources.models import LineInstance, LineProductType, LineStatus
@@ -460,7 +462,10 @@ class _Builder:
             if o.op_kind != OperationKind.WAIT and not persons and not mclasses:
                 self.violate(Violation.OPERATION_WITHOUT_RESOURCE, Severity.HARD, "opc_operation", str(o.pk))
                 blocked = True
-            std = find_published(style_revision_id=sr_id, opc_operation_id=o.pk)
+            # DEC-011 item 6: the exact scope, else the standard of another style of an APPROVED style time
+            # group (same operation code, no re-study cause); FIRM only as the source standard allows below
+            found = find_for_operation(style_revision_id=sr_id, opc_operation_id=o.pk)
+            std, reuse = found if found is not None else (None, None)
             source, std_id, est_id = TimeSource.PUBLISHED_STANDARD, None, None
             values: tuple[Decimal | None, ...]
             if std is not None:
@@ -556,6 +561,17 @@ class _Builder:
                     "fixed": [fz["start"], fz["end"]] if fz else None,
                     "fixed_resources": fz["resources"] if fz else [],
                     "base_start": base.get((sid, str(o.pk))),
+                    # only when reused (keeps the snapshot of every other operation unchanged)
+                    **(
+                        {
+                            "time_reuse": {
+                                "style_time_group_id": str(reuse.style_time_group_id),
+                                "source_style_revision_id": str(reuse.source_style_revision_id),
+                            }
+                        }
+                        if reuse is not None
+                        else {}
+                    ),
                 }
             )
         if blocked or not out_ops:

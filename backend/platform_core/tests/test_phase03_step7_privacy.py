@@ -94,6 +94,10 @@ def expected_matrix_versions() -> dict[str, str]:
     # 0062 (DEC-011 signed sheet, matrix v6.3) moved production_manager (and planning_manager) on to 6.3
     v63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")
     out.update({r: v63.MATRIX_VERSION for r in v63.ROLES if r in out})
+    # 0064 (DEC-011 item 6, style time groups, matrix v6.4) moved the two engineering roles,
+    # production_manager and planning_manager on to 6.4
+    v64 = import_module("platform_core.migrations.0064_dec011_style_time_groups")
+    out.update({r: v64.MATRIX_VERSION for r in v64.ROLES if r in out})
     # 1004 (P10-D1 (a) PROVISIONAL) moved some of them on to 10.0; only roles that are already listed here
     v100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")
     out.update({r: v100.MATRIX_VERSION for r in v100.PREVIOUS_VERSIONS if r in out})

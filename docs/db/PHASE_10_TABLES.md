@@ -11,7 +11,7 @@ answered: the owner and HR see pay; production manager, HR manager and owner dec
 ## 1. Migrations (temporary numbers, app `platform_core`)
 | Migration | Content | Reverse |
 |---|---|---|
-| `1001_phase10_schema` | 20 new tables; every CHECK / UNIQUE / FK / index inside `CreateModel`; depends on `0063` | tables dropped |
+| `1001_phase10_schema` | 20 new tables; every CHECK / UNIQUE / FK / index inside `CreateModel`; depends on `0064` | tables dropped |
 | `1002_phase10_db_guards` | exclusion constraints, ciphertext CHECKs, `phase10_*` trigger functions, generic triggers, view `hr_pay_record_period_v`, `fk_` renaming | all removed, names restored |
 | `1003_phase10_rollback_guard` | seeds nothing | **refused** (`PHASE10_ROLLBACK_REFUSED`) while any PHASE_10 row exists |
 | `1004_phase10_matrix_v100` | permission matrix v10.0: 29 permissions, 4 new roles, 40 grants; no person; no schema change | **refused** (`PHASE10_MATRIX_ROLLBACK_REFUSED`) while a person holds a new role |
@@ -24,13 +24,14 @@ answered: the owner and HR see pay; production manager, HR manager and owner dec
 | `1011_phase10_estimated_time` | nullable `estimated_time` on `costing_estimate` and `costing_estimate_line` (DEC-011 item 7), written by two triggers from the basis of the standard; rows of before keep NULL | columns, CHECK and triggers go **with the labels**: after going up again these estimates say "not recorded"; estimates stay |
 | `1012_phase10_pay_cancellation` | table `hr_pay_change_cancellation`; end state CANCELLED of `hr_pay_change_request`: its CHECK, its two state triggers of 1002 with the new edge, and triggers for the way into CANCELLED and for an undecided cancellation (P10-D11). No row is changed, no permission added | **refused** (`PHASE10_CANCELLATION_ROLLBACK_REFUSED`) while a cancellation exists: as APPROVED the change would take effect. Otherwise table, state and triggers go, those of 1002 are back |
 | `1013_phase10_hr_deputy` | matrix v10.4: permission `hr.payroll_hr.deputise`, role `pay_deputy_hr`, nobody assigned (P10-D20); `phase10_role_is_pay_deputy` and `phase10_pay_decision_deputy` of 1010 know the HR stage too. No table, no row changed | **refused** (`PHASE10_DEPUTY_ROLLBACK_REFUSED`) while an assignment to this role exists, also an ended one, or while a role outside the matrix, also a draft, holds one of the three rights `hr.payroll_*.deputise`. Otherwise role and permission go and the two functions are those of 1010 |
+| `1014_phase10_group_time` | the time of another style through an approved style time group (DEC-011 item 6, DEC-167): nullable `opc_operation` and `style_time_group` on `costing_estimate_line` with a CHECK, two partial unique constraints instead of one; the two guards of 1002 read the new columns. No row changed | **refused** (`PHASE10_GROUP_TIME_ROLLBACK_REFUSED`) while a line names a group. Otherwise the columns go **with what they say**, and the guards are those of 1002 |
 
 **Going back below 1007 belongs together with going back to the code before 10.3h.** With 1007 undone and the newer code running, the owner has no review right and Finance
 is refused, so nobody can review an estimate with a hidden rate; nothing is lost, it waits.
 
 No existing table is changed; two existing tables get a trigger (`platform_role_permission` 1008, `platform_approval_request` 1010). The only changed functions are the guard of role assignments (1008) and the three guards that list the business approvals of
 the owner (`platform_role_permission_guard`, `platform_role_kind_guard`, `platform_permission_ba_guard`: two more entries, 1005);
-tested: the schema at `0063` is equal before and after.
+tested: the schema at `0064` is equal before and after.
 To renumber: rename the files, move the dependency of the first one, set `PREVIOUS_VERSIONS` of 1004 and 1005 to the matrix
 before them and the guard bodies in 1005 to those of the last migration that changed them (now 0060), then change `SCHEMA_MIGRATION_HEAD`, the event
 golden file, the `HEAD` pins of the migration tests and the names in `test_schema.py` / `test_phase10_schema.py`.
@@ -80,8 +81,9 @@ A revision does not end on a day before today when an estimate line uses it for 
 
 **Estimate.** BOM and OPC revisions are APPROVED or SUPERSEDED ones of the style revision. Lines are written only while
 DRAFT. A `BOM_LINE` source is a line of that BOM revision, a `TIME_STANDARD` source is a published standard of the style
-revision and of an operation of the OPC revision of the estimate, both with their revision number. One line per
-component and source. Labour, machine and overhead use only their own kind of rate; a rate or price is approved and
+revision and of an operation of the OPC revision of the estimate, both with their revision number; or (1014) a published standard of
+another style, when the line names an APPROVED style time group that holds both styles and its own operation has the same operation
+code. One line per component and operation; for a line without an operation, per component and source. Labour, machine and overhead use only their own kind of rate; a rate or price is approved and
 valid on `as_of`; an expired price gives a problem, not an amount. CALCULATED needs lines, and
 - every BOM line has a `MATERIAL` line (priced or with a problem); of an `alternative_set_label` at least one line has;
 - every operation has a `LABOUR` line through its time standard (`SETUP`: or `SETUP_LABOUR`; a machine operation with
@@ -137,8 +139,8 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
 ## 4. Not enforced here
 - Amount = quantity x rate, unit conversion and rounding: engine (10.3).
 - For an estimate of before 1011: whether its minutes were measured (`estimated_time` is NULL).
-- Approved `equivalence_scope` of a time standard (DEC-011): the database refuses a standard of another style or OPC
-  revision; 10.3 opens this with its rule and test.
+- `equivalence_scope` of a time standard is not read. Whether a time of another style may be used beyond group and operation code (same
+  machine, tool, method, persons, part shape, output unit, and exactly one source): engine, `engineering/time_groups.py` (DEC-011 items 6 and 8).
 - Coverage of an estimate beyond section 3: which alternative is used and that only one is, optional operations, waiting
   time, the machine and set-up lines of an operation that already has its labour line, several skill classes in one
   operation (one line per component and source): 10.3. That there is an overhead line, and
@@ -167,8 +169,7 @@ and `costing_quote*`. The number of lineage rows is declared with the snapshot, 
 - A reason for submitting or withdrawing a pay request and for publishing or retiring a metric: no column takes one, so the
   contract does not ask for it any more and a sent text is refused (10.4).
 - Waiting time of an estimate of an older rule is stored as an `OVERHEAD` line with the unit `waiting-minute`; the API names it `WAITING` (10.4).
-- The operation of an estimate line: read through its time standard. For a line WITHOUT a usable standard it is not stored, so
-  the API cannot name it. This needs a nullable column (`opc_operation`) and a decision when to migrate.
+- The operation of an estimate line of before 1014: read through its time standard; for a line WITHOUT a usable standard it is not known.
 - The request hash of the idempotency record: for pay operations it is made from a keyed fingerprint that includes the
   person and the idempotency key, because a pay value could be found by trying from a plain hash or by sending guesses
   (`hr/vault.py`). Key rotation: keep the old key configured (stored pay needs it anyway); without it a retry of a request

@@ -292,6 +292,12 @@ def test_matrix_v30_seed_equals_section_9_of_the_matrix_document_cell_by_cell() 
     # 0061, DEC-017 (b) APPROVED (matrix v6.2): the two warehouse roles moved to 6.2
     v62 = import_module("platform_core.migrations.0061_dec017_matrix_v62")
     later.update({c: v62.MATRIX_VERSION for c in v62.ROLES})
+    # 0062, DEC-011 signed sheet (matrix v6.3): publish moves to planning_manager
+    v63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")
+    later.update({c: v63.MATRIX_VERSION for c in v63.ROLES})
+    # 0064, DEC-011 rule 6 (matrix v6.4): style time groups for the engineering, planning, production roles
+    v64 = import_module("platform_core.migrations.0064_dec011_style_time_groups")
+    later.update({c: v64.MATRIX_VERSION for c in v64.PREVIOUS_VERSIONS})
     v100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")  # P10-D1 (a) PROVISIONAL
     later.update({c: v100.MATRIX_VERSION for c in v100.PREVIOUS_VERSIONS})
     v101 = import_module("platform_core.migrations.1005_phase10_labour_overhead")  # DEC-022
@@ -332,8 +338,10 @@ def test_dec062_amendment_engineering_roles_read_documents_and_products_only() -
     reads = {("platform.document.read", "SCOPE", "S2"), ("identity.product.read", "SCOPE", "")}
     v32 = {"engineering_approver": {("engineering.extraction_run.retry", "SCOPE", "")}}
     v40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")  # section 12, DEC-074 (a)
+    v64 = import_module("platform_core.migrations.0064_dec011_style_time_groups")  # DEC-011 rule 6
     for code in ("engineering_officer", "engineering_approver"):
         p04 = {(a, "SCOPE", "") for a, holders in v40.GRANTS.items() if code in holders}
+        p04 |= {(a, "SCOPE", "") for a, holders in v64.GRANTS.items() if code in holders}
         extra = reads | v32.get(code, set()) | p04
         held = set(
             RolePermission.objects.filter(role__code=code).values_list(
@@ -347,6 +355,7 @@ def test_dec062_amendment_engineering_roles_read_documents_and_products_only() -
         assert (
             not Permission.objects.filter(action__in=outside)
             .exclude(action__in=list(v40.PERMISSIONS))
+            .exclude(action__in=list(v64.NEW_PERMISSIONS))
             .exclude(mfa_step_up=False, business_approval=False, maker_checker=False)
             .exists()
         )

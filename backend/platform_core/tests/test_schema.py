@@ -121,6 +121,8 @@ def test_only_platform_tables_no_business_or_django_auth_tables() -> None:
     phase06 = import_module("platform_core.migrations.0052_phase06_db_guards").PHASE06_TABLES
     # PHASE_06 / 06.6 (migration 0058): the warehouse input-need queue
     phase06_integration = import_module("platform_core.migrations.0058_phase06_integration").TABLES
+    # PHASE_04 follow-up DEC-011 item 6 (migration 0064): style time groups + members
+    dec011_groups = import_module("platform_core.migrations.0064_dec011_style_time_groups").TABLES
     # PHASE_10 / 10.2 (temporary number 1001): costing_* / hr_* / analytics_*
     phase10 = import_module("platform_core.migrations.1002_phase10_db_guards").PHASE10_TABLES
     # PHASE_10 / 10.3m (temporary number 1012): the cancellation of a pay change
@@ -140,6 +142,7 @@ def test_only_platform_tables_no_business_or_django_auth_tables() -> None:
         *phase05_integration,
         *phase06,
         *phase06_integration,
+        *dec011_groups,
         *phase10,
         "platform_number_counter",
         "django_migrations",

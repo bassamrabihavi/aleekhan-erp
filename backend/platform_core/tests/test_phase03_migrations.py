@@ -121,8 +121,8 @@ def test_0030_0033_reverse_to_0029_and_forward_restore_the_same_schema_and_matri
     # PHASE_04 0039-0045 (04.2 / 04.3 / 04.6), PHASE_05 0046-0050 (05.2 / 05.6) and PHASE_06 0051-0054 (06.2)
     # + 0055 (06.3 R1) + 0056 (06.4, DEC-095 (c)) + 0057 (06.4 REV-0641) + 0058 + 0059 (06.6) + 0060 (06.8,
     # matrix v6.1) + 0061 (06.8 final wiring, matrix v6.2) + 0062 / 0063 (DEC-011 signed sheet: matrix v6.3,
-    # time method columns) + PHASE_10 1001-1013 sit on top
-    assert leaf == (APP, "1013_phase10_hr_deputy")
+    # time method columns) + 0064 (DEC-011 item 6: style time groups, matrix v6.4) + PHASE_10 1001-1014
+    assert leaf == (APP, "1014_phase10_group_time")
     _drop_synthetic_new_kind_counters()
     schema_before, matrix_before = _snapshot(), _matrix()
     try:
@@ -301,7 +301,10 @@ def test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly() -> None:
     assert {"ck_engineering_dxf_run_attempt_range", "ck_engineering_dxf_run_attempt_chain"} <= set(cons)
     assert "fk_engineering_dxf_extraction_run__retry_of_id" in cons
     v40 = import_module("platform_core.migrations.0042_dec074_matrix_v40")  # 04.3, on top of 0038
-    assert _versions([V32.ROLE]) == {V32.ROLE: v40.MATRIX_VERSION}
+    # 0064 (DEC-011 item 6, matrix v6.4) moved the engineering approver from 4.0 on to 6.4
+    v64 = import_module("platform_core.migrations.0064_dec011_style_time_groups")
+    assert V32.ROLE in v64.ROLES and v64.PREVIOUS_VERSIONS[V32.ROLE] == v40.MATRIX_VERSION
+    assert _versions([V32.ROLE]) == {V32.ROLE: v64.MATRIX_VERSION}
     v40_grants = {(role, a, "SCOPE", "") for a, roles in v40.GRANTS.items() for role in roles}
     v50 = import_module("platform_core.migrations.0049_dec084_matrix_v50")  # 05.2, on top of 0042
     v40_grants |= {(role, a, "SCOPE", "") for a, roles in v50.GRANTS.items() for role in roles}
@@ -316,6 +319,8 @@ def test_0038_attempt_columns_guard_and_matrix_v32_reverse_cleanly() -> None:
     v63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")  # DEC-011, on top of 0061
     v40_grants -= {(role, a, "SCOPE", "") for a, roles in v63.REVOKES.items() for role in roles}
     v40_grants |= {(role, a, "SCOPE", "") for a, roles in v63.GRANTS.items() for role in roles}
+    v64 = import_module("platform_core.migrations.0064_dec011_style_time_groups")  # DEC-011 item 6
+    v40_grants |= {(role, a, "SCOPE", "") for a, roles in v64.GRANTS.items() for role in roles}
     v100 = import_module("platform_core.migrations.1004_phase10_matrix_v100")  # on top of all of them
     v40_grants |= {(role, a, "SCOPE", "") for a, roles in v100.GRANTS.items() for role in roles}
     v101 = import_module("platform_core.migrations.1005_phase10_labour_overhead")

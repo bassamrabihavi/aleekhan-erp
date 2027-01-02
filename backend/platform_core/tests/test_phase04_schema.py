@@ -270,10 +270,13 @@ def test_dec074_matrix_v40_is_seeded_as_approved() -> None:
     v60 = import_module("platform_core.migrations.0054_dec094_matrix_v60")
     # and 0062 (DEC-011 signed sheet, matrix v6.3) on to 6.3
     v63 = import_module("platform_core.migrations.0062_dec011_matrix_v63")
+    # and 0064 (DEC-011 item 6, style time groups, matrix v6.4) on to 6.4
+    v64 = import_module("platform_core.migrations.0064_dec011_style_time_groups")
     later = (
         {c: "5.0" for c in v50.PREVIOUS_VERSIONS}
         | {c: "6.0" for c in v60.PREVIOUS_VERSIONS}
         | dict.fromkeys(v63.ROLES, "6.3")
+        | dict.fromkeys(v64.ROLES, "6.4")
     )
     later["production_manager"] = "10.1"  # 1005
     assert {c: (r.kind, r.status, r.matrix_version, r.decision_id) for c, r in roles.items()} == {
