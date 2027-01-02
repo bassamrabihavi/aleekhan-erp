@@ -1173,3 +1173,50 @@ def test_workflow_definitions_and_instance_cancel() -> None:
     assert out["status"] in {"CANCELLED", "COMPENSATING"}
     task.refresh_from_db()
     assert task.status == "CANCELLED"
+
+
+# ------------------------------------------------------------------------------------- REV-1431 (shared)
+PROBE = "zz_probe_name_not_a_field"
+
+
+def _unknown_only(resp: Any, field: str) -> None:
+    """The error names a known field (or ``body``) once; the sent unknown name is never repeated back."""
+    assert body(resp)["errors"] == [{"field": field, "code": "UNKNOWN_FIELD"}], body(resp)
+    assert PROBE.encode() not in resp.content
+
+
+@pytest.mark.usefixtures("no_exec")
+def test_unknown_field_names_are_never_repeated_back() -> None:
+    ctl = with_roles("document_controller")
+    cc = session_client(ctl)
+    owner = {"entity_type": "syn_product", "entity_id": "00012345678901"}
+    good: dict[str, Any] = {
+        "document_type": "syn_drawing",
+        "title_fa": "نقشه ساختگی",
+        "sensitivity": "S1",
+        "owner_entity": owner,
+    }
+    # JSON body (phase01 common._object): top level -> "body"; nested object -> its known field
+    r = post(cc, "/documents", {**good, PROBE: 1}, **idem())
+    refused(r, "/documents", "post", 400, "VALIDATION_FAILED")
+    _unknown_only(r, "body")
+    r = post(cc, "/documents", {**good, PROBE: 1, f"{PROBE}_2": 2}, **idem())
+    _unknown_only(r, "body")  # once, however many unknown names
+    nested = {**good, "owner_entity": {**owner, PROBE: "x"}}
+    r = post(cc, "/documents", nested, **idem())
+    refused(r, "/documents", "post", 400, "VALIDATION_FAILED")
+    _unknown_only(r, "owner_entity")
+    # multipart upload (document_views): an unknown form field or file name -> "body"
+    doc = ok(post(cc, "/documents", good, **idem()), "/documents", "post", 201)
+    path = "/documents/{document_id}/revisions"
+    r = _upload(cc, doc["document_id"], "sheet.pdf", PDF, **{PROBE: "x"})
+    refused(r, path, "post", 400, "VALIDATION_FAILED")
+    _unknown_only(r, "body")
+    extra = io.BytesIO(PDF)
+    extra.name = "other.pdf"
+    r = _upload(cc, doc["document_id"], "sheet.pdf", PDF, **{PROBE: extra})
+    refused(r, path, "post", 400, "VALIDATION_FAILED")
+    _unknown_only(r, "body")
+    # a known field keeps its own name
+    r = _upload(cc, doc["document_id"], "sheet.pdf", PDF, parent_revision_id="not-a-uuid")
+    assert body(r)["errors"] == [{"field": "parent_revision_id", "code": "INVALID_UUID"}]

@@ -7,11 +7,12 @@ DRF's ``JSONParser`` accepts three inputs that later fail as a 500 instead of a 
 * a ``"\\u0000"`` escape: PostgreSQL ``text`` / ``jsonb`` cannot store NUL;
 * very deep nesting (``[[[[...]]]]`` about 100,000 levels): ``json`` raises ``RecursionError``.
 
-Each is refused here with 400 ``VALIDATION_FAILED`` (code ``INVALID``) before any view, serializer or engine
+Each is refused here with 400 ``VALIDATION_FAILED`` before any view, serializer or engine
 code sees the body. The depth limit is a technical default, not a business rule.
 
-The refusal names the top-level key only if it is a field of this API (:func:`known_fields`), else ``body``:
-any other key is text of the sender and could hold a value (REV-1431).
+The refusal names a top-level field of this API (:func:`known_fields`) with ``INVALID``. Any other top-level
+key is text of the sender and could hold a value; it gets ``body`` and ``UNKNOWN_FIELD``, the same as from the
+checks of the bodies (``phase01/common._object``, REV-1431).
 """
 
 from __future__ import annotations
@@ -53,8 +54,16 @@ def storable(text: str) -> bool:
     return True
 
 
-def _refused(detail: str, field: str = "body") -> ValidationFailed:
-    return ValidationFailed(detail, errors=[FieldError(field=field, code="INVALID")])
+def _refused(detail: str, field: str = "body", code: str = "INVALID") -> ValidationFailed:
+    return ValidationFailed(detail, errors=[FieldError(field=field, code=code)])
+
+
+def _not_stored(what: str, field: str, *, named: bool) -> ValidationFailed:
+    """``named`` = ``field`` is a top-level key as it was sent, not ``body`` itself."""
+    detail = f"request body contains {what} that cannot be stored"
+    if named and field not in known_fields():
+        return _refused(detail, "body", "UNKNOWN_FIELD")
+    return _refused(detail, field)
 
 
 def _too_deep() -> ValidationFailed:
@@ -64,14 +73,12 @@ def _too_deep() -> ValidationFailed:
 def check_body(data: Any) -> None:
     """Refuse unstorable text (values and keys) and nesting deeper than :data:`MAX_JSON_DEPTH` (iterative)."""
     todo: list[tuple[str, Any, int]] = [("body", data, 1)]
+    top = isinstance(data, Mapping)
     while todo:
         field, value, depth = todo.pop()
         if isinstance(value, str):
             if not storable(value):
-                raise _refused(
-                    "request body contains text that cannot be stored",
-                    field if field in known_fields() else "body",
-                )
+                raise _not_stored("text", field, named=top)
             continue
         if not isinstance(value, Mapping | list):
             continue
@@ -80,7 +87,7 @@ def check_body(data: Any) -> None:
         if isinstance(value, Mapping):
             for key, item in value.items():
                 if not storable(key):
-                    raise _refused("request body contains a key that cannot be stored")
+                    raise _not_stored("a key", key if value is data else field, named=top)
                 todo.append((key if value is data else field, item, depth + 1))
         else:
             todo.extend((field, item, depth + 1) for item in value)

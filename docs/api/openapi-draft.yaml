@@ -399,7 +399,10 @@ info:
     `SessionInfo.mfa_fresh_until`, the end of the fresh MFA verification. It is computed from the parameter
     `mfa_step_up_window_minutes` by the same function as the gate behind 401 `MFA_REQUIRED`; null = there is no fresh one.
     Other answers with a `SessionInfo` do not carry it. Also (REV-1431): 400 `VALIDATION_FAILED` for text that cannot be stored
-    names a top-level field only if it is a field of this API, else `body`.
+    names a top-level field only if it is a field of this API (`INVALID`), else `body` with `UNKNOWN_FIELD`. Every 400
+    `UNKNOWN_FIELD` names the enclosing known field or `body`, once, and never the name that was sent.
+    `DemandStandardCoverage` + required `with_group_standard` (DEC-011 item 6): `listDemands` counts a standard that is
+    reused from an APPROVED style time group, as the planning snapshot does.
 
     Stack: Django 5.2 LTS + DRF (DEC-001). Base path is versioned: every endpoint lives under `/api/v1`.
     A breaking change requires `/api/v2` (or an explicitly approved deprecation window); additive changes only
@@ -44171,15 +44174,22 @@ components:
     DemandStandardCoverage:
       type: object
       additionalProperties: false
-      description: 'TIME-01: operations without a PUBLISHED standard make the demand non-committable.'
+      description: 'TIME-01: operations without a PUBLISHED standard make the demand non-committable. A standard
+        reused from another style of an APPROVED style time group (DEC-011 item 6, the same resolution as the
+        planning snapshot) counts in `with_published_standard` and, in addition, in `with_group_standard`;
+        FIRM is decided by the snapshot (an ESTIMATE or a re-study-flagged source is never FIRM).'
       required:
       - operation_count
       - with_published_standard
+      - with_group_standard
       properties:
         operation_count:
           type: integer
           minimum: 0
         with_published_standard:
+          type: integer
+          minimum: 0
+        with_group_standard:
           type: integer
           minimum: 0
     Demand:

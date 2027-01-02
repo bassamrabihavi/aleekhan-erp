@@ -67,7 +67,8 @@ def test_parser_refuses_unstorable_text(raw: bytes) -> None:
     with pytest.raises(ValidationFailed) as exc:
         _parse(raw)
     assert exc.value.http_status == 400
-    assert [e.code for e in exc.value.errors] == ["INVALID"]
+    unknown_key = raw == b'{"\\ud800": 1}'  # a text that no field can have as its name
+    assert [e.code for e in exc.value.errors] == ["UNKNOWN_FIELD" if unknown_key else "INVALID"]
 
 
 def test_parser_names_the_top_level_key() -> None:
@@ -84,8 +85,19 @@ def test_parser_does_not_repeat_a_name_it_does_not_know(key: str) -> None:
     for value in ("a\x00", [{"lot_no": "\ud800"}]):
         with pytest.raises(ValidationFailed) as exc:
             _parse(json.dumps({"ok": "x", key: value}).encode())
-        assert [(e.field, e.code) for e in exc.value.errors] == [("body", "INVALID")]
+        assert [(e.field, e.code) for e in exc.value.errors] == [("body", "UNKNOWN_FIELD")]
         assert key not in str(exc.value.to_problem(uuid.uuid4()))
+
+
+def test_an_unstorable_key_inside_a_field_names_the_field_only() -> None:
+    for raw, field in (
+        (b'{"lines": [{"\\ud800": 1}]}', ("lines", "INVALID")),
+        (b'{"synthetic_name": {"\\ud800": 1}}', ("body", "UNKNOWN_FIELD")),
+        (b'[{"\\ud800": 1}]', ("body", "INVALID")),
+    ):
+        with pytest.raises(ValidationFailed) as exc:
+            _parse(raw)
+        assert [(e.field, e.code) for e in exc.value.errors] == [field]
 
 
 def test_known_fields_are_those_of_the_contract() -> None:
@@ -198,13 +210,16 @@ def _counts() -> tuple[int, int]:
             '{"code": "SYN-WA-AAAAAB", "name_fa": "a\\u0000b", "kind": "WAREHOUSE", "parent_id": null}',
             "name_fa",
         ),
-        ('{"\\ud800": 1, "code": "SYN-WA-AAAAAC"}', "body"),
+        ('{"\\ud800": 1, "code": "SYN-WA-AAAAAC"}', None),
     ],
 )
-def test_create_warehouse_location_with_unstorable_text_is_400(p: People, raw: str, field: str) -> None:
+def test_create_warehouse_location_with_unstorable_text_is_400(
+    p: People, raw: str, field: str | None
+) -> None:
     c = session_client(p.who.user)
     before = _counts()
-    _bad_request(_raw_post(c, raw, **idem()), "post", field, "INVALID")
+    want = (field, "INVALID") if field else ("body", "UNKNOWN_FIELD")
+    _bad_request(_raw_post(c, raw, **idem()), "post", *want)
     assert _counts() == before
 
 

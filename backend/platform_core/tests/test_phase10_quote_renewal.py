@@ -122,24 +122,58 @@ def test_another_customer_and_another_style_are_free(desk: Desk) -> None:
 
 
 def test_many_estimates_calculated_in_advance_do_not_help(desk: Desk) -> None:
-    stock = [desk.calculate(quantity=str(n)) for n in (11, 12, 13)]
+    stock = [desk.calculate() for _ in range(3)]
     desk.start()
     desk.issue(desk.ready(stock[0]), 20)
     for est in stock:
         desk.refused(desk.ready(est), 30)
 
 
+@pytest.mark.parametrize("days", [(10, 20, 30), (30, 20, 10), (20, 30, 10)])
+def test_first_offers_for_several_quantities_are_no_renewals(desk: Desk, days: tuple[int, ...]) -> None:
+    """REV-1622: whatever the order of the days. Each quantity has one renewal of its own afterwards."""
+    sizes = [desk.calculate(quantity=n) for n in ("10", "100", "1000")]
+    made = [desk.second_quote(est) for est in sizes]
+    for (_q, rev), day_ in zip(made, days, strict=True):
+        assert desk.issue(engine.review(desk.checker, rev), day_).status == "ISSUED"
+    for (quote, _rev), est in zip(made, sizes, strict=True):
+        assert desk.issue(desk.ready(est, quote), 40).status == "ISSUED"
+        desk.refused(desk.ready(est, quote), 50)
+
+
+def test_the_same_quantity_written_otherwise_is_the_same(desk: Desk) -> None:
+    one, two = desk.calculate(quantity="100"), desk.calculate(quantity="100.000")
+    for est, day_ in ((one, 10), (two, 20)):
+        desk.issue(engine.review(desk.checker, desk.second_quote(est)[1]), day_)
+    desk.refused(engine.review(desk.checker, desk.second_quote(one)[1]), 30)
+
+
+@pytest.mark.parametrize("how", ["withdrawn", "shortened", "shortened in another quote"])
+def test_a_far_day_that_is_gone_does_not_switch_the_rule_off(desk: Desk, how: str) -> None:
+    """REV-1623: five prolongations after it; only the first is allowed."""
+    far = desk.start(3650)
+    if how == "withdrawn":
+        engine.withdraw(desk.checker, far)
+    short = (
+        desk.second_quote()[1] if how.endswith("quote") else engine.again(desk.maker, desk.quote, desk.est)
+    )
+    desk.issue(engine.review(desk.checker, short), 10)
+    assert desk.issue(desk.ready(), 20).status == "ISSUED"
+    for days in (30, 40, 50, 60):
+        desk.refused(desk.ready(), days)
+
+
 def test_what_prolongs_nothing_is_no_renewal(desk: Desk) -> None:
-    """A corrected price, or other quantities, until the same day. The one renewal is still there after it."""
-    larger, largest = desk.calculate(quantity="100"), desk.calculate(quantity="1000")
+    """A corrected price until the same or an earlier day. The one renewal is still there after it; going back
+    to a day that was given up is one."""
     desk.start()
-    for est in (larger, largest):
-        desk.issue(engine.review(desk.checker, desk.second_quote(est)[1]), 10)
     desk.issue(desk.ready(), 10)
     desk.issue(desk.ready(), 5)
     desk.issue(desk.ready(), 20)
     desk.issue(desk.ready(), 20)
     desk.refused(desk.ready(), 21)
+    desk.issue(desk.ready(), 12)
+    desk.refused(desk.ready(), 20)
 
 
 def test_a_withdrawn_offer_counts(desk: Desk) -> None:

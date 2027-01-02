@@ -165,9 +165,9 @@ class RevisionsView(Phase01View):
         caller = self.caller()
         _doc_or_404(caller, UPLOAD, document_id)  # scope before any byte is read (404 outside scope)
         form: Any = request.data
-        unknown = sorted((set(form.keys()) | set(request.FILES.keys())) - UPLOAD_FIELDS)
-        if unknown:
-            raise ValidationFailed(errors=[FieldError(str(k)[:64], "UNKNOWN_FIELD") for k in unknown])
+        # REV-1431: a sent name that is not a field of this form is never repeated back ("body" instead)
+        if (set(form.keys()) | set(request.FILES.keys())) - UPLOAD_FIELDS:
+            raise ValidationFailed(errors=[FieldError("body", "UNKNOWN_FIELD")])
         upload = request.FILES.get("file")
         if upload is None:
             raise ValidationFailed(errors=[FieldError("file", "REQUIRED")])

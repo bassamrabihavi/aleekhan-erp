@@ -322,7 +322,7 @@ def test_every_body_is_strict(http: None, settings: Any) -> None:
         assert call(who.client, op_id, good, **kw).status_code in (404, 409, 400, 201), op_id
         for extra in ("zzz", "id", "row_version", "status", "created_by", "request_id", "expected_version",
                       "caller", "member_name"):  # fmt: skip
-            assert bad({**good, extra: typed_text}) == [extra], op_id
+            assert bad({**good, extra: typed_text}) == ["body"], op_id
         for odd in (typed_text, f"a{typed_text}", "pay\x00", "\ud800", "حقوق"):
             assert bad({**good, odd: typed_text}) == ["body"], op_id
         for prop in good:
@@ -348,7 +348,7 @@ def test_exactly_one_source_of_a_rate_and_reserved_text_fields(http: None) -> No
     for op_id in ("submitPayChangeRequest", "withdrawPayChangeRequest", "publishMetricRevision",
                   "retireMetricRevision"):  # fmt: skip
         got = who.fail(op_id, {"reason": TEXT}, status=400, version=1)
-        assert [e["field"] for e in got["errors"]] == ["reason"], op_id
+        assert got["errors"] == [{"field": "body", "code": "UNKNOWN_FIELD"}], op_id
 
 
 @db
