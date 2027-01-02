@@ -14,7 +14,7 @@
 ```
 PROJECT: Aleekhan
 PHASE: PHASE_11 (دستیار AI، قوانین پویا و مانیتورینگ)
-COMMIT SHA: PENDING_COMMIT_SHA (last round, on top of 07a57d2e, which has the PHASE_06 branch up to migration 0064)
+COMMIT SHA: 909a3713 (last round, on top of 07a57d2e, which has the PHASE_06 branch up to migration 0064)
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: PREPARATORY, not started. PARTIAL in the sense of the report schema
 TIME OF REPORT (UTC): 2027-01-02
@@ -64,11 +64,11 @@ Acceptance: AI-01, AI-02 and SEC-02 have tests and evidence (`TRACE_MAP.md` sect
 | REV-1287..1289 (a note has the key of its question) | 58e1044c | `step-8/REVIEW_R8.md` PASS with REV-1290 (P2) and 1291..1293 (P3) |
 | Labels and options in the preview; limits of a user (`OPEN_ITEMS.md` part f, 7 and 8) | 09bee24b | the same |
 | REV-1290..1293, the viewing managers on page 36, three repeats by the system | 2b39a323 | `step-8/REVIEW_R9.md` PASS with REV-1294 (P2) and 1295, 1296 (P3) |
-| REV-1294..1296 | PENDING_COMMIT_SHA | **none** |
+| REV-1294..1296 | 909a3713 | **none** |
 
 `step-5/REPORT.json` was written afterwards from its `REPORT.md`; it has no new claim.
 
-The last round (PENDING_COMMIT_SHA):
+The last round (909a3713):
 
 - **REV-1294 (P2):** a reader without `platform.ops.job.read` (today only the viewing managers) no longer gets one line per housekeeping job, only the number that needs attention. The server leaves the list out of
   `GET /admin/health`, and the page would not show it either. This is our stricter reading of «فهرست کارها و دکمه‌ها را نه»; the card also says «مثل امروز». The list is optional in the contract of PHASE_01, so nothing
