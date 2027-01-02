@@ -14,7 +14,7 @@
 ```
 PROJECT: Aleekhan
 PHASE: PHASE_11 (دستیار AI، قوانین پویا و مانیتورینگ)
-COMMIT SHA: PENDING_COMMIT_SHA (last round, on top of aaff7963, which has the PHASE_06 branch up to migration 0064)
+COMMIT SHA: 09bee24b (last round, on top of aaff7963, which has the PHASE_06 branch up to migration 0064)
 BRANCH/PR: claude/project-thread-wcrwyw
 STATUS: PREPARATORY, not started. PARTIAL in the sense of the report schema
 TIME OF REPORT (UTC): 2027-01-02
@@ -62,11 +62,11 @@ Acceptance: AI-01, AI-02 and SEC-02 have tests and evidence (`TRACE_MAP.md` sect
 | DEC-138 (a) and DEC-024 (a) | 7dd18a10 | `step-8/REVIEW_R7.md` PASS with REV-1287..1289 (P3) |
 | Notes without the filter, REV-1285, REV-1286 | e58ba500 | the same |
 | REV-1287..1289 (a note has the key of its question) | 58e1044c | **none** (`logs/r12-orchestrator.txt`) |
-| Labels and options in the preview; limits of a user (`OPEN_ITEMS.md` part f, 7 and 8) | PENDING_COMMIT_SHA | **none** |
+| Labels and options in the preview; limits of a user (`OPEN_ITEMS.md` part f, 7 and 8) | 09bee24b | **none** |
 
 `step-5/REPORT.json` was written afterwards from its `REPORT.md`; it has no new claim.
 
-The last round (PENDING_COMMIT_SHA):
+The last round (09bee24b):
 
 - **Page 42:** the preview describes its fields itself (label, type, options), as the effective layout does; before, the page took the labels from a second list. Both now give the closed list of a status
   with its Persian words. A field the person may not see is absent, with its label. Customer, brand, class and order type stay without options.
