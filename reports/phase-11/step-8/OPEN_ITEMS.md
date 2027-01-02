@@ -42,7 +42,7 @@ Smaller questions without a number, to be asked together with the decision named
    original count for it.
 6. A name made only of ordinary words («تولید جدید») is replaced also for a person who may not see customers. That shows that such a customer exists. Acceptable? (in the UAT)
 7. Can a customer be recognised without his name? The employer looks at the synthetic examples in `step-7/logs/r18_outgoing_message_samples.txt`. (R-18)
-8. **Answered 2027-01-02 07:20 UTC** (part of DEC-134): `management_viewer` keeps the summary of page 36, «بله، فقط خلاصه بالای صفحه». That is the delivered state, now held by a test. Our reading: «اجرای خودآزمایی» stays for him, it only reads the figures again.
+8. **Answered 2027-01-02 07:20 UTC** (part of DEC-134): `management_viewer` keeps the summary of page 36, «بله، فقط خلاصه بالای صفحه». Held by tests. «دکمه‌ها را نه» covers «اجرای خودآزمایی» too, which is now hidden for him.
 9. Two older services have limits that end them without a safe point: the capacity calculation (45 minutes, 4 GB memory, slowed above two processors) and the sending of events
    (10 minutes). He chose «safe stop only» for jobs; these limits were not on that card. Keep them? They stay as they are until he answers. (beside DEC-024)
 10. The Gate acceptance of PHASE_06, PHASE_07 and later PHASE_11 is never a default.
