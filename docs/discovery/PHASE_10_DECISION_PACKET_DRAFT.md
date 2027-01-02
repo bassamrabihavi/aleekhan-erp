@@ -235,7 +235,8 @@ Issued offers never change. **Answered by employer card 2026-12-24 04:37 UTC: no
 
 ## P10-D10 (P1) — fresh prices after an offer has ended
 Asked 2027-01-02 05:56 UTC. **ANSWERED by the employer 2027-01-02 07:20 UTC: (a), for the same customer and style.** State: as built. The
-second question below (REV-1084) is not asked yet. **Our own choice until the employer answers: (a), built in 10.3.**
+second question below (REV-1084) was asked 2027-01-02 09:22 UTC with three options: renew once (recommended), without limit
+(as built), or never without a fresh estimate. No answer yet. **Our own choice until the employer answers: (a), built in 10.3.**
 The question: after the last valid day of an offer, must a new offer to the same customer be based on fresh prices?
 - (a) Yes, for the same customer and the same style revision, whichever quote the new offer belongs to. The estimate must be
   dated and calculated after the last valid day. This also holds after an offer that was withdrawn, once its last valid
@@ -350,7 +351,7 @@ Our own choices: the estimate, its lines, the list and each offer carry the labe
 with the estimate and does not change when the time is measured later (then the estimate is outdated anyway). Estimates of before say "not recorded".
 
 ## P10-D20 (P1) — who decides the HR stage for a pay change about the HR manager himself
-Asked 2027-01-02 07:22 UTC, no answer yet. **Today: (b).**
+Asked 2027-01-02 07:22 UTC. **ANSWERED by the employer 2027-01-02 07:26 UTC: (a), a named deputy.** State: being built. **Before: (b).**
 - (a) A named deputy, as in P10-D18: he sees and decides only these requests. **Recommended.**
 - (b) A second person with the role HR manager, who then reads everybody's pay. Without one the request waits without end.
 
