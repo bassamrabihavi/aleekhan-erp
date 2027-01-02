@@ -3,7 +3,7 @@
 Baseline: `handoff/05_SECURITY/SECURITY_BASELINE_FA.md` (OWASP ASVS 5.0.0 as review reference - **not a claim of
 certification**). PHASE_09 scope: finished-goods locations, receipts, discrepancies, the stock ledger and its
 balances, moves, blind counts, blocked goods; sales documents, shipments, picks, departures, delivery results,
-returns and the closing of a serial (51 operations, `docs/api/planned/phase-09.yaml`; migrations 0900-0909).
+returns and the closing of a serial (51 operations, `docs/api/planned/phase-09.yaml`; migrations 0900-0910).
 
 **Nobody has a right of this phase.** DEC-019 is open and the permission matrix has no PHASE_09 section, so no
 migration seeds a permission and the product answers 403 on all 51 operations. Every test below grants the rights in

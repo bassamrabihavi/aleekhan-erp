@@ -31,7 +31,7 @@ from platform_core.resources.models import CalendarRevision, LineInstance, LineS
 from platform_core.workforce.models import SkillStatus, SkillValidity
 
 from . import calendar_windows as cw
-from .apply import carried_only
+from .apply import without_open_work
 from .capacity import MAX_SPAN_DAYS, compute_available
 from .models import (
     COMMITTABLE,
@@ -127,11 +127,11 @@ def transfer_effect(raw: dict[str, Any] | None, *, net: bool = False) -> dict[st
 
 def run_impact(r: ScenarioRun) -> dict[str, Any]:
     snap: dict[str, Any] = r.input_snapshot or {}
-    carried = carried_only(snap)
+    left = without_open_work(r)
     ends: dict[str, dt.datetime] = {}
     for serial, end in ResourceAllocation.objects.filter(run=r).values_list("serial_id", "end_at"):
         key = str(serial)
-        if key in carried:  # its fixed work is no delivery date: the apply writes no commitment for it
+        if key in left:  # its fixed work is no delivery date: the apply writes no commitment for it
             continue
         ends[key] = max(ends.get(key, end), end)
     planned = {sid: cw.local_day(e - dt.timedelta(microseconds=1)) for sid, e in ends.items()}

@@ -25,8 +25,15 @@ from platform_core.engineering.models import TechnicalPackage
 from platform_core.engineering.opc_models import OpcOperation, OpcRevision
 from platform_core.engineering.time_models import TimeStandard
 from platform_core.planning import apply as apply_mod
-from platform_core.planning import read_models, runs, scenarios, snapshot
-from platform_core.planning.models import Commitment, CommittedAllocation, OperationInstance, ScheduleVersion
+from platform_core.planning import fasttrack, read_models, runs, scenarios, snapshot
+from platform_core.planning.models import (
+    Commitment,
+    CommittedAllocation,
+    ConstraintViolation,
+    OperationInstance,
+    ResourceAllocation,
+    ScheduleVersion,
+)
 from platform_core.product_identity.models import Serial
 from platform_core.resources.models import LineProductType
 
@@ -85,15 +92,21 @@ class Mill:
         minutes = int((max(starts[CUT]) - db_now()).total_seconds() // 60) + 5
         monkeypatch.setitem(snapshot.TECHNICAL_DEFAULT_RULE_SET, "freeze_minutes", minutes)
 
-    def run(self, *scope: CustomerOrderLine, days_later: int = 0) -> Any:
+    def run(self, *scope: CustomerOrderLine, days_later: int = 0, kind: str = "COMMIT_CANDIDATE") -> Any:
+        return self.solved(self.scenario(*scope, days_later=days_later, kind=kind))
+
+    def scenario(self, *scope: CustomerOrderLine, days_later: int = 0, kind: str = "COMMIT_CANDIDATE") -> Any:
         who, h0 = self.p["plm"].caller, w5.H0 + dt.timedelta(days=days_later)
         sc = scenarios.create_scenario(
             who, code=f"SYN-SC-{uuid.uuid4().hex[:8].upper()}", title_fa="سناریوی ساختگی",
-            kind="COMMIT_CANDIDATE", horizon_from=h0, horizon_to=h0 + dt.timedelta(days=3),
+            kind=kind, horizon_from=h0, horizon_to=h0 + dt.timedelta(days=3),
         )  # fmt: skip
         if scope:
             ids = [ln.pk for ln in scope]
             sc = scenarios.set_scenario_scope(who, sc.pk, expected_version=sc.row_version, order_line_ids=ids)
+        return sc
+
+    def solved(self, sc: Any) -> Any:
         r = _run(self.world, sc)
         assert (r.state, r.solver_status) == ("SUCCEEDED", "OPTIMAL"), (r.error_code, r.input_snapshot)
         return r
@@ -138,20 +151,31 @@ class Mill:
         self._past_the_package_guard(pkg, status="SUPERSEDED")
         return pkg
 
-    def new_route(self, ln: CustomerOrderLine, *names: str, persons: int = 1) -> None:
-        """A newer package with a route of these operations only, each timed by a standard."""
+    def new_route(
+        self, ln: CustomerOrderLine, *names: str, persons: int = 1, per_piece: str = "6", wait: str = ""
+    ) -> None:
+        """A newer package with a route of these operations only, each timed by a standard. ``wait``: the name
+        of one that only waits (30 minutes)."""
         old, maker, policy = self.withdraw_package(ln), user(), w5.approved_policy(user(), user())
         before = old.released_opc_revision
         assert before is not None and ln.serial is not None
         sr = ln.serial.style_revision
         OpcRevision.objects.filter(pk=before.pk).update(status="SUPERSEDED")
         rev = f4.opc_revision(sr, maker, revision_no=2, parent_revision=before, change_reason="synthetic")
-        ops = [f4.operation(rev, n, min_persons=persons, max_persons=persons) for n in names]
+        ops = [
+            f4.operation(rev, n, "WAIT")
+            if n == wait
+            else f4.operation(rev, n, min_persons=persons, max_persons=persons)
+            for n in names
+        ]
         for a, b in itertools.pairwise(ops):
             f4.edge(a, b)
         f4.decide(OpcRevision, rev, maker, user())
         for op in ops:
-            w5._published(op, sr, w5.OpSpec(op.seq_label), (user(), user(), user()), policy)
+            spec = w5.OpSpec(op.seq_label, person_min=per_piece)
+            if op.seq_label == wait:
+                spec = w5.OpSpec(op.seq_label, kind="WAIT", person_min=None, wait_min="30")
+            w5._published(op, sr, spec, (user(), user(), user()), policy)
         new = TechnicalPackage.objects.create(
             package_no=f"SYN-PK-{uuid.uuid4().hex[:8]}", style_revision=sr, revision_no=2, created_by=maker
         )
@@ -408,3 +432,86 @@ def test_frozen_work_stays_in_the_plan_when_it_is_long_past(mill: Mill) -> None:
     assert m.carried(v2, m.first, m.second) == m.carried(m.v1, m.first, m.second)
     rest = _open_operations(m, v2, m.second)
     assert len(rest) == 2 and rest[0].start_at >= w5.H0 + dt.timedelta(days=30)
+
+
+# ============================================================ work in progress that does not fit the horizon
+def _too_long(m: Mill) -> None:
+    """The rest of the second serial needs 2,000 minutes in one go, longer than any shift."""
+    m.new_route(m.second, "N0", "N1", per_piece="200", wait="N0")
+
+
+def _says_it_does_not_fit(r: Any, ln: CustomerOrderLine) -> bool:
+    return ConstraintViolation.objects.filter(
+        run=r, code="CAPACITY_INSUFFICIENT", severity="HARD", ref_kind="serial", ref_id=str(ln.serial_id)
+    ).exists()
+
+
+def test_open_work_that_does_not_fit_is_left_out_and_the_others_are_planned(mill: Mill) -> None:
+    """REV-1952. Before: INFEASIBLE for everybody, because the cutting of the second serial is fixed."""
+    m = mill
+    _too_long(m)
+    r = m.run()
+    assert _says_it_does_not_fit(r, m.second) and not _says_it_does_not_fit(r, m.first)
+    sid = str(m.second.serial_id)
+    (row,) = [x for x in apply_mod.run_commitment_impact(r) if x["serial_id"] == sid]
+    assert (row["unscheduled"], row["planned_date"]) == (True, None)
+    (row,) = [x for x in read_models.run_impact(r)["commitments"] if x["serial_id"] == sid]
+    assert row["scenario_date"] is None
+    v2 = m.applied(r)
+    # nothing of the rest, not even the waiting before it
+    assert m.planned(v2, m.second) == {CUT: (10, 60)} and m.planned(v2, m.first) == WHOLE
+    assert m.carried(v2, m.first, m.second) == m.carried(m.v1, m.first, m.second)
+    m.nobody_is_at_two_places(v2)
+    assert m.committed(m.second) == [] and m.committed(m.first) == [v2.version_no]
+    # the same question again: the same input and the same answer
+    again, third = m.run(), m.run()
+    assert _says_it_does_not_fit(again, m.second)
+    plans = [
+        sorted(
+            ResourceAllocation.objects.filter(run=x).values_list(
+                "serial", "opc_operation", "resource_id", "start_at"
+            ),
+            key=str,
+        )
+        for x in (again, third)
+    ]
+    assert plans[0] == plans[1] and len(plans[0]) == 4
+
+
+def test_a_serial_that_does_not_fit_keeps_its_commitment_outside_the_scenario(mill: Mill) -> None:
+    """REV-0532, as for a serial whose open work cannot be planned at all."""
+    m = mill
+    _too_long(m)
+    with pytest.raises(AleekhanError) as exc:
+        m.applied(m.run(m.first))
+    assert [x.code for x in exc.value.errors] == ["APPLY_SCOPE_INCOMPLETE"]
+    assert m.committed(m.second) == [m.v1.version_no]
+    v2 = m.applied(m.run(m.first, m.second))
+    assert m.committed(m.second) == [] and m.committed(m.first) == [v2.version_no]
+
+
+def test_transfers_and_fast_track_count_a_serial_that_does_not_fit(mill: Mill) -> None:
+    """The simulation runs; the serial counts as not scheduled, its fixed cutting as work of the line."""
+    m = mill
+    _too_long(m)
+    assert m.second.serial_id is not None
+    ft = fasttrack.request_fasttrack(m.p["po"].caller, m.second.serial_id, reason="synthetic")
+    other = w5.add_line(m.world, "L2")
+    sc = m.scenario(kind="WHAT_IF")
+    tr = scenarios.propose_resource_transfer(
+        m.p["plm"].caller, sc.pk, from_line_id=m.world.lines["L1"].pk, to_line_id=other.pk,
+        member_ids=[m.world.members["B"].pk], start_at=w5.H0 + dt.timedelta(days=1),
+        end_at=w5.H0 + dt.timedelta(days=3), reason="synthetic transfer",
+    )  # fmt: skip
+    r = m.solved(sc)
+    assert _says_it_does_not_fit(r, m.second)
+    tr.refresh_from_db()
+    assert tr.net_effect is not None and tr.net_effect["unscheduled_serials_total"] == 1
+    ft = fasttrack.record_fasttrack_impact(
+        m.p["po"].caller, ft.pk, run_id=r.pk, expected_version=ft.row_version
+    )
+    rows = fasttrack.fasttrack_impact(m.p["po"].caller, ft.pk)["commitments"]
+    assert {x["serial_id"]: x["unscheduled"] for x in rows} == {
+        str(m.first.serial_id): False,
+        str(m.second.serial_id): True,
+    }

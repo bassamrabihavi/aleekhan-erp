@@ -1,0 +1,4 @@
+# ALEEKHAN_TEST_DB_NAME=test_p09_wt1 pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_phase05_schema.py platform_core/tests/test_phase05_db_races.py platform_core/tests/test_phase05_line_scope_races.py
+..........................................                               [100%]
+42 passed in 140.66s (0:02:20)
+exit=0

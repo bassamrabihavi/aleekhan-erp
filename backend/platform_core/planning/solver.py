@@ -16,7 +16,9 @@ model (OR-Tools CP-SAT, pinned 9.15.6755):
   unit;
 * **no person and no machine slot ever holds two overlapping intervals** (NoOverlap per person and per
   machine slot, including the frozen operations of the committed schedule as fixed intervals; Gate (a));
-* frozen operations keep their start, end, line and resources (INV-05-17).
+* frozen operations keep their start, end, line and resources (INV-05-17) and are in every plan. "Scheduled"
+  means the open operations of a serial: one in work whose open operations do not fit is left out like one
+  that has not started, and only its frozen operations stay (REV-1952).
 
 Objective (DEC-088 (a) order, TECHNICAL DEFAULT weights so each level dominates the next): unscheduled
 serials, late FastTrack serials (WHAT_IF only), late serials, total lateness minutes, operations moved against
@@ -186,6 +188,16 @@ class _Model:
             return list(mc["windows"][mc["home_line"]])
         return None
 
+    def _has_open_work(self, sid: str) -> bool:
+        ops = self.ops_by_serial[sid]
+        return not ops or any(o["fixed"] is None for o in ops)
+
+    def _model_end(self, o: dict[str, Any]) -> cp_model.IntVar | int:
+        """Fixed work may lie days before or after this horizon: the model only needs the order."""
+        if o["fixed"] is None:
+            return self.end[o["key"]]
+        return max(-self.top, min(self.top, int(o["fixed"][1])))
+
     def build(self) -> None:
         m = self.m
         for sid, s in self.serials.items():
@@ -196,10 +208,9 @@ class _Model:
                 v = m.new_bool_var(f"on_{sid}_{ln}")
                 self.on[(sid, ln)] = v
                 ons.append(v)
-            fixed = any(o["fixed"] for o in self.ops_by_serial[sid])
-            if ons or not fixed:  # fixed work without any line (a WAIT) is there all the same
+            if self._has_open_work(sid):  # ``present`` = its open work is planned; fixed work is always there
                 m.add(sum(ons) == p)
-            if fixed:
+            else:
                 m.add(p == 1)
         for key, o in self.ops.items():  # pass 1: every operation's start / end (predecessors may come later)
             self._vars(key, o)
@@ -247,7 +258,7 @@ class _Model:
             m.add(st == int(o["base_start"])).only_enforce_if(mv.Not())
             self.moves.append(mv)
         if o["op_kind"] == "WAIT":
-            pred_ends = [self.end[pk] for pk in o["preds"] if pk in self.ops]
+            pred_ends = [self._model_end(self.ops[pk]) for pk in o["preds"] if pk in self.ops]
             if pred_ends:  # not before the release: the work before it may be long past (REV-1948)
                 mx = m.new_int_var(self.rel, self.top, f"wmax_{key}")
                 m.add_max_equality(mx, [*pred_ends, self.rel])
@@ -327,13 +338,7 @@ class _Model:
         unscheduled, ft_late, late_terms, tard_terms, ends = [], [], [], [], []
         for sid, s in self.serials.items():
             present = self.present[sid]
-            ends_s = [
-                # fixed work may lie days before or after this horizon: the model only needs the order
-                self.end[o["key"]]
-                if o["fixed"] is None
-                else max(-self.top, min(self.top, int(o["fixed"][1])))
-                for o in self.ops_by_serial[sid]
-            ]
+            ends_s = [self._model_end(o) for o in self.ops_by_serial[sid]]
             e = m.new_int_var(-self.top, self.top, f"se_{sid}")
             m.add_max_equality(e, ends_s)
             self.serial_end[sid] = e
@@ -425,10 +430,8 @@ def solve(
 def _extract(model: _Model, solver: cp_model.CpSolver, res: SolveResult) -> None:
     frozen = {f["instance_id"]: f for f in model.snap["frozen"]}
     for sid, s in sorted(model.serials.items()):
-        if not solver.boolean_value(model.present[sid]):
-            res.unscheduled.append(sid)
-            continue
-        res.scheduled.append(sid)
+        planned = solver.boolean_value(model.present[sid])
+        (res.scheduled if planned else res.unscheduled).append(sid)
         line = next((ln for ln in s["lines"] if solver.boolean_value(model.on[(sid, ln)])), None)
         for o in model.ops_by_serial[sid]:
             key = o["key"]
@@ -445,6 +448,8 @@ def _extract(model: _Model, solver: cp_model.CpSolver, res: SolveResult) -> None
                     fixed=True,
                 )
                 continue
+            if not planned:  # REV-1952: its open work is left out as a whole, what is fixed stays
+                continue
             r = OpResult(
                 key, sid, int(solver.value(model.start[key])), int(solver.value(model.end[key])), line
             )
@@ -455,6 +460,8 @@ def _extract(model: _Model, solver: cp_model.CpSolver, res: SolveResult) -> None
                 (mid, n) for (k, mid, n), b in model.slot_use.items() if k == key and solver.boolean_value(b)
             )
             res.ops[key] = r
+        if not planned:  # no date follows from fixed work alone
+            continue
         res.serial_end[sid] = max(res.ops[o["key"]].end for o in model.ops_by_serial[sid])
         if s["due"] is not None and res.serial_end[sid] > int(s["due"]):
             res.late_minutes[sid] = res.serial_end[sid] - int(s["due"])
@@ -531,6 +538,10 @@ def check_plan(snap: dict[str, Any], res: SolveResult) -> list[str]:
         by_serial[o["serial_id"]].append(o["key"])
     for sid in res.scheduled:  # no partial plan: a scheduled serial has every operation
         defects.extend(f"MISSING:{k}" for k in by_serial[sid] if k not in res.ops)
+    for sid in res.unscheduled:  # its fixed work stays, and only that
+        for o in snap["operations"]:
+            if o["serial_id"] == sid and (o["key"] in res.ops) != (o["fixed"] is not None):
+                defects.append(f"PARTIAL:{o['key']}")
     for busy_key, ivs in busy.items():  # Gate (a): zero overlap per person / machine slot
         ivs.sort()
         for (_a1, b1, k1), (a2, _b2, k2) in itertools.pairwise(ivs):

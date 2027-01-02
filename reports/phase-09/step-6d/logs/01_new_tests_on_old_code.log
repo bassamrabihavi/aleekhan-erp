@@ -1,0 +1,105 @@
+# b3fdae8d with the new tests (failures expected): ALEEKHAN_TEST_DB_NAME=test_p09_mc3 pytest --create-db -p no:cacheprovider -q --tb=line platform_core/tests/test_phase09_machine_out_of_use.py platform_core/tests/test_phase09_delivery_planning.py platform_core/tests/test_phase05_engine_pure.py -k 'machine_out_of_use or fit or rev1952'
+FF...FFFFFFFFFF.                                                         [100%]
+=================================== FAILURES ===================================
+E   psycopg.errors.CheckViolation: ck_planning_resource_allocation_resource_exists: a PERSON is a roster entry, a MACHINE a machine in service
+    CONTEXT:  PL/pgSQL function public.phase05_allocation_resource_check(text,text,uuid,integer) line 16 at RAISE
+    SQL statement "SELECT public.phase05_allocation_resource_check(TG_TABLE_NAME, NEW.resource_kind, NEW.resource_id,
+                                                         NEW.slot_no)"
+    PL/pgSQL function public.phase05_allocation_guard() line 26 at PERFORM
+
+The above exception was the direct cause of the following exception:
+E   django.db.utils.IntegrityError: ck_planning_resource_allocation_resource_exists: a PERSON is a roster entry, a MACHINE a machine in service
+    CONTEXT:  PL/pgSQL function public.phase05_allocation_resource_check(text,text,uuid,integer) line 16 at RAISE
+    SQL statement "SELECT public.phase05_allocation_resource_check(TG_TABLE_NAME, NEW.resource_kind, NEW.resource_id,
+                                                         NEW.slot_no)"
+    PL/pgSQL function public.phase05_allocation_guard() line 26 at PERFORM
+/tmp/v2/lib/python3.12/site-packages/psycopg/cursor.py:117: django.db.utils.IntegrityError: ck_planning_resource_allocation_resource_exists: a PERSON is a roster entry, a MACHINE a machine in service
+E   psycopg.errors.CheckViolation: ck_planning_resource_allocation_machine_slot_approved: MACHINE_SLOT_NOT_APPROVED - slot 2 is beyond the 1 approved parallel slot(s) of the machine (C-179)
+    CONTEXT:  PL/pgSQL function public.phase05_allocation_resource_check(text,text,uuid,integer) line 21 at RAISE
+    SQL statement "SELECT public.phase05_allocation_resource_check(TG_TABLE_NAME, NEW.resource_kind, NEW.resource_id,
+                                                         NEW.slot_no)"
+    PL/pgSQL function public.phase05_allocation_guard() line 26 at PERFORM
+
+The above exception was the direct cause of the following exception:
+E   django.db.utils.IntegrityError: ck_planning_resource_allocation_machine_slot_approved: MACHINE_SLOT_NOT_APPROVED - slot 2 is beyond the 1 approved parallel slot(s) of the machine (C-179)
+    CONTEXT:  PL/pgSQL function public.phase05_allocation_resource_check(text,text,uuid,integer) line 21 at RAISE
+    SQL statement "SELECT public.phase05_allocation_resource_check(TG_TABLE_NAME, NEW.resource_kind, NEW.resource_id,
+                                                         NEW.slot_no)"
+    PL/pgSQL function public.phase05_allocation_guard() line 26 at PERFORM
+/tmp/v2/lib/python3.12/site-packages/psycopg/cursor.py:117: django.db.utils.IntegrityError: ck_planning_resource_allocation_machine_slot_approved: MACHINE_SLOT_NOT_APPROVED - slot 2 is beyond the 1 approved parallel slot(s) of the machine (C-179)
+E   psycopg.errors.CheckViolation: ck_planning_resource_allocation_resource_exists: a PERSON is a roster entry, a MACHINE a machine in service
+    CONTEXT:  PL/pgSQL function public.phase05_allocation_resource_check(text,text,uuid,integer) line 16 at RAISE
+    SQL statement "SELECT public.phase05_allocation_resource_check(TG_TABLE_NAME, NEW.resource_kind, NEW.resource_id,
+                                                         NEW.slot_no)"
+    PL/pgSQL function public.phase05_allocation_guard() line 26 at PERFORM
+
+The above exception was the direct cause of the following exception:
+E   django.db.utils.IntegrityError: ck_planning_resource_allocation_resource_exists: a PERSON is a roster entry, a MACHINE a machine in service
+    CONTEXT:  PL/pgSQL function public.phase05_allocation_resource_check(text,text,uuid,integer) line 16 at RAISE
+    SQL statement "SELECT public.phase05_allocation_resource_check(TG_TABLE_NAME, NEW.resource_kind, NEW.resource_id,
+                                                         NEW.slot_no)"
+    PL/pgSQL function public.phase05_allocation_guard() line 26 at PERFORM
+/tmp/v2/lib/python3.12/site-packages/psycopg/cursor.py:117: django.db.utils.IntegrityError: ck_planning_resource_allocation_resource_exists: a PERSON is a roster entry, a MACHINE a machine in service
+E   AssertionError: ('', {'kind': 'COMMIT_CANDIDATE', 'as_of': '2027-01-02T10:30:22.473635+00:00', 'lines': [{'id': '38db3285-ef72-4bb7-a4...0, 'start': 480, 'end_at': '2030-03-04T05:30:00+00:00', 'line_id': '38db3285-ef72-4bb7-a484-efce95712ddb', ...}], ...})
+    assert ('SUCCEEDED', 'INFEASIBLE') == ('SUCCEEDED', 'OPTIMAL')
+      
+      At index 1 diff: 'INFEASIBLE' != 'OPTIMAL'
+      Use -v to get more diff
+/tmp/old2/backend/platform_core/tests/test_phase09_delivery_planning.py:111: AssertionError: ('', {'kind': 'COMMIT_CANDIDATE', 'as_of': '2027-01-02T10:30:22.473635+00:00', 'lines': [{'id': '38db3285-ef72-4bb7-a4...0, 'start': 480, 'end_at': '2030-03-04T05:30:00+00:00', 'line_id': '38db3285-ef72-4bb7-a484-efce95712ddb', ...}], ...})
+E   AssertionError: ('', {'kind': 'COMMIT_CANDIDATE', 'as_of': '2027-01-02T10:30:24.984918+00:00', 'lines': [{'id': '212e55c6-ce32-4dc7-8f...0, 'start': 480, 'end_at': '2030-03-04T05:30:00+00:00', 'line_id': '212e55c6-ce32-4dc7-8ff3-4966829f5c5d', ...}], ...})
+    assert ('SUCCEEDED', 'INFEASIBLE') == ('SUCCEEDED', 'OPTIMAL')
+      
+      At index 1 diff: 'INFEASIBLE' != 'OPTIMAL'
+      Use -v to get more diff
+/tmp/old2/backend/platform_core/tests/test_phase09_delivery_planning.py:111: AssertionError: ('', {'kind': 'COMMIT_CANDIDATE', 'as_of': '2027-01-02T10:30:24.984918+00:00', 'lines': [{'id': '212e55c6-ce32-4dc7-8f...0, 'start': 480, 'end_at': '2030-03-04T05:30:00+00:00', 'line_id': '212e55c6-ce32-4dc7-8ff3-4966829f5c5d', ...}], ...})
+E   AssertionError: ('', {'kind': 'WHAT_IF', 'as_of': '2027-01-02T10:30:27.238998+00:00', 'lines': [{'id': '4173a23f-0802-4aff-95de-83ee78...0, 'start': 480, 'end_at': '2030-03-04T05:30:00+00:00', 'line_id': 'e24429f1-a9a1-4533-b53e-3dd0b0b50eed', ...}], ...})
+    assert ('SUCCEEDED', 'INFEASIBLE') == ('SUCCEEDED', 'OPTIMAL')
+      
+      At index 1 diff: 'INFEASIBLE' != 'OPTIMAL'
+      Use -v to get more diff
+/tmp/old2/backend/platform_core/tests/test_phase09_delivery_planning.py:111: AssertionError: ('', {'kind': 'WHAT_IF', 'as_of': '2027-01-02T10:30:27.238998+00:00', 'lines': [{'id': '4173a23f-0802-4aff-95de-83ee78...0, 'start': 480, 'end_at': '2030-03-04T05:30:00+00:00', 'line_id': 'e24429f1-a9a1-4533-b53e-3dd0b0b50eed', ...}], ...})
+E   AssertionError: assert ('INFEASIBLE' == 'OPTIMAL'
+      
+      - OPTIMAL
+      + INFEASIBLE)
+/tmp/old2/backend/platform_core/tests/test_phase05_engine_pure.py:571: AssertionError: assert ('INFEASIBLE' == 'OPTIMAL'
+E   AssertionError: assert ('INFEASIBLE' == 'OPTIMAL'
+      
+      - OPTIMAL
+      + INFEASIBLE)
+/tmp/old2/backend/platform_core/tests/test_phase05_engine_pure.py:571: AssertionError: assert ('INFEASIBLE' == 'OPTIMAL'
+E   AssertionError: assert ('INFEASIBLE' == 'OPTIMAL'
+      
+      - OPTIMAL
+      + INFEASIBLE)
+/tmp/old2/backend/platform_core/tests/test_phase05_engine_pure.py:571: AssertionError: assert ('INFEASIBLE' == 'OPTIMAL'
+E   AssertionError: assert ('INFEASIBLE' == 'OPTIMAL'
+      
+      - OPTIMAL
+      + INFEASIBLE)
+/tmp/old2/backend/platform_core/tests/test_phase05_engine_pure.py:571: AssertionError: assert ('INFEASIBLE' == 'OPTIMAL'
+E   AssertionError: assert ('INFEASIBLE' == 'OPTIMAL'
+      
+      - OPTIMAL
+      + INFEASIBLE)
+/tmp/old2/backend/platform_core/tests/test_phase05_engine_pure.py:571: AssertionError: assert ('INFEASIBLE' == 'OPTIMAL'
+E   AssertionError: assert ('INFEASIBLE' == 'OPTIMAL'
+      
+      - OPTIMAL
+      + INFEASIBLE)
+/tmp/old2/backend/platform_core/tests/test_phase05_engine_pure.py:571: AssertionError: assert ('INFEASIBLE' == 'OPTIMAL'
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase09_machine_out_of_use.py::test_planned_work_stays_when_who_did_it_is_out_of_use[retired]
+FAILED platform_core/tests/test_phase09_machine_out_of_use.py::test_planned_work_stays_when_who_did_it_is_out_of_use[slots]
+FAILED platform_core/tests/test_phase09_machine_out_of_use.py::test_every_other_use_of_a_retired_machine_is_refused
+FAILED platform_core/tests/test_phase09_delivery_planning.py::test_open_work_that_does_not_fit_is_left_out_and_the_others_are_planned
+FAILED platform_core/tests/test_phase09_delivery_planning.py::test_a_serial_that_does_not_fit_keeps_its_commitment_outside_the_scenario
+FAILED platform_core/tests/test_phase09_delivery_planning.py::test_transfers_and_fast_track_count_a_serial_that_does_not_fit
+FAILED platform_core/tests/test_phase05_engine_pure.py::test_rev1952_open_work_that_does_not_fit_is_left_out_as_a_whole[MANUAL-0-60]
+FAILED platform_core/tests/test_phase05_engine_pure.py::test_rev1952_open_work_that_does_not_fit_is_left_out_as_a_whole[MANUAL--50000--49940]
+FAILED platform_core/tests/test_phase05_engine_pure.py::test_rev1952_open_work_that_does_not_fit_is_left_out_as_a_whole[MANUAL-50000-50060]
+FAILED platform_core/tests/test_phase05_engine_pure.py::test_rev1952_open_work_that_does_not_fit_is_left_out_as_a_whole[WAIT-0-60]
+FAILED platform_core/tests/test_phase05_engine_pure.py::test_rev1952_open_work_that_does_not_fit_is_left_out_as_a_whole[WAIT--50000--49940]
+FAILED platform_core/tests/test_phase05_engine_pure.py::test_rev1952_open_work_that_does_not_fit_is_left_out_as_a_whole[WAIT-50000-50060]
+12 failed, 4 passed, 46 deselected in 143.22s (0:02:23)
+exit=1

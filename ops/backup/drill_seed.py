@@ -76,7 +76,7 @@ builder rows only (no v6.0 role holder): scenario L then stops BY DESIGN at 0053
 (the rehearsal scenarios of PHASE_05 and older roll back below 0058, as on a system on which the PHASE_06
 consumer never ran).
 
-PHASE_09 / 09.7: also a labelled PHASE_09 row set (migrations 0900-0909,
+PHASE_09 / 09.7: also a labelled PHASE_09 row set (migrations 0900-0910,
 ``platform_core.devtools.phase09_factories.seed_phase09``) with the PHASE_07 / PHASE_08 rows under it (a QC
 release needs production and an inspection): sales documents and shipments, receipts with a discrepancy,
 moves, two approved counts, a serial delivered with refusals and returns until it is closed, and a serial

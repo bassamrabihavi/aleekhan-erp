@@ -1,0 +1,13 @@
+# ALEEKHAN_TEST_DB_NAME=test_p09_wt1 pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_integration_events.py platform_core/tests/test_phase09_schema.py platform_core/tests/test_phase04_dec011.py
+...........F............................................................ [ 96%]
+...                                                                      [100%]
+=================================== FAILURES ===================================
+__________ test_names_follow_the_convention_and_no_name_was_truncated __________
+platform_core/tests/test_phase09_schema.py:158: in test_names_follow_the_convention_and_no_name_was_truncated
+    assert len(funcs) == 57 and all(r[1] == ["search_path=pg_catalog, pg_temp"] for r in funcs)
+E   AssertionError: assert (59 == 57)
+E    +  where 59 = len([('phase09_actor_named', ['search_path=pg_catalog, pg_temp'], False), ('phase09_check_order', ['search_path=pg_catalog..., ['search_path=pg_catalog, pg_temp'], False), ('phase09_correcting', ['search_path=pg_catalog, pg_temp'], False), ...])
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase09_schema.py::test_names_follow_the_convention_and_no_name_was_truncated
+1 failed, 74 passed in 301.13s (0:05:01)
+exit=1

@@ -552,6 +552,45 @@ def test_rev1948_a_wait_after_long_past_work_starts_at_the_release() -> None:
     assert (res.ops["S1:w"].start, res.ops["S1:c"].start) == (60, 90)
 
 
+@pytest.mark.parametrize(("start", "end"), [(0, 60), (-50000, -49940), (50000, 50060)])
+@pytest.mark.parametrize("kind", ["MANUAL", "WAIT"])
+def test_rev1952_open_work_that_does_not_fit_is_left_out_as_a_whole(start: int, end: int, kind: str) -> None:
+    """Fixed work now, long past or after the horizon; behind it work that is longer than the horizon."""
+    snap = _syn_snapshot()
+    _fixed(snap, "OLD", start, end, ["L1"])
+    alone = solver.solve(snap, solver.SolveParams(time_limit_s=10))
+    row = {**snap["operations"][0], "serial_id": "OLD", "skills": [], "preds": ["OLD:x"]}
+    snap["operations"] += [
+        {**row, "key": "OLD:w", "op_kind": "WAIT", "duration": 10},
+        {**row, "key": "OLD:y", "op_kind": kind, "duration": 1000, "preds": ["OLD:w"]},
+    ]
+    snap["operations"][-1]["free_persons"] = 1 if kind == "MANUAL" else 0
+    snap["serials"][-1]["due"] = 100
+    params = solver.SolveParams(time_limit_s=10)
+    res = solver.solve(snap, params)
+    assert res.cp_status == "OPTIMAL" and solver.check_plan(snap, res) == []
+    assert (res.scheduled, res.unscheduled) == (["S1", "S2"], ["OLD"])
+    assert {k for k in res.ops if k.startswith("OLD")} == {"OLD:x"}
+    assert (res.ops["OLD:x"].start, res.ops["OLD:x"].end) == (start, end)
+    assert "OLD" not in res.serial_end and "OLD" not in res.late_minutes
+    for sid in ("S1", "S2"):  # the others are planned as without it
+        assert res.serial_end[sid] == alone.serial_end[sid]
+    assert _result_json(solver.solve(snap, params)) == _result_json(res)
+    res.ops["OLD:w"] = solver.OpResult("OLD:w", "OLD", 60, 70, None)
+    assert "PARTIAL:OLD:w" in solver.check_plan(snap, res)
+
+
+def test_rev1952_open_work_that_fits_is_planned_after_the_fixed_work() -> None:
+    snap = _syn_snapshot()
+    _fixed(snap, "OLD", 0, 60, ["L1"])
+    snap["operations"].append(
+        {**snap["operations"][0], "key": "OLD:y", "serial_id": "OLD", "duration": 20, "preds": ["OLD:x"]}
+    )
+    res = solver.solve(snap, solver.SolveParams(time_limit_s=10))
+    assert solver.check_plan(snap, res) == [] and res.unscheduled == []
+    assert res.ops["OLD:y"].start >= 60
+
+
 def test_no_candidate_means_unscheduled_never_an_invented_resource() -> None:
     snap = _syn_snapshot()
     snap["persons"] = [p for p in snap["persons"] if p["id"] != "P1"]  # nobody has skill K

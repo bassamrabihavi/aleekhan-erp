@@ -49,7 +49,7 @@
 # delivered with returns until it is closed, one with pieces at the customer and pieces picked);
 # ops/backup/drill_verify_phase09.py runs before the dump and after the restore - same counts, and the ledger =
 # balances / one posting per departure / never more than ordered / second person / masked receiver / nobody has a
-# right invariants hold; migrations 0900-0909 are recorded.
+# right invariants hold; migrations 0900-0910 are recorded.
 #
 # Connection: libpq env (PGHOST/PGPORT/PGUSER/PGPASSWORD or ~/.pgpass); the password is never printed. The
 # dump holds only synthetic rows and is written to a temporary work dir that is deleted at the end (it is
@@ -293,8 +293,8 @@ fi
 b09="$("$PYTHON" -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["counts"], sort_keys=True))' "$OUT/phase09_before.json" 2>/dev/null)"
 a09="$("$PYTHON" -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["counts"], sort_keys=True))' "$OUT/phase09_after.json" 2>/dev/null)"
 if [ -n "$b09" ] && [ "$b09" = "$a09" ]; then check "PHASE_09 row counts identical before dump / after restore" PASS; else check "PHASE_09 counts identical" FAIL; fi
-m09="$(admin -d "$DST" -c "SELECT count(*) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^090[0-9]_'")"
-if [ "$m09" = "10" ]; then check "migrations 0900-0909 recorded in the restored DB" PASS; else check "migrations 0900-0909 recorded in the restored DB" FAIL "found $m09"; fi
+m09="$(admin -d "$DST" -c "SELECT count(*) FROM django_migrations WHERE app = 'platform_core' AND name ~ '^09[0-9][0-9]_'")"
+if [ "$m09" = "11" ]; then check "migrations 0900-0910 recorded in the restored DB" PASS; else check "migrations 0900-0910 recorded in the restored DB" FAIL "found $m09"; fi
 T5="$(ms)"
 
 [ "$FAILS" -eq 0 ] && STATUS="PASS"

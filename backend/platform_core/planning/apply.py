@@ -29,8 +29,8 @@ constraints PHASE_05 cannot verify (MATERIAL, QUALITY_HOLD, WIP_PROGRESS + TOOL_
 needed; INV-05-20). Status: LATE when the committed date is after the requested due date, else ON_TRACK
 (AT_RISK needs a threshold that is not decided - STATE_TRANSITIONS 8.9). A serial of the previous version that
 is not in the new plan keeps no current commitment (its old one is SUPERSEDED); neither does one that is there
-only with its frozen operations (``carried_only``), because it owes nothing any more (REV-1942) or because its
-open work cannot be planned (REV-1948, the run names the reason).
+only with its frozen operations, because it owes nothing any more (REV-1942) or because its open work cannot
+be planned (REV-1948) or does not fit into the horizon (REV-1952); the run names the reason.
 """
 
 from __future__ import annotations
@@ -54,6 +54,7 @@ from .models import (
     Commitment,
     CommitmentStatus,
     CommittedAllocation,
+    ConstraintViolation,
     Firmness,
     OperationInstance,
     PriorityMode,
@@ -66,7 +67,7 @@ from .models import (
     ScheduleVersion,
 )
 from .p5common import authorize, check_version, lock, record5
-from .refusals import R5, refuse
+from .refusals import R5, Violation, refuse
 from .snapshot import build_snapshot, demand_rows, snapshot_hash
 
 APPLY: Final = "planning.schedule.apply"
@@ -90,7 +91,8 @@ def _min_of(snap: dict[str, Any], t: dt.datetime) -> int:
 
 
 def _plan_from_run(r: ScenarioRun, snap: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """Operation key -> start / end (minutes), line, resources; WAIT operations derived from predecessors."""
+    """Operation key -> start / end (minutes), line, resources; WAIT operations derived from predecessors.
+    Of a serial without open work in the plan (:func:`without_open_work`) only the fixed work is in it."""
     plan: dict[str, dict[str, Any]] = {}
     for a in ResourceAllocation.objects.filter(run=r).order_by(
         "serial_id", "opc_operation_id", "resource_kind"
@@ -117,6 +119,7 @@ def _plan_from_run(r: ScenarioRun, snap: dict[str, Any]) -> dict[str, dict[str, 
                 {"start": f["start"], "end": f["end"], "line": f["line_id"], "resources": f["resources"]},
             )
             scheduled.add(o["serial_id"])
+    scheduled -= without_open_work(r)
     changed = True
     while changed:  # WAIT operations: end of the last predecessor, not before the release (solver)
         changed = False
@@ -164,7 +167,7 @@ def uncovered_commitments(
     return sorted((held & in_demand) - scope - covered)
 
 
-def _refuse_incomplete_scope(sc: CapacityScenario, snap: dict[str, Any]) -> None:
+def _refuse_incomplete_scope(sc: CapacityScenario, snap: dict[str, Any], left: set[str]) -> None:
     scope = {
         str(x) for x in ScenarioOrderLine.objects.filter(scenario=sc).values_list("order_line_id", flat=True)
     }
@@ -176,7 +179,7 @@ def _refuse_incomplete_scope(sc: CapacityScenario, snap: dict[str, Any]) -> None
             "order_line_id", flat=True
         )
     }
-    covered = {str(s["order_line_id"]) for s in snap["serials"] if not s["carried_only"]}
+    covered = {str(s["order_line_id"]) for s in snap["serials"] if s["serial_id"] not in left}
     in_demand = {str(row["order_line_id"]) for row in demand_rows()}
     if uncovered_commitments(scope, covered, held, in_demand):
         refuse(
@@ -229,7 +232,8 @@ def apply_scenario_run(
             refuse(
                 R5.INPUT_SNAPSHOT_STALE, field="input_hash", detail="inputs changed since the run was queued"
             )
-        _refuse_incomplete_scope(sc, snap)
+        left = without_open_work(r)
+        _refuse_incomplete_scope(sc, snap, left)
         plan = _plan_from_run(r, snap)
         if _frozen_moved(snap, plan):
             refuse(
@@ -317,7 +321,7 @@ def apply_scenario_run(
         n_cm = 0
         for sid in sorted(by_serial):
             s = serials[sid]
-            if s["carried_only"]:
+            if sid in left:
                 continue
             end = max(h0 + dt.timedelta(minutes=int(plan[k]["end"])) for k in by_serial[sid])
             committed_date = cw.local_day(end - dt.timedelta(microseconds=1))
@@ -402,20 +406,27 @@ def _commitment_event(uow: Any, c: Commitment) -> None:
     )
 
 
-def carried_only(snap: dict[str, Any]) -> set[str]:
-    """Serials that are in a run only with frozen operations: no date and no commitment follows from it."""
-    return {s["serial_id"] for s in snap.get("serials", []) if s.get("carried_only")}
+def without_open_work(r: ScenarioRun) -> set[str]:
+    """Serials of a run whose open work is not in its plan: no date and no commitment follows from it. Either
+    the snapshot had nothing to plan for them (``carried_only``) or the solver left them out because they do
+    not fit (REV-1952); the run says so with its CAPACITY_INSUFFICIENT rows, which are written once."""
+    snap: dict[str, Any] = r.input_snapshot or {}
+    carried = {str(s["serial_id"]) for s in snap.get("serials", []) if s.get("carried_only")}
+    rows = ConstraintViolation.objects.filter(
+        run=r, code=Violation.CAPACITY_INSUFFICIENT.value, ref_kind="serial"
+    )
+    return carried | {str(x) for x in rows.values_list("ref_id", flat=True)}
 
 
 def run_commitment_impact(r: ScenarioRun) -> list[dict[str, Any]]:
     """Which current commitments a run would move, by how many days (FastTrack donor impact, page 3 card)."""
     snap: dict[str, Any] = r.input_snapshot
     h0 = dt.datetime.fromisoformat(snap["horizon_from"])
-    carried = carried_only(snap)
+    left = without_open_work(r)
     ends: dict[str, dt.datetime] = {}
     for a in ResourceAllocation.objects.filter(run=r):
         sid = str(a.serial_id)
-        if sid in carried:
+        if sid in left:
             continue
         ends[sid] = max(ends.get(sid, h0), a.end_at)
     out = []

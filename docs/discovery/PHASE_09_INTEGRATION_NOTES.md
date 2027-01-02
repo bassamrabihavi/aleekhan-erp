@@ -911,3 +911,23 @@ Order of the migrations: … 0062, 0063, 0700 – 0703, 0800 – 0809, 0900 – 
 
 **Not merged:** PHASE_07 fc901adc (PHASE_06 up to 0064, matrix v6.4, their 0700 – 0703 behind it). Their review of the pages (07.5) asked for rework, and the branch has moved on since. After their PASS: 0700 depends on 0064, all databases again.
 PHASE_08 after beea2c7c brings `quality/ports.py`: connect `free_in_store` and `blocked_pieces_gone` in `PlatformCoreConfig.ready`; `BLOCKED_GOODS_STILL_IN_STORE` and `GRADED_RETURN_STILL_OPEN` need an entry in our test that reads their refusals. We confirmed that an open notice without a receipt is always a wrong grade.
+
+## 41. Started work that stopped the plan of everybody: REV-1951 and REV-1952 (2027-01-02)
+New migration `0910_phase09_frozen_allocations` (temporary number, depends on 0909, one leaf). No table, permission or contract change. Files of PHASE_05 changed: `planning/solver.py`, `apply.py`, `read_models.py`, `test_phase05_engine_pure.py`; two guard functions of 0047 are replaced by 0910.
+
+| Finding | What changed | Proof |
+|---|---|---|
+| REV-1952 | `solver.py`: whether a serial is in the plan is asked for its **open** work only. Work in progress whose rest does not fit into the horizon is left out as a whole, like a serial that has not started, with the same HARD `CAPACITY_INSUFFICIENT` for the serial; its frozen work stays. It gets no date and no commitment. All others are planned and the plan applies. Apply and both impact views ask `apply.without_open_work(run)`: `carried_only` of the snapshot, or a serial that the run names in its `CAPACITY_INSUFFICIENT` rows | `test_rev1952_…` (now, long past, after the horizon; work and waiting), `test_open_work_that_does_not_fit_…`, `test_a_serial_that_does_not_fit_keeps_its_commitment_…` (REV-0532), `test_transfers_and_fast_track_count_…` |
+| REV-1951 | 0910: the guards of the allocations of a run and of a version let a row pass for a machine that is RETIRED, or whose approved slots are fewer now, **only** when it repeats a frozen allocation of the version that the run started from: same serial, operation, machine, slot, start and end, and the run lists the operation as frozen. Every other use is refused with the same message as before | `test_phase09_machine_out_of_use.py`: retired and slots, through run and apply, twice in a row; every deviation refused in both tables; a machine out of use gets no open work |
+
+**0910.** Base: the texts of 0047, which no later migration had replaced (`test_the_replaced_texts_are_the_newest_ones`). The reverse returns them byte for byte and is **never refused**: the guards look at new rows only, stored ones stay valid and readable. After a reverse, new runs fail again, with nothing written, while a machine out of use has frozen work; forward heals it. So the code must not go back below 0910 on a system where such a machine exists. The base version may be superseded when the row is written: the apply supersedes it first, and an outdated run is refused by the apply.
+
+**What does not change.** The snapshot and its hash are the same (`SNAPSHOT_VERSION` stays 3): a run that is approved and not applied stays valid. Transfers count the serial as not scheduled and its frozen work as work of the line. With FastTrack a request on such a serial shows it as unscheduled.
+
+**Other resources.** A person who left: the guard only asks for the entry in the roster, so past work never stopped a run (tested). A closed line: no guard asks for its state (tested).
+
+**Open points.**
+1. **The open work of a serial in progress is planned on its line also after the line was closed** (INACTIVE), without a warning (tried). It is no stop of the plan, so it is not changed here. To decide: leave it out with a reason (`NO_ELIGIBLE_LINE`) until a planner acts, or let it go on another line of the same product type. The first one invents no rule and is recommended.
+2. Two scenarios whose horizons start on different seconds of a minute shift frozen work by less than a minute, because planning counts whole minutes. For a machine out of use the guard then refuses the run, as its times are not the same. Horizons on whole minutes do not have this; a check of the horizon is not added here.
+3. Work of a retired machine still counts in the list of bottlenecks (`run_impact`), without available minutes and so at the top. It goes when past work may leave the plan (§37, question 3). **Nothing here depends on that answer.**
+4. Order of the migrations now: … 0900 – 0910; section 40 and the log evidence in the security checklist name 0909 as the last one. `drill.sh` expects 11 rows.

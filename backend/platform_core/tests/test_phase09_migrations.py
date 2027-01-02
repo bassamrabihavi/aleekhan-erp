@@ -37,6 +37,7 @@ STOCK_SEED = import_module(f"platform_core.migrations.{names.STOCK_ROLLBACK_GUAR
 STOCK_GUARDS = import_module(f"platform_core.migrations.{names.STOCK_GUARDS}")
 DELIVERY_SEED = import_module(f"platform_core.migrations.{names.DELIVERY_ROLLBACK_GUARD}")
 STATUS = import_module(f"platform_core.migrations.{names.DELIVERY_STATUS}")
+REPEATS = import_module(f"platform_core.migrations.{names.FROZEN_ALLOCATIONS}")
 PART_A = (names.CORE, names.GUARDS, names.ROLLBACK_GUARD)
 PART_B1 = (names.STOCK, names.STOCK_GUARDS, names.STOCK_ROLLBACK_GUARD)
 P08_HEAD = (names.APP, names.BEFORE)
@@ -131,6 +132,8 @@ def _views() -> list[tuple[Any, ...]]:
 
 def test_the_delivery_states_replace_named_things_only_and_return_them_word_for_word() -> None:
     """0909: eight functions, one view, one CHECK; three new triggers and four new functions."""
+    head = _snapshot()
+    _migrate((names.APP, names.DELIVERY_STATUS))  # 0910 has its own test below
     whole, views = _snapshot(), _views()
     try:
         _migrate((names.APP, names.DELIVERY_ROLLBACK_GUARD))
@@ -167,7 +170,37 @@ def test_the_delivery_states_replace_named_things_only_and_return_them_word_for_
         assert {n for n, _text in set(views) ^ set(old_views)} == {"planning_demand_v"}
     finally:
         _migrate(_leaf())
-    assert (_snapshot(), _views()) == (whole, views)
+    assert (_snapshot(), _views()) == (head, views)
+
+
+def test_the_repetition_of_planned_work_replaces_two_guards_and_returns_them_word_for_word() -> None:
+    """0910 (REV-1951): two functions of 0047 replaced, two new ones; nothing else."""
+    head = _snapshot()
+
+    def texts() -> dict[str, str]:
+        found = _rows("SELECT proname, prosrc FROM pg_proc WHERE proname = ANY(%s)", [[*REPEATS.BEFORE]])
+        return {str(n): str(b) for n, b in found}
+
+    assert texts() == {name: sql.split("$fn$")[1] for name, sql in REPEATS.AFTER.items()}
+    try:
+        _migrate((names.APP, names.DELIVERY_STATUS))
+        old = _snapshot()
+        frozen = dict(
+            re.findall(
+                r"CREATE FUNCTION (\w+)\(.*?AS \$fn\$(.*?)\$fn\$;", REPEATS._p05.FUNCTIONS_SQL, re.DOTALL
+            )
+        )
+        assert texts() == {name: frozen[name] for name in REPEATS.BEFORE}
+        changed = {part: {r[0] for r in set(head[part]) ^ set(old[part])} for part in head}
+        assert changed.pop("functions") == {
+            *REPEATS.BEFORE,
+            "phase09_repeats_frozen_use",
+            "phase09_machine_out_of_use",
+        }
+        assert not any(changed.values())
+    finally:
+        _migrate(_leaf())
+    assert _snapshot() == head
 
 
 def test_the_replaced_texts_are_the_newest_ones() -> None:
@@ -186,7 +219,9 @@ def test_the_replaced_texts_are_the_newest_ones() -> None:
     folder = Path(__file__).parents[1] / "migrations"
     earlier = sorted(f.stem for f in folder.glob("0*.py") if f.stem < names.DELIVERY_STATUS)
     sql = {n[:4]: _forward_sql(n) for n in earlier}
-    for name, source in {**sources, "planning_demand_v": "0047"}.items():
+    planning = dict.fromkeys(REPEATS.BEFORE, "0047")  # replaced by 0910, and 0909 does not touch them
+    assert not set(planning) & set(STATUS.BEFORE)
+    for name, source in {**sources, **planning, "planning_demand_v": "0047"}.items():
         made = re.compile(rf"CREATE (OR REPLACE )?(FUNCTION|VIEW) (public\.)?{name}\b")
         assert max(n for n, text in sql.items() if made.search(text)) == source, name
 
@@ -210,7 +245,7 @@ def test_the_delivery_states_do_not_lose_a_state_on_the_way_back() -> None:
         try:
             with pytest.raises(RuntimeError, match=rf"PHASE09_ROLLBACK_REFUSED: .*{table}"):
                 _migrate((names.APP, names.DELIVERY_ROLLBACK_GUARD))
-            assert _leaf()[1] in _applied()
+            assert names.DELIVERY_STATUS in _applied()  # only 0910, which keeps no state, went back
         finally:
             _raw_status(table, pk, str(was))
     try:
@@ -334,8 +369,8 @@ def test_reverse_is_refused_while_a_delivery_row_exists() -> None:
     try:
         with pytest.raises(RuntimeError, match=r"PHASE09_ROLLBACK_REFUSED: .*dispatch_serial_closeout"):
             _migrate((names.APP, names.STOCK_ROLLBACK_GUARD))
-        # 0909 went first: this row stands alone, no serial and no order is in a state of the delivery
-        assert set(names.MIGRATIONS) - {names.DELIVERY_STATUS} <= _applied()
+        # 0910 and 0909 went first: this row stands alone, no state of the delivery exists
+        assert set(names.MIGRATIONS) - {names.DELIVERY_STATUS, names.FROZEN_ALLOCATIONS} <= _applied()
     finally:
         with connection.cursor() as cur:
             cur.execute("SET session_replication_role = replica")
