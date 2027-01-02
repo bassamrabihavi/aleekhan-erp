@@ -1889,13 +1889,13 @@
       "gate": "Phase-11",
       "domain": "Admin",
       "issue": "فهرست Jobهای غیرقابل Force Kill و پروتکل Recovery",
-      "status": "PROPOSED",
+      "status": "APPROVED",
       "owner": "IT",
       "phase": "PHASE_11",
       "source": "safety requirement",
-      "resolution": null,
-      "decided_by": null,
-      "decided_at": null
+      "resolution": "PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh9kmh4V5ekHnuBqRVRMRuQC 2026-12-30 16:15:04 UTC: option (a), no forced stop of a stuck job, only the safe stop. NOT decided: time and memory limits of the two older services",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2027-01-02T04:27:40+00:00"
     },
     {
       "id": "DEC-025",
@@ -3751,13 +3751,13 @@
       "gate": "G09",
       "domain": "dispatch",
       "issue": "Departure recorded on a later day: entered with real time and a reason, recorder visible",
-      "status": "PROVISIONAL",
+      "status": "APPROVED",
       "owner": "Employer",
       "phase": "PHASE_09",
       "source": "PHASE_09 thread N9-15",
-      "resolution": "PHASE_09 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhRPp2Q7Jy6SBWZ5W5bHpVAY asked 16:57 UTC, no answer: option (a) from 18:57 UTC; card open",
-      "decided_by": "DEC-068 default",
-      "decided_at": "2026-12-24T20:49:23+00:00"
+      "resolution": "PHASE_09 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhRPp2Q7Jy6SBWZ5W5bHpVAY 2026-12-30 16:14:45 UTC: option (a), late departure recorded with its real time and a reason; recorder visible",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2027-01-02T04:27:40+00:00"
     },
     {
       "id": "DEC-158",
@@ -3870,6 +3870,20 @@
       "resolution": "PHASE_07 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhWzDADNYEJuU5NX6tMrmety 2026-12-30 13:48:34 UTC: option (b), against the recommendation: all stop reasons except quality problem are outside the operator's control; extends DEC-119",
       "decided_by": "Bassam (employer)",
       "decided_at": "2026-12-30T14:12:17+00:00"
+    },
+    {
+      "id": "DEC-166",
+      "priority": "P1",
+      "gate": "G08",
+      "domain": "security",
+      "issue": "Quality access rights, matrix 8.1, as listed (PHASE_08): inspectors, quality manager, owner read inspections; product inspector proposes grade; product inspector and quality manager apply product hold; owner, product inspector, quality manager, commercial manager see held products and release status; only quality manager lifts a hold and withdraws/corrects a release; warehouse officer, warehouse manager, quality manager hand over rejected goods",
+      "status": "APPROVED",
+      "owner": "Employer",
+      "phase": "PHASE_08",
+      "source": "PHASE_08 thread card 2026-12-30 16:14 UTC",
+      "resolution": "PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh5YqqGdhQsoCCN6RhnbertG 2026-12-30 16:14:40 UTC: matrix 8.1 as listed; nobody holds a role until the owner assigns it",
+      "decided_by": "Bassam (employer)",
+      "decided_at": "2027-01-02T04:27:40+00:00"
     }
   ],
   "ready_for_test": [
@@ -8441,7 +8455,37 @@
       "status": "APPROVED",
       "by": "Bassam (employer)",
       "note": "PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh1bjQ6sCRuSwRBXPKHSdx3w 2026-12-30 16:14:29 UTC: option (a), an assistant suggestion is only a note with a link to the page; the person acts there with their own rights"
+    },
+    {
+      "at": "2027-01-02T04:27:40+00:00",
+      "kind": "decision",
+      "id": "DEC-157",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_09 card cmsg_01BqA9vxuJ2bmJsRi2ozj9RhRPp2Q7Jy6SBWZ5W5bHpVAY 2026-12-30 16:14:45 UTC: option (a), late departure recorded with its real time and a reason; recorder visible"
+    },
+    {
+      "at": "2027-01-02T04:27:40+00:00",
+      "kind": "decision",
+      "id": "DEC-024",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_11 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh9kmh4V5ekHnuBqRVRMRuQC 2026-12-30 16:15:04 UTC: option (a), no forced stop of a stuck job, only the safe stop. NOT decided: time and memory limits of the two older services"
+    },
+    {
+      "at": "2027-01-02T04:27:40+00:00",
+      "kind": "decision_added",
+      "id": "DEC-166",
+      "status": "OPEN"
+    },
+    {
+      "at": "2027-01-02T04:27:40+00:00",
+      "kind": "decision",
+      "id": "DEC-166",
+      "status": "APPROVED",
+      "by": "Bassam (employer)",
+      "note": "PHASE_08 card cmsg_01BqA9vxuJ2bmJsRi2ozj9Rh5YqqGdhQsoCCN6RhnbertG 2026-12-30 16:14:40 UTC: matrix 8.1 as listed; nobody holds a role until the owner assigns it"
     }
   ],
-  "updated_at": "2027-01-02T04:27:11+00:00"
+  "updated_at": "2027-01-02T04:27:40+00:00"
 }
