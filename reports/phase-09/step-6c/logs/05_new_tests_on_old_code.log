@@ -1,0 +1,43 @@
+# eccad197 with the new tests (failures expected): ALEEKHAN_TEST_DB_NAME=test_p09_mc0 pytest --create-db -p no:cacheprovider -q --tb=line platform_core/tests/test_phase09_delivery_planning.py platform_core/tests/test_phase09_delivery_status.py -k 'carried_over or open_work or outside_it or long_past or two_orders'
+FFFFFFFF                                                                 [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert 'NO_APPROVED_STANDARD' not in {'NO_APPROVED_STANDARD', 'RULE_SET_TECHNICAL_DEFAULT'}
+/tmp/old/backend/platform_core/tests/test_phase09_delivery_planning.py:341: AssertionError: assert 'NO_APPROVED_STANDARD' not in {'NO_APPROVED_STANDARD', 'RULE_SET_TECHNICAL_DEFAULT'}
+E   AssertionError: assert not {'OPC_NOT_RELEASED'}
+     +  where {'OPC_NOT_RELEASED'} = <function Mill.problems at 0x7f0a467f7d80>(<ScenarioRun: 33dfd02f-1384-487a-b330-11f812ce3ae7 [SUCCEEDED]>, UUID('5e86f92f-c458-49b6-932e-e2b175895d1f'), UUID('001f07f2-b283-4e9f-b69f-aa6791c724ac'))
+     +    where <function Mill.problems at 0x7f0a467f7d80> = <platform_core.tests.test_phase09_delivery_planning.Mill object at 0x7f0a4515d910>.problems
+     +    and   UUID('5e86f92f-c458-49b6-932e-e2b175895d1f') = <CustomerOrderLine: f6a1bb41-f569-4ec9-a7af-3c01b9e97427#1>.serial_id
+     +      where <CustomerOrderLine: f6a1bb41-f569-4ec9-a7af-3c01b9e97427#1> = <platform_core.tests.test_phase09_delivery_planning.Mill object at 0x7f0a4515d910>.first
+     +    and   UUID('001f07f2-b283-4e9f-b69f-aa6791c724ac') = <CustomerOrderLine: f6a1bb41-f569-4ec9-a7af-3c01b9e97427#2>.serial_id
+     +      where <CustomerOrderLine: f6a1bb41-f569-4ec9-a7af-3c01b9e97427#2> = <platform_core.tests.test_phase09_delivery_planning.Mill object at 0x7f0a4515d910>.second
+/tmp/old/backend/platform_core/tests/test_phase09_delivery_planning.py:340: AssertionError: assert not {'OPC_NOT_RELEASED'}
+E   ValueError: not enough values to unpack (expected 1, got 0)
+/tmp/old/backend/platform_core/tests/test_phase09_delivery_planning.py:199: ValueError: not enough values to unpack (expected 1, got 0)
+E   ValueError: not enough values to unpack (expected 1, got 0)
+/tmp/old/backend/platform_core/tests/test_phase09_delivery_planning.py:199: ValueError: not enough values to unpack (expected 1, got 0)
+E   ValueError: not enough values to unpack (expected 1, got 0)
+/tmp/old/backend/platform_core/tests/test_phase09_delivery_planning.py:199: ValueError: not enough values to unpack (expected 1, got 0)
+E   platform_core.engine.errors.StateTransitionNotAllowed: a frozen operation is not carried over unchanged
+/tmp/old/backend/platform_core/planning/refusals.py:169: platform_core.engine.errors.StateTransitionNotAllowed: a frozen operation is not carried over unchanged
+E   AssertionError: ('', {'kind': 'COMMIT_CANDIDATE', 'as_of': '2027-01-02T06:02:18.565801+00:00', 'lines': [{'id': '79dd0631-6c0d-416b-a6...'start': -42720, 'end_at': '2030-03-04T05:30:00+00:00', 'line_id': '79dd0631-6c0d-416b-a67a-88d35a5ccbd2', ...}], ...})
+    assert ('SUCCEEDED', 'INFEASIBLE') == ('SUCCEEDED', 'OPTIMAL')
+      
+      At index 1 diff: 'INFEASIBLE' != 'OPTIMAL'
+      Use -v to get more diff
+/tmp/old/backend/platform_core/tests/test_phase09_delivery_planning.py:98: AssertionError: ('', {'kind': 'COMMIT_CANDIDATE', 'as_of': '2027-01-02T06:02:18.565801+00:00', 'lines': [{'id': '79dd0631-6c0d-416b-a6...'start': -42720, 'end_at': '2030-03-04T05:30:00+00:00', 'line_id': '79dd0631-6c0d-416b-a67a-88d35a5ccbd2', ...}], ...})
+E   AssertionError: assert ('5', '12', '5', '17') == ('0', '12', '0', '12')
+      
+      At index 0 diff: '5' != '0'
+      Use -v to get more diff
+/tmp/old/backend/platform_core/tests/test_phase09_delivery_status.py:590: AssertionError: assert ('5', '12', '5', '17') == ('0', '12', '0', '12')
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_phase09_delivery_planning.py::test_frozen_work_is_carried_over_as_it_was_committed[standard]
+FAILED platform_core/tests/test_phase09_delivery_planning.py::test_frozen_work_is_carried_over_as_it_was_committed[route]
+FAILED platform_core/tests/test_phase09_delivery_planning.py::test_open_work_that_cannot_be_planned_keeps_its_refusal[standard]
+FAILED platform_core/tests/test_phase09_delivery_planning.py::test_open_work_that_cannot_be_planned_keeps_its_refusal[package]
+FAILED platform_core/tests/test_phase09_delivery_planning.py::test_open_work_that_cannot_be_planned_keeps_its_refusal[people]
+FAILED platform_core/tests/test_phase09_delivery_planning.py::test_a_scenario_does_not_drop_the_commitment_of_a_serial_outside_it_in_silence
+FAILED platform_core/tests/test_phase09_delivery_planning.py::test_frozen_work_stays_in_the_plan_when_it_is_long_past
+FAILED platform_core/tests/test_phase09_delivery_status.py::test_two_orders_of_one_forecast_line_cover_it_together
+8 failed, 38 deselected in 124.02s (0:02:04)
+exit=1

@@ -1,0 +1,4 @@
+# ALEEKHAN_TEST_DB_NAME=test_p09_mc1 pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_phase05_integration.py
+............                                                             [100%]
+12 passed in 165.19s (0:02:45)
+exit=0

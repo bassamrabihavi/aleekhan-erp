@@ -1,0 +1,10 @@
+# ruff check platform_core/planning platform_core/tests/phase09_delivery_world.py platform_core/tests/test_api_phase05_flows.py platform_core/tests/test_phase05_engine_pure.py platform_core/tests/test_phase09_delivery_planning.py platform_core/tests/test_phase09_delivery_status.py
+All checks passed!
+exit=0
+# ruff format --check platform_core/planning platform_core/tests/phase09_delivery_world.py platform_core/tests/test_api_phase05_flows.py platform_core/tests/test_phase05_engine_pure.py platform_core/tests/test_phase09_delivery_planning.py platform_core/tests/test_phase09_delivery_status.py
+23 files already formatted
+exit=0
+# python -m mypy .
+platform_core/tests/test_phase09_step7_privacy.py:133: error: Module "platform_core.dispatch.services.deliveries" does not explicitly export attribute "inputs"  [attr-defined]
+Found 1 error in 1 file (checked 771 source files)
+exit=1

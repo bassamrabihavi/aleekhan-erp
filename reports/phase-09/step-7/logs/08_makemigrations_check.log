@@ -1,0 +1,15 @@
+# command: python manage.py makemigrations --check --dry-run
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: PGDATABASE=test_p09_mc3
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2027-01-02T06:25:55Z
+# ---- output
+No changes detected
+# exit code: 0
+# finished (UTC): 2027-01-02T06:25:57Z

@@ -1,0 +1,1018 @@
+# orchestrator, commit 350c4b9b
+EEEEEEEEEE                                                               [100%]
+==================================== ERRORS ====================================
+____ ERROR at setup of test_the_receiver_is_nowhere_but_masked_in_his_proof ____
+
+request = <SubRequest 'django_db_setup' for <Function test_the_receiver_is_nowhere_but_masked_in_his_proof>>
+django_test_environment = None
+django_db_blocker = <pytest_django.plugin.DjangoDbBlocker object at 0x7f1cf59aef60>
+django_db_use_migrations = True, django_db_keepdb = False
+django_db_createdb = True, django_db_modify_db_settings = None
+
+    @pytest.fixture(scope="session")
+    def django_db_setup(  # noqa: PLR0917
+        request: pytest.FixtureRequest,
+        django_test_environment: None,  # noqa: ARG001
+        django_db_blocker: DjangoDbBlocker,
+        django_db_use_migrations: bool,
+        django_db_keepdb: bool,
+        django_db_createdb: bool,
+        django_db_modify_db_settings: None,  # noqa: ARG001
+    ) -> Generator[None]:
+        """Top level fixture to ensure test databases are available"""
+        from django.test.utils import setup_databases, teardown_databases
+    
+        setup_databases_args = {}
+    
+        if not django_db_use_migrations:
+            _disable_migrations()
+    
+        if django_db_keepdb and not django_db_createdb:
+            setup_databases_args["keepdb"] = True
+    
+        aliases, serialized_aliases = _get_databases_for_setup(request.session.items)
+    
+        with django_db_blocker.unblock():
+>           db_cfg = setup_databases(
+                verbosity=request.config.option.verbose,
+                interactive=False,
+                aliases=aliases,
+                serialized_aliases=serialized_aliases,
+                **setup_databases_args,
+            )
+
+/tmp/v2/lib/python3.12/site-packages/pytest_django/fixtures.py:186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tmp/v2/lib/python3.12/site-packages/django/test/utils.py:204: in setup_databases
+    connection.creation.create_test_db(
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/base/creation.py:78: in create_test_db
+    call_command(
+/tmp/v2/lib/python3.12/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/core/management/base.py:111: in wrapper
+    res = handle_func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.core.management.commands.migrate.Command object at 0x7f1ceeb79010>
+args = ()
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+    @no_translations
+    def handle(self, *args, **options):
+        database = options["database"]
+        self.verbosity = options["verbosity"]
+        self.interactive = options["interactive"]
+    
+        # Import the 'management' module within each installed app, to register
+        # dispatcher events.
+        for app_config in apps.get_app_configs():
+            if module_has_submodule(app_config.module, "management"):
+                import_module(".management", app_config.name)
+    
+        # Get the database we're operating from
+        connection = connections[database]
+    
+        # Hook for backends needing any database preparation
+        connection.prepare_database()
+        # Work out which apps have migrations and which do not
+        executor = MigrationExecutor(connection, self.migration_progress_callback)
+    
+        # Raise an error if any migrations are applied before their dependencies.
+        executor.loader.check_consistent_history(connection)
+    
+        # Before anything else, see if there's conflicting apps and drop out
+        # hard if there are any
+        conflicts = executor.loader.detect_conflicts()
+        if conflicts:
+            name_str = "; ".join(
+                "%s in %s" % (", ".join(names), app) for app, names in conflicts.items()
+            )
+>           raise CommandError(
+                "Conflicting migrations detected; multiple leaf nodes in the "
+                "migration graph: (%s).\nTo fix them run "
+                "'python manage.py makemigrations --merge'" % name_str
+            )
+E           django.core.management.base.CommandError: Conflicting migrations detected; multiple leaf nodes in the migration graph: (0809_phase08_count_raises_released_lot, 0909_phase09_delivery_status in platform_core).
+E           To fix them run 'python manage.py makemigrations --merge'
+
+/tmp/v2/lib/python3.12/site-packages/django/core/management/commands/migrate.py:126: CommandError
+---------------------------- Captured stderr setup -----------------------------
+Got an error creating the test database: database "test_p09_mc3" already exists
+_______ ERROR at setup of test_no_migration_of_this_phase_gives_a_right ________
+
+request = <SubRequest 'django_db_setup' for <Function test_the_receiver_is_nowhere_but_masked_in_his_proof>>
+django_test_environment = None
+django_db_blocker = <pytest_django.plugin.DjangoDbBlocker object at 0x7f1cf59aef60>
+django_db_use_migrations = True, django_db_keepdb = False
+django_db_createdb = True, django_db_modify_db_settings = None
+
+    @pytest.fixture(scope="session")
+    def django_db_setup(  # noqa: PLR0917
+        request: pytest.FixtureRequest,
+        django_test_environment: None,  # noqa: ARG001
+        django_db_blocker: DjangoDbBlocker,
+        django_db_use_migrations: bool,
+        django_db_keepdb: bool,
+        django_db_createdb: bool,
+        django_db_modify_db_settings: None,  # noqa: ARG001
+    ) -> Generator[None]:
+        """Top level fixture to ensure test databases are available"""
+        from django.test.utils import setup_databases, teardown_databases
+    
+        setup_databases_args = {}
+    
+        if not django_db_use_migrations:
+            _disable_migrations()
+    
+        if django_db_keepdb and not django_db_createdb:
+            setup_databases_args["keepdb"] = True
+    
+        aliases, serialized_aliases = _get_databases_for_setup(request.session.items)
+    
+        with django_db_blocker.unblock():
+>           db_cfg = setup_databases(
+                verbosity=request.config.option.verbose,
+                interactive=False,
+                aliases=aliases,
+                serialized_aliases=serialized_aliases,
+                **setup_databases_args,
+            )
+
+/tmp/v2/lib/python3.12/site-packages/pytest_django/fixtures.py:186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tmp/v2/lib/python3.12/site-packages/django/test/utils.py:204: in setup_databases
+    connection.creation.create_test_db(
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/base/creation.py:78: in create_test_db
+    call_command(
+/tmp/v2/lib/python3.12/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/core/management/base.py:111: in wrapper
+    res = handle_func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.core.management.commands.migrate.Command object at 0x7f1ceeb79010>
+args = ()
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+    @no_translations
+    def handle(self, *args, **options):
+        database = options["database"]
+        self.verbosity = options["verbosity"]
+        self.interactive = options["interactive"]
+    
+        # Import the 'management' module within each installed app, to register
+        # dispatcher events.
+        for app_config in apps.get_app_configs():
+            if module_has_submodule(app_config.module, "management"):
+                import_module(".management", app_config.name)
+    
+        # Get the database we're operating from
+        connection = connections[database]
+    
+        # Hook for backends needing any database preparation
+        connection.prepare_database()
+        # Work out which apps have migrations and which do not
+        executor = MigrationExecutor(connection, self.migration_progress_callback)
+    
+        # Raise an error if any migrations are applied before their dependencies.
+        executor.loader.check_consistent_history(connection)
+    
+        # Before anything else, see if there's conflicting apps and drop out
+        # hard if there are any
+        conflicts = executor.loader.detect_conflicts()
+        if conflicts:
+            name_str = "; ".join(
+                "%s in %s" % (", ".join(names), app) for app, names in conflicts.items()
+            )
+>           raise CommandError(
+                "Conflicting migrations detected; multiple leaf nodes in the "
+                "migration graph: (%s).\nTo fix them run "
+                "'python manage.py makemigrations --merge'" % name_str
+            )
+E           django.core.management.base.CommandError: Conflicting migrations detected; multiple leaf nodes in the migration graph: (0809_phase08_count_raises_released_lot, 0909_phase09_delivery_status in platform_core).
+E           To fix them run 'python manage.py makemigrations --merge'
+
+/tmp/v2/lib/python3.12/site-packages/django/core/management/commands/migrate.py:126: CommandError
+__________ ERROR at setup of test_an_unknown_id_in_a_body_is_refused ___________
+
+request = <SubRequest 'django_db_setup' for <Function test_the_receiver_is_nowhere_but_masked_in_his_proof>>
+django_test_environment = None
+django_db_blocker = <pytest_django.plugin.DjangoDbBlocker object at 0x7f1cf59aef60>
+django_db_use_migrations = True, django_db_keepdb = False
+django_db_createdb = True, django_db_modify_db_settings = None
+
+    @pytest.fixture(scope="session")
+    def django_db_setup(  # noqa: PLR0917
+        request: pytest.FixtureRequest,
+        django_test_environment: None,  # noqa: ARG001
+        django_db_blocker: DjangoDbBlocker,
+        django_db_use_migrations: bool,
+        django_db_keepdb: bool,
+        django_db_createdb: bool,
+        django_db_modify_db_settings: None,  # noqa: ARG001
+    ) -> Generator[None]:
+        """Top level fixture to ensure test databases are available"""
+        from django.test.utils import setup_databases, teardown_databases
+    
+        setup_databases_args = {}
+    
+        if not django_db_use_migrations:
+            _disable_migrations()
+    
+        if django_db_keepdb and not django_db_createdb:
+            setup_databases_args["keepdb"] = True
+    
+        aliases, serialized_aliases = _get_databases_for_setup(request.session.items)
+    
+        with django_db_blocker.unblock():
+>           db_cfg = setup_databases(
+                verbosity=request.config.option.verbose,
+                interactive=False,
+                aliases=aliases,
+                serialized_aliases=serialized_aliases,
+                **setup_databases_args,
+            )
+
+/tmp/v2/lib/python3.12/site-packages/pytest_django/fixtures.py:186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tmp/v2/lib/python3.12/site-packages/django/test/utils.py:204: in setup_databases
+    connection.creation.create_test_db(
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/base/creation.py:78: in create_test_db
+    call_command(
+/tmp/v2/lib/python3.12/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/core/management/base.py:111: in wrapper
+    res = handle_func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.core.management.commands.migrate.Command object at 0x7f1ceeb79010>
+args = ()
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+    @no_translations
+    def handle(self, *args, **options):
+        database = options["database"]
+        self.verbosity = options["verbosity"]
+        self.interactive = options["interactive"]
+    
+        # Import the 'management' module within each installed app, to register
+        # dispatcher events.
+        for app_config in apps.get_app_configs():
+            if module_has_submodule(app_config.module, "management"):
+                import_module(".management", app_config.name)
+    
+        # Get the database we're operating from
+        connection = connections[database]
+    
+        # Hook for backends needing any database preparation
+        connection.prepare_database()
+        # Work out which apps have migrations and which do not
+        executor = MigrationExecutor(connection, self.migration_progress_callback)
+    
+        # Raise an error if any migrations are applied before their dependencies.
+        executor.loader.check_consistent_history(connection)
+    
+        # Before anything else, see if there's conflicting apps and drop out
+        # hard if there are any
+        conflicts = executor.loader.detect_conflicts()
+        if conflicts:
+            name_str = "; ".join(
+                "%s in %s" % (", ".join(names), app) for app, names in conflicts.items()
+            )
+>           raise CommandError(
+                "Conflicting migrations detected; multiple leaf nodes in the "
+                "migration graph: (%s).\nTo fix them run "
+                "'python manage.py makemigrations --merge'" % name_str
+            )
+E           django.core.management.base.CommandError: Conflicting migrations detected; multiple leaf nodes in the migration graph: (0809_phase08_count_raises_released_lot, 0909_phase09_delivery_status in platform_core).
+E           To fix them run 'python manage.py makemigrations --merge'
+
+/tmp/v2/lib/python3.12/site-packages/django/core/management/commands/migrate.py:126: CommandError
+________ ERROR at setup of test_the_id_of_another_kind_of_record_is_404 ________
+
+request = <SubRequest 'django_db_setup' for <Function test_the_receiver_is_nowhere_but_masked_in_his_proof>>
+django_test_environment = None
+django_db_blocker = <pytest_django.plugin.DjangoDbBlocker object at 0x7f1cf59aef60>
+django_db_use_migrations = True, django_db_keepdb = False
+django_db_createdb = True, django_db_modify_db_settings = None
+
+    @pytest.fixture(scope="session")
+    def django_db_setup(  # noqa: PLR0917
+        request: pytest.FixtureRequest,
+        django_test_environment: None,  # noqa: ARG001
+        django_db_blocker: DjangoDbBlocker,
+        django_db_use_migrations: bool,
+        django_db_keepdb: bool,
+        django_db_createdb: bool,
+        django_db_modify_db_settings: None,  # noqa: ARG001
+    ) -> Generator[None]:
+        """Top level fixture to ensure test databases are available"""
+        from django.test.utils import setup_databases, teardown_databases
+    
+        setup_databases_args = {}
+    
+        if not django_db_use_migrations:
+            _disable_migrations()
+    
+        if django_db_keepdb and not django_db_createdb:
+            setup_databases_args["keepdb"] = True
+    
+        aliases, serialized_aliases = _get_databases_for_setup(request.session.items)
+    
+        with django_db_blocker.unblock():
+>           db_cfg = setup_databases(
+                verbosity=request.config.option.verbose,
+                interactive=False,
+                aliases=aliases,
+                serialized_aliases=serialized_aliases,
+                **setup_databases_args,
+            )
+
+/tmp/v2/lib/python3.12/site-packages/pytest_django/fixtures.py:186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tmp/v2/lib/python3.12/site-packages/django/test/utils.py:204: in setup_databases
+    connection.creation.create_test_db(
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/base/creation.py:78: in create_test_db
+    call_command(
+/tmp/v2/lib/python3.12/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/core/management/base.py:111: in wrapper
+    res = handle_func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.core.management.commands.migrate.Command object at 0x7f1ceeb79010>
+args = ()
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+    @no_translations
+    def handle(self, *args, **options):
+        database = options["database"]
+        self.verbosity = options["verbosity"]
+        self.interactive = options["interactive"]
+    
+        # Import the 'management' module within each installed app, to register
+        # dispatcher events.
+        for app_config in apps.get_app_configs():
+            if module_has_submodule(app_config.module, "management"):
+                import_module(".management", app_config.name)
+    
+        # Get the database we're operating from
+        connection = connections[database]
+    
+        # Hook for backends needing any database preparation
+        connection.prepare_database()
+        # Work out which apps have migrations and which do not
+        executor = MigrationExecutor(connection, self.migration_progress_callback)
+    
+        # Raise an error if any migrations are applied before their dependencies.
+        executor.loader.check_consistent_history(connection)
+    
+        # Before anything else, see if there's conflicting apps and drop out
+        # hard if there are any
+        conflicts = executor.loader.detect_conflicts()
+        if conflicts:
+            name_str = "; ".join(
+                "%s in %s" % (", ".join(names), app) for app, names in conflicts.items()
+            )
+>           raise CommandError(
+                "Conflicting migrations detected; multiple leaf nodes in the "
+                "migration graph: (%s).\nTo fix them run "
+                "'python manage.py makemigrations --merge'" % name_str
+            )
+E           django.core.management.base.CommandError: Conflicting migrations detected; multiple leaf nodes in the migration graph: (0809_phase08_count_raises_released_lot, 0909_phase09_delivery_status in platform_core).
+E           To fix them run 'python manage.py makemigrations --merge'
+
+/tmp/v2/lib/python3.12/site-packages/django/core/management/commands/migrate.py:126: CommandError
+_ ERROR at setup of test_picked_and_held_goods_look_like_all_others_to_the_counter _
+
+request = <SubRequest 'django_db_setup' for <Function test_the_receiver_is_nowhere_but_masked_in_his_proof>>
+django_test_environment = None
+django_db_blocker = <pytest_django.plugin.DjangoDbBlocker object at 0x7f1cf59aef60>
+django_db_use_migrations = True, django_db_keepdb = False
+django_db_createdb = True, django_db_modify_db_settings = None
+
+    @pytest.fixture(scope="session")
+    def django_db_setup(  # noqa: PLR0917
+        request: pytest.FixtureRequest,
+        django_test_environment: None,  # noqa: ARG001
+        django_db_blocker: DjangoDbBlocker,
+        django_db_use_migrations: bool,
+        django_db_keepdb: bool,
+        django_db_createdb: bool,
+        django_db_modify_db_settings: None,  # noqa: ARG001
+    ) -> Generator[None]:
+        """Top level fixture to ensure test databases are available"""
+        from django.test.utils import setup_databases, teardown_databases
+    
+        setup_databases_args = {}
+    
+        if not django_db_use_migrations:
+            _disable_migrations()
+    
+        if django_db_keepdb and not django_db_createdb:
+            setup_databases_args["keepdb"] = True
+    
+        aliases, serialized_aliases = _get_databases_for_setup(request.session.items)
+    
+        with django_db_blocker.unblock():
+>           db_cfg = setup_databases(
+                verbosity=request.config.option.verbose,
+                interactive=False,
+                aliases=aliases,
+                serialized_aliases=serialized_aliases,
+                **setup_databases_args,
+            )
+
+/tmp/v2/lib/python3.12/site-packages/pytest_django/fixtures.py:186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tmp/v2/lib/python3.12/site-packages/django/test/utils.py:204: in setup_databases
+    connection.creation.create_test_db(
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/base/creation.py:78: in create_test_db
+    call_command(
+/tmp/v2/lib/python3.12/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/core/management/base.py:111: in wrapper
+    res = handle_func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.core.management.commands.migrate.Command object at 0x7f1ceeb79010>
+args = ()
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+    @no_translations
+    def handle(self, *args, **options):
+        database = options["database"]
+        self.verbosity = options["verbosity"]
+        self.interactive = options["interactive"]
+    
+        # Import the 'management' module within each installed app, to register
+        # dispatcher events.
+        for app_config in apps.get_app_configs():
+            if module_has_submodule(app_config.module, "management"):
+                import_module(".management", app_config.name)
+    
+        # Get the database we're operating from
+        connection = connections[database]
+    
+        # Hook for backends needing any database preparation
+        connection.prepare_database()
+        # Work out which apps have migrations and which do not
+        executor = MigrationExecutor(connection, self.migration_progress_callback)
+    
+        # Raise an error if any migrations are applied before their dependencies.
+        executor.loader.check_consistent_history(connection)
+    
+        # Before anything else, see if there's conflicting apps and drop out
+        # hard if there are any
+        conflicts = executor.loader.detect_conflicts()
+        if conflicts:
+            name_str = "; ".join(
+                "%s in %s" % (", ".join(names), app) for app, names in conflicts.items()
+            )
+>           raise CommandError(
+                "Conflicting migrations detected; multiple leaf nodes in the "
+                "migration graph: (%s).\nTo fix them run "
+                "'python manage.py makemigrations --merge'" % name_str
+            )
+E           django.core.management.base.CommandError: Conflicting migrations detected; multiple leaf nodes in the migration graph: (0809_phase08_count_raises_released_lot, 0909_phase09_delivery_status in platform_core).
+E           To fix them run 'python manage.py makemigrations --merge'
+
+/tmp/v2/lib/python3.12/site-packages/django/core/management/commands/migrate.py:126: CommandError
+_______ ERROR at setup of test_no_answer_is_kept_by_a_browser_or_a_proxy _______
+
+request = <SubRequest 'django_db_setup' for <Function test_the_receiver_is_nowhere_but_masked_in_his_proof>>
+django_test_environment = None
+django_db_blocker = <pytest_django.plugin.DjangoDbBlocker object at 0x7f1cf59aef60>
+django_db_use_migrations = True, django_db_keepdb = False
+django_db_createdb = True, django_db_modify_db_settings = None
+
+    @pytest.fixture(scope="session")
+    def django_db_setup(  # noqa: PLR0917
+        request: pytest.FixtureRequest,
+        django_test_environment: None,  # noqa: ARG001
+        django_db_blocker: DjangoDbBlocker,
+        django_db_use_migrations: bool,
+        django_db_keepdb: bool,
+        django_db_createdb: bool,
+        django_db_modify_db_settings: None,  # noqa: ARG001
+    ) -> Generator[None]:
+        """Top level fixture to ensure test databases are available"""
+        from django.test.utils import setup_databases, teardown_databases
+    
+        setup_databases_args = {}
+    
+        if not django_db_use_migrations:
+            _disable_migrations()
+    
+        if django_db_keepdb and not django_db_createdb:
+            setup_databases_args["keepdb"] = True
+    
+        aliases, serialized_aliases = _get_databases_for_setup(request.session.items)
+    
+        with django_db_blocker.unblock():
+>           db_cfg = setup_databases(
+                verbosity=request.config.option.verbose,
+                interactive=False,
+                aliases=aliases,
+                serialized_aliases=serialized_aliases,
+                **setup_databases_args,
+            )
+
+/tmp/v2/lib/python3.12/site-packages/pytest_django/fixtures.py:186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tmp/v2/lib/python3.12/site-packages/django/test/utils.py:204: in setup_databases
+    connection.creation.create_test_db(
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/base/creation.py:78: in create_test_db
+    call_command(
+/tmp/v2/lib/python3.12/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/core/management/base.py:111: in wrapper
+    res = handle_func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.core.management.commands.migrate.Command object at 0x7f1ceeb79010>
+args = ()
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+    @no_translations
+    def handle(self, *args, **options):
+        database = options["database"]
+        self.verbosity = options["verbosity"]
+        self.interactive = options["interactive"]
+    
+        # Import the 'management' module within each installed app, to register
+        # dispatcher events.
+        for app_config in apps.get_app_configs():
+            if module_has_submodule(app_config.module, "management"):
+                import_module(".management", app_config.name)
+    
+        # Get the database we're operating from
+        connection = connections[database]
+    
+        # Hook for backends needing any database preparation
+        connection.prepare_database()
+        # Work out which apps have migrations and which do not
+        executor = MigrationExecutor(connection, self.migration_progress_callback)
+    
+        # Raise an error if any migrations are applied before their dependencies.
+        executor.loader.check_consistent_history(connection)
+    
+        # Before anything else, see if there's conflicting apps and drop out
+        # hard if there are any
+        conflicts = executor.loader.detect_conflicts()
+        if conflicts:
+            name_str = "; ".join(
+                "%s in %s" % (", ".join(names), app) for app, names in conflicts.items()
+            )
+>           raise CommandError(
+                "Conflicting migrations detected; multiple leaf nodes in the "
+                "migration graph: (%s).\nTo fix them run "
+                "'python manage.py makemigrations --merge'" % name_str
+            )
+E           django.core.management.base.CommandError: Conflicting migrations detected; multiple leaf nodes in the migration graph: (0809_phase08_count_raises_released_lot, 0909_phase09_delivery_status in platform_core).
+E           To fix them run 'python manage.py makemigrations --merge'
+
+/tmp/v2/lib/python3.12/site-packages/django/core/management/commands/migrate.py:126: CommandError
+_______ ERROR at setup of test_hostile_values_in_every_field_are_refused _______
+
+request = <SubRequest 'django_db_setup' for <Function test_the_receiver_is_nowhere_but_masked_in_his_proof>>
+django_test_environment = None
+django_db_blocker = <pytest_django.plugin.DjangoDbBlocker object at 0x7f1cf59aef60>
+django_db_use_migrations = True, django_db_keepdb = False
+django_db_createdb = True, django_db_modify_db_settings = None
+
+    @pytest.fixture(scope="session")
+    def django_db_setup(  # noqa: PLR0917
+        request: pytest.FixtureRequest,
+        django_test_environment: None,  # noqa: ARG001
+        django_db_blocker: DjangoDbBlocker,
+        django_db_use_migrations: bool,
+        django_db_keepdb: bool,
+        django_db_createdb: bool,
+        django_db_modify_db_settings: None,  # noqa: ARG001
+    ) -> Generator[None]:
+        """Top level fixture to ensure test databases are available"""
+        from django.test.utils import setup_databases, teardown_databases
+    
+        setup_databases_args = {}
+    
+        if not django_db_use_migrations:
+            _disable_migrations()
+    
+        if django_db_keepdb and not django_db_createdb:
+            setup_databases_args["keepdb"] = True
+    
+        aliases, serialized_aliases = _get_databases_for_setup(request.session.items)
+    
+        with django_db_blocker.unblock():
+>           db_cfg = setup_databases(
+                verbosity=request.config.option.verbose,
+                interactive=False,
+                aliases=aliases,
+                serialized_aliases=serialized_aliases,
+                **setup_databases_args,
+            )
+
+/tmp/v2/lib/python3.12/site-packages/pytest_django/fixtures.py:186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tmp/v2/lib/python3.12/site-packages/django/test/utils.py:204: in setup_databases
+    connection.creation.create_test_db(
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/base/creation.py:78: in create_test_db
+    call_command(
+/tmp/v2/lib/python3.12/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/core/management/base.py:111: in wrapper
+    res = handle_func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.core.management.commands.migrate.Command object at 0x7f1ceeb79010>
+args = ()
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+    @no_translations
+    def handle(self, *args, **options):
+        database = options["database"]
+        self.verbosity = options["verbosity"]
+        self.interactive = options["interactive"]
+    
+        # Import the 'management' module within each installed app, to register
+        # dispatcher events.
+        for app_config in apps.get_app_configs():
+            if module_has_submodule(app_config.module, "management"):
+                import_module(".management", app_config.name)
+    
+        # Get the database we're operating from
+        connection = connections[database]
+    
+        # Hook for backends needing any database preparation
+        connection.prepare_database()
+        # Work out which apps have migrations and which do not
+        executor = MigrationExecutor(connection, self.migration_progress_callback)
+    
+        # Raise an error if any migrations are applied before their dependencies.
+        executor.loader.check_consistent_history(connection)
+    
+        # Before anything else, see if there's conflicting apps and drop out
+        # hard if there are any
+        conflicts = executor.loader.detect_conflicts()
+        if conflicts:
+            name_str = "; ".join(
+                "%s in %s" % (", ".join(names), app) for app, names in conflicts.items()
+            )
+>           raise CommandError(
+                "Conflicting migrations detected; multiple leaf nodes in the "
+                "migration graph: (%s).\nTo fix them run "
+                "'python manage.py makemigrations --merge'" % name_str
+            )
+E           django.core.management.base.CommandError: Conflicting migrations detected; multiple leaf nodes in the migration graph: (0809_phase08_count_raises_released_lot, 0909_phase09_delivery_status in platform_core).
+E           To fix them run 'python manage.py makemigrations --merge'
+
+/tmp/v2/lib/python3.12/site-packages/django/core/management/commands/migrate.py:126: CommandError
+_________ ERROR at setup of test_hostile_query_parameters_are_refused __________
+
+request = <SubRequest 'django_db_setup' for <Function test_the_receiver_is_nowhere_but_masked_in_his_proof>>
+django_test_environment = None
+django_db_blocker = <pytest_django.plugin.DjangoDbBlocker object at 0x7f1cf59aef60>
+django_db_use_migrations = True, django_db_keepdb = False
+django_db_createdb = True, django_db_modify_db_settings = None
+
+    @pytest.fixture(scope="session")
+    def django_db_setup(  # noqa: PLR0917
+        request: pytest.FixtureRequest,
+        django_test_environment: None,  # noqa: ARG001
+        django_db_blocker: DjangoDbBlocker,
+        django_db_use_migrations: bool,
+        django_db_keepdb: bool,
+        django_db_createdb: bool,
+        django_db_modify_db_settings: None,  # noqa: ARG001
+    ) -> Generator[None]:
+        """Top level fixture to ensure test databases are available"""
+        from django.test.utils import setup_databases, teardown_databases
+    
+        setup_databases_args = {}
+    
+        if not django_db_use_migrations:
+            _disable_migrations()
+    
+        if django_db_keepdb and not django_db_createdb:
+            setup_databases_args["keepdb"] = True
+    
+        aliases, serialized_aliases = _get_databases_for_setup(request.session.items)
+    
+        with django_db_blocker.unblock():
+>           db_cfg = setup_databases(
+                verbosity=request.config.option.verbose,
+                interactive=False,
+                aliases=aliases,
+                serialized_aliases=serialized_aliases,
+                **setup_databases_args,
+            )
+
+/tmp/v2/lib/python3.12/site-packages/pytest_django/fixtures.py:186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tmp/v2/lib/python3.12/site-packages/django/test/utils.py:204: in setup_databases
+    connection.creation.create_test_db(
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/base/creation.py:78: in create_test_db
+    call_command(
+/tmp/v2/lib/python3.12/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/core/management/base.py:111: in wrapper
+    res = handle_func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.core.management.commands.migrate.Command object at 0x7f1ceeb79010>
+args = ()
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+    @no_translations
+    def handle(self, *args, **options):
+        database = options["database"]
+        self.verbosity = options["verbosity"]
+        self.interactive = options["interactive"]
+    
+        # Import the 'management' module within each installed app, to register
+        # dispatcher events.
+        for app_config in apps.get_app_configs():
+            if module_has_submodule(app_config.module, "management"):
+                import_module(".management", app_config.name)
+    
+        # Get the database we're operating from
+        connection = connections[database]
+    
+        # Hook for backends needing any database preparation
+        connection.prepare_database()
+        # Work out which apps have migrations and which do not
+        executor = MigrationExecutor(connection, self.migration_progress_callback)
+    
+        # Raise an error if any migrations are applied before their dependencies.
+        executor.loader.check_consistent_history(connection)
+    
+        # Before anything else, see if there's conflicting apps and drop out
+        # hard if there are any
+        conflicts = executor.loader.detect_conflicts()
+        if conflicts:
+            name_str = "; ".join(
+                "%s in %s" % (", ".join(names), app) for app, names in conflicts.items()
+            )
+>           raise CommandError(
+                "Conflicting migrations detected; multiple leaf nodes in the "
+                "migration graph: (%s).\nTo fix them run "
+                "'python manage.py makemigrations --merge'" % name_str
+            )
+E           django.core.management.base.CommandError: Conflicting migrations detected; multiple leaf nodes in the migration graph: (0809_phase08_count_raises_released_lot, 0909_phase09_delivery_status in platform_core).
+E           To fix them run 'python manage.py makemigrations --merge'
+
+/tmp/v2/lib/python3.12/site-packages/django/core/management/commands/migrate.py:126: CommandError
+___________ ERROR at setup of test_hostile_write_headers_are_refused ___________
+
+request = <SubRequest 'django_db_setup' for <Function test_the_receiver_is_nowhere_but_masked_in_his_proof>>
+django_test_environment = None
+django_db_blocker = <pytest_django.plugin.DjangoDbBlocker object at 0x7f1cf59aef60>
+django_db_use_migrations = True, django_db_keepdb = False
+django_db_createdb = True, django_db_modify_db_settings = None
+
+    @pytest.fixture(scope="session")
+    def django_db_setup(  # noqa: PLR0917
+        request: pytest.FixtureRequest,
+        django_test_environment: None,  # noqa: ARG001
+        django_db_blocker: DjangoDbBlocker,
+        django_db_use_migrations: bool,
+        django_db_keepdb: bool,
+        django_db_createdb: bool,
+        django_db_modify_db_settings: None,  # noqa: ARG001
+    ) -> Generator[None]:
+        """Top level fixture to ensure test databases are available"""
+        from django.test.utils import setup_databases, teardown_databases
+    
+        setup_databases_args = {}
+    
+        if not django_db_use_migrations:
+            _disable_migrations()
+    
+        if django_db_keepdb and not django_db_createdb:
+            setup_databases_args["keepdb"] = True
+    
+        aliases, serialized_aliases = _get_databases_for_setup(request.session.items)
+    
+        with django_db_blocker.unblock():
+>           db_cfg = setup_databases(
+                verbosity=request.config.option.verbose,
+                interactive=False,
+                aliases=aliases,
+                serialized_aliases=serialized_aliases,
+                **setup_databases_args,
+            )
+
+/tmp/v2/lib/python3.12/site-packages/pytest_django/fixtures.py:186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tmp/v2/lib/python3.12/site-packages/django/test/utils.py:204: in setup_databases
+    connection.creation.create_test_db(
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/base/creation.py:78: in create_test_db
+    call_command(
+/tmp/v2/lib/python3.12/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/core/management/base.py:111: in wrapper
+    res = handle_func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.core.management.commands.migrate.Command object at 0x7f1ceeb79010>
+args = ()
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+    @no_translations
+    def handle(self, *args, **options):
+        database = options["database"]
+        self.verbosity = options["verbosity"]
+        self.interactive = options["interactive"]
+    
+        # Import the 'management' module within each installed app, to register
+        # dispatcher events.
+        for app_config in apps.get_app_configs():
+            if module_has_submodule(app_config.module, "management"):
+                import_module(".management", app_config.name)
+    
+        # Get the database we're operating from
+        connection = connections[database]
+    
+        # Hook for backends needing any database preparation
+        connection.prepare_database()
+        # Work out which apps have migrations and which do not
+        executor = MigrationExecutor(connection, self.migration_progress_callback)
+    
+        # Raise an error if any migrations are applied before their dependencies.
+        executor.loader.check_consistent_history(connection)
+    
+        # Before anything else, see if there's conflicting apps and drop out
+        # hard if there are any
+        conflicts = executor.loader.detect_conflicts()
+        if conflicts:
+            name_str = "; ".join(
+                "%s in %s" % (", ".join(names), app) for app, names in conflicts.items()
+            )
+>           raise CommandError(
+                "Conflicting migrations detected; multiple leaf nodes in the "
+                "migration graph: (%s).\nTo fix them run "
+                "'python manage.py makemigrations --merge'" % name_str
+            )
+E           django.core.management.base.CommandError: Conflicting migrations detected; multiple leaf nodes in the migration graph: (0809_phase08_count_raises_released_lot, 0909_phase09_delivery_status in platform_core).
+E           To fix them run 'python manage.py makemigrations --merge'
+
+/tmp/v2/lib/python3.12/site-packages/django/core/management/commands/migrate.py:126: CommandError
+___________ ERROR at setup of test_perf_phase09_reads_and_departure ____________
+
+request = <SubRequest 'django_db_setup' for <Function test_the_receiver_is_nowhere_but_masked_in_his_proof>>
+django_test_environment = None
+django_db_blocker = <pytest_django.plugin.DjangoDbBlocker object at 0x7f1cf59aef60>
+django_db_use_migrations = True, django_db_keepdb = False
+django_db_createdb = True, django_db_modify_db_settings = None
+
+    @pytest.fixture(scope="session")
+    def django_db_setup(  # noqa: PLR0917
+        request: pytest.FixtureRequest,
+        django_test_environment: None,  # noqa: ARG001
+        django_db_blocker: DjangoDbBlocker,
+        django_db_use_migrations: bool,
+        django_db_keepdb: bool,
+        django_db_createdb: bool,
+        django_db_modify_db_settings: None,  # noqa: ARG001
+    ) -> Generator[None]:
+        """Top level fixture to ensure test databases are available"""
+        from django.test.utils import setup_databases, teardown_databases
+    
+        setup_databases_args = {}
+    
+        if not django_db_use_migrations:
+            _disable_migrations()
+    
+        if django_db_keepdb and not django_db_createdb:
+            setup_databases_args["keepdb"] = True
+    
+        aliases, serialized_aliases = _get_databases_for_setup(request.session.items)
+    
+        with django_db_blocker.unblock():
+>           db_cfg = setup_databases(
+                verbosity=request.config.option.verbose,
+                interactive=False,
+                aliases=aliases,
+                serialized_aliases=serialized_aliases,
+                **setup_databases_args,
+            )
+
+/tmp/v2/lib/python3.12/site-packages/pytest_django/fixtures.py:186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tmp/v2/lib/python3.12/site-packages/django/test/utils.py:204: in setup_databases
+    connection.creation.create_test_db(
+/tmp/v2/lib/python3.12/site-packages/django/db/backends/base/creation.py:78: in create_test_db
+    call_command(
+/tmp/v2/lib/python3.12/site-packages/django/core/management/__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/core/management/base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/v2/lib/python3.12/site-packages/django/core/management/base.py:111: in wrapper
+    res = handle_func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <django.core.management.commands.migrate.Command object at 0x7f1ceeb79010>
+args = ()
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+    @no_translations
+    def handle(self, *args, **options):
+        database = options["database"]
+        self.verbosity = options["verbosity"]
+        self.interactive = options["interactive"]
+    
+        # Import the 'management' module within each installed app, to register
+        # dispatcher events.
+        for app_config in apps.get_app_configs():
+            if module_has_submodule(app_config.module, "management"):
+                import_module(".management", app_config.name)
+    
+        # Get the database we're operating from
+        connection = connections[database]
+    
+        # Hook for backends needing any database preparation
+        connection.prepare_database()
+        # Work out which apps have migrations and which do not
+        executor = MigrationExecutor(connection, self.migration_progress_callback)
+    
+        # Raise an error if any migrations are applied before their dependencies.
+        executor.loader.check_consistent_history(connection)
+    
+        # Before anything else, see if there's conflicting apps and drop out
+        # hard if there are any
+        conflicts = executor.loader.detect_conflicts()
+        if conflicts:
+            name_str = "; ".join(
+                "%s in %s" % (", ".join(names), app) for app, names in conflicts.items()
+            )
+>           raise CommandError(
+                "Conflicting migrations detected; multiple leaf nodes in the "
+                "migration graph: (%s).\nTo fix them run "
+                "'python manage.py makemigrations --merge'" % name_str
+            )
+E           django.core.management.base.CommandError: Conflicting migrations detected; multiple leaf nodes in the migration graph: (0809_phase08_count_raises_released_lot, 0909_phase09_delivery_status in platform_core).
+E           To fix them run 'python manage.py makemigrations --merge'
+
+/tmp/v2/lib/python3.12/site-packages/django/core/management/commands/migrate.py:126: CommandError
+=========================== short test summary info ============================
+ERROR platform_core/tests/test_phase09_step7_privacy.py::test_the_receiver_is_nowhere_but_masked_in_his_proof
+ERROR platform_core/tests/test_phase09_step7_privacy.py::test_no_migration_of_this_phase_gives_a_right
+ERROR platform_core/tests/test_phase09_step7_privacy.py::test_an_unknown_id_in_a_body_is_refused
+ERROR platform_core/tests/test_phase09_step7_privacy.py::test_the_id_of_another_kind_of_record_is_404
+ERROR platform_core/tests/test_phase09_step7_privacy.py::test_picked_and_held_goods_look_like_all_others_to_the_counter
+ERROR platform_core/tests/test_phase09_step7_privacy.py::test_no_answer_is_kept_by_a_browser_or_a_proxy
+ERROR platform_core/tests/test_phase09_step7_privacy.py::test_hostile_values_in_every_field_are_refused
+ERROR platform_core/tests/test_phase09_step7_privacy.py::test_hostile_query_parameters_are_refused
+ERROR platform_core/tests/test_phase09_step7_privacy.py::test_hostile_write_headers_are_refused
+ERROR platform_core/tests/test_perf_phase09.py::test_perf_phase09_reads_and_departure
+10 errors in 1.83s
+exit=1

@@ -1,0 +1,186 @@
+{
+  "phase09_reads": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160016,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "iterations": 15,
+    "budget_p95_ms": 5000.0,
+    "serials": 241,
+    "shipments": 1440,
+    "departed": 1040,
+    "ledger_entries": 11361,
+    "listFgLocations": {
+      "n": 15.0,
+      "p50_ms": 25.5,
+      "p95_ms": 29.1,
+      "max_ms": 30.6,
+      "items": 50,
+      "queries_page_5": 28,
+      "queries_page_50": 28
+    },
+    "listReceivableReleases": {
+      "n": 15.0,
+      "p50_ms": 413.7,
+      "p95_ms": 539.5,
+      "max_ms": 550.5,
+      "items": 50,
+      "queries_page_5": 33,
+      "queries_page_50": 78
+    },
+    "listFgReceipts": {
+      "n": 15.0,
+      "p50_ms": 39.0,
+      "p95_ms": 45.9,
+      "max_ms": 49.8,
+      "items": 50,
+      "queries_page_5": 28,
+      "queries_page_50": 28
+    },
+    "listFgDiscrepancies": {
+      "n": 15.0,
+      "p50_ms": 35.5,
+      "p95_ms": 38.9,
+      "max_ms": 40.6,
+      "items": 50,
+      "queries_page_5": 28,
+      "queries_page_50": 28
+    },
+    "listFgStock": {
+      "n": 15.0,
+      "p50_ms": 57.3,
+      "p95_ms": 64.0,
+      "max_ms": 75.0,
+      "items": 50,
+      "queries_page_5": 29,
+      "queries_page_50": 29
+    },
+    "listFgLedger": {
+      "n": 15.0,
+      "p50_ms": 36.6,
+      "p95_ms": 39.0,
+      "max_ms": 45.5,
+      "items": 50,
+      "queries_page_5": 28,
+      "queries_page_50": 28
+    },
+    "listFgCounts": {
+      "n": 15.0,
+      "p50_ms": 114.8,
+      "p95_ms": 124.2,
+      "max_ms": 279.3,
+      "items": 50,
+      "queries_page_5": 39,
+      "queries_page_50": 84
+    },
+    "listOpenCommitments": {
+      "n": 15.0,
+      "p50_ms": 61.7,
+      "p95_ms": 72.0,
+      "max_ms": 76.1,
+      "items": 50,
+      "queries_page_5": 32,
+      "queries_page_50": 32
+    },
+    "listSalesDocuments": {
+      "n": 15.0,
+      "p50_ms": 35.9,
+      "p95_ms": 38.0,
+      "max_ms": 38.5,
+      "items": 50,
+      "queries_page_5": 30,
+      "queries_page_50": 30
+    },
+    "listShipments": {
+      "n": 15.0,
+      "p50_ms": 46.5,
+      "p95_ms": 49.3,
+      "max_ms": 49.7,
+      "items": 50,
+      "queries_page_5": 31,
+      "queries_page_50": 31
+    },
+    "listReturns": {
+      "n": 15.0,
+      "p50_ms": 28.2,
+      "p95_ms": 31.6,
+      "max_ms": 32.0,
+      "items": 50,
+      "queries_page_5": 29,
+      "queries_page_50": 29
+    },
+    "getFgSummary": {
+      "n": 15.0,
+      "p50_ms": 405.3,
+      "p95_ms": 423.3,
+      "max_ms": 590.1,
+      "queries": 66
+    },
+    "getDispatchSummary": {
+      "n": 15.0,
+      "p50_ms": 199.6,
+      "p95_ms": 366.4,
+      "max_ms": 393.1,
+      "queries": 38
+    },
+    "getShipment": {
+      "n": 15.0,
+      "p50_ms": 37.5,
+      "p95_ms": 39.9,
+      "max_ms": 41.0,
+      "queries": 42
+    },
+    "checkShipmentEligibility": {
+      "n": 15.0,
+      "p50_ms": 41.7,
+      "p95_ms": 44.7,
+      "max_ms": 47.2,
+      "queries": 39
+    },
+    "getSerialCloseout": {
+      "n": 15.0,
+      "p50_ms": 27.9,
+      "p95_ms": 29.6,
+      "max_ms": 30.4,
+      "queries": 32
+    },
+    "listFgCountGoods": {
+      "n": 15.0,
+      "p50_ms": 35.5,
+      "p95_ms": 38.5,
+      "max_ms": 40.5,
+      "queries": 40
+    }
+  },
+  "phase09_departure": {
+    "machine": "cloud-vm",
+    "python": "3.12.3",
+    "postgres_server_version": 160016,
+    "budget_basis": "TECHNICAL_DEFAULT (gross-regression guard, in-process, synthetic data, not an SLA)",
+    "budget_p95_ms": 5000.0,
+    "world_build_s": 288.0,
+    "queries_five_lines": 188,
+    "queries_per_more_line": 18.25,
+    "pickShipment": {
+      "n": 15,
+      "p50_ms": 95.4,
+      "p95_ms": 106.4,
+      "max_ms": 114.7,
+      "queries_max": 91
+    },
+    "dispatchShipment": {
+      "n": 15,
+      "p50_ms": 119.2,
+      "p95_ms": 130.9,
+      "max_ms": 135.1,
+      "queries_max": 115
+    },
+    "confirmCustomerReceipt": {
+      "n": 15,
+      "p50_ms": 93.7,
+      "p95_ms": 102.4,
+      "max_ms": 109.2,
+      "queries_max": 107
+    }
+  }
+}

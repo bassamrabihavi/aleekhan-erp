@@ -1,0 +1,22 @@
+# ruff check .
+   |
+32 | from platform_core.devtools import phase08_product_factories as p8
+   - from platform_core.dispatch.commands import ACTION
+33 | from platform_core.dispatch.delivery_models import DispatchDeliveryProof
+   |
+
+Found 3 errors.
+[*] 1 fixable with `--fix` (1 unsafe fix available with `--fix --unsafe-fixes`).
+exit=1
+# ruff format --check .
+770 files already formatted
+exit=0
+# python -m mypy .
+platform_core/tests/test_phase09_step7_privacy.py:133: error: Module "platform_core.dispatch.services.deliveries" does not explicitly export attribute "inputs"  [attr-defined]
+Found 1 error in 1 file (checked 770 source files)
+exit=1
+# python manage.py makemigrations --check --dry-run
+/tmp/v2/lib/python3.12/site-packages/django/core/management/commands/makemigrations.py:161: RuntimeWarning: Got an error checking a consistent migration history performed for database connection 'default': connection failed: connection to server at "127.0.0.1", port 5432 failed: FATAL:  database "aleekhan_dev" does not exist
+  warnings.warn(
+No changes detected
+exit=0

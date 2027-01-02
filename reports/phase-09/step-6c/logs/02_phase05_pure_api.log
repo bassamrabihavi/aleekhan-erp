@@ -1,0 +1,87 @@
+# ALEEKHAN_TEST_DB_NAME=test_p09_mc1 pytest --create-db -p no:cacheprovider -q --tb=short platform_core/tests/test_phase05_engine_pure.py platform_core/tests/test_api_phase05_contract.py platform_core/tests/test_api_phase05_flows.py
+........................................................................ [ 31%]
+........................................................................ [ 62%]
+..................................F..................................... [ 93%]
+................                                                         [100%]
+=================================== FAILURES ===================================
+_______ test_program_versions_forecast_consumption_and_aggregate_demand ________
+platform_core/tests/test_api_phase05_flows.py:263: in test_program_versions_forecast_consumption_and_aggregate_demand
+    assert (row["firm_qty"], row["forecast_consumed_qty"], row["forecast_consumed_stale_qty"]) == (
+E   AssertionError: assert ('20', '25', '5') == ('20', '25', '10')
+E     
+E     At index 2 diff: '5' != '10'
+E     Use -v to get more diff
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2027-01-02T05:59:30.601+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c82861ff-d253-4574-9727-978d33bf3938", "event": "http_request", "method": "POST", "path": "/api/v1/planning/programs", "status": 403, "duration_ms": 15.0, "error_code": "ACCESS_DENIED"}
+{"ts": "2027-01-02T05:59:30.601+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/planning/programs", "request_id": "c82861ff-d253-4574-9727-978d33bf3938"}
+{"ts": "2027-01-02T05:59:30.615+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "bd5c4381-68fd-4b35-a528-7b616161be80", "event": "http_request", "method": "POST", "path": "/api/v1/planning/programs", "status": 400, "duration_ms": 12.7, "error_code": "VALIDATION_FAILED"}
+{"ts": "2027-01-02T05:59:30.615+00:00", "level": "WARNING", "logger": "django.request", "msg": "Bad Request: /api/v1/planning/programs", "request_id": "bd5c4381-68fd-4b35-a528-7b616161be80"}
+{"ts": "2027-01-02T05:59:30.648+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "19f7d6d4-1789-4432-9d22-936a58320a2c", "event": "http_request", "method": "POST", "path": "/api/v1/planning/programs", "status": 201, "duration_ms": 31.9}
+{"ts": "2027-01-02T05:59:30.663+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "999bd43e-8ac4-401f-9cc0-81ad7c0ec7b0", "event": "http_request", "method": "POST", "path": "/api/v1/planning/programs", "status": 201, "duration_ms": 14.0}
+{"ts": "2027-01-02T05:59:30.678+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b78f31bd-4277-4ed5-b826-4520d97b04e0", "event": "http_request", "method": "POST", "path": "/api/v1/planning/programs", "status": 422, "duration_ms": 13.7, "error_code": "IDEMPOTENCY_KEY_REUSED"}
+{"ts": "2027-01-02T05:59:30.678+00:00", "level": "WARNING", "logger": "django.request", "msg": "Unprocessable Entity: /api/v1/planning/programs", "request_id": "b78f31bd-4277-4ed5-b826-4520d97b04e0"}
+{"ts": "2027-01-02T05:59:30.719+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "dcbdc042-3d32-474c-b290-671f4f7dccb0", "event": "http_request", "method": "POST", "path": "/api/v1/planning/programs", "status": 201, "duration_ms": 39.8}
+{"ts": "2027-01-02T05:59:30.743+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2d283be6-3e07-4f95-b623-e845cbd90dfb", "event": "http_request", "method": "GET", "path": "/api/v1/planning/programs", "status": 200, "duration_ms": 22.4}
+{"ts": "2027-01-02T05:59:30.794+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "d8772b0a-d18b-4159-8d01-b7341623456d", "event": "http_request", "method": "POST", "path": "/api/v1/planning/programs/ad35e537-a199-4a6b-b0b6-af078d3f90db/versions", "status": 201, "duration_ms": 49.7}
+{"ts": "2027-01-02T05:59:30.834+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "fcf134b3-26c7-4710-8748-3231414c73ab", "event": "http_request", "method": "POST", "path": "/api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801/forecast-lines", "status": 201, "duration_ms": 38.3}
+{"ts": "2027-01-02T05:59:30.861+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "039234df-c5eb-4daa-bd1c-23200b9260f6", "event": "http_request", "method": "PATCH", "path": "/api/v1/planning/forecast-lines/17f7db46-350a-43bf-aa77-fa61dd466585", "status": 412, "duration_ms": 26.1, "error_code": "VERSION_CONFLICT"}
+{"ts": "2027-01-02T05:59:30.861+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Failed: /api/v1/planning/forecast-lines/17f7db46-350a-43bf-aa77-fa61dd466585", "request_id": "039234df-c5eb-4daa-bd1c-23200b9260f6"}
+{"ts": "2027-01-02T05:59:30.905+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "c39ff8d9-4a31-4fdd-a420-85e1f1dfefaf", "event": "http_request", "method": "PATCH", "path": "/api/v1/planning/forecast-lines/17f7db46-350a-43bf-aa77-fa61dd466585", "status": 200, "duration_ms": 43.1}
+{"ts": "2027-01-02T05:59:30.932+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "212dcde8-9087-485d-9964-712c21778564", "event": "http_request", "method": "GET", "path": "/api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801/forecast-lines", "status": 200, "duration_ms": 26.1}
+{"ts": "2027-01-02T05:59:30.976+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "5535dffe-3a6b-4c56-a7da-0100e3c70077", "event": "http_request", "method": "POST", "path": "/api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801/submit", "status": 200, "duration_ms": 42.7}
+{"ts": "2027-01-02T05:59:30.990+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "2990fd3f-8b91-4168-896e-6e9e565c6e1c", "event": "http_request", "method": "POST", "path": "/api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801/approve", "status": 403, "duration_ms": 12.5, "error_code": "ACCESS_DENIED"}
+{"ts": "2027-01-02T05:59:30.990+00:00", "level": "WARNING", "logger": "django.request", "msg": "Forbidden: /api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801/approve", "request_id": "2990fd3f-8b91-4168-896e-6e9e565c6e1c"}
+{"ts": "2027-01-02T05:59:31.002+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "24583f5d-8684-42f2-bf51-79661501afb4", "event": "http_request", "method": "POST", "path": "/api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801/approve", "status": 401, "duration_ms": 4.1, "error_code": "MFA_REQUIRED"}
+{"ts": "2027-01-02T05:59:31.003+00:00", "level": "WARNING", "logger": "django.request", "msg": "Unauthorized: /api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801/approve", "request_id": "24583f5d-8684-42f2-bf51-79661501afb4"}
+{"ts": "2027-01-02T05:59:31.042+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "bc1b8d4d-379f-40b2-b796-cfd1111be728", "event": "http_request", "method": "POST", "path": "/api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801/approve", "status": 200, "duration_ms": 38.7}
+{"ts": "2027-01-02T05:59:31.065+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "dd448104-af32-4952-ba09-bfc2f24820e0", "event": "http_request", "method": "GET", "path": "/api/v1/planning/programs/ad35e537-a199-4a6b-b0b6-af078d3f90db", "status": 200, "duration_ms": 20.9}
+{"ts": "2027-01-02T05:59:31.100+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "350f252d-115c-42ff-a5d1-cc846ad42f87", "event": "http_request", "method": "GET", "path": "/api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801/aggregate-demand", "status": 200, "duration_ms": 33.3}
+{"ts": "2027-01-02T05:59:31.148+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "454e6c49-a678-47f8-9281-1ae03bc8b491", "event": "http_request", "method": "POST", "path": "/api/v1/planning/forecast-consumption/preview", "status": 200, "duration_ms": 47.4}
+{"ts": "2027-01-02T05:59:31.175+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "49b42208-5aab-45da-9368-409acc05fdf8", "event": "http_request", "method": "GET", "path": "/api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801", "status": 200, "duration_ms": 25.5}
+{"ts": "2027-01-02T05:59:31.222+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "656a8eb8-c442-4b39-aeec-ae6776be0681", "event": "http_request", "method": "POST", "path": "/api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801/consume", "status": 409, "duration_ms": 46.3, "error_code": "STATE_TRANSITION_NOT_ALLOWED"}
+{"ts": "2027-01-02T05:59:31.222+00:00", "level": "WARNING", "logger": "django.request", "msg": "Conflict: /api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801/consume", "request_id": "656a8eb8-c442-4b39-aeec-ae6776be0681"}
+{"ts": "2027-01-02T05:59:31.245+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f9c852dd-e778-40c5-acf4-421279645168", "event": "http_request", "method": "POST", "path": "/api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801/consume", "status": 412, "duration_ms": 21.2, "error_code": "VERSION_CONFLICT"}
+{"ts": "2027-01-02T05:59:31.245+00:00", "level": "WARNING", "logger": "django.request", "msg": "Precondition Failed: /api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801/consume", "request_id": "f9c852dd-e778-40c5-acf4-421279645168"}
+{"ts": "2027-01-02T05:59:31.300+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "b860e862-e032-4fb7-8340-fcc3e87c24ac", "event": "http_request", "method": "POST", "path": "/api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801/consume", "status": 200, "duration_ms": 53.9}
+{"ts": "2027-01-02T05:59:31.331+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "f093eb82-be8d-43e5-b8da-fa1d5fb723ff", "event": "http_request", "method": "GET", "path": "/api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801/consumptions", "status": 200, "duration_ms": 28.2}
+{"ts": "2027-01-02T05:59:31.382+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "8092e963-2f54-46a3-80e6-e781e516e842", "event": "http_request", "method": "GET", "path": "/api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801/aggregate-demand", "status": 200, "duration_ms": 49.4}
+{"ts": "2027-01-02T05:59:31.429+00:00", "level": "INFO", "logger": "aleekhan.access", "msg": "request", "request_id": "df89d77d-863b-463f-b8a2-8453129b7240", "event": "http_request", "method": "GET", "path": "/api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801/aggregate-demand", "status": 200, "duration_ms": 45.4}
+------------------------------ Captured log call -------------------------------
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/planning/programs
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Bad Request: /api/v1/planning/programs
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Unprocessable Entity: /api/v1/planning/programs
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Failed: /api/v1/planning/forecast-lines/17f7db46-350a-43bf-aa77-fa61dd466585
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Forbidden: /api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801/approve
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Unauthorized: /api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801/approve
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Conflict: /api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801/consume
+INFO     aleekhan.access:request_id.py:63 request
+WARNING  django.request:log.py:293 Precondition Failed: /api/v1/planning/program-versions/5a14c973-447e-4035-83e0-768c3dd90801/consume
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+INFO     aleekhan.access:request_id.py:63 request
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase05_flows.py::test_program_versions_forecast_consumption_and_aggregate_demand
+1 failed, 231 passed in 509.07s (0:08:29)
+exit=1

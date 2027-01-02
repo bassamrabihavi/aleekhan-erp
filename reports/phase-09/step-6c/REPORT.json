@@ -1,0 +1,43 @@
+{
+  "phase": "PHASE_09",
+  "step": "09.6",
+  "commit_sha": "aebcb80e",
+  "status": "PARTIAL",
+  "scope": [
+    "WORK-AHEAD: PHASE_09 not formally started",
+    "REV-1947..1949"
+  ],
+  "changes": [
+    "planning/{programs,snapshot,apply,solver,read_models}.py"
+  ],
+  "migrations": [],
+  "test_evidence": [
+    {
+      "command": "planning and status (81 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-6c/logs/30-orch-planning.log"
+    },
+    {
+      "command": "PHASE_05 API, privacy, ops, races, integration (58 passed)",
+      "outcome": "PASS",
+      "log_path": "reports/phase-09/step-6c/logs/31-orch-phase05.log"
+    }
+  ],
+  "security_evidence": [
+    "No permission seeded",
+    "Synthetic fixtures only",
+    "Secret scan clean"
+  ],
+  "decisions": [
+    "No decision taken"
+  ],
+  "risks": [
+    "An existing PHASE_05 expectation changed (cancelled order gives forecast back once)",
+    "Runs not yet applied must be made again once"
+  ],
+  "evidence_paths": [
+    "reports/phase-09/step-6c/logs/"
+  ],
+  "rollback": "revert the commit",
+  "review_request": "PASS"
+}

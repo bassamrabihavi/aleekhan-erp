@@ -1,0 +1,26 @@
+# command: bash /tmp/s7/lint.sh
+# cwd: ~/aleekhan-erp/backend
+# env: PGHOST=127.0.0.1
+# env: PGPORT=5432
+# env: PGUSER=postgres
+# env: ALEEKHAN_ENV=test
+# env: ALEEKHAN_MACHINE=cloud-vm
+# env: PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+# env: PGPASSWORD set: no
+# started (UTC): 2027-01-02T09:26:17Z
+# ---- output
++ cd ~/aleekhan-erp/backend
++ rc=0
++ ruff --version
+ruff 0.17.1
++ ruff check .
+All checks passed!
++ ruff format --check .
+770 files already formatted
++ ruff check ../ops ../tools
+All checks passed!
++ mypy .
+Success: no issues found in 770 source files
++ exit 0
+# exit code: 0
+# finished (UTC): 2027-01-02T09:26:22Z
