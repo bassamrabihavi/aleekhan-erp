@@ -747,7 +747,7 @@ operation, management_viewer 403 on every write, no die-code rule write path) an
   (expiry ascending, lots without expiry last) — server-side, so the filter and the order hold across pages.
 - `CONTRACT_VERSION` = `0.18.0-draft`. Tests: `test_api_phase06_contract.py`, `test_phase06_integration.py`.
 
-## PHASE_10 / 10.4, 10.3b to 10.3r (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.17.0-draft)
+## PHASE_10 / 10.4, 10.3b to 10.3s (contract of its own: [phase10-planned.yaml](phase10-planned.yaml), 10.18.0-draft)
 
 Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 50 of 51 operations are routed;
 `GET /hr/performance-summary` waits for PHASE_07 and is not (404). The merge into `openapi-draft.yaml` is open.
@@ -808,8 +808,8 @@ Code: `backend/platform_core/api/phase10/` over the engines of 10.3. 50 of 51 op
   `ESTIMATE_OUTDATED` per kind (`errors[].field` = `outdated:<kind>`). The four quote operations answer 409 `MASTER_NOT_ACTIVE`
   (`customer_id`) for a customer who is not active; an unknown one is still 400 `INVALID`. Order: customer, validity that has ended
   (`QUOTE_EXPIRED`), outdated, renewal.
-- **Renewal of an offer** (10.3r, DEC-176 second question, PROVISIONAL): an offer that gives a customer a later last valid day for the same style revision than every offer
-  issued since its estimate was calculated is a renewal. One is allowed; the next needs an estimate calculated after it was issued: 409 `QUOTE_RENEWAL_USED` (`estimate_id`) in the four
+- **Renewal of an offer** (10.3r, DEC-176 second question, PROVISIONAL): an offer on an estimate from before the last issue, with a later last valid day than the offer
+  issued just before it for the same customer, style revision and quantity (in any quote; withdrawn and replaced ones count), is a renewal. One is allowed; the next needs an estimate calculated after it was issued: 409 `QUOTE_RENEWAL_USED` (`estimate_id`) in the four
   quote operations, where the last valid day is given; `issueQuoteRevision` decides. One value: `RENEWALS_WITHOUT_FRESH_ESTIMATE` in `costing/policy.py` (None = without limit, 0 = never).
 - **Mark in the list** (10.3f, REV-1374): items of `listEstimates` have `known_outdated`. `true` = outdated for certain: a style, BOM or OPC
   revision, standard, rate or price it uses is replaced or has ended, or the rule has changed. Three queries for the whole page, no calculation.

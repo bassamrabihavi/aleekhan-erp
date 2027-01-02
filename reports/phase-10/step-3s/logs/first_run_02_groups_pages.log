@@ -1,0 +1,23 @@
+.............................FF.....................................     [100%]
+=================================== FAILURES ===================================
+__________________________ test_every_body_is_strict ___________________________
+platform_core/tests/test_api_phase10_contract.py:325: in test_every_body_is_strict
+    assert bad({**good, extra: typed_text}) == [extra], op_id
+E   AssertionError: createCostRateCard
+E   assert ['body'] == ['zzz']
+E     
+E     At index 0 diff: 'body' != 'zzz'
+E     Use -v to get more diff
+__________ test_exactly_one_source_of_a_rate_and_reserved_text_fields __________
+platform_core/tests/test_api_phase10_contract.py:351: in test_exactly_one_source_of_a_rate_and_reserved_text_fields
+    assert [e["field"] for e in got["errors"]] == ["reason"], op_id
+E   AssertionError: submitPayChangeRequest
+E   assert ['body'] == ['reason']
+E     
+E     At index 0 diff: 'body' != 'reason'
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED platform_core/tests/test_api_phase10_contract.py::test_every_body_is_strict
+FAILED platform_core/tests/test_api_phase10_contract.py::test_exactly_one_source_of_a_rate_and_reserved_text_fields
+2 failed, 66 passed in 318.17s (0:05:18)
+exit 1

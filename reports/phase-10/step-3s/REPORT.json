@@ -1,0 +1,110 @@
+{
+ "phase": "PHASE_10",
+ "step": "10.3",
+ "status": "COMPLETE",
+ "commit_sha": "f156434f (merge) and the working tree on it",
+ "scope": [
+  "merge of 4153dad1",
+  "REV-1622, REV-1623"
+ ],
+ "changes": [
+  "MERGE 4153dad1; MOD api/parsers.py, openapi-draft.yaml, tests",
+  "MOD costing/quotes.py, tests/test_phase10_quote_renewal.py, phase10-planned.yaml 10.18.0-draft, API_RUNTIME.md"
+ ],
+ "migrations": [
+  "none"
+ ],
+ "security_evidence": [
+  "unknown names are not repeated at any of the four places"
+ ],
+ "decisions": [
+  "DEC-176 second question, PROVISIONAL; points 1 and 2 of the packet"
+ ],
+ "risks": [
+  "a slightly different quantity is not caught (accepted in the packet)",
+  "no guard in the database"
+ ],
+ "rollback": "revert",
+ "test_evidence": [
+  {
+   "command": "ruff, ruff format, mypy, makemigrations --check, comparison of control, handoff, migrations (clean, equal)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3s/logs/static.log"
+  },
+  {
+   "command": "pytest groups, contract and pay of PHASE_10, first run (2 failed, 66 passed)",
+   "outcome": "FAIL",
+   "log_path": "reports/phase-10/step-3s/logs/first_run_02_groups_pages.log"
+  },
+  {
+   "command": "pytest parser, flows 01 and 05, integration, utilities (merge) (107 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3s/logs/01_parser_flows.log"
+  },
+  {
+   "command": "pytest style time groups, contract, pay and access of PHASE_10, parser (merge) (106 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3s/logs/02_groups_pages.log"
+  },
+  {
+   "command": "pytest contracts general, 01, 02, 05 (merge) (533 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3s/logs/03_contracts.log"
+  },
+  {
+   "command": "pytest contracts 03, 04 (merge) (560 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3s/logs/04_contracts.log"
+  },
+  {
+   "command": "pytest renewal, outdated, races, group time (83 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3s/logs/05_renewal.log"
+  },
+  {
+   "command": "pytest services, reviewer, known and empty, jobs (122 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3s/logs/06_engine.log"
+  },
+  {
+   "command": "pytest contract, API, access, security of PHASE_10 (40 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3s/logs/07_api.log"
+  },
+  {
+   "command": "pytest contract 06 (merge) (120 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3s/logs/08_contract_06.log"
+  },
+  {
+   "command": "pytest flows 02, 03 (merge) (57 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3s/logs/09_flows_02_04.log"
+  },
+  {
+   "command": "pytest flows 04, auth, engine services 04 (merge) (59 passed)",
+   "outcome": "PASS",
+   "log_path": "reports/phase-10/step-3s/logs/10_flows_04_auth.log"
+  },
+  {
+   "command": "full suite",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "e2e",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "performance",
+   "outcome": "SKIPPED"
+  },
+  {
+   "command": "general drill and rollback rehearsal",
+   "outcome": "SKIPPED"
+  }
+ ],
+ "evidence_paths": [
+  "reports/phase-10/step-3s/logs/"
+ ],
+ "review_request": "PASS"
+}

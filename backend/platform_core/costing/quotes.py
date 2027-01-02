@@ -108,34 +108,45 @@ def _fresh_prices(customer_id: uuid.UUID, estimate: Estimate, on: dt.date) -> No
 def _renewal(customer_id: uuid.UUID, estimate: Estimate, last_day: dt.date | None) -> None:
     """DEC-176, second question (REV-1084), PROVISIONAL: a valid offer is renewed once on old figures.
 
-    An offer is a RENEWAL when it gives the customer, for the same style revision, a later last valid day
-    than every offer issued since its own estimate was calculated. So it is none on an estimate calculated
-    after the latest issue, and none when it prolongs nothing (a corrected price, another quantity until the
-    same day). The price does not matter. After ``policy.RENEWALS_WITHOUT_FRESH_ESTIMATE`` of them the next
-    one needs an estimate calculated after the last renewal was issued. Like :func:`_fresh_prices` this holds
-    over all quotes of the customer and counts withdrawn offers. Issue decides, under the lock of the unit of
-    work; a draft without a last valid day is not judged yet."""
+    Offers are compared only with offers of the same customer, style revision and quantity, over all quotes,
+    in the order of their issue; withdrawn and replaced ones count. A RENEWAL has a later last valid day than
+    the offer issued just before it, on an estimate that was calculated before that one was issued. So first
+    offers for several quantities are none (REV-1622), a corrected price until the same or an earlier day is
+    none, and a far day that was withdrawn or shortened hides nothing (REV-1623). The price does not matter.
+    After ``policy.RENEWALS_WITHOUT_FRESH_ESTIMATE`` of them the next one needs an estimate calculated after
+    the last renewal was issued. Issue decides, under the lock of the unit of work; a draft without a last
+    valid day is not judged yet."""
     limit = policy.RENEWALS_WITHOUT_FRESH_ESTIMATE
     if limit is None or last_day is None:
         return
-    rows = QuoteRevision.objects.filter(
-        quote__customer_id=customer_id,
-        estimate__style_revision_id=estimate.style_revision_id,
-        status__in=QUOTE_ISSUED,
-    ).values_list("estimate__created_at", "issued_at", "valid_until")
-    issued = [(made, at, until) for made, at, until in rows if at is not None and until is not None]
-
-    def prolongs(until: dt.date, calculated: dt.datetime, before: dt.datetime | None = None) -> bool:
-        known = [d for _, at, d in issued if at >= calculated and (before is None or at < before)]
-        return bool(known) and until > max(known)
-
-    used = sum(at >= estimate.created_at and prolongs(until, made, at) for made, at, until in issued)
-    if used >= limit and prolongs(last_day, estimate.created_at):
+    rows = (
+        QuoteRevision.objects.filter(
+            quote__customer_id=customer_id,
+            estimate__style_revision_id=estimate.style_revision_id,
+            estimate__quantity=estimate.quantity,
+            status__in=QUOTE_ISSUED,
+        )
+        .order_by("issued_at")
+        .values_list("estimate__created_at", "issued_at", "valid_until")
+    )
+    used, before = 0, None
+    for calculated, issued_at, until in rows:
+        assert issued_at is not None and until is not None  # ck_costing_quote_revision_issued_pair, _validity
+        if issued_at >= estimate.created_at and _prolongs(until, calculated, before):
+            used += 1
+        before = (issued_at, until)
+    if used >= limit and _prolongs(last_day, estimate.created_at, before):
         refuse(
             R10.QUOTE_RENEWAL_USED,
             field="estimate_id",
             detail="a longer validity needs an estimate calculated after the last renewal of the offer",
         )
+
+
+def _prolongs(until: dt.date, calculated: dt.datetime, before: tuple[dt.datetime, dt.date] | None) -> bool:
+    """``before`` = the issue and the last valid day of the offer just before; the old figures are those from
+    before its issue."""
+    return before is not None and calculated <= before[0] and until > before[1]
 
 
 def _usable(customer_id: uuid.UUID, estimate: Estimate, last_day: dt.date | None) -> None:
