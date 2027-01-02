@@ -4035,9 +4035,9 @@
       "owner": "Employer",
       "phase": "PHASE_10",
       "source": "PHASE_10 thread packet (employer 2026-12-30 16:14 UTC (a))",
-      "resolution": "P10-D11: employer 2026-12-30 16:14 UTC (a)",
-      "decided_by": "Bassam (employer)",
-      "decided_at": "2027-01-02T11:13:27+00:00"
+      "resolution": "second part PROVISIONAL from 2027-01-02 16:25 UTC (PHASE_10 card unanswered): waiting pay requests and cancellations appear in GET /me/decision-inbox as kind, request number and time only; no requester, person or amount",
+      "decided_by": "Bassam (employer); second part DEC-068 default",
+      "decided_at": "2027-01-02T16:22:31+00:00"
     },
     {
       "id": "DEC-178",
@@ -9204,7 +9204,15 @@
       "status": "APPROVED",
       "by": "Bassam (employer); second part DEC-068 default",
       "note": "second part PROVISIONAL since 2027-01-02 13:20 UTC (PHASE_10 card unanswered): a valid offer is renewed at most once without a fresh estimate"
+    },
+    {
+      "at": "2027-01-02T16:22:31+00:00",
+      "kind": "decision",
+      "id": "DEC-177",
+      "status": "APPROVED",
+      "by": "Bassam (employer); second part DEC-068 default",
+      "note": "second part PROVISIONAL from 2027-01-02 16:25 UTC (PHASE_10 card unanswered): waiting pay requests and cancellations appear in GET /me/decision-inbox as kind, request number and time only; no requester, person or amount"
     }
   ],
-  "updated_at": "2027-01-02T14:14:13+00:00"
+  "updated_at": "2027-01-02T16:22:31+00:00"
 }
